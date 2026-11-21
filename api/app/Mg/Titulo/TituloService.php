@@ -190,6 +190,45 @@ class TituloService
         return self::carregar($titulo->codtitulo);
     }
 
+    /**
+     * Novo valor de um título que acompanha a tela que o gerou (lote da folha
+     * de pagamento, TASK-291). O atualizar() trava o valor do título gerado
+     * automaticamente, porque ali quem edita é o contas; aqui quem chama é a
+     * própria origem. Só sem baixa nenhuma; a diferença entra como ajuste, como
+     * no atualizar().
+     */
+    public static function ajustarValor(Titulo $titulo, float $valor): Titulo
+    {
+        if (!empty($titulo->estornado)) {
+            throw new \Exception('Título estornado não pode ter o valor alterado!');
+        }
+        if (round((float)$titulo->valor, 2) != round((float)$titulo->saldo, 2)) {
+            throw new \Exception('Título já movimentado não pode ter o valor alterado!');
+        }
+        $valor = round($valor, 2);
+        if ($valor <= 0) {
+            throw new \Exception('Valor deve ser maior que zero!');
+        }
+
+        $tipoTitulo = TipoTitulo::findOrFail($titulo->codtipotitulo);
+        $valorAntigo = (float)$titulo->valor;
+        $titulo->valor = $tipoTitulo->ehReceber() ? $valor : -$valor;
+        $titulo->save();
+
+        $diferenca = round((float)$titulo->valor - $valorAntigo, 2);
+        if ($diferenca != 0) {
+            MovimentoTituloService::lancar(
+                $titulo,
+                MovimentoTituloService::TIPO_AJUSTE,
+                $diferenca,
+                [],
+                ['codportador' => $titulo->codportador]
+            );
+        }
+
+        return self::carregar($titulo->codtitulo);
+    }
+
     public static function carregar(int $codtitulo): Titulo
     {
         return Titulo::with([

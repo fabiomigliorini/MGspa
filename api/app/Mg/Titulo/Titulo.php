@@ -17,6 +17,7 @@ use Mg\Negocio\NegocioParcela;
 use Mg\Negocio\NegocioVale;
 use Mg\Pagamento\Pagamento;
 use Mg\NfeTerceiro\NfeTerceiroDuplicata;
+use Mg\Rh\FolhaPagamento;
 use Mg\Rh\PeriodoColaborador;
 use Mg\Titulo\TituloBoleto;
 use Mg\Titulo\TituloNfeTerceiro;
@@ -119,13 +120,20 @@ class Titulo extends MgModel
         return $this->hasOne(CaixaItemAcerto::class, 'codtitulo', 'codtitulo');
     }
 
-    // nasceu de outra tela (negocio, agrupamento, maquineta de parceiro): so'
-    // a origem estorna e muda numero, valor e datas
+    // titulo a pagar anonimo do lote da folha (RH, TASK-291)
+    public function FolhaPagamento()
+    {
+        return $this->hasOne(FolhaPagamento::class, 'codtitulo', 'codtitulo');
+    }
+
+    // nasceu de outra tela (negocio, agrupamento, maquineta de parceiro, lote da
+    // folha): so' a origem estorna e muda numero, valor e datas
     public function geradoAutomaticamente(): bool
     {
         return !empty($this->codnegocioparcela)
             || !empty($this->codtituloagrupamento)
-            || $this->CaixaItemAcerto()->exists();
+            || $this->CaixaItemAcerto()->exists()
+            || $this->FolhaPagamento()->exists();
     }
 
     // nasceu com o dinheiro (vale colaborador, adiantamento): a implantacao

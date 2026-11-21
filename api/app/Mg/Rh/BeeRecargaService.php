@@ -38,7 +38,7 @@ class BeeRecargaService
     // recebimento e a Beevale aparecia devendo o lote à empresa.
     const CODPESSOA_BEEVALE = 26169;   // Beevale Pagamentos E Beneficios Ltda
     const CODTIPOTITULO_PAGAR = TituloService::TIPO_DUPLICATA_PAGAR;
-    const CODCONTACONTABIL = 312;      // Vale Alimentacao Colaboradores
+    const CODCONTACONTABIL = 312;      // Recarga Bee Colaboradores
 
     /**
      * Empresas mãe com colaborador no período — uma tab da tela por linha daqui.

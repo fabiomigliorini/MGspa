@@ -62,7 +62,8 @@ const automatico = computed(
     !!(
       titulo.value?.codnegocioparcela ||
       titulo.value?.codtituloagrupamento ||
-      titulo.value?.codcaixaitem
+      titulo.value?.codcaixaitem ||
+      titulo.value?.codfolhapagamento
     ),
 )
 const geradoAuto = computed(() => !duplicando.value && automatico.value)
@@ -82,7 +83,8 @@ const liquidado = computed(() => !duplicando.value && Number(titulo.value?.saldo
 const estornado = computed(() => !!titulo.value?.estornado)
 
 // Estornar segue a mesma regra de geradoAuto: títulos gerados automaticamente
-// (vinculados a negócio, agrupamento ou maquineta de parceiro) só podem ser estornados pela origem.
+// (vinculados a negócio, agrupamento, maquineta de parceiro ou lote da folha de pagamento)
+// só podem ser estornados pela origem.
 const podeEstornar = computed(
   () =>
     podeMutar.value &&
@@ -349,6 +351,9 @@ const urlMovimento = (m) => {
   }
   if (titulo.value.codcaixaitem) {
     return `/caixa-item/${titulo.value.codcaixaitem}`
+  }
+  if (titulo.value.codfolhapagamento) {
+    return `${process.env.PESSOAS_URL}/folha-pagamento/${titulo.value.codfolhapagamento}`
   }
 }
 
@@ -690,6 +695,9 @@ watch(() => route.fullPath, carregar)
                         Negócio {{ formataCodigo(titulo.codnegocio) }}
                       </span>
                       <span v-else-if="titulo.codcaixaitem"> Repasse {{ titulo.caixaitem }} </span>
+                      <span v-else-if="titulo.codfolhapagamento">
+                        Folha de Pagamento {{ formataCodigo(titulo.codfolhapagamento) }}
+                      </span>
                       <span v-else class="text-italic text-grey-7 text-weight-regular">
                         Sem Identificação de Origem
                       </span>

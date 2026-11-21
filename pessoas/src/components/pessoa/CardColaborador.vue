@@ -12,6 +12,7 @@ const DIAS_EXPERIENCIA = 30
 
 import CardColaboradorCargo from 'components/pessoa/CardColaboradorCargo.vue'
 import CardFerias from 'components/pessoa/CardFerias.vue'
+import CardFolhaPagamento from 'components/pessoa/CardFolhaPagamento.vue'
 import SelectFilial from '@components/MgSelectFilial.vue'
 import MgInputData from '@components/MgInputData.vue'
 
@@ -643,6 +644,12 @@ watch(
       </q-card-section>
 
       <card-ferias ref="refCardFerias" :colaborador="colaborador" />
+
+      <q-card-section class="text-grey-9 text-overline row items-center q-py-xs">
+        FOLHAS PAGAS
+      </q-card-section>
+
+      <card-folha-pagamento :codcolaborador="colaborador.codcolaborador" />
     </q-card>
   </div>
 

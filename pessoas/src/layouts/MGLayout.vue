@@ -119,6 +119,13 @@ const menuGroups = computed(() => {
           hide: !user.temPermissao('Recursos Humanos'),
         },
         {
+          label: 'Folha de Pagamento',
+          icon: 'request_quote',
+          color: 'amber-8',
+          to: { name: 'rhFolhaPagamentoLista' },
+          hide: !user.temPermissao('Recursos Humanos'),
+        },
+        {
           label: 'Recarga Bee',
           icon: 'credit_card',
           color: 'amber-8',

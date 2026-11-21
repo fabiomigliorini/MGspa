@@ -1624,6 +1624,23 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             Route::delete('/{codbeerecarga}/confirmar', '\Mg\Rh\BeeRecargaController@desconfirmar');
             Route::post('/{codbeerecarga}/inativo', '\Mg\Rh\BeeRecargaController@inativar');
         });
+
+        // Lote da folha de pagamento (TASK-291) — um lote por FILIAL, com o
+        // liquido de cada colaborador e UM titulo a pagar anonimo, em nome da
+        // filial. Altera ate' o titulo ter baixa; inativar estorna o titulo
+        // (nao ha' DELETE em /inativo).
+        Route::prefix('folha-pagamento')->group(function () {
+            Route::get('/', '\Mg\Rh\FolhaPagamentoController@index');
+            Route::get('/colaboradores', '\Mg\Rh\FolhaPagamentoController@colaboradores');
+            Route::post('/importar-pdf', '\Mg\Rh\FolhaPagamentoController@importarPdf');
+            Route::get('/colaborador/{codcolaborador}', '\Mg\Rh\FolhaPagamentoController@doColaborador');
+            Route::post('/colaborador/{codcolaborador}/codigo', '\Mg\Rh\FolhaPagamentoController@corrigirCodigo');
+            Route::post('/', '\Mg\Rh\FolhaPagamentoController@store');
+            Route::get('/{codfolhapagamento}', '\Mg\Rh\FolhaPagamentoController@show')->where('codfolhapagamento', '[0-9]+');
+            Route::put('/{codfolhapagamento}', '\Mg\Rh\FolhaPagamentoController@update')->where('codfolhapagamento', '[0-9]+');
+            Route::get('/{codfolhapagamento}/arquivo-bb', '\Mg\Rh\FolhaPagamentoController@arquivoBb')->where('codfolhapagamento', '[0-9]+');
+            Route::post('/{codfolhapagamento}/inativo', '\Mg\Rh\FolhaPagamentoController@inativar')->where('codfolhapagamento', '[0-9]+');
+        });
     });
 
     // NfeTerceiro (com auth)

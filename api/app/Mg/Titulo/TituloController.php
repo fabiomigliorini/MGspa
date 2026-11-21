@@ -138,6 +138,9 @@ class TituloController extends MgController
         if ($titulo->CaixaItemAcerto) {
             abort(422, "Título da maquineta {$titulo->CaixaItemAcerto->CaixaItem->item}: cancele o débito na conta corrente da maquineta, que estorna o título.");
         }
+        if ($titulo->FolhaPagamento) {
+            abort(422, "Título do lote {$titulo->FolhaPagamento->codfolhapagamento} da folha de pagamento: altere ou inative pelo lote, no RH.");
+        }
         if ($titulo->geradoAutomaticamente()) {
             throw new \Exception("Título gerado automaticamente não pode ser estornado individualmente!", 1);
         }

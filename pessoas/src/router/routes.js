@@ -199,6 +199,28 @@ const routes = [
         component: () => import('pages/rh/RubricaCatalogo.vue'),
       },
 
+      // RH — Lote da folha de pagamento (TASK-291)
+      {
+        path: '/folha-pagamento',
+        name: 'rhFolhaPagamentoLista',
+        component: () => import('pages/rh/FolhaPagamentoLista.vue'),
+      },
+      {
+        path: '/folha-pagamento/novo',
+        name: 'rhFolhaPagamentoNovo',
+        component: () => import('pages/rh/FolhaPagamentoForm.vue'),
+      },
+      {
+        path: '/folha-pagamento/:codfolhapagamento',
+        name: 'rhFolhaPagamento',
+        component: () => import('pages/rh/FolhaPagamentoDetalhe.vue'),
+      },
+      {
+        path: '/folha-pagamento/:codfolhapagamento/editar',
+        name: 'rhFolhaPagamentoEditar',
+        component: () => import('pages/rh/FolhaPagamentoForm.vue'),
+      },
+
       // RH — Metas & Variáveis (admin)
       {
         path: '/rh',
