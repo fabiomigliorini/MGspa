@@ -56,6 +56,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Notas Fiscais',
+          voltar: '/nota',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
         },
       },
@@ -108,6 +109,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Notas de Serviço',
+          voltar: '/nota-servico',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
         },
       },

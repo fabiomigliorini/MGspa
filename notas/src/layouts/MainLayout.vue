@@ -65,6 +65,9 @@ const menuGroups = [
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
 
+        <!-- Voltar: o destino é fixo de cada tela, no meta da rota -->
+        <q-btn v-if="$route.meta.voltar" flat round icon="arrow_back" :to="$route.meta.voltar" />
+
         <MgPageTitle app-name="Notas & Documentos Fiscais" :home-route="{ name: 'home' }" />
 
         <!-- Menu do Usuário -->

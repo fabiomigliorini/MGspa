@@ -123,13 +123,11 @@ const getNegocioUrl = (codnegocio) => {
 
 const loadingNota = computed(() => notaFiscalStore.loading.nota)
 
-// Paginação client-side dos itens - dinâmica por breakpoint
+// Paginação client-side dos itens: uma linha de cards por página, no máximo 4 por linha
 const itensPorPagina = computed(() => {
-  if ($q.screen.xs) return 1 // Desktop pequeno: 4 por linha = 3 linhas
-  if ($q.screen.sm) return 3 // Tablet: 3 por linha = 4 linhas
-  if ($q.screen.md) return 4 // Mobile: 1 por linha = 6 linhas
-  // if ($q.screen.lg) return 6   // Mobile: 1 por linha = 6 linhas
-  return 6 // Desktop grande (lg/xl): 6 por linha = 2 linhas
+  if ($q.screen.xs) return 1 // celular: 1 por linha
+  if ($q.screen.sm) return 3 // tablet: 3 por linha
+  return 4 // computador: 4 por linha
 })
 const paginaAtualItens = computed({
   get: () => notaFiscalStore.paginaAtualItens,
@@ -871,641 +869,631 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <q-page padding>
+  <q-page>
     <!-- Loading -->
     <div v-if="loadingNota" class="row justify-center q-py-xl">
       <q-spinner color="primary" size="3em" />
     </div>
 
     <!-- Conteúdo -->
-    <div v-else-if="nota">
-      <!-- Header com Voltar -->
-      <div class="row items-center q-mb-md" style="flex-wrap: nowrap">
-        <q-btn
-          flat
-          dense
-          round
-          icon="arrow_back"
-          to="/nota"
-          class="q-mr-sm"
-          style="flex-shrink: 0"
-        />
-        <div class="text-h5 ellipsis" style="flex: 1; min-width: 0">
-          {{ getModeloLabel(nota.modelo) }}
-          {{ formataNumeroNota(nota.numero) }}
-          - Série
-          {{ nota.serie }}
+    <div v-else-if="nota" class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: situação, título e resumo; ações da nota à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar
+            :icon="getStatusIcon(nota.status)"
+            :color="getStatusColor(nota.status)"
+            text-color="white"
+          />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">
+              {{ getModeloLabel(nota.modelo) }} {{ formataNumeroNota(nota.numero) }} - Série
+              {{ nota.serie }}
+            </div>
+            <div class="text-caption text-grey-7 ellipsis">
+              <q-badge :color="getStatusColor(nota.status)" :label="getStatusLabel(nota.status)" />
+              <q-badge v-if="nota.tpemis == 9" color="orange" label="Contingência" class="q-ml-xs">
+                <q-tooltip>
+                  NFC-e emitida em contingência off-line. Deve ser transmitida à SEFAZ em até 24h —
+                  o robô cuida disso automaticamente.
+                </q-tooltip>
+              </q-badge>
+              <span v-if="nota.pessoa"> · {{ nota.pessoa.fantasia }}</span>
+              · R$ {{ formataNumero(nota.valortotal) }}
+            </div>
+          </div>
         </div>
-
-        <MgInfoCriacao :registro="nota" class="q-mr-sm" />
-
-        <q-btn
-          flat
-          dense
-          color="grey-7"
-          icon="edit"
-          :to="{ name: 'nota-fiscal-edit', params: { codnotafiscal: route.params.codnotafiscal } }"
-          v-if="!notaBloqueada"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Editar</q-tooltip>
-        </q-btn>
-
-        <q-btn flat dense color="grey-7" icon="content_copy" @click="duplicarNota" class="q-mr-sm">
-          <q-tooltip>Duplicar Nota Fiscal</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          v-if="podeUnificar"
-          flat
-          dense
-          color="grey-7"
-          icon="merge"
-          @click="abrirUnificarDialog"
-          :loading="loadingUnificar"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Unificar Notas</q-tooltip>
-        </q-btn>
-
-        <q-btn flat dense color="grey-7" icon="print" @click="abrirEspelhoPdf" class="q-mr-sm">
-          <q-tooltip>Espelho da Nota Fiscal</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          flat
-          dense
-          color="grey-7"
-          icon="rebase_edit"
-          @click="incorporarValores"
-          v-if="podeIncorporar || true"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Incorporar valores (desconto, frete, seguro, outras) aos produtos</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          v-if="nota.status === 'AUT' || nota.status === 'LAN'"
-          flat
-          dense
-          color="grey-7"
-          icon="assignment_returned"
-          :to="{
-            name: 'nota-fiscal-devolucao',
-            params: { codnotafiscal: route.params.codnotafiscal },
-          }"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Realizar Devolução</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          flat
-          dense
-          color="grey-7"
-          icon="calculate"
-          @click="recalcularTributacao"
-          v-if="podeRecalcularTributacao"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Recalcular tributação</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          flat
-          dense
-          color="negative"
-          icon="delete"
-          @click="handleDelete"
-          v-if="!notaBloqueada"
-        >
-          <q-tooltip>Excluir</q-tooltip>
-        </q-btn>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="nota" />
+          <q-btn
+            v-if="!notaBloqueada"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="edit"
+            :to="{
+              name: 'nota-fiscal-edit',
+              params: { codnotafiscal: route.params.codnotafiscal },
+            }"
+          >
+            <q-tooltip>Editar</q-tooltip>
+          </q-btn>
+          <q-btn flat round size="sm" color="grey-7" icon="content_copy" @click="duplicarNota">
+            <q-tooltip>Duplicar Nota Fiscal</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="podeUnificar"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="merge"
+            :loading="loadingUnificar"
+            @click="abrirUnificarDialog"
+          >
+            <q-tooltip>Unificar Notas</q-tooltip>
+          </q-btn>
+          <q-btn flat round size="sm" color="grey-7" icon="print" @click="abrirEspelhoPdf">
+            <q-tooltip>Espelho da Nota Fiscal</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="podeIncorporar || true"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="rebase_edit"
+            @click="incorporarValores"
+          >
+            <q-tooltip>Incorporar valores (desconto, frete, seguro, outras) aos produtos</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="nota.status === 'AUT' || nota.status === 'LAN'"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="assignment_returned"
+            :to="{
+              name: 'nota-fiscal-devolucao',
+              params: { codnotafiscal: route.params.codnotafiscal },
+            }"
+          >
+            <q-tooltip>Realizar Devolução</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="podeRecalcularTributacao"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="calculate"
+            @click="recalcularTributacao"
+          >
+            <q-tooltip>Recalcular tributação</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="!notaBloqueada"
+            flat
+            round
+            size="sm"
+            color="grey-7"
+            icon="delete"
+            @click="handleDelete"
+          >
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
       <div class="row q-col-gutter-md">
         <!-- FILIAL -->
         <div class="col-12 col-sm-6 col-md-3">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon name="business" size="1.5em" class="q-mr-sm" />
-                  Filial
-                </div>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <!-- FILILA / LOCAL -->
-              <div class="text-caption text-grey-7">Filial / Local de Estoque</div>
-              <div class="text-subtitle1 text-weight-bold">
-                {{ nota.filial?.filial || '-' }}
-                <span class="text-grey-7">
-                  /
-                  {{ nota.estoqueLocal?.estoquelocal || '-' }}
-                </span>
-              </div>
-
-              <!-- NATUREZA -->
-              <div class="text-caption text-grey-7">Natureza de Operação</div>
-              <div class="text-body2 text-weight-medium">
-                {{ nota.codoperacao === 1 ? 'Entrada' : 'Saída' }} |
-                {{ nota.naturezaOperacao?.naturezaoperacao || '-' }}
-              </div>
-
-              <!-- Emissao -->
-              <div class="text-caption text-grey-7">Emissão</div>
-              <div class="text-body2">{{ formataTimestamp(nota.emissao, 4, true) }}</div>
-
-              <!-- saida  -->
-              <div class="text-caption text-grey-7">Saída/Entrada</div>
-              <div class="text-body2">{{ formataTimestamp(nota.saida, 4, true) }}</div>
-
-              <!-- Negócios Vinculados -->
-              <template v-if="negociosVinculados.length > 0">
-                <div class="text-caption text-grey-7 q-mt-sm">Negócios</div>
-                <div class="text-body2">
-                  <a
-                    v-for="(codnegocio, index) in negociosVinculados"
-                    :key="codnegocio"
-                    :href="getNegocioUrl(codnegocio)"
-                    target="_blank"
-                    class="text-primary text-weight-medium"
-                    style="text-decoration: none"
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium"> Filial </q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-list>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="store" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ nota.filial?.filial || '-' }} /
+                    {{ nota.estoqueLocal?.estoquelocal || '-' }}</q-item-label
                   >
-                    {{ formataCodigo(codnegocio) }}
-                    <span v-if="index < negociosVinculados.length - 1">,</span>
-                  </a>
-                </div>
-              </template>
-            </q-card-section>
+                  <q-item-label caption>Filial / Local de Estoque</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="swap_horiz" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ nota.codoperacao === 1 ? 'Entrada' : 'Saída' }} |
+                    {{ nota.naturezaOperacao?.naturezaoperacao || '-' }}</q-item-label
+                  >
+                  <q-item-label caption>Natureza de Operação</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="event" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataTimestamp(nota.emissao, 4, true) }}</q-item-label>
+                  <q-item-label caption>Emissão</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="schedule" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataTimestamp(nota.saida, 4, true) }}</q-item-label>
+                  <q-item-label caption>Saída/Entrada</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="negociosVinculados.length > 0">
+                <q-item-section avatar>
+                  <q-icon name="point_of_sale" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    <a
+                      v-for="(codnegocio, index) in negociosVinculados"
+                      :key="codnegocio"
+                      :href="getNegocioUrl(codnegocio)"
+                      target="_blank"
+                      class="text-primary"
+                      style="text-decoration: none"
+                      >{{ formataCodigo(codnegocio)
+                      }}<span v-if="index < negociosVinculados.length - 1">, </span></a
+                    >
+                  </q-item-label>
+                  <q-item-label caption>Negócios</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- TRANSPORTE -->
         <div class="col-12 col-sm-6 col-md-3">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center text-body2">
-                <q-icon name="local_shipping" size="1.5em" class="q-mr-sm" />
-                Transporte
-              </div>
-            </q-card-section>
-
-            <q-card-section>
-              <!-- <div class="text-subtitle1 text-weight-bold q-mb-md">TRANSPORTADOR / VOLUMES TRANSPORTADOS</div> -->
-              <div class="col-12 col-md-6">
-                <div class="text-caption text-grey-7">Frete</div>
-                <div class="text-body1 ellipsis">{{ getFreteLabel(nota.frete) }}</div>
-              </div>
-
-              <div class="col-12 col-md-6" v-if="nota.transportador">
-                <div class="text-caption text-grey-7">Transportador</div>
-                <div class="text-body1 ellipsis">{{ nota.transportador.fantasia }}</div>
-              </div>
-
-              <div class="col-6 col-md-3" v-if="nota.placa">
-                <div class="text-caption text-grey-7">Placa</div>
-                <div class="text-body2 ellipsis">
-                  {{ nota.placa }}/{{ nota.estadoPlaca.sigla || nota.estadoPlaca }}
-                </div>
-              </div>
-
-              <div class="col-6 col-md-2" v-if="nota.volumes">
-                <div class="text-caption text-grey-7">Volumes</div>
-                <div class="text-body2 ellipsis">
-                  {{ nota.volumes }}
-                  {{ nota.volumesespecie }}
-                  {{ nota.volumesmarca }}
-                  <template v-if="nota.volumesnumero">N {{ nota.volumesnumero }}</template>
-                </div>
-              </div>
-
-              <div class="col-6 col-md-2" v-if="nota.pesobruto">
-                <div class="text-caption text-grey-7">Peso Bruto</div>
-                <div class="text-body2 ellipsis">{{ formataNumero(nota.pesobruto, 3) }} kg</div>
-              </div>
-
-              <div class="col-6 col-md-2" v-if="nota.pesoliquido">
-                <div class="text-caption text-grey-7">Peso Líquido</div>
-                <div class="text-body2 ellipsis">{{ formataNumero(nota.pesoliquido, 3) }} kg</div>
-              </div>
-            </q-card-section>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium"> Transporte </q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-list>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="local_shipping" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ getFreteLabel(nota.frete) }}</q-item-label>
+                  <q-item-label caption>Frete</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.transportador">
+                <q-item-section avatar>
+                  <q-icon name="business" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nota.transportador?.fantasia }}</q-item-label>
+                  <q-item-label caption>Transportador</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.placa">
+                <q-item-section avatar>
+                  <q-icon name="pin" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ nota.placa }}/{{
+                      nota.estadoPlaca?.sigla || nota.estadoPlaca
+                    }}</q-item-label
+                  >
+                  <q-item-label caption>Placa</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.volumes">
+                <q-item-section avatar>
+                  <q-icon name="inventory_2" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    {{ nota.volumes }} {{ nota.volumesespecie }} {{ nota.volumesmarca }}
+                    <template v-if="nota.volumesnumero">N {{ nota.volumesnumero }}</template>
+                  </q-item-label>
+                  <q-item-label caption>Volumes</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.pesobruto">
+                <q-item-section avatar>
+                  <q-icon name="scale" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.pesobruto, 3) }} kg</q-item-label>
+                  <q-item-label caption>Peso Bruto</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.pesoliquido">
+                <q-item-section avatar>
+                  <q-icon name="scale" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.pesoliquido, 3) }} kg</q-item-label>
+                  <q-item-label caption>Peso Líquido</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
-        <!-- NFE -->
+        <!-- NFE: as ações da SEFAZ ficam no título do card -->
         <div class="col-12 col-md-6">
-          <q-card flat bordered class="full-height flex column">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon name="code" size="1.5em" class="q-mr-sm" />
-                  NFe
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-card-section class="col-grow">
-              <template v-if="nota.modelo">
-                <div class="text-caption text-grey-7">
-                  {{ getModeloLabel(nota.modelo) }}
-                </div>
-                <div class="text-caption" style="font-family: monospace">
-                  {{ formataNumeroNota(nota.numero) }} - Série {{ nota.serie }}
-                </div>
-              </template>
-
-              <!-- Chave de Acesso -->
-              <template v-if="nota.nfechave">
-                <div class="text-caption text-grey-7">Chave</div>
-                <div class="text-caption row items-center">
-                  <span style="font-family: monospace">
-                    {{ formataChave(nota.nfechave) }}
-                  </span>
+          <q-card flat bordered class="full-height">
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">NF-e</q-item-label>
+              </q-item-section>
+              <q-item-section v-if="nota?.emitida" side>
+                <MgNotaFiscalAcoes
+                  ref="acoesRef"
+                  :nota="nota"
+                  :api="api"
+                  show-extras
+                  @action-completed="onActionCompleted"
+                />
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-list>
+              <q-item v-if="nota.modelo">
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="font-family: monospace"
+                    >{{ formataNumeroNota(nota.numero) }} - Série {{ nota.serie }}</q-item-label
+                  >
+                  <q-item-label caption>{{ getModeloLabel(nota.modelo) }}</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.nfechave">
+                <q-item-section avatar>
+                  <q-icon name="key" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="font-family: monospace">{{
+                    formataChave(nota.nfechave)
+                  }}</q-item-label>
+                  <q-item-label caption>Chave</q-item-label>
+                </q-item-section>
+                <q-item-section side>
                   <q-btn
                     flat
-                    dense
                     round
                     size="sm"
-                    icon="content_copy"
                     color="grey-7"
-                    class="q-ml-xs"
+                    icon="content_copy"
                     @click="copiarChave"
                   >
                     <q-tooltip>Copiar chave</q-tooltip>
                   </q-btn>
-                </div>
-              </template>
-
-              <!-- STATUS -->
-              <div class="text-caption text-grey-7">Status da Nota</div>
-              <div class="text-body1">
-                <q-badge :color="getStatusColor(nota.status)" class="text-subtitle2">
-                  <q-icon :name="getStatusIcon(nota.status)" size="sm" class="q-mr-xs" />
-                  {{ getStatusLabel(nota.status) }}
-                </q-badge>
-                <q-badge v-if="nota.tpemis == 9" color="orange" class="text-subtitle2 q-ml-xs">
-                  <q-icon name="cloud_off" size="sm" class="q-mr-xs" />
-                  Contingência
-                  <q-tooltip>
-                    NFC-e emitida em contingência off-line. Deve ser transmitida à SEFAZ em até 24h
-                    — o robô cuida disso automaticamente.
-                  </q-tooltip>
-                </q-badge>
-              </div>
-
-              <!-- NFE TERCEIRO -->
-              <template v-if="nota.nfeTerceiros?.length">
-                <div class="text-caption text-grey-7">NFe Terceiro</div>
-                <div v-for="nfeTerceiro in nota.nfeTerceiros" :key="nfeTerceiro.codnfeterceiro">
-                  <router-link
-                    :to="{
-                      name: 'nfe-terceiro-view',
-                      params: { codnfeterceiro: nfeTerceiro.codnfeterceiro },
-                    }"
-                    class="text-primary text-body2"
-                    style="text-decoration: none"
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.nfeTerceiros?.length">
+                <q-item-section avatar>
+                  <q-icon name="link" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    <div v-for="t in nota.nfeTerceiros" :key="t.codnfeterceiro">
+                      <router-link
+                        :to="{
+                          name: 'nfe-terceiro-view',
+                          params: { codnfeterceiro: t.codnfeterceiro },
+                        }"
+                        class="text-primary"
+                        style="text-decoration: none"
+                        >#{{ t.nsu }} - {{ t.emitente }}</router-link
+                      >
+                    </div>
+                  </q-item-label>
+                  <q-item-label caption>NFe Terceiro</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.nfeautorizacao">
+                <q-item-section avatar>
+                  <q-icon name="verified" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ formataProtocolo(nota.nfeautorizacao) }} |
+                    {{ formataTimestamp(nota.nfedataautorizacao, 4, true) }}</q-item-label
                   >
-                    #{{ nfeTerceiro.nsu }} - {{ nfeTerceiro.emitente }}
-                  </router-link>
-                </div>
-              </template>
-
-              <!-- Autorizacao  -->
-              <template v-if="nota.nfeautorizacao">
-                <div class="text-caption text-grey-7">Autorização</div>
-                <div class="text-caption row items-center">
-                  <span style="font-family: monospace">
-                    {{ formataProtocolo(nota.nfeautorizacao) }}
-                  </span>
-                  <span class="text-grey-7">
-                    |
-                    {{ formataTimestamp(nota.nfedataautorizacao, 4, true) }}
-                  </span>
-                </div>
-              </template>
-
-              <!-- Cancelamento  -->
-              <template v-if="nota.nfecancelamento">
-                <div class="text-caption text-grey-7">Cancelamento</div>
-                <div class="text-caption row items-center">
-                  <span style="font-family: monospace">
-                    {{ formataProtocolo(nota.nfecancelamento) }}
-                  </span>
-                  <span class="text-grey-7">
-                    |
-                    {{ formataTimestamp(nota.nfedatacancelamento, 4, true) }}
-                  </span>
-                </div>
-              </template>
-
-              <!-- Inutilizacao  -->
-              <template v-if="nota.nfeinutilizacao">
-                <div class="text-caption text-grey-7">Inutilização</div>
-                <div class="text-caption row items-center">
-                  <span style="font-family: monospace">
-                    {{ formataProtocolo(nota.nfeinutilizacao) }}
-                  </span>
-                  <span class="text-grey-7">
-                    |
-                    {{ formataTimestamp(nota.nfedatainutilizacao, 4, true) }}
-                  </span>
-                </div>
-              </template>
-
-              <!-- Justificativa  -->
-              <template v-if="nota.justificativa">
-                <div class="text-caption text-grey-7">Justificativa</div>
-                <div class="text-caption row items-center">
-                  {{ nota.justificativa }}
-                </div>
-              </template>
-            </q-card-section>
-
-            <!-- Botões de ação da NFe -->
-            <q-separator v-if="nota?.emitida" />
-
-            <q-card-actions align="right" v-if="nota?.emitida">
-              <MgNotaFiscalAcoes
-                ref="acoesRef"
-                :nota="nota"
-                :api="api"
-                show-extras
-                @action-completed="onActionCompleted"
-              />
-            </q-card-actions>
+                  <q-item-label caption>Autorização</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.nfecancelamento">
+                <q-item-section avatar>
+                  <q-icon name="block" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ formataProtocolo(nota.nfecancelamento) }} |
+                    {{ formataTimestamp(nota.nfedatacancelamento, 4, true) }}</q-item-label
+                  >
+                  <q-item-label caption>Cancelamento</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.nfeinutilizacao">
+                <q-item-section avatar>
+                  <q-icon name="block" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ formataProtocolo(nota.nfeinutilizacao) }} |
+                    {{ formataTimestamp(nota.nfedatainutilizacao, 4, true) }}</q-item-label
+                  >
+                  <q-item-label caption>Inutilização</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.justificativa">
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nota.justificativa }}</q-item-label>
+                  <q-item-label caption>Justificativa</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Destinatário/Remetente -->
-        <div class="col-12 col-lg-6">
+        <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon
-                    :name="nota.pessoa?.fisica === true ? 'person' : 'business'"
-                    size="1.5em"
-                    class="q-mr-sm"
-                  />
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
                   {{ nota.codoperacao === 1 ? 'Destinatário' : 'Remetente' }}
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-card-section>
-              <div class="row q-col-gutter-sm">
-                <!-- NOME -->
-                <div class="col-12 col-sm-8 col-md-5">
-                  <div class="text-caption text-grey-7">Nome | Razão Social</div>
-                  <div class="text-body1 text-weight-bold text-primary ellipsis">
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-list>
+              <q-item v-if="nota.pessoa">
+                <q-item-section avatar>
+                  <q-icon :name="nota.pessoa.fisica ? 'person' : 'business'" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-h6">
                     <a
-                      :href="`${pessoasUrl}/pessoa/${nota.pessoa?.codpessoa}`"
+                      :href="`${pessoasUrl}/pessoa/${nota.pessoa.codpessoa}`"
                       target="_blank"
-                      class="text-primary text-weight-bold"
+                      class="text-primary"
                       style="text-decoration: none"
+                      >{{ nota.pessoa.fantasia || '-' }}</a
                     >
-                      {{ nota.pessoa?.fantasia || '-' }}
-                      <span class="text-grey-7">
-                        |
-                        {{ nota.pessoa?.pessoa || '-' }}
-                      </span>
-                    </a>
-                  </div>
-                </div>
-
-                <!-- CNPJ -->
-                <div class="col-12 col-sm-4 col-md-2">
-                  <div class="text-caption text-grey-7">
-                    {{ nota.pessoa?.fisica ? 'CPF' : 'CNPJ' }}
-                  </div>
-                  <div class="text-body1 text-weight-bold text-primary ellipsis">
-                    {{ formataCnpjCpf(nota.pessoa?.cnpj, nota.pessoa?.fisica) }}
-                  </div>
-                </div>
-
-                <!-- IE -->
-                <div class="col-6 col-sm-8 col-md-2" v-if="nota.pessoa?.ie">
-                  <div class="text-caption text-grey-7">Inscrição Estadual</div>
-                  <div class="text-body2 ellipsis">{{ nota.pessoa.ie }}</div>
-                </div>
-
-                <!-- EMAIL -->
-                <div class="col-12 col-sm-4 col-md-3" v-if="nota.pessoa?.email">
-                  <div class="text-caption text-grey-7">E-MAIL</div>
-                  <div class="text-body2 ellipsis">{{ nota.pessoa.email }}</div>
-                </div>
-
-                <!-- ENDEREÇO -->
-                <div class="col-12 col-sm-8 col-md-3" v-if="nota.pessoa?.endereco">
-                  <div class="text-caption text-grey-7">Endereço Fiscal</div>
-                  <div class="text-body2 ellipsis">
-                    {{ nota.pessoa.endereco }},
-                    {{ nota.pessoa.numero }}
-                  </div>
-                </div>
-
-                <!-- BAIRRO -->
-                <div class="col-12 col-sm-4 col-md-2" v-if="nota.pessoa?.bairro">
-                  <div class="text-caption text-grey-7">Bairro</div>
-                  <div class="text-body2 ellipsis">{{ nota.pessoa.bairro }}</div>
-                </div>
-
-                <!-- CIDADE -->
-                <div class="col-12 col-sm-5 col-md-2" v-if="nota.pessoa?.cidade">
-                  <div class="text-caption text-grey-7">Cidade</div>
-                  <div class="text-body2 ellipsis">
+                  </q-item-label>
+                  <q-item-label caption>{{ nota.pessoa.pessoa }}</q-item-label>
+                  <q-item-label v-if="nota.pessoa.cnpj || nota.pessoa.ie" caption>
+                    {{ formataCnpjCpf(nota.pessoa.cnpj, nota.pessoa.fisica) }}
+                    <template v-if="nota.pessoa.ie"> · IE {{ nota.pessoa.ie }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nota.pessoa.email || nota.pessoa.telefone1" caption>
+                    {{ nota.pessoa.email }}
+                    <template v-if="nota.pessoa.telefone1"> · {{ nota.pessoa.telefone1 }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nota.pessoa.endereco" caption>
+                    {{ nota.pessoa.endereco }}, {{ nota.pessoa.numero }}
+                    <template v-if="nota.pessoa.bairro"> · {{ nota.pessoa.bairro }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nota.pessoa.cidade" caption>
                     {{ nota.pessoa.cidade }} / {{ nota.pessoa.uf }}
-                  </div>
-                </div>
-
-                <!-- CEP -->
-                <div class="col-12 col-sm-3 col-md-2" v-if="nota.pessoa?.cep">
-                  <div class="text-caption text-grey-7">CEP</div>
-                  <div class="text-body2 ellipsis">{{ nota.pessoa.cep }}</div>
-                </div>
-
-                <!-- TELEFONE -->
-                <div class="col-6 col-sm-4 col-md-3" v-if="nota.pessoa?.telefone1">
-                  <div class="text-caption text-grey-7">Telefone</div>
-                  <div class="text-body2 ellipsis">{{ nota.pessoa.telefone1 }}</div>
-                </div>
-              </div>
-            </q-card-section>
+                    <template v-if="nota.pessoa.cep"> · CEP {{ nota.pessoa.cep }}</template>
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Totais -->
-        <div class="col-12 col-lg-6">
+        <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon name="calculate" size="1.5em" class="q-mr-sm" />
-                  Totais
-                </div>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div class="row q-col-gutter-sm">
-                <!-- ICMS -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">ICMS</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.baseicms) }} /
-                    {{ formataNumero(nota.valoricms) }}
-                  </div>
-                </div>
-
-                <!-- ICMS ST -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">ICMS ST</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.baseicmsst) }} /
-                    {{ formataNumero(nota.valoricmsst) }}
-                  </div>
-                </div>
-
-                <!-- IPI -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">IPI</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.valoripi) }}
-                  </div>
-                </div>
-
-                <!-- PIS -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">PIS</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.valorpis) }}
-                  </div>
-                </div>
-
-                <!-- COFINS -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">COFINS</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.valorcofins) }}
-                  </div>
-                </div>
-
-                <!-- IBPT -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">IBPT</div>
-                  <div class="text-body2">
-                    {{ formataNumero(nota.valoribpt) }}
-                  </div>
-                </div>
-
-                <!-- Produtos -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Produtos</div>
-                  <div class="text-body2 text-weight-bold">
-                    {{ formataNumero(nota.valorprodutos) }}
-                  </div>
-                </div>
-
-                <!-- Desconto -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Desconto</div>
-                  <div class="text-body2">{{ formataNumero(nota.valordesconto) }}</div>
-                </div>
-
-                <!-- Frete -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Frete</div>
-                  <div class="text-body2">{{ formataNumero(nota.valorfrete) }}</div>
-                </div>
-
-                <!-- Seguro -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Seguro</div>
-                  <div class="text-body2">{{ formataNumero(nota.valorseguro) }}</div>
-                </div>
-
-                <!-- Outras Despesas -->
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Outras Despesas</div>
-                  <div class="text-body2">{{ formataNumero(nota.valoroutras) }}</div>
-                </div>
-
-                <div class="col-6 col-sm-4 col-md-2 q-py-sm">
-                  <div class="text-caption text-grey-7">Total</div>
-                  <div class="text-h6 text-weight-bold text-primary">
-                    {{ formataNumero(nota.valortotal) }}
-                  </div>
-                </div>
-              </div>
-            </q-card-section>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium"> Totais </q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-list>
+              <q-item v-if="nota.baseicms > 0 || nota.valoricms > 0">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ formataNumero(nota.baseicms || 0) }} /
+                    {{ formataNumero(nota.valoricms || 0) }}</q-item-label
+                  >
+                  <q-item-label caption>ICMS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.baseicmsst > 0 || nota.valoricmsst > 0">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >{{ formataNumero(nota.baseicmsst || 0) }} /
+                    {{ formataNumero(nota.valoricmsst || 0) }}</q-item-label
+                  >
+                  <q-item-label caption>ICMS ST</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valoripi > 0">
+                <q-item-section avatar>
+                  <q-icon name="factory" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valoripi) }}</q-item-label>
+                  <q-item-label caption>IPI</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valorpis > 0">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valorpis) }}</q-item-label>
+                  <q-item-label caption>PIS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valorcofins > 0">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valorcofins) }}</q-item-label>
+                  <q-item-label caption>COFINS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valoribpt > 0">
+                <q-item-section avatar>
+                  <q-icon name="pie_chart" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valoribpt) }}</q-item-label>
+                  <q-item-label caption>IBPT</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="inventory_2" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valorprodutos || 0) }}</q-item-label>
+                  <q-item-label caption>Produtos</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valordesconto > 0">
+                <q-item-section avatar>
+                  <q-icon name="remove_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valordesconto) }}</q-item-label>
+                  <q-item-label caption>Desconto</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valorfrete > 0">
+                <q-item-section avatar>
+                  <q-icon name="local_shipping" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valorfrete) }}</q-item-label>
+                  <q-item-label caption>Frete</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valorseguro > 0">
+                <q-item-section avatar>
+                  <q-icon name="shield" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valorseguro) }}</q-item-label>
+                  <q-item-label caption>Seguro</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nota.valoroutras > 0">
+                <q-item-section avatar>
+                  <q-icon name="add_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(nota.valoroutras) }}</q-item-label>
+                  <q-item-label caption>Outras Despesas</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="attach_money" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-h6 text-primary">
+                    R$ {{ formataNumero(nota.valortotal || 0) }}
+                  </q-item-label>
+                  <q-item-label caption>Total</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Itens -->
         <div class="col-12">
-          <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon name="inventory_2" size="1.5em" class="q-mr-sm" />
+          <q-card flat bordered>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
                   Itens
-                  <q-badge
-                    color="white"
-                    text-color="primary"
-                    class="q-ml-sm text-weight-bold text-caption"
-                  >
-                    {{ itens.length }}
-                  </q-badge>
-                  <q-btn
-                    v-if="!notaBloqueada"
-                    flat
-                    dense
-                    color="white"
-                    icon="add"
-                    size="md"
-                    @click="novoItem"
-                    class="q-ml-sm"
-                  >
-                    <q-tooltip>Adicionar Item</q-tooltip>
-                  </q-btn>
-                  <q-btn
-                    flat
-                    dense
-                    color="white"
-                    icon="merge"
-                    @click="unificarItens"
-                    v-if="!notaBloqueada"
-                    class="q-mr-sm"
-                  >
-                    <q-tooltip>Unificar itens duplicados</q-tooltip>
-                  </q-btn>
-                </div>
-
-                <!-- Paginação no topo (mobile/desktop) -->
-                <div v-if="totalPaginasItens > 1 && $q.screen.gt.xs">
+                  <q-badge rounded color="grey-6" :label="itens.length" class="q-ml-xs" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
                   <q-pagination
-                    :size="$q.screen.lt.sm ? 'sm' : 'md'"
-                    color="white"
-                    active-color="blue"
+                    v-if="totalPaginasItens > 1 && $q.screen.gt.xs"
                     v-model="paginaAtualItens"
                     :max="totalPaginasItens"
                     :max-pages="5"
                     direction-links
                     boundary-links
+                    class="q-mr-sm"
                     @update:model-value="mudarPaginaItens"
                   />
+                  <q-btn
+                    v-if="!notaBloqueada"
+                    flat
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="merge"
+                    @click="unificarItens"
+                  >
+                    <q-tooltip>Unificar itens duplicados</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="!notaBloqueada"
+                    flat
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="add"
+                    @click="novoItem"
+                  >
+                    <q-tooltip>Adicionar Item</q-tooltip>
+                  </q-btn>
                 </div>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <!-- Empty State -->
-              <div v-if="itens.length === 0" class="text-left q-mt-none q-mb-lg text-grey-7">
-                Nenhum item adicionado
-              </div>
-
-              <!-- Cards dos Itens -->
-              <div v-else class="row q-col-gutter-md">
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="itens.length === 0" class="text-grey-7"
+              >Nenhum item adicionado</q-card-section
+            >
+            <q-card-section v-else>
+              <div class="row q-col-gutter-md">
                 <NotaFiscalItemCard
                   v-for="item in itensPaginados"
                   :key="item.codnotafiscalprodutobarra"
@@ -1516,8 +1504,7 @@ onUnmounted(() => {
               </div>
 
               <!-- PAGINACAO RODAPE -->
-              <div class="row items-center justify-between" v-if="itens.length > 0">
-                <!-- Info da paginação -->
+              <div class="row items-center justify-between">
                 <div
                   v-if="itens.length > itensPorPagina"
                   class="text-center text-caption text-grey-7 q-mt-sm"
@@ -1527,564 +1514,449 @@ onUnmounted(() => {
                   {{ Math.min(paginaAtualItens * itensPorPagina, itens.length) }}
                   de {{ itens.length }} itens
                 </div>
-
-                <!-- Paginação no rodapé -->
-                <div v-if="totalPaginasItens > 1 && $q.screen.lt.sm">
-                  <q-pagination
-                    :size="$q.screen.lt.sm ? 'sm' : 'md'"
-                    color="primary"
-                    v-model="paginaAtualItens"
-                    :max="totalPaginasItens"
-                    :max-pages="5"
-                    direction-links
-                    boundary-links
-                    @update:model-value="mudarPaginaItens"
-                  />
-                </div>
+                <q-pagination
+                  v-if="totalPaginasItens > 1 && $q.screen.lt.sm"
+                  v-model="paginaAtualItens"
+                  size="sm"
+                  :max="totalPaginasItens"
+                  :max-pages="5"
+                  direction-links
+                  boundary-links
+                  @update:model-value="mudarPaginaItens"
+                />
               </div>
             </q-card-section>
           </q-card>
         </div>
 
-        <!-- Informações Adicionais -->
+        <!-- Observações -->
         <div class="col-12" v-if="nota.observacoes || true">
-          <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center justify-between">
-                <div class="text-body2">
-                  <q-icon name="speaker_notes" size="1.5em" class="q-mr-sm" />
-                  Observações
-                </div>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div class="text-body2" style="white-space: pre-wrap">{{ nota.observacoes }}</div>
-            </q-card-section>
+          <q-card flat bordered>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium"> Observações </q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section style="white-space: pre-wrap">{{ nota.observacoes }}</q-card-section>
           </q-card>
         </div>
 
         <!-- Formas de Pagamento -->
         <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="payments" size="1.5em" class="q-mr-sm" />
-                Formas de Pagamento
-                <q-badge
-                  color="white"
-                  text-color="primary"
-                  class="q-ml-sm text-weight-bold text-caption"
-                >
-                  {{ pagamentos.length }}
-                </q-badge>
-                <q-btn
-                  v-if="!notaBloqueada"
-                  flat
-                  dense
-                  color="white"
-                  icon="add"
-                  size="md"
-                  @click="novoPagamento"
-                  class="q-ml-sm"
-                >
-                  <q-tooltip>Adicionar Forma de Pagamento</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div v-if="pagamentos.length === 0" class="text-left q-mt-none q-mb-lg text-grey-7">
-                Nenhuma forma de pagamento adicionada
-              </div>
-
-              <div v-else class="row q-col-gutter-md">
-                <div
-                  v-for="pag in pagamentos"
-                  :key="pag.codnotafiscalpagamento"
-                  class="col-xs-12 col-sm-4 col-md-6 col-lg-4"
-                >
-                  <q-card flat bordered class="full-height flex column">
-                    <q-card-section class="col">
-                      <div class="row items-center justify-between q-mb-md">
-                        <div class="row items-center" style="min-width: 0; flex: 1">
-                          <q-avatar
-                            :color="getPagamentoColor(pag.tipo)"
-                            text-color="white"
-                            size="md"
-                            class="q-mr-sm"
-                            style="flex-shrink: 0"
-                          >
-                            <q-icon :name="getPagamentoIcon(pag.tipo)" />
-                          </q-avatar>
-                          <div style="min-width: 0; flex: 1">
-                            <div class="text-subtitle2 text-weight-bold ellipsis">
-                              {{ pag.tipodescricao || '-' }}
-                            </div>
-                            <div
-                              v-if="pag.bandeiradescricao"
-                              class="text-caption text-grey-7 ellipsis"
-                            >
-                              {{ pag.bandeiradescricao }}
-                            </div>
-                          </div>
-                        </div>
-                        <q-badge v-if="pag.avista" color="secondary" outline style="flex-shrink: 0">
-                          À vista
-                        </q-badge>
-                      </div>
-
-                      <div class="text-h5 text-primary text-weight-bold q-mb-sm">
-                        {{ formataNumero(pag.valorpagamento) }}
-                      </div>
-
-                      <div v-if="pag.fantasia" class="row items-center q-mb-xs">
-                        <q-icon name="business" size="xs" class="q-mr-xs text-grey-6" />
-                        <div class="text-caption text-grey-7 ellipsis">
-                          {{ pag.fantasia }}
-                        </div>
-                      </div>
-
-                      <div v-if="pag.autorizacao" class="row items-center q-mb-xs">
-                        <q-icon name="verified" size="xs" class="q-mr-xs text-grey-6" />
-                        <div class="text-caption text-grey-7">Aut: {{ pag.autorizacao }}</div>
-                      </div>
-
-                      <div v-if="pag.troco" class="row items-center">
-                        <q-icon name="change_circle" size="xs" class="q-mr-xs text-grey-6" />
-                        <div class="text-caption text-grey-7">
-                          Troco: {{ formataNumero(pag.troco) }}
-                        </div>
-                      </div>
-                    </q-card-section>
-
-                    <q-separator v-if="!notaBloqueada" />
-
-                    <q-card-actions v-if="!notaBloqueada" align="right" class="col-auto">
-                      <q-btn
-                        flat
-                        dense
-                        icon="edit"
-                        color="primary"
-                        size="sm"
-                        @click="editarPagamento(pag)"
-                      >
-                        <q-tooltip>Editar</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        flat
-                        dense
-                        icon="delete"
-                        color="negative"
-                        size="sm"
-                        @click="excluirPagamento(pag)"
-                      >
-                        <q-tooltip>Excluir</q-tooltip>
-                      </q-btn>
-                    </q-card-actions>
-                  </q-card>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
+                  Formas de Pagamento
+                  <q-badge rounded color="grey-6" :label="pagamentos.length" class="q-ml-xs" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="add"
+                    v-if="!notaBloqueada"
+                    @click="novoPagamento"
+                  >
+                    <q-tooltip>Adicionar Forma de Pagamento</q-tooltip>
+                  </q-btn>
                 </div>
-              </div>
-            </q-card-section>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="pagamentos.length === 0" class="text-grey-7"
+              >Nenhuma forma de pagamento adicionada</q-card-section
+            >
+            <q-list v-else separator>
+              <q-item v-for="pag in pagamentos" :key="pag.codnotafiscalpagamento">
+                <q-item-section avatar>
+                  <q-icon :name="getPagamentoIcon(pag.tipo)" :color="getPagamentoColor(pag.tipo)" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    {{ pag.tipodescricao || '-' }}
+                    <q-badge
+                      v-if="pag.avista"
+                      color="secondary"
+                      outline
+                      label="À vista"
+                      class="q-ml-xs"
+                    />
+                  </q-item-label>
+                  <q-item-label v-if="pag.bandeiradescricao" caption>{{
+                    pag.bandeiradescricao
+                  }}</q-item-label>
+                  <q-item-label v-if="pag.fantasia" caption>{{ pag.fantasia }}</q-item-label>
+                  <q-item-label v-if="pag.autorizacao" caption
+                    >Aut: {{ pag.autorizacao }}</q-item-label
+                  >
+                  <q-item-label v-if="pag.troco" caption>
+                    Troco: {{ formataNumero(pag.troco) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-item-label class="text-weight-bold text-grey-9">
+                    {{ formataNumero(pag.valorpagamento) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section v-if="!notaBloqueada" side>
+                  <div class="row items-center no-wrap">
+                    <q-btn
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="edit"
+                      @click="editarPagamento(pag)"
+                    >
+                      <q-tooltip>Editar</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="delete"
+                      @click="excluirPagamento(pag)"
+                    >
+                      <q-tooltip>Excluir</q-tooltip>
+                    </q-btn>
+                  </div>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Duplicatas -->
         <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="receipt_long" size="1.5em" class="q-mr-sm" />
-                Duplicatas
-                <q-badge
-                  color="white"
-                  text-color="primary"
-                  class="q-ml-sm text-weight-bold text-caption"
-                >
-                  {{ duplicatas.length }}
-                </q-badge>
-                <q-btn
-                  v-if="!notaBloqueada"
-                  flat
-                  dense
-                  color="white"
-                  icon="add"
-                  size="md"
-                  @click="novaDuplicata"
-                  class="q-ml-sm"
-                >
-                  <q-tooltip>Adicionar Duplicata</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div v-if="duplicatas.length === 0" class="text-left q-mt-none q-mb-lg text-grey-7">
-                Nenhuma duplicata adicionada
-              </div>
-
-              <div v-else class="row q-col-gutter-md">
-                <div
-                  v-for="dup in duplicatas"
-                  :key="dup.codnotafiscalduplicatas"
-                  class="col-xs-12 col-sm-4 col-md-6 col-lg-4"
-                >
-                  <q-card flat bordered class="full-height flex column">
-                    <q-card-section class="col">
-                      <div class="row items-center q-mb-md">
-                        <q-avatar
-                          color="indigo"
-                          text-color="white"
-                          size="md"
-                          class="q-mr-sm"
-                          style="flex-shrink: 0"
-                        >
-                          <q-icon name="receipt_long" />
-                        </q-avatar>
-                        <div style="min-width: 0; flex: 1">
-                          <div class="text-subtitle2 text-weight-bold ellipsis">
-                            {{ dup.fatura || '-' }}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="text-caption text-grey-7">Vencimento</div>
-                      <div class="text-body2 q-mb-sm">{{ formataData(dup.vencimento) }}</div>
-
-                      <div class="text-caption text-grey-7">Valor</div>
-                      <div class="text-h5 text-primary text-weight-bold">
-                        {{ formataNumero(dup.valor) }}
-                      </div>
-                    </q-card-section>
-
-                    <q-separator v-if="!notaBloqueada" />
-
-                    <q-card-actions v-if="!notaBloqueada" align="right" class="col-auto">
-                      <q-btn
-                        flat
-                        dense
-                        icon="edit"
-                        color="primary"
-                        size="sm"
-                        @click="editarDuplicata(dup)"
-                      >
-                        <q-tooltip>Editar</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        flat
-                        dense
-                        icon="delete"
-                        color="negative"
-                        size="sm"
-                        @click="excluirDuplicata(dup)"
-                      >
-                        <q-tooltip>Excluir</q-tooltip>
-                      </q-btn>
-                    </q-card-actions>
-                  </q-card>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
+                  Duplicatas
+                  <q-badge rounded color="grey-6" :label="duplicatas.length" class="q-ml-xs" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="add"
+                    v-if="!notaBloqueada"
+                    @click="novaDuplicata"
+                  >
+                    <q-tooltip>Adicionar Duplicata</q-tooltip>
+                  </q-btn>
                 </div>
-              </div>
-            </q-card-section>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="duplicatas.length === 0" class="text-grey-7"
+              >Nenhuma duplicata adicionada</q-card-section
+            >
+            <q-list v-else separator>
+              <q-item v-for="dup in duplicatas" :key="dup.codnotafiscalduplicatas">
+                <q-item-section avatar>
+                  <q-icon name="receipt_long" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ dup.fatura || '-' }}</q-item-label>
+                  <q-item-label caption>Vencimento {{ formataData(dup.vencimento) }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-item-label class="text-weight-bold text-grey-9">
+                    {{ formataNumero(dup.valor) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section v-if="!notaBloqueada" side>
+                  <div class="row items-center no-wrap">
+                    <q-btn
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="edit"
+                      @click="editarDuplicata(dup)"
+                    >
+                      <q-tooltip>Editar</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="delete"
+                      @click="excluirDuplicata(dup)"
+                    >
+                      <q-tooltip>Excluir</q-tooltip>
+                    </q-btn>
+                  </div>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Notas Referenciadas -->
         <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="link" size="1.5em" class="q-mr-sm" />
-                Notas Fiscais Referenciadas
-                <q-badge
-                  color="white"
-                  text-color="primary"
-                  class="q-ml-sm text-weight-bold text-caption"
-                >
-                  {{ referenciadas.length }}
-                </q-badge>
-                <q-btn
-                  v-if="!notaBloqueada"
-                  flat
-                  dense
-                  color="white"
-                  icon="add"
-                  size="md"
-                  @click="novaReferenciada"
-                  class="q-ml-sm"
-                >
-                  <q-tooltip>Adicionar Nota Referenciada</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div
-                v-if="referenciadas.length === 0"
-                class="text-left q-mt-none q-mb-lg text-grey-7"
-              >
-                Nenhuma nota fiscal referenciada
-              </div>
-
-              <div v-else class="row q-col-gutter-md">
-                <div
-                  v-for="ref in referenciadas"
-                  :key="ref.codnotafiscalreferenciada"
-                  class="col-xs-12 col-sm-6 col-md-6 col-lg-4"
-                >
-                  <q-card flat bordered class="full-height flex column">
-                    <q-card-section class="col">
-                      <div class="row items-center q-mb-sm">
-                        <q-icon name="link" size="sm" color="primary" class="q-mr-sm" />
-                        <div class="text-subtitle2 text-weight-bold">Nota Referenciada</div>
-                      </div>
-
-                      <div class="text-caption text-grey-7">Chave de Acesso</div>
-                      <span style="font-family: monospace">
-                        {{ formataChave(ref.nfechave) }}
-                      </span>
-                    </q-card-section>
-
-                    <q-separator />
-
-                    <q-card-actions align="right" class="col-auto">
-                      <template v-for="n in ref.notas" :key="n.codnotafiscal">
-                        <q-btn
-                          flat
-                          dense
-                          icon="description"
-                          color="grey-7"
-                          size="sm"
-                          :to="`/nota/${n.codnotafiscal}`"
-                        >
-                          <q-tooltip>Abrir Nota Referenciada</q-tooltip>
-                        </q-btn>
-                      </template>
-                      <template v-for="n in ref.nfeterceiros" :key="n.codnfeterceiro">
-                        <q-btn
-                          flat
-                          dense
-                          icon="open_in_new"
-                          color="grey-7"
-                          size="sm"
-                          :to="{
-                            name: 'nfe-terceiro-view',
-                            params: { codnfeterceiro: n.codnfeterceiro },
-                          }"
-                        >
-                          <q-tooltip>Abrir Nfe Terceiro</q-tooltip>
-                        </q-btn>
-                      </template>
-                      <template v-if="!notaBloqueada">
-                        <q-btn
-                          flat
-                          dense
-                          icon="edit"
-                          color="primary"
-                          size="sm"
-                          @click="editarReferenciada(ref)"
-                        >
-                          <q-tooltip>Editar</q-tooltip>
-                        </q-btn>
-                        <q-btn
-                          flat
-                          dense
-                          icon="delete"
-                          color="negative"
-                          size="sm"
-                          @click="excluirReferenciada(ref)"
-                        >
-                          <q-tooltip>Excluir</q-tooltip>
-                        </q-btn>
-                      </template>
-                    </q-card-actions>
-                  </q-card>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
+                  Notas Fiscais Referenciadas
+                  <q-badge rounded color="grey-6" :label="referenciadas.length" class="q-ml-xs" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="add"
+                    v-if="!notaBloqueada"
+                    @click="novaReferenciada"
+                  >
+                    <q-tooltip>Adicionar Nota Referenciada</q-tooltip>
+                  </q-btn>
                 </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-
-        <!-- Comunicação com a SEFAZ -->
-        <div class="col-12 col-sm-12 col-md-6">
-          <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="swap_horiz" size="1.5em" class="q-mr-sm" />
-                Comunicação com a SEFAZ
-                <q-badge
-                  color="white"
-                  text-color="primary"
-                  class="q-ml-sm text-weight-bold text-caption"
-                >
-                  {{ sefazComunicacoes.length }}
-                </q-badge>
-                <q-btn
-                  flat
-                  dense
-                  color="white"
-                  icon="refresh"
-                  size="md"
-                  :loading="loadingSefaz"
-                  @click="carregarSefazComunicacoes"
-                  class="q-ml-sm"
-                >
-                  <q-tooltip>Atualizar</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-card-section class="q-pa-none">
-              <div v-if="sefazComunicacoes.length === 0" class="q-pa-md text-grey-7">
-                Nenhuma comunicação registrada
-              </div>
-              <q-list v-else separator>
-                <q-item v-for="c in sefazComunicacoes" :key="c.codsefazcomunicacao">
-                  <q-item-section avatar>
-                    <!-- duracaoms 0 = registro aberto, conversa ainda em andamento -->
-                    <q-spinner v-if="!c.sucesso && !c.duracaoms" color="primary" size="sm" />
-                    <q-icon
-                      v-else
-                      :name="c.sucesso ? 'done' : 'error'"
-                      :color="c.sucesso ? 'green' : 'red'"
-                    />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-bold">
-                      {{ c.operacao }}
-                      <span v-if="c.tentativa > 1" class="text-orange">
-                        (tentativa {{ c.tentativa }})
-                      </span>
-                    </q-item-label>
-                    <q-item-label caption>
-                      <span v-if="c.cstat">{{ c.cstat }} - {{ c.xmotivo }}</span>
-                      <span v-else-if="c.erro" class="text-red">{{ c.erro }}</span>
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ formataTimestamp(c.criacao, 4, true) }}
-                      <span v-if="c.duracaoms"> — {{ (c.duracaoms / 1000).toFixed(1) }}s</span>
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section side v-if="c.temxml && temPermissao('Gerente')">
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="referenciadas.length === 0" class="text-grey-7"
+              >Nenhuma nota fiscal referenciada</q-card-section
+            >
+            <q-list v-else separator>
+              <q-item v-for="ref in referenciadas" :key="ref.codnotafiscalreferenciada">
+                <q-item-section avatar>
+                  <q-icon name="link" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="font-family: monospace">
+                    {{ formataChave(ref.nfechave) }}
+                  </q-item-label>
+                  <q-item-label caption>Chave de Acesso</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <div class="row items-center no-wrap">
                     <q-btn
+                      v-for="n in ref.notas"
+                      :key="n.codnotafiscal"
                       flat
                       round
                       size="sm"
                       color="grey-7"
-                      icon="code"
-                      @click="abrirSefazXml(c)"
+                      icon="description"
+                      :to="`/nota/${n.codnotafiscal}`"
                     >
-                      <q-tooltip>Ver XML da conversa</q-tooltip>
+                      <q-tooltip>Abrir Nota Referenciada</q-tooltip>
                     </q-btn>
-                  </q-item-section>
-                </q-item>
-              </q-list>
-            </q-card-section>
+                    <q-btn
+                      v-for="n in ref.nfeterceiros"
+                      :key="n.codnfeterceiro"
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="open_in_new"
+                      :to="{
+                        name: 'nfe-terceiro-view',
+                        params: { codnfeterceiro: n.codnfeterceiro },
+                      }"
+                    >
+                      <q-tooltip>Abrir Nfe Terceiro</q-tooltip>
+                    </q-btn>
+                    <template v-if="!notaBloqueada">
+                      <q-btn
+                        flat
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="edit"
+                        @click="editarReferenciada(ref)"
+                      >
+                        <q-tooltip>Editar</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        flat
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="delete"
+                        @click="excluirReferenciada(ref)"
+                      >
+                        <q-tooltip>Excluir</q-tooltip>
+                      </q-btn>
+                    </template>
+                  </div>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card>
+        </div>
+
+        <!-- Comunicação com a SEFAZ -->
+        <div class="col-12 col-md-6">
+          <q-card flat bordered class="full-height">
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
+                  Comunicação com a SEFAZ
+                  <q-badge
+                    rounded
+                    color="grey-6"
+                    :label="sefazComunicacoes.length"
+                    class="q-ml-xs"
+                  />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="refresh"
+                    :loading="loadingSefaz"
+                    @click="carregarSefazComunicacoes"
+                  >
+                    <q-tooltip>Atualizar</q-tooltip>
+                  </q-btn>
+                </div>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="sefazComunicacoes.length === 0" class="text-grey-7"
+              >Nenhuma comunicação registrada</q-card-section
+            >
+            <q-list v-else separator>
+              <q-item v-for="c in sefazComunicacoes" :key="c.codsefazcomunicacao">
+                <q-item-section avatar>
+                  <!-- duracaoms 0 = registro aberto, conversa ainda em andamento -->
+                  <q-spinner v-if="!c.sucesso && !c.duracaoms" color="primary" size="sm" />
+                  <q-icon
+                    v-else
+                    :name="c.sucesso ? 'done' : 'error'"
+                    :color="c.sucesso ? 'green' : 'red'"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-bold">
+                    {{ c.operacao }}
+                    <span v-if="c.tentativa > 1" class="text-orange">
+                      (tentativa {{ c.tentativa }})
+                    </span>
+                  </q-item-label>
+                  <q-item-label caption>
+                    <span v-if="c.cstat">{{ c.cstat }} - {{ c.xmotivo }}</span>
+                    <span v-else-if="c.erro" class="text-red">{{ c.erro }}</span>
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ formataTimestamp(c.criacao, 4, true) }}
+                    <span v-if="c.duracaoms"> — {{ (c.duracaoms / 1000).toFixed(1) }}s</span>
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side v-if="c.temxml && temPermissao('Gerente')">
+                  <q-btn flat round size="sm" color="grey-7" icon="code" @click="abrirSefazXml(c)">
+                    <q-tooltip>Ver XML da conversa</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Cartas de Correção -->
-        <div class="col-12 col-sm-12 col-md-6">
+        <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="edit_note" size="1.5em" class="q-mr-sm" />
-                Cartas de Correção
-                <q-badge
-                  color="white"
-                  text-color="primary"
-                  class="q-ml-sm text-weight-bold text-caption"
-                >
-                  {{ cartasCorrecao.length }}
-                </q-badge>
-                <q-btn
-                  v-if="nota.status == 'AUT'"
-                  flat
-                  dense
-                  color="white"
-                  icon="add"
-                  size="md"
-                  @click="novaCartaCorrecao"
-                  class="q-ml-sm"
-                >
-                  <q-tooltip>Adicionar Carta de Correção</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="cartasCorrecao.length > 0"
-                  flat
-                  dense
-                  color="white"
-                  icon="picture_as_pdf"
-                  size="md"
-                  @click="abrirCartaCorrecaoPdf"
-                >
-                  <q-tooltip>Abrir PDF da Carta de Correção</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div
-                v-if="cartasCorrecao.length === 0"
-                class="text-left q-mt-none q-mb-lg text-grey-7"
-              >
-                Nenhuma carta de correção emitida
-              </div>
-
-              <div v-else class="row q-col-gutter-md">
-                <div
-                  v-for="carta in cartasCorrecao"
-                  :key="carta.codnotafiscalcartacorrecao"
-                  class="col-xs-12 col-lg-6"
-                >
-                  <q-card flat bordered class="full-height flex column">
-                    <q-card-section class="col">
-                      <div class="row items-center justify-between q-mb-sm">
-                        <div class="row items-center">
-                          <q-icon name="edit_note" size="sm" color="primary" class="q-mr-sm" />
-                          <div class="text-subtitle2 text-weight-bold">
-                            Correção Seq {{ carta.sequencia }}
-                          </div>
-                        </div>
-                        <q-badge color="secondary">Autorizada</q-badge>
-                      </div>
-
-                      <div class="row q-col-gutter-sm">
-                        <div class="col-12">
-                          <div class="text-caption text-grey-7">Protocolo</div>
-                          <div class="text-caption ellipsis">
-                            <span style="font-family: monospace">
-                              {{ formataProtocolo(carta.protocolo) }}
-                            </span>
-                            <span class="text-grey-7">
-                              | {{ formataTimestamp(carta.protocolodata, 4, true) }}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div class="col-12">
-                          <div class="text-caption text-grey-7">Correção</div>
-                          <div
-                            class="text-caption"
-                            :class="
-                              carta.sequencia !== maiorSequenciaCartaCorrecao
-                                ? 'text-grey-8 text-strike'
-                                : ''
-                            "
-                            style="white-space: pre-wrap"
-                          >
-                            {{ carta.texto || '-' }}
-                          </div>
-                        </div>
-                      </div>
-                    </q-card-section>
-                  </q-card>
+            <q-item class="text-grey-7 bg-grey-3">
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-medium">
+                  Cartas de Correção
+                  <q-badge rounded color="grey-6" :label="cartasCorrecao.length" class="q-ml-xs" />
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="picture_as_pdf"
+                    v-if="cartasCorrecao.length > 0"
+                    @click="abrirCartaCorrecaoPdf"
+                  >
+                    <q-tooltip>Abrir PDF da Carta de Correção</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    round
+                    size="sm"
+                    color="primary"
+                    icon="add"
+                    v-if="nota.status == 'AUT'"
+                    @click="novaCartaCorrecao"
+                  >
+                    <q-tooltip>Adicionar Carta de Correção</q-tooltip>
+                  </q-btn>
                 </div>
-              </div>
-            </q-card-section>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-card-section v-if="cartasCorrecao.length === 0" class="text-grey-7"
+              >Nenhuma carta de correção emitida</q-card-section
+            >
+            <q-list v-else separator>
+              <q-item v-for="carta in cartasCorrecao" :key="carta.codnotafiscalcartacorrecao">
+                <q-item-section avatar>
+                  <q-icon name="edit_note" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    Correção Seq {{ carta.sequencia }}
+                    <q-badge color="secondary" label="Autorizada" class="q-ml-xs" />
+                  </q-item-label>
+                  <q-item-label caption>
+                    <span style="font-family: monospace">{{
+                      formataProtocolo(carta.protocolo)
+                    }}</span>
+                    | {{ formataTimestamp(carta.protocolodata, 4, true) }}
+                  </q-item-label>
+                  <q-item-label
+                    :class="{
+                      'text-grey-8 text-strike': carta.sequencia !== maiorSequenciaCartaCorrecao,
+                    }"
+                    style="white-space: pre-wrap"
+                  >
+                    {{ carta.texto || '-' }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
       </div>
     </div>
 
     <!-- Erro -->
-    <q-card v-else flat bordered class="q-pa-xl text-center">
-      <q-icon name="error" size="4em" color="negative" />
-      <div class="text-h6 text-grey-7 q-mt-md">Nota fiscal não encontrada</div>
-    </q-card>
+    <div v-else class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <q-card flat bordered class="q-pa-xl text-center">
+        <q-icon name="error" size="4em" color="negative" />
+        <div class="text-h6 text-grey-7 q-mt-md">Nota fiscal não encontrada</div>
+      </q-card>
+    </div>
 
     <!-- Dialogs -->
     <NotaFiscalItemDialog

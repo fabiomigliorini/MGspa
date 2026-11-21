@@ -72,7 +72,7 @@ const getProdutoUrl = (codproduto) => {
 </script>
 
 <template>
-  <div class="col-xs-12 col-sm-4 col-md-3 col-lg-2">
+  <div class="col-xs-12 col-sm-4 col-md-3">
     <q-card flat bordered class="full-height flex column">
       <q-item class="bg-grey-3">
         <q-item-section avatar>

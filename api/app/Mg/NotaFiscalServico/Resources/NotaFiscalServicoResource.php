@@ -108,7 +108,20 @@ class NotaFiscalServicoResource extends JsonResource
             return null;
         }
         // retemiss: o formulario avisa quando a retencao da nota diverge do cadastro (TASK-282)
-        $ret = $this->Pessoa->only(['codpessoa', 'pessoa', 'fantasia', 'cnpj', 'fisica', 'retemiss']);
+        $ret = $this->Pessoa->only([
+            'codpessoa',
+            'pessoa',
+            'fantasia',
+            'cnpj',
+            'fisica',
+            'retemiss',
+            'ie',
+            'endereco',
+            'numero',
+            'bairro',
+            'cep',
+            'telefone1',
+        ]);
         $ret['cidade'] = $this->Pessoa->Cidade?->cidade;
         $ret['uf'] = $this->Pessoa->Cidade?->Estado?->sigla;
         // Os mesmos destinatarios que o NfseService::mail usa quando ninguem informa
