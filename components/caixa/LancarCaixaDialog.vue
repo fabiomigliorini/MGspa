@@ -92,7 +92,7 @@ function tecla(e) {
       style="width: 400px; max-width: 95vw"
       @keydown="tecla"
     >
-      <q-card-section class="text-grey-9 text-overline text-uppercase">Lançar</q-card-section>
+      <q-item-label header class="text-h6">Lançar</q-item-label>
       <q-separator inset />
       <q-card-section>
         <ListaOpcoes ref="listaRef" :opcoes="opcoes" @escolher="escolher" />

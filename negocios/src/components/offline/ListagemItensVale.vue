@@ -175,8 +175,9 @@ const linkProduto = (codproduto) => {
   <q-dialog v-model="dialogItem">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarItem()">
+        <q-item-label header class="text-h6">Editar item</q-item-label>
+        <q-separator inset />
         <q-card-section>
-          <div class="text-h6 q-mb-sm">EDITAR ITEM</div>
           <div class="text-caption text-grey-7 q-mb-md">{{ edicao.produto }}</div>
 
           <div class="row q-col-gutter-md">
@@ -207,7 +208,7 @@ const linkProduto = (codproduto) => {
             </div>
           </div>
         </q-card-section>
-
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" @click="dialogItem = false" />
           <q-btn type="submit" flat label="Salvar" color="primary" />
@@ -316,7 +317,7 @@ const linkProduto = (codproduto) => {
             dense
             round
             size="sm"
-            color="primary"
+            color="grey-7"
             icon="print"
             @click="abrirVale()"
           >
@@ -340,7 +341,7 @@ const linkProduto = (codproduto) => {
             dense
             round
             size="sm"
-            color="negative"
+            color="grey-7"
             icon="delete"
             @click="excluirVale()"
           >
@@ -354,14 +355,13 @@ const linkProduto = (codproduto) => {
   <!-- Itens do kit -->
   <q-dialog v-model="mostrarItens">
     <q-card flat style="width: 1086px; max-width: 95vw">
-      <q-card-section class="row items-center no-wrap">
-        <div class="col">
-          <div class="text-h6 ellipsis">Vale {{ letra }} · {{ vale.modelo ?? 'Itens do kit' }}</div>
-          <div class="text-caption text-grey-7 ellipsis">
-            {{ vale.codpessoafavorecido == 1 ? 'Ao portador' : (vale.favorecido ?? 'Ao portador') }}
-          </div>
-        </div>
-        <q-btn flat round icon="close" color="grey-7" v-close-popup />
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        <div class="col ellipsis">Vale {{ letra }} · {{ vale.modelo ?? 'Itens do kit' }}</div>
+        <q-btn flat dense round icon="close" color="grey-7" v-close-popup />
+      </q-item-label>
+      <q-separator inset />
+      <q-card-section class="text-caption text-grey-7 ellipsis">
+        {{ vale.codpessoafavorecido == 1 ? 'Ao portador' : (vale.favorecido ?? 'Ao portador') }}
       </q-card-section>
 
       <q-card-section class="q-pt-none">
@@ -411,6 +411,7 @@ const linkProduto = (codproduto) => {
                     v-if="sNegocio.podeEditar"
                     size="xs"
                     label="-"
+                    dense
                     round
                     flat
                     @click="somarQuantidade(item, -1)"
@@ -420,6 +421,7 @@ const linkProduto = (codproduto) => {
                     v-if="sNegocio.podeEditar"
                     size="xs"
                     label="+"
+                    dense
                     round
                     flat
                     @click="somarQuantidade(item, 1)"

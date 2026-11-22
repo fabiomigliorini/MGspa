@@ -66,12 +66,11 @@ const aoEsconder = () => {
 <template>
   <q-dialog v-model="dialog" @before-show="inicializar()" @hide="aoEsconder()">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section>
-        <div class="text-h6">Comanda #{{ comanda.codnegocio }}</div>
-        <div class="text-caption text-grey-8">
-          Estas informações estão diferentes nos dois negócios. Escolha o que deve valer depois de
-          unificar.
-        </div>
+      <q-item-label header class="text-h6">Comanda #{{ comanda.codnegocio }}</q-item-label>
+      <q-separator inset />
+      <q-card-section class="text-caption text-grey-8">
+        Estas informações estão diferentes nos dois negócios. Escolha o que deve valer depois de
+        unificar.
       </q-card-section>
 
       <q-card-section v-if="conflitos.pessoa" class="q-pt-none q-mb-md">
@@ -122,8 +121,9 @@ const aoEsconder = () => {
         </q-list>
       </q-card-section>
 
+      <q-separator inset />
       <q-card-actions align="right">
-        <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+        <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
         <q-btn flat label="Unificar" color="primary" @click="confirmar()" />
       </q-card-actions>
     </q-card>

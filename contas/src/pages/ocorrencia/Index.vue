@@ -59,9 +59,10 @@ onMounted(() => {
           </div>
           <q-btn
             flat
+            dense
             round
             size="sm"
-            color="primary"
+            color="grey-7"
             icon="refresh"
             :loading="store.loading"
             @click="store.fetchItems(true)"
@@ -83,6 +84,7 @@ onMounted(() => {
                 <q-btn
                   v-if="oc.conferencia"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -95,9 +97,10 @@ onMounted(() => {
                 <q-btn
                   v-else
                   flat
+                  dense
                   round
                   size="sm"
-                  color="green-7"
+                  color="grey-7"
                   icon="done"
                   @click.prevent.stop="abrirConferir(oc)"
                 >
@@ -121,8 +124,9 @@ onMounted(() => {
     <q-dialog v-model="dialogConferir">
       <q-card flat style="width: 400px; max-width: 95vw">
         <q-form @submit.prevent="conferir">
-          <q-card-section class="text-h6">Conferir ocorrência</q-card-section>
-          <q-card-section class="q-pt-none">
+          <q-item-label header class="text-h6">Conferir ocorrência</q-item-label>
+          <q-separator inset />
+          <q-card-section>
             <div class="q-mb-md">{{ ocorrencia?.descricao }}</div>
             <MgInput
               v-model="observacao"
@@ -131,6 +135,7 @@ onMounted(() => {
               autofocus
             />
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn flat label="Conferir" color="primary" type="submit" :loading="store.salvando" />

@@ -121,6 +121,7 @@ onMounted(async () => {
             <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
               <q-btn
                 flat
+                dense
                 round
                 size="sm"
                 color="grey-7"

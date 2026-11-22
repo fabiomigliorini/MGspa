@@ -142,10 +142,10 @@ const submit = () => {
   <!-- Dialog novo Registro Spc -->
   <q-dialog v-model="dialogNovoRegistroSpc">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="editarRegistro === false">NOVO REGISTRO SPC</template>
-        <template v-else>EDITAR REGISTRO SPC</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="editarRegistro === false">Novo Registro SPC</template>
+        <template v-else>Editar Registro SPC</template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -199,24 +199,22 @@ const submit = () => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
+    <q-item-label header class="row items-center no-wrap">
       SPC
       <q-space />
-      <q-btn-toggle
-        v-model="filtroRegistroSpc"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Abertos', value: 'abertos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="filtroRegistroSpc === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroRegistroSpc === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroRegistroSpc = filtroRegistroSpc === 'todos' ? 'abertos' : 'todos'"
+      >
+        <q-tooltip>{{
+          filtroRegistroSpc === 'todos' ? 'Mostrar só os abertos' : 'Mostrar os baixados'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -229,14 +227,13 @@ const submit = () => {
           ;((dialogNovoRegistroSpc = true), (editarRegistro = false), (modelRegistroSpc = {}))
         "
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="registrosFiltrados.length > 0">
+    <q-list separator v-if="registrosFiltrados.length > 0">
       <template v-for="registro in registrosFiltrados" v-bind:key="registro.codregistrospc">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
-            <q-btn round flat icon="gavel" color="primary" />
+            <q-btn dense round flat icon="gavel" color="primary" />
           </q-item-section>
 
           <q-item-section>

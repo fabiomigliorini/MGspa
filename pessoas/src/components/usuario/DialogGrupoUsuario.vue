@@ -41,9 +41,10 @@ const salvar = async () => {
   <q-dialog v-model="dialogGrupoUsuario">
     <q-card flat style="width: 400px; max-width: 95vw">
       <q-form @submit.prevent="salvar()">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ formGrupoUsuario.codgrupousuario ? 'EDITAR GRUPO USUÁRIO' : 'NOVO GRUPO USUÁRIO' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="formGrupoUsuario.codgrupousuario">Editar Grupo Usuário</template>
+          <template v-else>Novo Grupo Usuário</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -63,6 +64,8 @@ const salvar = async () => {
             maxlength="600"
           />
         </q-card-section>
+
+        <q-separator inset />
 
         <q-card-actions align="right" class="text-primary">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

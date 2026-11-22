@@ -79,14 +79,9 @@ async function quitar(f, v) {
 
 <template>
   <q-card flat bordered class="q-mb-md">
-    <q-item>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Parcelas de pagamento</q-item-label>
-      </q-item-section>
-    </q-item>
-    <q-separator />
+    <q-item-label header>Parcelas de pagamento</q-item-label>
 
-    <q-card-section>
+    <q-card-section class="q-pt-none">
       <MgEmptyState v-if="!fixacoes.length" plain icon="payments">
         Nenhuma fixação lançada — sem parcelas a receber.
       </MgEmptyState>
@@ -177,8 +172,28 @@ async function quitar(f, v) {
                     {{ fmtData(r.data) }} · <b>{{ rs(r.valor) }}</b>
                     <span v-if="r.Portador"> · {{ r.Portador.portador }}</span>
                   </span>
-                  <q-btn flat round size="xs" color="grey-6" icon="edit" @click="editar(f, r)" />
-                  <q-btn flat round size="xs" color="grey-6" icon="delete" @click="excluir(f, r)" />
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="xs"
+                    color="grey-7"
+                    icon="edit"
+                    @click="editar(f, r)"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="xs"
+                    color="grey-7"
+                    icon="delete"
+                    @click="excluir(f, r)"
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
                 </div>
 
                 <!-- Ações -->

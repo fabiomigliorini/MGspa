@@ -43,7 +43,7 @@ const aoFalhar = (response) => {
 <template>
   <q-dialog v-model="dialogOfx">
     <q-card flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">IMPORTAR OFX</q-card-section>
+      <q-item-label header class="text-h6">Importar OFX</q-item-label>
       <q-separator inset />
       <q-card-section>
         <q-uploader

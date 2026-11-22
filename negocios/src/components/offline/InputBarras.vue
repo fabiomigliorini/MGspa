@@ -579,6 +579,7 @@ onUnmounted(() => {
           </template>
         </q-scroll-area>
       </q-card-section>
+      <q-separator inset />
       <q-card-actions align="right">
         <q-btn
           flat

@@ -31,17 +31,6 @@ const totalCheques = computed(() =>
   cheques.value.reduce((soma, c) => soma + Number(c.valor || 0), 0),
 )
 
-const columns = [
-  { name: 'codcheque', label: '#', field: 'codcheque', align: 'left' },
-  { name: 'banco', label: 'Banco / Ag.', field: 'banco', align: 'left' },
-  { name: 'conta', label: 'Conta / Nº', field: 'conta', align: 'left' },
-  { name: 'pessoa', label: 'Cliente / Emitentes', field: 'pessoa', align: 'left' },
-  { name: 'valor', label: 'Valor', field: 'valor', align: 'right' },
-  { name: 'vencimento', label: 'Vencimento', field: 'vencimento', align: 'center' },
-  { name: 'indstatus', label: 'Status', field: 'indstatus', align: 'center' },
-  { name: 'acoes', label: '', field: 'acoes', align: 'right' },
-]
-
 // === Devolução de cheque ===
 const devDialog = ref(false)
 const devSalvando = ref(false)
@@ -150,157 +139,145 @@ onMounted(carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1280px; margin: auto">
-      <div class="row items-center q-mb-md">
-        <q-btn
-          flat
-          dense
-          round
-          icon="arrow_back"
-          :to="{ name: 'cheque-repasse' }"
-          aria-label="Voltar"
-        />
-        <div class="text-h6 q-ml-sm">
-          Repasse {{ repasse ? formataCodigo(repasse.codchequerepasse) : '' }}
-        </div>
-        <q-space />
-        <q-btn
-          v-if="repasse"
-          flat
-          icon="print"
-          label="Borderô"
-          color="primary"
-          @click="imprimirBordero"
-        />
-        <q-btn
-          v-if="repasse"
-          :color="repasse.inativo ? 'green-7' : 'orange-8'"
-          :icon="repasse.inativo ? 'play_arrow' : 'pause'"
-          :label="repasse.inativo ? 'Reativar' : 'Inativar'"
-          flat
-          :loading="processando"
-          @click="toggleInativo"
-        />
-      </div>
-
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <q-inner-loading :showing="carregando">
         <q-spinner-dots color="primary" size="40px" />
       </q-inner-loading>
 
       <template v-if="repasse">
-        <q-card bordered flat class="q-mb-md">
-          <q-card-section>
-            <div class="row q-col-gutter-md">
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-7">Portador</div>
-                <div class="text-body1">{{ repasse.portador?.portador }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-7">Data</div>
-                <div class="text-body1">{{ formataData(repasse.data) }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-7">Situação</div>
-                <q-badge :color="repasse.inativo ? 'orange-7' : 'green-6'">
-                  {{ repasse.inativo ? 'Inativo' : 'Ativo' }}
-                </q-badge>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-7">Total</div>
-                <div class="text-body1 text-weight-bold">R$ {{ formataNumero(totalCheques) }}</div>
-              </div>
-              <div v-if="repasse.observacoes" class="col-12">
-                <div class="text-caption text-grey-7">Observações</div>
-                <div class="text-body2">{{ repasse.observacoes }}</div>
+        <!-- Cabeçalho: situação, título e resumo; borderô e inativar à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar
+              icon="move_up"
+              :color="repasse.inativo ? 'orange-7' : 'green-6'"
+              text-color="white"
+            />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">
+                Repasse {{ formataCodigo(repasse.codchequerepasse) }}
               </div>
             </div>
-          </q-card-section>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <q-btn flat dense round size="sm" color="grey-7" icon="print" @click="imprimirBordero">
+              <q-tooltip>Borderô</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              :icon="repasse.inativo ? 'play_arrow' : 'pause'"
+              :loading="processando"
+              @click="toggleInativo"
+            >
+              <q-tooltip>{{ repasse.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
+
+        <!-- Resumo -->
+        <div class="row q-col-gutter-md q-mb-md">
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Portador</div>
+              <div class="text-h6 text-grey-8 ellipsis">{{ repasse.portador?.portador }}</div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Data</div>
+              <div class="text-h6 text-grey-8">{{ formataData(repasse.data) }}</div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Situação</div>
+              <div class="q-mt-xs">
+                <q-badge
+                  :color="repasse.inativo ? 'orange-7' : 'green-6'"
+                  :label="repasse.inativo ? 'Inativo' : 'Ativo'"
+                />
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Total</div>
+              <div class="text-h6 text-weight-bold">R$ {{ formataNumero(totalCheques) }}</div>
+              <div class="text-caption text-grey-7">{{ cheques.length }} cheque(s)</div>
+            </q-card>
+          </div>
+        </div>
+
+        <!-- Observações -->
+        <q-card v-if="repasse.observacoes" flat bordered class="q-mb-md">
+          <q-item-label header>Observações</q-item-label>
+          <q-card-section class="q-pt-none" style="white-space: pre-line">{{
+            repasse.observacoes
+          }}</q-card-section>
         </q-card>
 
-        <q-card bordered flat>
-          <q-card-section class="text-overline text-grey-8">
-            CHEQUES ({{ cheques.length }})
-          </q-card-section>
-          <q-separator />
-          <q-table
-            :rows="cheques"
-            :columns="columns"
-            row-key="codcheque"
-            flat
-            hide-pagination
-            :rows-per-page-options="[0]"
-            :pagination="{ rowsPerPage: 0 }"
-            no-data-label="Nenhum cheque neste repasse"
-          >
-            <template #body-cell-codcheque="props">
-              <q-td :props="props" class="text-grey-7">
-                <router-link
-                  :to="{ name: 'cheque-detalhe', params: { codcheque: props.row.codcheque } }"
-                  class="text-primary"
-                >
-                  {{ formataCodigo(props.row.codcheque) }}
-                </router-link>
-              </q-td>
-            </template>
-            <template #body-cell-banco="props">
-              <q-td :props="props">
-                <div>{{ props.row.banco?.banco ?? props.row.codbanco }}</div>
-                <div class="text-grey-7 text-caption">Ag. {{ props.row.agencia }}</div>
-              </q-td>
-            </template>
-            <template #body-cell-conta="props">
-              <q-td :props="props">
-                <div>{{ props.row.contacorrente }}</div>
-                <div class="text-grey-7 text-caption">Nº {{ props.row.numero }}</div>
-              </q-td>
-            </template>
-            <template #body-cell-pessoa="props">
-              <q-td :props="props">
-                <div class="text-weight-medium">{{ props.row.pessoa?.pessoa }}</div>
-                <div
-                  v-for="emit in props.row.cheque_emitente_s"
+        <!-- Cheques -->
+        <q-card flat bordered>
+          <q-item-label header class="row items-center no-wrap">
+            Cheques
+            <q-badge rounded color="grey-6" :label="cheques.length" class="q-ml-xs" />
+          </q-item-label>
+          <q-list v-if="cheques.length" separator>
+            <q-item v-for="c in cheques" :key="c.codcheque">
+              <q-item-section>
+                <q-item-label>
+                  <router-link
+                    :to="{ name: 'cheque-detalhe', params: { codcheque: c.codcheque } }"
+                    class="text-primary"
+                    style="text-decoration: none"
+                    >{{ formataCodigo(c.codcheque) }}</router-link
+                  >
+                  <q-badge
+                    :color="chequeStatusColor(c.indstatus)"
+                    :label="chequeStatusLabel(c.indstatus)"
+                    class="q-ml-sm"
+                  />
+                </q-item-label>
+                <q-item-label caption>
+                  {{ c.banco?.banco ?? c.codbanco }} · Ag. {{ c.agencia }} · {{ c.contacorrente }} ·
+                  Nº {{ c.numero }}
+                </q-item-label>
+                <q-item-label v-if="c.pessoa" caption class="text-weight-medium">
+                  {{ c.pessoa.pessoa }}
+                </q-item-label>
+                <q-item-label
+                  v-for="emit in c.cheque_emitente_s"
                   :key="emit.codchequeemitente"
-                  class="text-grey-7 text-caption"
+                  caption
                 >
                   {{ emit.emitente }}
-                </div>
-              </q-td>
-            </template>
-            <template #body-cell-valor="props">
-              <q-td :props="props" class="text-weight-bold">
-                {{ formataNumero(props.row.valor) }}
-              </q-td>
-            </template>
-            <template #body-cell-vencimento="props">
-              <q-td :props="props" class="text-weight-medium">
-                {{ formataData(props.row.vencimento) }}
-              </q-td>
-            </template>
-            <template #body-cell-indstatus="props">
-              <q-td :props="props">
-                <q-badge :color="chequeStatusColor(props.row.indstatus)">
-                  {{ chequeStatusLabel(props.row.indstatus) }}
-                </q-badge>
-              </q-td>
-            </template>
-            <template #body-cell-acoes="props">
-              <q-td :props="props">
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-item-label class="text-weight-bold">{{ formataNumero(c.valor) }}</q-item-label>
+                <q-item-label caption>{{ formataData(c.vencimento) }}</q-item-label>
+              </q-item-section>
+              <q-item-section v-if="c.indstatus === 2 && !repasse.inativo" side>
                 <q-btn
-                  v-if="props.row.indstatus === 2 && !repasse.inativo"
                   flat
                   dense
                   round
                   size="sm"
                   color="grey-7"
                   icon="assignment_return"
-                  @click="abrirDevolucao(props.row)"
+                  @click="abrirDevolucao(c)"
                 >
                   <q-tooltip>Devolver cheque</q-tooltip>
                 </q-btn>
-              </q-td>
-            </template>
-          </q-table>
+              </q-item-section>
+            </q-item>
+          </q-list>
+          <q-card-section v-else class="text-grey-7">Nenhum cheque neste repasse</q-card-section>
         </q-card>
       </template>
     </div>
@@ -308,9 +285,9 @@ onMounted(carregar)
     <!-- Dialog de devolução -->
     <q-dialog v-model="devDialog">
       <q-card bordered flat style="width: 440px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          DEVOLVER CHEQUE {{ formataCodigo(devModel.codcheque) }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          Devolver cheque {{ formataCodigo(devModel.codcheque) }}
+        </q-item-label>
         <q-form @submit.prevent="confirmarDevolucao">
           <q-separator inset />
           <q-card-section>

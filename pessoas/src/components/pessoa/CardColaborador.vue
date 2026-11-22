@@ -454,8 +454,8 @@ watch(
 
 <template v-if="user.temPermissao('Recursos Humanos')">
   <q-card bordered flat class="q-mb-md" v-if="sColaborador.colaboradores.length === 0">
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      REGISTRO DE COLABORADOR
+    <q-item-label header class="row items-center no-wrap">
+      Registro de Colaborador
       <q-space />
       <q-btn
         flat
@@ -466,7 +466,7 @@ watch(
         color="primary"
         @click="abrirNovoColaborador()"
       />
-    </q-card-section>
+    </q-item-label>
     <div class="q-pa-md text-center text-grey">Nenhum registro de colaborador</div>
   </q-card>
 
@@ -475,7 +475,7 @@ watch(
     v-bind:key="colaborador.codcolaborador"
   >
     <q-card bordered flat class="q-mb-md q-pb-md">
-      <q-card-section class="text-grey-9 text-overline row items-center">
+      <q-item-label header class="row items-center no-wrap">
         <span>
           <span v-if="colaborador.vinculo == 1">CLT</span>
           <span v-if="colaborador.vinculo == 2">Menor Aprendiz</span>
@@ -550,71 +550,88 @@ watch(
         >
           <q-tooltip>Novo Colaborador</q-tooltip>
         </q-btn>
-      </q-card-section>
+      </q-item-label>
 
-      <div class="row q-col-gutter-sm q-pa-md">
-        <div class="col-xs-12 col-sm-6">
-          <div class="text-overline text-grey-7">Contratação / Rescisão</div>
-          <div class="text-body2">
-            {{ formataDataAbreviada(colaborador.contratacao, 4) }}
-            <template v-if="colaborador.rescisao">
-              até
-              {{ formataDataAbreviada(colaborador.rescisao, 4) }}
-            </template>
-          </div>
-          <div class="text-caption text-grey-7">
-            <template v-if="!colaborador.rescisao">
-              {{ formataDuracao(colaborador.contratacao, hoje()) }}
-            </template>
-            <template v-else>
-              {{ formataDuracao(colaborador.contratacao, colaborador.rescisao) }}
-            </template>
-          </div>
-        </div>
-
-        <div class="col-xs-12 col-sm-6" v-if="colaborador.experiencia">
-          <div class="text-overline text-grey-7">Experiência / Renovação</div>
-          <div class="text-body2">
-            {{ formataDataAbreviada(colaborador.experiencia, 4) }}
-            <template v-if="colaborador.renovacaoexperiencia">
-              e
-              {{ formataDataAbreviada(colaborador.renovacaoexperiencia, 4) }}
-            </template>
-          </div>
-          <div class="text-caption text-grey-7">
-            {{ diasEntre(colaborador.contratacao, colaborador.experiencia) + 1 }}
-            dias
-            <template v-if="colaborador.renovacaoexperiencia">
-              +
-              {{ diasEntre(colaborador.experiencia, colaborador.renovacaoexperiencia) }}
+      <q-list class="row">
+        <q-item class="col-xs-12 col-sm-6">
+          <q-item-section avatar>
+            <q-icon name="event" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>
+              {{ formataDataAbreviada(colaborador.contratacao, 4) }}
+              <template v-if="colaborador.rescisao">
+                até
+                {{ formataDataAbreviada(colaborador.rescisao, 4) }}
+              </template>
+            </q-item-label>
+            <div class="text-caption text-grey-7">
+              <template v-if="!colaborador.rescisao">
+                {{ formataDuracao(colaborador.contratacao, hoje()) }}
+              </template>
+              <template v-else>
+                {{ formataDuracao(colaborador.contratacao, colaborador.rescisao) }}
+              </template>
+            </div>
+            <q-item-label caption>Contratação / Rescisão</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item class="col-xs-12 col-sm-6" v-if="colaborador.experiencia">
+          <q-item-section avatar>
+            <q-icon name="update" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>
+              {{ formataDataAbreviada(colaborador.experiencia, 4) }}
+              <template v-if="colaborador.renovacaoexperiencia">
+                e
+                {{ formataDataAbreviada(colaborador.renovacaoexperiencia, 4) }}
+              </template>
+            </q-item-label>
+            <div class="text-caption text-grey-7">
+              {{ diasEntre(colaborador.contratacao, colaborador.experiencia) + 1 }}
               dias
-            </template>
-          </div>
-        </div>
-
-        <div
+              <template v-if="colaborador.renovacaoexperiencia">
+                +
+                {{ diasEntre(colaborador.experiencia, colaborador.renovacaoexperiencia) }}
+                dias
+              </template>
+            </div>
+            <q-item-label caption>Experiência / Renovação</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item
           class="col-xs-12 col-sm-6"
           v-if="colaborador.numeroponto || colaborador.numerocontabilidade"
         >
-          <div class="text-overline text-grey-7">Ponto / Contabilidade</div>
-          <div class="text-body2">
-            <span v-if="colaborador.numeroponto">{{ colaborador.numeroponto }}</span>
-            <span v-if="colaborador.numerocontabilidade">
-              / {{ colaborador.numerocontabilidade }}
-            </span>
-          </div>
-        </div>
+          <q-item-section avatar>
+            <q-icon name="badge" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>
+              <span v-if="colaborador.numeroponto">{{ colaborador.numeroponto }}</span>
+              <span v-if="colaborador.numerocontabilidade">
+                / {{ colaborador.numerocontabilidade }}
+              </span>
+            </q-item-label>
+            <q-item-label caption>Ponto / Contabilidade</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item class="col-12" v-if="colaborador.observacoes">
+          <q-item-section avatar>
+            <q-icon name="notes" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label style="white-space: pre-line">
+              {{ colaborador.observacoes }}
+            </q-item-label>
+            <q-item-label caption>Observações</q-item-label>
+          </q-item-section>
+        </q-item>
+      </q-list>
 
-        <div class="col-12" v-if="colaborador.observacoes">
-          <div class="text-overline text-grey-7">Observações</div>
-          <div class="text-body2 bg-grey-2 rounded-borders q-pa-sm" style="white-space: pre-line">
-            {{ colaborador.observacoes }}
-          </div>
-        </div>
-      </div>
-
-      <q-card-section class="text-grey-9 text-overline row items-center q-py-xs">
-        CARGOS
+      <q-item-label header class="row items-center no-wrap">
+        Cargos
         <q-space />
         <q-btn
           flat
@@ -625,12 +642,12 @@ watch(
           color="primary"
           @click="novoColaboradorCargo(iColaborador, colaborador)"
         />
-      </q-card-section>
+      </q-item-label>
 
       <card-colaborador-cargo ref="refCardColaboradorCargo" :colaboradorCargos="colaborador" />
 
-      <q-card-section class="text-grey-9 text-overline row items-center q-py-xs">
-        FÉRIAS
+      <q-item-label header class="row items-center no-wrap">
+        Férias
         <q-space />
         <q-btn
           flat
@@ -641,13 +658,11 @@ watch(
           color="primary"
           @click="novaFerias(iColaborador, colaborador)"
         />
-      </q-card-section>
+      </q-item-label>
 
       <card-ferias ref="refCardFerias" :colaborador="colaborador" />
 
-      <q-card-section class="text-grey-9 text-overline row items-center q-py-xs">
-        FOLHAS PAGAS
-      </q-card-section>
+      <q-item-label header>Folhas pagas</q-item-label>
 
       <card-folha-pagamento :codcolaborador="colaborador.codcolaborador" />
     </q-card>
@@ -657,10 +672,10 @@ watch(
   <q-dialog v-model="dialogNovoColaborador">
     <q-card bordered flat style="min-width: 350px">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="editColaborador">EDITAR COLABORADOR</template>
-          <template v-else>NOVO COLABORADOR</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="editColaborador">Editar Colaborador</template>
+          <template v-else>Novo Colaborador</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -813,8 +828,8 @@ watch(
   <!-- Dialog Visualizar Ficha PDF -->
   <q-dialog v-model="dialogPdfFicha" @hide="fecharPdfFicha">
     <q-card bordered flat style="width: 90vw; height: 90vh; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        FICHA DO COLABORADOR
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        Ficha do Colaborador
         <q-space />
         <q-btn
           flat
@@ -829,7 +844,7 @@ watch(
           <q-tooltip>Upload para Google Drive</q-tooltip>
         </q-btn>
         <q-btn flat round dense icon="close" size="sm" color="grey-7" v-close-popup />
-      </q-card-section>
+      </q-item-label>
       <q-card-section class="q-pt-none" style="height: calc(90vh - 70px)">
         <div
           v-if="pdfUrl"

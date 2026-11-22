@@ -332,7 +332,7 @@ watch(data, () => {
                         flat
                         ripple
                         dense
-                        color="negative"
+                        color="grey-7"
                         icon="not_interested"
                         @click="ignorar(props.key)"
                       />

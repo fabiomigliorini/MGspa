@@ -104,7 +104,7 @@ const abrir = (codtitulo) => abrirVale(api, codtitulo, () => sPagamento.imprimir
             dense
             round
             size="sm"
-            color="primary"
+            color="grey-7"
             icon="print"
             @click="abrir(titulo.codtitulo)"
           >

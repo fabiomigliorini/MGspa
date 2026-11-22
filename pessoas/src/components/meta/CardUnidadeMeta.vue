@@ -379,7 +379,7 @@ const removerFixo = (fixo) => {
   <!-- DIALOG EDITAR UNIDADE -->
   <q-dialog v-model="dialogUnidade">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline"> EDITAR UNIDADE </q-card-section>
+      <q-item-label header class="text-h6">Editar Unidade</q-item-label>
 
       <q-form @submit="salvarUnidade()">
         <q-separator inset />
@@ -498,10 +498,10 @@ const removerFixo = (fixo) => {
   <!-- DIALOG PESSOA -->
   <q-dialog v-model="dialogPessoa">
     <q-card bordered flat style="width: 500px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">
-        <template v-if="isNovaPessoa">ADICIONAR COLABORADOR</template>
-        <template v-else>EDITAR COLABORADOR</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="isNovaPessoa">Adicionar Colaborador</template>
+        <template v-else>Editar Colaborador</template>
+      </q-item-label>
 
       <q-form @submit="salvarPessoa()">
         <q-separator inset />
@@ -565,10 +565,10 @@ const removerFixo = (fixo) => {
   <!-- DIALOG FIXO -->
   <q-dialog v-model="dialogFixo">
     <q-card bordered flat style="width: 500px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">
-        <template v-if="isNovoFixo">ADICIONAR FIXO</template>
-        <template v-else>EDITAR FIXO</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="isNovoFixo">Adicionar Fixo</template>
+        <template v-else>Editar Fixo</template>
+      </q-item-label>
 
       <q-form @submit="salvarFixo()">
         <q-separator inset />

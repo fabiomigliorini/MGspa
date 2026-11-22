@@ -32,11 +32,11 @@ const observacao = defineModel('observacao', { type: String, default: '' })
 <template>
   <q-card flat style="width: 600px; max-width: 90vw">
     <q-form @submit.prevent="emit('submit')">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        {{ titulo.toUpperCase() }}
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        {{ titulo }}
         <q-space />
         <span v-if="valor !== null" class="text-h6">R$ {{ formataNumero(valor) }}</span>
-      </q-card-section>
+      </q-item-label>
       <q-separator inset />
       <q-card-section>
         <div class="row q-col-gutter-md">

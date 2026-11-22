@@ -47,16 +47,17 @@ const abrir = async () => {
 </script>
 
 <template>
-  <q-btn flat round size="sm" color="grey-7" icon="history" @click.stop="abrir">
+  <q-btn flat dense round size="sm" color="grey-7" icon="history" @click.stop="abrir">
     <q-tooltip>Histórico</q-tooltip>
   </q-btn>
 
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 95vw">
-      <q-card-section class="text-h6">Histórico</q-card-section>
+      <q-item-label header class="text-h6">Histórico</q-item-label>
+      <q-separator inset />
 
       <!-- rola a seção, não o card: a barra nativa do card cobre o canto arredondado -->
-      <q-card-section class="q-pt-none scroll" style="max-height: 60vh">
+      <q-card-section class="scroll" style="max-height: 60vh">
         <template v-if="!carregando">
           <MgEmptyState v-if="!auditorias.length && !ocorrencias.length" plain icon="history">
             Nenhuma alteração registrada.
@@ -89,6 +90,7 @@ const abrir = async () => {
 
       <q-inner-loading :showing="carregando" />
 
+      <q-separator inset />
       <q-card-actions align="right">
         <q-btn flat label="Fechar" color="primary" v-close-popup />
       </q-card-actions>

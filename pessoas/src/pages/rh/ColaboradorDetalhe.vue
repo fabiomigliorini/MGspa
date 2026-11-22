@@ -590,10 +590,10 @@ watch(
   <q-dialog v-model="dialogRubrica">
     <q-card flat style="width: 600px; max-width: 90vw">
       <q-form @submit.prevent="submitRubrica()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="isNovaRubrica">NOVA RUBRICA</template>
-          <template v-else>EDITAR RUBRICA</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovaRubrica">Nova Rubrica</template>
+          <template v-else>Editar Rubrica</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -835,7 +835,7 @@ watch(
   <q-dialog v-model="dialogColaborador">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarColaborador()">
-        <q-card-section class="text-grey-9 text-overline"> EDITAR COLABORADOR </q-card-section>
+        <q-item-label header class="text-h6">Editar Colaborador</q-item-label>
 
         <q-separator inset />
 
@@ -861,115 +861,122 @@ watch(
   </q-dialog>
 
   <!-- CONTEÚDO PRINCIPAL -->
-  <div style="max-width: 1280px; margin: auto">
+  <div class="q-pa-md" style="max-width: 1086px; margin: auto">
     <q-inner-loading :showing="loading" />
 
     <template v-if="!loading && colaborador">
-      <!-- HEADER -->
-      <q-item class="q-pt-lg q-pb-sm">
-        <q-item-section avatar>
-          <q-avatar color="grey-8" text-color="grey-4" size="80px" v-if="nome !== '—'">
+      <!-- Cabeçalho: inicial, nome, cargo e setor; ações do colaborador à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar color="grey-8" text-color="grey-4" v-if="nome !== '—'">
             {{ nome.slice(0, 1) }}
           </q-avatar>
-        </q-item-section>
-        <q-item-section>
-          <div class="text-h4 text-grey-9">
-            <router-link
-              v-if="colaborador?.colaborador?.codpessoa"
-              :to="{
-                name: 'pessoaView',
-                params: { id: colaborador.colaborador.codpessoa },
-              }"
-              class="text-primary"
-            >
-              {{ nome }}
-            </router-link>
-            <template v-else>{{ nome }}</template>
-          </div>
-          <div class="text-h5 text-grey-7">
-            <span v-if="cargo">{{ cargo }}</span>
-          </div>
-          <!-- SETOR + GESTOR (read-only; edição via dialog) -->
-          <div class="q-mt-xs text-caption text-grey row items-center q-gutter-xs">
-            <span>{{ setorNome || 'Sem setor' }}</span>
-            <q-badge v-if="colaborador.gestor" color="blue" label="Gestor" />
-          </div>
-          <!-- FALTAS: lançadas no acerto -->
-          <div v-if="colaborador.faltas > 0" class="text-caption text-red-7">
-            {{ colaborador.faltas }} {{ colaborador.faltas === 1 ? 'falta' : 'faltas' }} de
-            {{ diasUteisPeriodo }} dias úteis
-          </div>
-          <div v-if="colaborador?.colaborador?.contratacao" class="text-caption text-grey">
-            Contratação:
-            {{ formataData(colaborador.colaborador.contratacao) }}
-            ({{ tempoRelativo(colaborador.colaborador.contratacao) }})
-          </div>
-        </q-item-section>
-        <q-item-section side>
-          <div class="row items-center q-gutter-sm">
-            <!-- STATUS DO COLABORADOR (recalcular / encerrar / estornar) -->
-            <template v-if="podeEditar">
-              <q-btn
-                v-if="colaborador.status === 'A'"
-                flat
-                round
-                icon="refresh"
-                color="grey-7"
-                @click="recalcularColaborador()"
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">
+              <router-link
+                v-if="colaborador?.colaborador?.codpessoa"
+                :to="{
+                  name: 'pessoaView',
+                  params: { id: colaborador.colaborador.codpessoa },
+                }"
+                class="text-primary"
+                style="text-decoration: none"
               >
-                <q-tooltip>Recalcular</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="colaborador.status === 'A'"
-                flat
-                round
-                icon="check_circle"
-                color="green-7"
-                @click="encerrarColaborador()"
-              >
-                <q-tooltip>Encerrar</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="colaborador.status === 'E'"
-                flat
-                round
-                icon="undo"
-                color="grey-7"
-                @click="estornarColaborador()"
-              >
-                <q-tooltip>Reabrir (destrava rubricas e acertos)</q-tooltip>
-              </q-btn>
-            </template>
-            <!-- RECIBO: todos os recibos de todos os acertos do colaborador -->
+                {{ nome }}
+              </router-link>
+              <template v-else>{{ nome }}</template>
+            </div>
+            <!-- CARGO + SETOR + GESTOR (read-only; edição via dialog) -->
+            <div class="text-caption text-grey-7 ellipsis">
+              <q-badge v-if="colaborador.gestor" color="blue" label="Gestor" />
+              <template v-if="cargo"> {{ cargo }} ·</template>
+              {{ setorNome || 'Sem setor' }}
+            </div>
+            <div v-if="colaborador?.colaborador?.contratacao" class="text-caption text-grey-7">
+              Contratação:
+              {{ formataData(colaborador.colaborador.contratacao) }}
+              ({{ tempoRelativo(colaborador.colaborador.contratacao) }})
+            </div>
+            <!-- FALTAS: lançadas no acerto -->
+            <div v-if="colaborador.faltas > 0" class="text-caption text-red-7">
+              {{ colaborador.faltas }} {{ colaborador.faltas === 1 ? 'falta' : 'faltas' }} de
+              {{ diasUteisPeriodo }} dias úteis
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <!-- STATUS DO COLABORADOR (recalcular / encerrar / estornar) -->
+          <template v-if="podeEditar">
             <q-btn
-              v-if="podeEditar && acertosAtivos.length"
+              v-if="colaborador.status === 'A'"
               flat
+              dense
               round
-              icon="print"
+              size="sm"
+              icon="refresh"
               color="grey-7"
-              @click="imprimirRecibo()"
+              @click="recalcularColaborador()"
             >
-              <q-tooltip>Imprimir todos os recibos do colaborador</q-tooltip>
+              <q-tooltip>Recalcular</q-tooltip>
             </q-btn>
-            <!-- Acerto é lançado pelo "+" do card de Acertos, abaixo. -->
             <q-btn
-              v-if="podeEditar"
+              v-if="colaborador.status === 'A'"
               flat
+              dense
               round
-              icon="edit"
+              size="sm"
+              icon="check_circle"
               color="grey-7"
-              @click="abrirEdicaoColaborador()"
+              @click="encerrarColaborador()"
             >
-              <q-tooltip>Editar Colaborador (setor / gestor)</q-tooltip>
+              <q-tooltip>Encerrar</q-tooltip>
             </q-btn>
-            <q-btn flat round icon="arrow_back" color="grey-7" :to="voltarTo">
-              <q-tooltip>Voltar</q-tooltip>
+            <q-btn
+              v-if="colaborador.status === 'E'"
+              flat
+              dense
+              round
+              size="sm"
+              icon="undo"
+              color="grey-7"
+              @click="estornarColaborador()"
+            >
+              <q-tooltip>Reabrir (destrava rubricas e acertos)</q-tooltip>
             </q-btn>
-          </div>
-        </q-item-section>
-      </q-item>
+          </template>
+          <!-- RECIBO: todos os recibos de todos os acertos do colaborador -->
+          <q-btn
+            v-if="podeEditar && acertosAtivos.length"
+            flat
+            dense
+            round
+            size="sm"
+            icon="print"
+            color="grey-7"
+            @click="imprimirRecibo()"
+          >
+            <q-tooltip>Imprimir todos os recibos do colaborador</q-tooltip>
+          </q-btn>
+          <!-- Acerto é lançado pelo "+" do card de Acertos, abaixo. -->
+          <q-btn
+            v-if="podeEditar"
+            flat
+            dense
+            round
+            size="sm"
+            icon="edit"
+            color="grey-7"
+            @click="abrirEdicaoColaborador()"
+          >
+            <q-tooltip>Editar Colaborador (setor / gestor)</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" icon="arrow_back" color="grey-7" :to="voltarTo">
+            <q-tooltip>Voltar</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
-      <div class="q-pa-md">
+      <div>
         <!-- RUBRICAS -->
         <CardRubricas
           class="q-mb-md"
@@ -992,12 +999,13 @@ watch(
 
         <!-- ACERTOS -->
         <q-card bordered flat>
-          <q-card-section class="text-grey-9 text-overline row items-center">
-            ACERTOS
+          <q-item-label header class="row items-center no-wrap">
+            Acertos
             <q-space />
             <q-btn
               v-if="podeEditar && colaborador.status === 'A'"
               flat
+              dense
               round
               size="sm"
               color="primary"
@@ -1006,9 +1014,7 @@ watch(
             >
               <q-tooltip>Novo Acerto</q-tooltip>
             </q-btn>
-          </q-card-section>
-
-          <q-separator inset />
+          </q-item-label>
 
           <MgTabelaValores
             :colunas="colunasAcertos"

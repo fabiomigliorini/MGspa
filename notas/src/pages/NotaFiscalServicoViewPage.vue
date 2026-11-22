@@ -132,18 +132,15 @@ watch(
                 <template v-else>Nota de Serviço em Digitação</template>
               </div>
               <div class="text-caption text-grey-7 ellipsis">
-                <q-badge
-                  :color="getNfseStatusColor(nota.status)"
-                  :label="getNfseStatusLabel(nota.status)"
-                />
-                <span v-if="nota.pessoa"> · {{ nota.pessoa.fantasia }}</span>
-                · R$ {{ formataNumero(nota.valorliquido) }}
+                <template v-if="nota.pessoa">{{ nota.pessoa.fantasia }} · </template>
+                {{ nota.filial?.filial }}
               </div>
             </div>
           </div>
           <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
             <MgInfoCriacao :registro="nota" />
             <q-btn
+              dense
               v-if="editavel"
               flat
               round
@@ -182,16 +179,68 @@ watch(
           <div style="white-space: pre-line">{{ nota.mensagem }}</div>
         </q-banner>
 
+        <!-- Resumo -->
+        <div class="row q-col-gutter-md q-mb-md">
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Situação</div>
+              <div class="q-my-xs">
+                <q-badge :color="getNfseStatusColor(nota.status)" class="text-subtitle2">
+                  <q-icon :name="getNfseStatusIcon(nota.status)" size="sm" class="q-mr-xs" />
+                  {{ getNfseStatusLabel(nota.status) }}
+                </q-badge>
+              </div>
+              <div v-if="nota.nfsecancelamento" class="text-caption text-grey-7">
+                Cancelada em {{ formataTimestamp(nota.nfsecancelamento, 4, true) }}
+              </div>
+              <div v-else-if="nota.nfseautorizacao" class="text-caption text-grey-7">
+                Autorizada em {{ formataTimestamp(nota.nfseautorizacao, 4, true) }}
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Emissão</div>
+              <div class="text-h6 text-grey-8">
+                {{ nota.emissao ? formataData(nota.emissao) : '-' }}
+              </div>
+              <div class="text-caption text-grey-7">
+                Competência {{ formataData(nota.competencia) }}
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">ISS</div>
+              <div class="text-h6 text-grey-8">
+                {{ nota.issvalor != null ? 'R$ ' + formataNumero(nota.issvalor) : '-' }}
+              </div>
+              <div class="text-caption text-grey-7">
+                {{ nota.issretido ? 'Retido pelo tomador' : 'Não retido' }}
+                <template v-if="nota.issaliquota != null">
+                  · {{ formataNumero(nota.issaliquota) }}%
+                </template>
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Valor Líquido</div>
+              <div class="text-h6 text-primary text-weight-bold">
+                R$ {{ formataNumero(nota.valorliquido || 0) }}
+              </div>
+              <div class="text-caption text-grey-7">
+                Serviço R$ {{ formataNumero(nota.valorservico || 0) }}
+              </div>
+            </q-card>
+          </div>
+        </div>
+
         <div class="row q-col-gutter-md">
           <!-- Nota -->
           <div class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
-              <q-item class="text-grey-7 bg-grey-3">
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">Nota</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Nota</q-item-label>
               <q-list>
                 <q-item>
                   <q-item-section avatar>
@@ -216,48 +265,6 @@ watch(
                     <q-item-label caption>DPS</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="event" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{
-                      nota.emissao ? formataTimestamp(nota.emissao, 4, true) : '-'
-                    }}</q-item-label>
-                    <q-item-label caption>Emissão</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="calendar_month" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataData(nota.competencia) }}</q-item-label>
-                    <q-item-label caption>Competência</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="nota.nfseautorizacao">
-                  <q-item-section avatar>
-                    <q-icon name="verified" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{
-                      formataTimestamp(nota.nfseautorizacao, 4, true)
-                    }}</q-item-label>
-                    <q-item-label caption>Autorização</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="nota.nfsecancelamento">
-                  <q-item-section avatar>
-                    <q-icon name="block" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{
-                      formataTimestamp(nota.nfsecancelamento, 4, true)
-                    }}</q-item-label>
-                    <q-item-label caption>Cancelamento</q-item-label>
-                  </q-item-section>
-                </q-item>
                 <q-item v-if="nota.justificativa">
                   <q-item-section avatar>
                     <q-icon name="notes" color="grey-6" />
@@ -279,6 +286,7 @@ watch(
                   </q-item-section>
                   <q-item-section side>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -296,12 +304,7 @@ watch(
           <!-- Tomador -->
           <div class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
-              <q-item class="text-grey-7 bg-grey-3">
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">Tomador</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Tomador</q-item-label>
               <q-list v-if="nota.pessoa">
                 <q-item>
                   <q-item-section avatar>
@@ -345,12 +348,7 @@ watch(
           <!-- Serviço -->
           <div class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
-              <q-item class="text-grey-7 bg-grey-3">
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">Serviço</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Serviço</q-item-label>
               <q-list>
                 <q-item>
                   <q-item-section avatar>
@@ -418,12 +416,7 @@ watch(
           <!-- Valores -->
           <div class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
-              <q-item class="text-grey-7 bg-grey-3">
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">Valores</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Valores</q-item-label>
               <q-list>
                 <q-item>
                   <q-item-section avatar>
@@ -486,32 +479,13 @@ watch(
                     <q-item-label caption>Tributos Aprox. (Simples)</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="attach_money" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-h6 text-primary">
-                      R$ {{ formataNumero(nota.valorliquido || 0) }}
-                    </q-item-label>
-                    <q-item-label caption>Valor Líquido</q-item-label>
-                  </q-item-section>
-                </q-item>
               </q-list>
             </q-card>
           </div>
           <!-- Substituição -->
           <div class="col-12" v-if="nota.substituida || nota.substituta">
             <q-card flat bordered>
-              <q-item class="text-grey-7 bg-grey-3">
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium"
-                    >Substituição</q-item-label
-                  >
-                </q-item-section>
-              </q-item>
-
-              <q-separator />
+              <q-item-label header>Substituição</q-item-label>
               <q-list separator>
                 <q-item v-if="nota.substituida">
                   <q-item-section avatar>

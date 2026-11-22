@@ -366,7 +366,7 @@ const updatedValor = async (ti) => {
             dense
             round
             icon="delete"
-            color="negative"
+            color="grey-7"
             size="sm"
             :disable="notaBloqueada"
             @click="del(tributoItem)"

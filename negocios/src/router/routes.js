@@ -56,28 +56,28 @@ const routes = [
       {
         path: '/offline/:uuid/devolucao',
         component: () => import('pages/DevolucaoPage.vue'),
-        meta: { title: 'Devolução', backTo: (route) => '/offline/' + route.params.uuid },
+        meta: { title: 'Devolução', voltar: (route) => '/offline/' + route.params.uuid },
       },
 
       // COMANDAS VENDEDOR
       {
         path: '/comanda-vendedor',
         component: () => import('pages/ComandaPage.vue'),
-        meta: { title: 'Comanda de Vendedor', backTo: '/' },
+        meta: { title: 'Comanda de Vendedor', voltar: '/' },
       },
 
       // PAGARME
       {
         path: '/pagar-me',
         component: () => import('pages/PagarMePage.vue'),
-        meta: { title: 'PagarMe', backTo: '/' },
+        meta: { title: 'PagarMe', voltar: '/' },
       },
 
       // PRANCHETA
       {
         path: '/prancheta',
         component: () => import('pages/PranchetaPage.vue'),
-        meta: { title: 'Prancheta', backTo: '/' },
+        meta: { title: 'Prancheta', voltar: '/' },
       },
 
       // DISPOSITIVOS (PDVs)
@@ -90,7 +90,7 @@ const routes = [
       {
         path: '/dispositivo/meu',
         component: () => import('pages/DispositivoDetalhePage.vue'),
-        meta: { title: 'Dispositivo', backTo: '/' },
+        meta: { title: 'Dispositivo', voltar: '/' },
       },
       {
         path: '/dispositivo/:codpdv(\\d+)',
@@ -98,7 +98,7 @@ const routes = [
         meta: {
           title: 'Dispositivo',
           // o proprio dispositivo (Meu Dispositivo) volta para o PDV; os outros, para a lista
-          backTo: (route) =>
+          voltar: (route) =>
             Number(route.params.codpdv) === sincronizacaoStore().pdv.codpdv ? '/' : '/dispositivo',
         },
       },
@@ -110,30 +110,30 @@ const routes = [
         meta: {
           title: 'Listagem de Requisições',
           leftDrawer: drawer.requisicao,
-          backTo: () => requisicaoStore().enderecoPainel,
+          voltar: () => requisicaoStore().enderecoPainel,
         },
       },
       {
         path: '/requisicao/painel/:codestoquelocal(\\d+)?',
         component: () => import('pages/RequisicaoPainelPage.vue'),
-        meta: { title: 'Requisições', backTo: '/' },
+        meta: { title: 'Requisições', voltar: '/' },
       },
       {
         path: '/requisicao/nova',
         component: () => import('pages/RequisicaoFormPage.vue'),
-        meta: { title: 'Nova Requisição', backTo: () => requisicaoStore().enderecoPainel },
+        meta: { title: 'Nova Requisição', voltar: () => requisicaoStore().enderecoPainel },
       },
       {
         path: '/requisicao/:codrequisicao(\\d+)',
         component: () => import('pages/RequisicaoDetalhePage.vue'),
-        meta: { title: 'Requisição', backTo: () => requisicaoStore().enderecoPainel },
+        meta: { title: 'Requisição', voltar: () => requisicaoStore().enderecoPainel },
       },
       {
         path: '/requisicao/:codrequisicao(\\d+)/editar',
         component: () => import('pages/RequisicaoFormPage.vue'),
         meta: {
           title: 'Editar Requisição',
-          backTo: (route) => '/requisicao/' + route.params.codrequisicao,
+          voltar: (route) => '/requisicao/' + route.params.codrequisicao,
         },
       },
 
@@ -141,19 +141,19 @@ const routes = [
       {
         path: '/requisicao/gerador',
         component: () => import('pages/RequisicaoGeradorPage.vue'),
-        meta: { title: 'Gerador de Requisição', backTo: () => requisicaoStore().enderecoPainel },
+        meta: { title: 'Gerador de Requisição', voltar: () => requisicaoStore().enderecoPainel },
       },
       {
         path: '/requisicao/gerador/:codestoquelocal(\\d+)/marcas',
         component: () => import('pages/RequisicaoGeradorMarcasPage.vue'),
         beforeEnter: geradorLoja,
-        meta: { title: 'Gerador de Requisição', backTo: '/requisicao/gerador' },
+        meta: { title: 'Gerador de Requisição', voltar: '/requisicao/gerador' },
       },
       {
         path: '/requisicao/gerador/:codestoquelocal(\\d+)/marca/:codmarca(\\d+)?',
         component: () => import('pages/RequisicaoGeradorProdutosPage.vue'),
         beforeEnter: geradorLoja,
-        meta: { title: 'Gerador de Requisição', backTo: marcasDoGerador },
+        meta: { title: 'Gerador de Requisição', voltar: marcasDoGerador },
       },
       {
         path: '/requisicao/gerador/:codestoquelocal(\\d+)/produto/:codproduto(\\d+)',
@@ -161,7 +161,7 @@ const routes = [
         beforeEnter: geradorLoja,
         meta: {
           title: 'Gerador de Requisição',
-          backTo: (route) => requisicaoGeradorStore().enderecoLista || marcasDoGerador(route),
+          voltar: (route) => requisicaoGeradorStore().enderecoLista || marcasDoGerador(route),
         },
       },
       {
@@ -170,7 +170,7 @@ const routes = [
         beforeEnter: geradorLoja,
         meta: {
           title: 'Gerador de Requisição',
-          backTo: (route) => requisicaoGeradorStore().enderecoLista || marcasDoGerador(route),
+          voltar: (route) => requisicaoGeradorStore().enderecoLista || marcasDoGerador(route),
         },
       },
 
@@ -178,14 +178,14 @@ const routes = [
       {
         path: '/entrega',
         component: () => import('pages/EntregaPage.vue'),
-        meta: { title: 'Entregas', backTo: '/' },
+        meta: { title: 'Entregas', voltar: '/' },
       },
 
       // IMPRESSORAS (TASK-255)
       {
         path: '/impressora',
         component: () => import('pages/ImpressoraPage.vue'),
-        meta: { title: 'Impressoras', backTo: '/' },
+        meta: { title: 'Impressoras', voltar: '/' },
       },
 
       // LISTAGEM NEGOCIOS
@@ -199,24 +199,24 @@ const routes = [
       {
         path: '/vale-modelo',
         component: () => import('pages/ValeModeloPage.vue'),
-        meta: { title: 'Modelos de Vale', backTo: '/', leftDrawer: drawer.valeModelo },
+        meta: { title: 'Modelos de Vale', voltar: '/', leftDrawer: drawer.valeModelo },
       },
       {
         path: '/vale-modelo/emitidos',
         component: () => import('pages/ValeEmitidosPage.vue'),
-        meta: { title: 'Vales Emitidos', backTo: '/vale-modelo', leftDrawer: drawer.valeEmitidos },
+        meta: { title: 'Vales Emitidos', voltar: '/vale-modelo', leftDrawer: drawer.valeEmitidos },
       },
       {
         path: '/vale-modelo/novo',
         name: 'valeModeloNovo',
         component: () => import('pages/ValeModeloFormPage.vue'),
-        meta: { title: 'Modelo de Vale', backTo: '/vale-modelo' },
+        meta: { title: 'Modelo de Vale', voltar: '/vale-modelo' },
       },
       {
         path: '/vale-modelo/:codvalemodelo',
         name: 'valeModeloEditar',
         component: () => import('pages/ValeModeloFormPage.vue'),
-        meta: { title: 'Modelo de Vale', backTo: '/vale-modelo' },
+        meta: { title: 'Modelo de Vale', voltar: '/vale-modelo' },
       },
 
       // CONFISSOES
@@ -235,32 +235,32 @@ const routes = [
       {
         path: '/pagamento',
         component: () => import('pages/PagamentoPage.vue'),
-        meta: { title: 'Pagamentos', backTo: '/', leftDrawer: drawer.pagamento },
+        meta: { title: 'Pagamentos', voltar: '/', leftDrawer: drawer.pagamento },
       },
       {
         path: '/pagamento/receber',
         component: () => import('pages/PagamentoReceberPage.vue'),
-        meta: { title: 'Receber Título / Pagar Vale', backTo: '/pagamento' },
+        meta: { title: 'Receber Título / Pagar Vale', voltar: '/pagamento' },
       },
       {
         path: '/pagamento/:id(\\d+)',
         name: 'pagamento-detalhe',
         component: () => import('pages/PagamentoDetalhePage.vue'),
-        meta: { title: 'Pagamento', backTo: '/pagamento' },
+        meta: { title: 'Pagamento', voltar: '/pagamento' },
       },
 
       // CAIXA
       {
         path: '/caixa',
         component: () => import('pages/CaixaPage.vue'),
-        meta: { title: 'Caixa', backTo: '/' },
+        meta: { title: 'Caixa', voltar: '/' },
       },
 
       // WOOCOMMERCE
       {
         path: '/woo',
         component: () => import('pages/WooPage.vue'),
-        meta: { title: 'Woo', backTo: '/woo/painel', leftDrawer: drawer.woo },
+        meta: { title: 'Woo', voltar: '/woo/painel', leftDrawer: drawer.woo },
       },
       {
         path: '/woo/painel',

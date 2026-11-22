@@ -98,7 +98,8 @@ function estornar(e) {
 
     <q-dialog v-model="dialog">
       <q-card flat style="width: 600px; max-width: 95vw">
-        <q-card-section class="text-grey-9 text-overline text-uppercase">Entrega</q-card-section>
+        <q-item-label header class="text-h6">Entrega</q-item-label>
+        <q-separator inset />
         <q-list v-if="entregas.length" separator>
           <q-item v-for="e in entregas" :key="e.codnegocioentrega">
             <q-item-section avatar>
@@ -121,7 +122,7 @@ function estornar(e) {
               <q-item-label caption v-if="e.observacao">{{ e.observacao }}</q-item-label>
             </q-item-section>
             <q-item-section side v-if="!e.inativo">
-              <q-btn flat round size="sm" color="grey-7" icon="undo" @click="estornar(e)">
+              <q-btn flat dense round size="sm" color="grey-7" icon="undo" @click="estornar(e)">
                 <q-tooltip>Estornar</q-tooltip>
               </q-btn>
             </q-item-section>
@@ -157,6 +158,7 @@ function estornar(e) {
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Fechar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn

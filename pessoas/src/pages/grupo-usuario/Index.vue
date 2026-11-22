@@ -88,7 +88,15 @@
           <q-list>
             <q-item-label header>
               Filtro Grupo Usuário
-              <q-btn icon="replay" @click="buscarGruposUsuarios()" flat round no-caps />
+              <q-btn
+                icon="replay"
+                @click="buscarGruposUsuarios()"
+                flat
+                dense
+                round
+                color="grey-7"
+                no-caps
+              />
             </q-item-label>
           </q-list>
         </q-card>

@@ -117,7 +117,7 @@ onMounted(() => store.fetchItems(true))
     <!-- Dialog nova unidade -->
     <q-dialog v-model="dialog">
       <q-card bordered flat style="width: 440px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">NOVA UNIDADE</q-card-section>
+        <q-item-label header class="text-h6">Nova unidade</q-item-label>
         <q-form @submit.prevent="criar">
           <q-separator inset />
           <q-card-section>

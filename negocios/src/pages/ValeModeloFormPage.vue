@@ -239,6 +239,7 @@ onMounted(async () => {
                   <q-btn
                     size="xs"
                     label="-"
+                    dense
                     round
                     flat
                     @click="sVale.itemSomarQuantidade(indice, -1)"
@@ -247,6 +248,7 @@ onMounted(async () => {
                   <q-btn
                     size="xs"
                     label="+"
+                    dense
                     round
                     flat
                     @click="sVale.itemSomarQuantidade(indice, 1)"
@@ -336,7 +338,7 @@ onMounted(async () => {
                 </div>
               </div>
             </q-card-section>
-
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn
                 flat

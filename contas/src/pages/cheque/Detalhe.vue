@@ -47,41 +47,44 @@ watch(() => route.fullPath, carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1000px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="cheque">
-        <!-- Cabeçalho -->
-        <q-item class="q-pb-md q-px-none">
-          <q-item-section avatar>
+        <!-- Cabeçalho: situação, título e resumo; ações do cheque à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar
+              icon="payments"
+              :color="chequeStatusColor(cheque.indstatus)"
+              text-color="white"
+            />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">Cheque {{ formataCodigo(cheque.codcheque) }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge
+                  :color="chequeStatusColor(cheque.indstatus)"
+                  :label="chequeStatusLabel(cheque.indstatus)"
+                />
+                <span v-if="cheque.pessoa"> · {{ cheque.pessoa.pessoa }}</span>
+                · R$ {{ formataNumero(cheque.valor) }}
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="cheque" />
             <q-btn
               flat
               dense
               round
-              icon="arrow_back"
-              :to="{ name: 'cheque' }"
-              aria-label="Voltar"
-            />
-          </q-item-section>
-          <q-item-section>
-            <div class="text-h4 text-grey-9 ellipsis">
-              Cheque {{ formataCodigo(cheque.codcheque) }}
-            </div>
-            <div class="text-subtitle2 text-grey-7 ellipsis">
-              {{ cheque.pessoa?.pessoa }}
-            </div>
-          </q-item-section>
-          <q-item-section side>
-            <q-btn
-              flat
-              round
-              icon="edit"
+              size="sm"
               color="grey-7"
+              icon="edit"
               :to="{ name: 'cheque-editar', params: { codcheque: cheque.codcheque } }"
             >
               <q-tooltip>Editar</q-tooltip>
             </q-btn>
-          </q-item-section>
-        </q-item>
+          </div>
+        </div>
 
         <!-- Cards resumo -->
         <div class="row q-col-gutter-md q-mb-md">
@@ -117,107 +120,96 @@ watch(() => route.fullPath, carregar)
           </div>
         </div>
 
-        <!-- Detalhes -->
-        <q-card bordered flat>
-          <q-card-section class="text-grey-9 text-overline row items-center">
-            DETALHES DO CHEQUE
-            <q-space />
-            <q-btn
-              flat
-              round
-              dense
-              icon="edit"
-              size="sm"
-              color="grey-7"
-              :to="{ name: 'cheque-editar', params: { codcheque: cheque.codcheque } }"
-            >
-              <q-tooltip>Editar</q-tooltip>
-            </q-btn>
-            <MgInfoCriacao :registro="cheque" />
-          </q-card-section>
-
-          <div class="row q-col-gutter-lg q-pa-md">
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">#</div>
-              <div class="text-body2">{{ formataCodigo(cheque.codcheque) }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3">
-              <div class="text-overline text-grey-7">Banco</div>
-              <div class="text-body2">{{ cheque.banco?.banco }} ({{ cheque.codbanco }})</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">Agência</div>
-              <div class="text-body2">{{ cheque.agencia }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3">
-              <div class="text-overline text-grey-7">Conta Corrente</div>
-              <div class="text-body2">{{ cheque.contacorrente }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">Número</div>
-              <div class="text-body2">{{ cheque.numero }}</div>
-            </div>
-            <div class="col-12 col-md-7">
-              <div class="text-overline text-grey-7">CMC7</div>
-              <div class="text-body2" style="word-break: break-all">{{ cheque.cmc7 }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-5">
-              <div class="text-overline text-grey-7">Cliente</div>
-              <div class="text-body2">
-                <q-btn
-                  v-if="cheque.codpessoa"
-                  flat
-                  dense
-                  no-caps
-                  padding="0"
-                  color="primary"
-                  :label="cheque.pessoa?.pessoa"
-                  :href="urlPessoa(cheque.codpessoa)"
-                  target="_blank"
-                />
-              </div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3">
-              <div class="text-overline text-grey-7">Emissão</div>
-              <div class="text-body2">{{ formataData(cheque.emissao) }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3">
-              <div class="text-overline text-grey-7">Vencimento</div>
-              <div class="text-body2">{{ formataData(cheque.vencimento) }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3" v-if="cheque.repasse">
-              <div class="text-overline text-grey-7">Data Repasse</div>
-              <div class="text-body2">{{ formataData(cheque.repasse) }}</div>
-            </div>
-            <div class="col-xs-6 col-sm-4 col-md-3" v-if="cheque.destino">
-              <div class="text-overline text-grey-7">Destino</div>
-              <div class="text-body2">{{ cheque.destino }}</div>
-            </div>
-          </div>
-        </q-card>
-
-        <!-- Observação -->
-        <q-card bordered flat class="q-mt-md" v-if="cheque.observacao">
-          <div class="row q-col-gutter-sm q-pa-md">
-            <div class="col-12">
-              <div class="text-overline text-grey-7">Observações</div>
-              <div
-                class="text-body2 bg-grey-2 rounded-borders q-pa-sm"
-                style="white-space: pre-line"
-              >
-                {{ cheque.observacao }}
-              </div>
-            </div>
-          </div>
-        </q-card>
-
         <div class="row q-col-gutter-md">
+          <!-- Detalhes do Cheque -->
+          <div class="col-12">
+            <q-card flat bordered>
+              <q-item-label header>Detalhes do Cheque</q-item-label>
+              <q-list class="row">
+                <q-item v-if="cheque.codpessoa" class="col-12">
+                  <q-item-section avatar>
+                    <q-icon name="person" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-h6">
+                      <a
+                        :href="urlPessoa(cheque.codpessoa)"
+                        target="_blank"
+                        class="text-primary"
+                        style="text-decoration: none"
+                        >{{ cheque.pessoa?.pessoa }}</a
+                      >
+                    </q-item-label>
+                    <q-item-label caption>Cliente</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="account_balance_wallet" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ cheque.contacorrente }}</q-item-label>
+                    <q-item-label caption>Conta Corrente</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="tag" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ cheque.numero }}</q-item-label>
+                    <q-item-label caption>Número</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="cheque.cmc7" class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="qr_code" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ cheque.cmc7 }}</q-item-label>
+                    <q-item-label caption>CMC7</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="cheque.repasse" class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="move_up" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ formataData(cheque.repasse) }}</q-item-label>
+                    <q-item-label caption>Data Repasse</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="cheque.destino" class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="place" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ cheque.destino }}</q-item-label>
+                    <q-item-label caption>Destino</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="cheque.observacao" class="col-12">
+                  <q-item-section avatar>
+                    <q-icon name="notes" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label style="white-space: pre-line">{{
+                      cheque.observacao
+                    }}</q-item-label>
+                    <q-item-label caption>Observações</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </div>
+
           <!-- Emitentes -->
-          <div class="col-xs-12 col-sm-6">
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline">
-                EMITENTES ({{ emitentes.length }})
-              </q-card-section>
+          <div class="col-12 col-md-6">
+            <q-card flat bordered class="full-height">
+              <q-item-label header class="row items-center no-wrap">
+                Emitentes
+                <q-badge rounded color="grey-6" :label="emitentes.length" class="q-ml-xs" />
+              </q-item-label>
               <q-list separator v-if="emitentes.length">
                 <q-item v-for="emit in emitentes" :key="emit.codchequeemitente">
                   <q-item-section>
@@ -228,18 +220,17 @@ watch(() => route.fullPath, carregar)
                   </q-item-section>
                 </q-item>
               </q-list>
-              <q-card-section v-else class="text-center text-grey-6 q-pa-md">
-                Nenhum emitente
-              </q-card-section>
+              <q-card-section v-else class="text-grey-7">Nenhum emitente</q-card-section>
             </q-card>
           </div>
 
           <!-- Repasse -->
-          <div class="col-xs-12 col-sm-6">
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline">
-                REPASSE ({{ repasses.length }})
-              </q-card-section>
+          <div class="col-12 col-md-6">
+            <q-card flat bordered class="full-height">
+              <q-item-label header class="row items-center no-wrap">
+                Repasse
+                <q-badge rounded color="grey-6" :label="repasses.length" class="q-ml-xs" />
+              </q-item-label>
               <q-list separator v-if="repasses.length">
                 <q-item
                   v-for="r in repasses"
@@ -272,35 +263,35 @@ watch(() => route.fullPath, carregar)
                   </q-item-section>
                 </q-item>
               </q-list>
-              <q-card-section v-else class="text-center text-grey-6 q-pa-md">
-                Cheque ainda não repassado
-              </q-card-section>
+              <q-card-section v-else class="text-grey-7">Cheque ainda não repassado</q-card-section>
+            </q-card>
+          </div>
+
+          <!-- Título vinculado (cobrança / liquidação) -->
+          <div v-if="cheque.codtitulo" class="col-12">
+            <q-card flat bordered>
+              <q-item-label header>Título vinculado</q-item-label>
+              <q-list>
+                <q-item :to="{ name: 'titulo-detalhe', params: { codtitulo: cheque.codtitulo } }">
+                  <q-item-section>
+                    <q-item-label class="text-primary text-weight-bold">
+                      Título {{ formataCodigo(cheque.codtitulo) }}
+                      <span v-if="cheque.titulo?.numero">— {{ cheque.titulo.numero }}</span>
+                    </q-item-label>
+                    <q-item-label caption v-if="cheque.titulo?.vencimento">
+                      Vencimento {{ formataData(cheque.titulo.vencimento) }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side v-if="cheque.titulo?.valor != null">
+                    <q-item-label class="text-weight-medium">
+                      R$ {{ formataNumero(Math.abs(cheque.titulo.valor)) }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
             </q-card>
           </div>
         </div>
-
-        <!-- Título vinculado (cobrança / liquidação) -->
-        <q-card bordered flat class="q-mt-md" v-if="cheque.codtitulo">
-          <q-card-section class="text-grey-9 text-overline">TÍTULO VINCULADO</q-card-section>
-          <q-list>
-            <q-item :to="{ name: 'titulo-detalhe', params: { codtitulo: cheque.codtitulo } }">
-              <q-item-section>
-                <q-item-label class="text-primary text-weight-bold">
-                  Título {{ formataCodigo(cheque.codtitulo) }}
-                  <span v-if="cheque.titulo?.numero">— {{ cheque.titulo.numero }}</span>
-                </q-item-label>
-                <q-item-label caption v-if="cheque.titulo?.vencimento">
-                  Vencimento {{ formataData(cheque.titulo.vencimento) }}
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side v-if="cheque.titulo?.valor != null">
-                <q-item-label class="text-weight-medium">
-                  R$ {{ formataNumero(Math.abs(cheque.titulo.valor)) }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-card>
       </template>
     </div>
 

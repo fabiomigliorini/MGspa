@@ -304,9 +304,7 @@ onMounted(() => {
     <!-- Dialog busca por barras -->
     <q-dialog v-model="dialogBarras">
       <q-card bordered flat style="width: 400px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline"
-          >BUSCAR POR CÓDIGO DE BARRAS</q-card-section
-        >
+        <q-item-label header class="text-h6">Buscar por Código de Barras</q-item-label>
         <q-separator inset />
         <q-card-section>
           <MgInput
@@ -331,18 +329,18 @@ onMounted(() => {
     <!-- Dialog detalhe do produto -->
     <q-dialog v-model="dialogProduto">
       <q-card bordered flat style="width: 720px; max-width: 95vw">
-        <q-card-section class="row items-center">
-          <div v-if="produto" class="text-h6 ellipsis">
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          <div v-if="produto" class="ellipsis">
             {{ produto.produto.produto }}
             <span v-if="produto.variacao.variacao" class="text-grey-7">
               — {{ produto.variacao.variacao }}
             </span>
           </div>
           <q-space />
-          <q-btn flat round dense icon="close" v-close-popup />
-        </q-card-section>
+          <q-btn flat round dense color="grey-7" icon="close" v-close-popup />
+        </q-item-label>
 
-        <q-separator />
+        <q-separator inset />
 
         <div v-if="carregandoProduto" class="row justify-center q-my-xl">
           <q-spinner-dots color="primary" size="40px" />
@@ -432,7 +430,7 @@ onMounted(() => {
           <div v-else class="text-grey-6 q-py-sm">Nenhuma conferência registrada</div>
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat color="grey-7" icon="exposure_zero" label="Zerar" @click="zerar" />
           <q-btn
@@ -449,7 +447,7 @@ onMounted(() => {
     <!-- Dialog lançamento de conferência -->
     <q-dialog v-model="dialogConferencia">
       <q-card bordered flat style="width: 480px; max-width: 95vw">
-        <q-card-section class="text-grey-9 text-overline">CONFERIR PRODUTO</q-card-section>
+        <q-item-label header class="text-h6">Conferir Produto</q-item-label>
         <q-separator inset />
         <q-form @submit.prevent="salvarConferencia">
           <q-card-section>

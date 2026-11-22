@@ -57,9 +57,9 @@ async function salvar() {
 <template>
   <q-dialog v-model="store.dialogUsuarios">
     <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw; max-height: 90vh">
-      <q-card-section class="col-auto text-grey-9 text-overline text-uppercase">
+      <q-item-label header class="col-auto text-h6">
         Usuários de {{ store.portador?.portador }}
-      </q-card-section>
+      </q-item-label>
       <q-separator inset />
       <q-card-section class="col-auto text-caption text-grey-7 q-pb-none">
         <div v-for="p in PAPEIS" :key="p.value">
@@ -82,7 +82,15 @@ async function salvar() {
             <MgSelect v-model="novo.papel" :options="PAPEIS" emit-value map-options label="Papel" />
           </div>
           <div class="col-4 col-sm-2 q-pt-md">
-            <q-btn flat round color="primary" icon="add" type="submit" :disable="!novo.codusuario">
+            <q-btn
+              flat
+              dense
+              round
+              color="primary"
+              icon="add"
+              type="submit"
+              :disable="!novo.codusuario"
+            >
               <q-tooltip>Incluir ou trocar o papel</q-tooltip>
             </q-btn>
           </div>
@@ -109,7 +117,7 @@ async function salvar() {
               />
             </q-item-section>
             <q-item-section side>
-              <q-btn flat round size="sm" color="grey-7" icon="close" @click="excluir(u)">
+              <q-btn flat dense round size="sm" color="grey-7" icon="close" @click="excluir(u)">
                 <q-tooltip>Tirar da lista</q-tooltip>
               </q-btn>
             </q-item-section>

@@ -85,10 +85,13 @@ watch(model, (aberto) => {
   <q-dialog v-model="model">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvar">
-        <q-card-section class="bg-red-7 text-white">
-          <div class="text-h6">Inutilizar Faixa</div>
-          <div class="text-caption">Queima uma faixa de numeração na SEFAZ</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Inutilizar Faixa</q-item-label>
+
+        <q-separator inset />
+
+        <q-card-section class="text-caption text-grey-7 q-pb-none"
+          >Queima uma faixa de numeração na SEFAZ</q-card-section
+        >
 
         <q-card-section>
           <div class="row q-col-gutter-md">
@@ -169,6 +172,8 @@ watch(model, (aberto) => {
             </div>
           </div>
         </q-card-section>
+
+        <q-separator inset />
 
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

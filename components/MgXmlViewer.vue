@@ -107,6 +107,7 @@ const baixar = () => baixarArquivo(props.xml, props.nomeArquivo, 'application/xm
       <template v-if="modoEfetivo === 'arvore' && !analise.vazio">
         <q-btn
           flat
+          dense
           round
           size="sm"
           color="grey-7"
@@ -118,7 +119,7 @@ const baixar = () => baixarArquivo(props.xml, props.nomeArquivo, 'application/xm
             {{ analise.total > LIMITE_EXPANDIR ? 'XML muito grande' : 'Expandir tudo' }}
           </q-tooltip>
         </q-btn>
-        <q-btn flat round size="sm" color="grey-7" icon="unfold_less" @click="recolherTudo">
+        <q-btn flat dense round size="sm" color="grey-7" icon="unfold_less" @click="recolherTudo">
           <q-tooltip>Recolher tudo</q-tooltip>
         </q-btn>
       </template>
@@ -126,6 +127,7 @@ const baixar = () => baixarArquivo(props.xml, props.nomeArquivo, 'application/xm
       <q-btn
         v-if="!analise.erro && !analise.vazio"
         flat
+        dense
         round
         size="sm"
         color="grey-7"
@@ -138,6 +140,7 @@ const baixar = () => baixarArquivo(props.xml, props.nomeArquivo, 'application/xm
       <q-btn
         v-if="!analise.vazio"
         flat
+        dense
         round
         size="sm"
         color="grey-7"
@@ -150,6 +153,7 @@ const baixar = () => baixarArquivo(props.xml, props.nomeArquivo, 'application/xm
       <q-btn
         v-if="!analise.vazio"
         flat
+        dense
         round
         size="sm"
         color="grey-7"

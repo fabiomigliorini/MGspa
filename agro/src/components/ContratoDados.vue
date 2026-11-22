@@ -5,9 +5,8 @@ import { useContratoDetalheStore } from 'src/stores/contratoDetalhe'
 
 // Card "Dados do contrato" da tela de detalhe. Layout manual (não array) na
 // MESMA ordem do ContratoForm: identificação → embarque → partes →
-// observações. Cada campo tem a largura que o conteúdo pede (Janela larga,
-// Local estreito; partes ganham um terço cada). Lê o contrato do store da tela
-// e emite `editar` (a página abre o form compartilhado).
+// observações, em duas colunas. Lê o contrato do store da tela e emite
+// `editar` (a página abre o form compartilhado).
 defineEmits(['editar'])
 
 const store = useContratoDetalheStore()
@@ -84,96 +83,131 @@ const comissaoLinhas = computed(() => {
 
 <template>
   <q-card flat bordered class="q-mb-md">
-    <q-item>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Dados do contrato</q-item-label>
-      </q-item-section>
-      <q-item-section side>
-        <q-btn flat round size="sm" color="grey-7" icon="edit" @click="$emit('editar')">
-          <q-tooltip>Editar contrato</q-tooltip>
-        </q-btn>
-      </q-item-section>
-    </q-item>
-    <q-separator />
+    <q-item-label header class="row items-center no-wrap">
+      Dados do contrato
+      <q-space />
+      <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="$emit('editar')">
+        <q-tooltip>Editar contrato</q-tooltip>
+      </q-btn>
+    </q-item-label>
 
-    <!-- Identificação + embarque -->
-    <q-card-section class="row q-col-gutter-sm q-py-sm">
-      <div class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Data do contrato</div>
-        <div class="text-body2">{{ formataData(c.datacontrato) }}</div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Operação</div>
-        <div class="text-body2">{{ operacao }}</div>
-      </div>
+    <q-list class="row">
+      <!-- Identificação + embarque -->
+      <q-item v-if="c.datacontrato" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="event" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ formataData(c.datacontrato) }}</q-item-label>
+          <q-item-label caption>Data do contrato</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="c.operacao" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="swap_horiz" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ operacao }}</q-item-label>
+          <q-item-label caption>Operação</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="inventory_2" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ quantidade }}</q-item-label>
+          <q-item-label caption>Quantidade</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="valorTotal != null" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="attach_money" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ rs(valorTotal) }}</q-item-label>
+          <q-item-label caption>Total do Contrato</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="janela" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="date_range" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ janela }}</q-item-label>
+          <q-item-label caption>Janela de embarque</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="c.Filial" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="store" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ c.Filial.filial }}</q-item-label>
+          <q-item-label caption>Filial</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="c.localentrega" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="place" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ c.localentrega }}</q-item-label>
+          <q-item-label caption>Local / FOB-CIF</q-item-label>
+        </q-item-section>
+      </q-item>
 
-      <div class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Quantidade</div>
-        <div class="text-body2">{{ quantidade }}</div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Total do Contrato</div>
-        <div class="text-body2">{{ valorTotal != null ? rs(valorTotal) : '—' }}</div>
-      </div>
-      <div v-if="janela" class="col-12 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Janela de embarque</div>
-        <div class="text-body2">{{ janela }}</div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Filial</div>
-        <div class="text-body2">{{ c.Filial?.filial || '—' }}</div>
-      </div>
-      <div v-if="c.localentrega" class="col-6 col-md-3">
-        <div class="text-caption text-uppercase text-grey-6">Local / FOB-CIF</div>
-        <div class="text-body2">{{ c.localentrega }}</div>
-      </div>
-    </q-card-section>
-
-    <q-separator inset />
-
-    <!-- Partes -->
-    <q-card-section class="row q-col-gutter-sm q-py-sm">
-      <div class="col-12 col-md-4">
-        <div class="text-caption text-uppercase text-grey-6">Contraparte</div>
-        <div class="text-body2">{{ nomePessoa(c.Pessoa) }}</div>
-        <div v-if="c.numerocontraparte" class="text-caption text-grey-7">
-          {{ c.numerocontraparte }}
-        </div>
-      </div>
-      <div v-if="temCorretora" class="col-12 col-md-4">
-        <div class="text-caption text-uppercase text-grey-6">Corretora</div>
-        <div class="text-body2">{{ nomePessoa(c.Corretora) }}</div>
-        <div v-if="c.numerocorretora" class="text-caption text-grey-7">
-          {{ c.numerocorretora }}
-        </div>
-        <div v-if="comissao" class="text-caption text-grey-7">
-          <div>
-            Comissão {{ comissao }}
-            <span v-if="c.comissaototal">· Total {{ rs(c.comissaototal) }}</span>
-          </div>
-          <template v-if="comissaoLinhas.length">
-            <div v-for="l in comissaoLinhas" :key="l.cod" class="q-pl-sm">
+      <!-- Partes -->
+      <q-item v-if="c.Pessoa" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="person" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ nomePessoa(c.Pessoa) }}</q-item-label>
+          <q-item-label caption>Contraparte</q-item-label>
+          <q-item-label v-if="c.numerocontraparte" caption>{{ c.numerocontraparte }}</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="temCorretora" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="support_agent" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ nomePessoa(c.Corretora) }}</q-item-label>
+          <q-item-label caption>Corretora</q-item-label>
+          <q-item-label v-if="c.numerocorretora" caption>{{ c.numerocorretora }}</q-item-label>
+          <template v-if="comissao">
+            <q-item-label caption>
+              Comissão {{ comissao }}
+              <span v-if="c.comissaototal">· Total {{ rs(c.comissaototal) }}</span>
+            </q-item-label>
+            <q-item-label v-for="l in comissaoLinhas" :key="l.cod" caption class="q-pl-sm">
               {{ formataNumero(l.quantidade, 0) }} sc · {{ fmtMoeda(l.moeda, l.valor) }}
-            </div>
+            </q-item-label>
           </template>
-        </div>
-      </div>
-      <div v-if="c.codpessoacooperativa" class="col-12 col-md-4">
-        <div class="text-caption text-uppercase text-grey-6">Cooperativa</div>
-        <div class="text-body2">{{ nomePessoa(c.Cooperativa) }}</div>
-        <div v-if="c.numerocooperativa" class="text-caption text-grey-7">
-          {{ c.numerocooperativa }}
-        </div>
-      </div>
-    </q-card-section>
+        </q-item-section>
+      </q-item>
+      <q-item v-if="c.codpessoacooperativa" class="col-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="groups" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ nomePessoa(c.Cooperativa) }}</q-item-label>
+          <q-item-label caption>Cooperativa</q-item-label>
+          <q-item-label v-if="c.numerocooperativa" caption>{{ c.numerocooperativa }}</q-item-label>
+        </q-item-section>
+      </q-item>
 
-    <!-- Observações -->
-    <template v-if="c.observacao">
-      <q-separator inset />
-      <q-card-section>
-        <div class="text-caption text-uppercase text-grey-6">Observações</div>
-        <div class="text-body2" style="white-space: pre-line">{{ c.observacao }}</div>
-      </q-card-section>
-    </template>
+      <!-- Observações -->
+      <q-item v-if="c.observacao" class="col-12">
+        <q-item-section avatar>
+          <q-icon name="notes" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label style="white-space: pre-line">{{ c.observacao }}</q-item-label>
+          <q-item-label caption>Observações</q-item-label>
+        </q-item-section>
+      </q-item>
+    </q-list>
   </q-card>
 </template>

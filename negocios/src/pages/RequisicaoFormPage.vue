@@ -399,6 +399,7 @@ onMounted(async () => {
                       <q-btn
                         v-if="i === form.nomes.length - 1"
                         flat
+                        dense
                         round
                         size="sm"
                         color="primary"
@@ -519,6 +520,7 @@ onMounted(async () => {
                 <q-item-section side>
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     color="grey-7"

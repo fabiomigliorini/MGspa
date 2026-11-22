@@ -60,7 +60,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
 </script>
 
 <template>
-  <q-btn v-if="usuario" flat round icon="person" aria-label="Usuário">
+  <q-btn v-if="usuario" flat dense round icon="person" aria-label="Usuário">
     <q-menu>
       <q-card flat bordered style="width: 320px; max-width: 65vw">
         <!-- NOME -->
@@ -142,6 +142,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
   <q-btn
     v-else-if="permiteLogin"
     flat
+    dense
     round
     icon="login"
     aria-label="Conectar"

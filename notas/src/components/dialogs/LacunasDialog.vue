@@ -91,10 +91,13 @@ watch(model, (aberto) => {
       flat
       style="width: 600px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column"
     >
-      <q-card-section class="bg-red-7 text-white">
-        <div class="text-h6">Inutilizar Lacunas</div>
-        <div class="text-caption">Números saltados na numeração (últimos 90 dias)</div>
-      </q-card-section>
+      <q-item-label header class="text-h6">Inutilizar Lacunas</q-item-label>
+
+      <q-separator inset />
+
+      <q-card-section class="text-caption text-grey-7 q-pb-none"
+        >Números saltados na numeração (últimos 90 dias)</q-card-section
+      >
 
       <q-card-section class="q-pb-none q-mb-none">
         <MgInput
@@ -140,11 +143,12 @@ watch(model, (aberto) => {
                 <q-item-section side>
                   <q-icon v-if="inutilizados.has(chave(grupo, faixa))" name="done" color="green" />
                   <q-btn
+                    dense
                     v-else
                     flat
                     round
                     size="sm"
-                    color="red-7"
+                    color="grey-7"
                     icon="block"
                     :loading="inutilizando.has(chave(grupo, faixa))"
                     :disable="justificativa.length < 15"
@@ -158,6 +162,8 @@ watch(model, (aberto) => {
           </template>
         </template>
       </q-card-section>
+
+      <q-separator inset />
 
       <q-card-actions align="right">
         <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />

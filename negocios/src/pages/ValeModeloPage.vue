@@ -123,6 +123,7 @@ watch(
                 <MgInfoCriacao :registro="props.row" />
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -133,6 +134,7 @@ watch(
                 </q-btn>
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -141,11 +143,20 @@ watch(
                 >
                   <q-tooltip>Imprimir</q-tooltip>
                 </q-btn>
-                <q-btn flat round size="sm" color="grey-7" icon="edit" :to="linkEditar(props.row)">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="edit"
+                  :to="linkEditar(props.row)"
+                >
                   <q-tooltip>Editar</q-tooltip>
                 </q-btn>
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -156,6 +167,7 @@ watch(
                 </q-btn>
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"

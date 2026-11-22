@@ -486,138 +486,368 @@ onMounted(async () => {
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div v-if="loading" class="row justify-center q-my-xl">
-      <q-spinner-dots color="primary" size="40px" />
-    </div>
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <div v-if="loading" class="row justify-center q-my-xl">
+        <q-spinner-dots color="primary" size="40px" />
+      </div>
 
-    <div v-else-if="produto" style="max-width: 1280px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-item>
-          <q-item-section side>
-            <q-btn flat round dense icon="arrow_back" :to="{ name: 'produto' }" />
-          </q-item-section>
-          <q-item-section avatar>
+      <template v-else-if="produto">
+        <!-- Cabeçalho: foto, nome, curva ABC, código, preço e hierarquia; ações à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
             <q-avatar rounded size="72px" color="grey-3" text-color="grey-7">
               <img v-if="produto.url" :src="produto.url" />
               <q-icon v-else name="inventory_2" />
             </q-avatar>
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="row items-center q-gutter-xs">
-              <q-badge :color="abcColor(produto.abc)" :label="produto.abc" />
-              <span class="text-caption text-grey-6"
-                >#{{ String(produto.codproduto).padStart(6, '0') }}</span
-              >
-              <q-badge v-if="produto.inativo" color="orange-7" label="Inativo" />
-            </q-item-label>
-            <q-item-label class="text-h6">{{ produto.produto }}</q-item-label>
-            <q-item-label caption>{{ breadcrumb(produto) }}</q-item-label>
-          </q-item-section>
-          <q-item-section side>
-            <div class="row items-center q-gutter-xs">
-              <div class="text-h6 text-primary">{{ formataMoeda(produto.preco) }}</div>
-              <q-btn
-                flat
-                round
-                dense
-                color="grey-7"
-                icon="edit"
-                :to="{ name: 'produto-editar', params: { id: produto.codproduto } }"
-              >
-                <q-tooltip>Editar</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                dense
-                color="grey-7"
-                icon="content_copy"
-                :to="{ name: 'produto-novo', query: { duplicar: produto.codproduto } }"
-              >
-                <q-tooltip>Duplicar</q-tooltip>
-              </q-btn>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ produto.produto }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge :color="abcColor(produto.abc)" :label="produto.abc" />
+                <template v-if="produto.inativo">
+                  · <q-badge color="orange-7" label="Inativo" />
+                </template>
+                · #{{ String(produto.codproduto).padStart(6, '0') }} ·
+                {{ formataMoeda(produto.preco) }}
+              </div>
+              <div class="text-caption text-grey-7 ellipsis">{{ breadcrumb(produto) }}</div>
             </div>
-          </q-item-section>
-        </q-item>
-      </q-card>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit"
+              :to="{ name: 'produto-editar', params: { id: produto.codproduto } }"
+            >
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="content_copy"
+              :to="{ name: 'produto-novo', query: { duplicar: produto.codproduto } }"
+            >
+              <q-tooltip>Duplicar</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
 
-      <q-card bordered flat>
-        <q-tabs
-          v-model="tab"
-          align="left"
-          dense
-          inline-label
-          class="bg-grey-1 text-grey-8"
-          active-color="primary"
-          indicator-color="primary"
-          @update:model-value="carregarAba"
-        >
-          <q-tab name="detalhes" icon="info" label="Detalhes" />
-          <q-tab name="estoque" icon="inventory" label="Estoque" />
-          <q-tab name="ncm" icon="receipt_long" label="NCM" />
-          <q-tab name="negocios" icon="point_of_sale" label="Negócios" />
-          <q-tab name="notas" icon="description" label="Notas Fiscais" />
-          <q-tab name="compras" icon="shopping_cart" label="Compras" />
-          <q-tab name="mercos" icon="hub" label="Mercos" />
-          <q-tab name="woo" icon="storefront" label="WooCommerce" />
-        </q-tabs>
+        <q-card flat bordered class="q-mb-md">
+          <q-tabs
+            v-model="tab"
+            align="left"
+            dense
+            inline-label
+            class="bg-grey-1 text-grey-8"
+            active-color="primary"
+            indicator-color="primary"
+            @update:model-value="carregarAba"
+          >
+            <q-tab name="detalhes" icon="info" label="Detalhes" />
+            <q-tab name="estoque" icon="inventory" label="Estoque" />
+            <q-tab name="ncm" icon="receipt_long" label="NCM" />
+            <q-tab name="negocios" icon="point_of_sale" label="Negócios" />
+            <q-tab name="notas" icon="description" label="Notas Fiscais" />
+            <q-tab name="compras" icon="shopping_cart" label="Compras" />
+            <q-tab name="mercos" icon="hub" label="Mercos" />
+            <q-tab name="woo" icon="storefront" label="WooCommerce" />
+          </q-tabs>
+        </q-card>
 
-        <q-separator />
-
-        <q-tab-panels v-model="tab" animated>
+        <q-tab-panels v-model="tab" animated class="bg-transparent">
           <!-- ───────────── Detalhes ───────────── -->
-          <q-tab-panel name="detalhes">
+          <q-tab-panel name="detalhes" class="q-pa-none">
             <div class="row q-col-gutter-md">
               <!-- Variações -->
               <div class="col-12 col-md-8">
-                <div class="text-overline text-grey-8 row items-center">
-                  VARIAÇÕES E CÓDIGOS DE BARRAS
-                  <q-space />
-                  <q-btn
-                    flat
-                    round
-                    dense
-                    size="sm"
-                    color="primary"
-                    icon="add"
-                    @click="abrirVarNovo"
-                  >
-                    <q-tooltip>Nova variação</q-tooltip>
-                  </q-btn>
-                </div>
-                <q-list bordered separator class="rounded-borders">
-                  <q-expansion-item
-                    v-for="v in produto.ProdutoVariacaoS"
-                    :key="v.codprodutovariacao"
-                    default-opened
-                    :label="v.variacao || '{Sem variação}'"
-                    :caption="v.referencia ? `ref ${v.referencia}` : ''"
-                    icon="style"
-                  >
-                    <template #header>
-                      <q-item-section avatar><q-icon name="style" /></q-item-section>
-                      <q-item-section>
-                        <q-item-label :class="v.descontinuado ? 'text-strike text-grey-5' : ''">
-                          {{ v.variacao || '{Sem variação}' }}
-                        </q-item-label>
-                        <q-item-label caption v-if="v.referencia"
-                          >ref {{ v.referencia }}</q-item-label
+                <q-card flat bordered>
+                  <q-item-label header class="row items-center no-wrap">
+                    Variações e códigos de barras
+                    <q-space />
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="primary"
+                      icon="add"
+                      @click="abrirVarNovo"
+                    >
+                      <q-tooltip>Nova variação</q-tooltip>
+                    </q-btn>
+                  </q-item-label>
+                  <q-list separator>
+                    <q-expansion-item
+                      v-for="v in produto.ProdutoVariacaoS"
+                      :key="v.codprodutovariacao"
+                      default-opened
+                      :label="v.variacao || '{Sem variação}'"
+                      :caption="v.referencia ? `ref ${v.referencia}` : ''"
+                      icon="style"
+                    >
+                      <template #header>
+                        <q-item-section avatar>
+                          <q-icon name="style" color="grey-6" />
+                        </q-item-section>
+                        <q-item-section>
+                          <q-item-label :class="v.descontinuado ? 'text-strike text-grey-5' : ''">
+                            {{ v.variacao || '{Sem variação}' }}
+                          </q-item-label>
+                          <q-item-label caption v-if="v.referencia"
+                            >ref {{ v.referencia }}</q-item-label
+                          >
+                        </q-item-section>
+                        <q-item-section side>
+                          <div class="row items-center no-wrap">
+                            <q-btn
+                              flat
+                              dense
+                              round
+                              size="sm"
+                              color="grey-7"
+                              icon="edit"
+                              @click.stop="abrirVarEditar(v)"
+                            >
+                              <q-tooltip>Editar variação</q-tooltip>
+                            </q-btn>
+                            <q-btn
+                              v-if="produto.ProdutoVariacaoS.length > 1"
+                              flat
+                              dense
+                              round
+                              size="sm"
+                              color="grey-7"
+                              icon="call_merge"
+                              @click.stop="abrirUnifVar(v)"
+                            >
+                              <q-tooltip>Unificar com outra variação</q-tooltip>
+                            </q-btn>
+                            <q-btn
+                              flat
+                              dense
+                              round
+                              size="sm"
+                              color="grey-7"
+                              :icon="v.descontinuado ? 'play_arrow' : 'block'"
+                              @click.stop="toggleDescontinuar(v)"
+                            >
+                              <q-tooltip>{{
+                                v.descontinuado ? 'Reativar' : 'Descontinuar'
+                              }}</q-tooltip>
+                            </q-btn>
+                            <q-btn
+                              flat
+                              dense
+                              round
+                              size="sm"
+                              color="grey-7"
+                              icon="delete"
+                              @click.stop="excluirVar(v)"
+                            >
+                              <q-tooltip>Excluir variação</q-tooltip>
+                            </q-btn>
+                            <q-btn
+                              flat
+                              dense
+                              round
+                              size="sm"
+                              color="primary"
+                              icon="add"
+                              @click.stop="abrirBarraNovo(v)"
+                            >
+                              <q-tooltip>Nova barra</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </q-item-section>
+                      </template>
+
+                      <q-list>
+                        <q-item
+                          v-for="b in v.ProdutoBarraS"
+                          :key="b.codprodutobarra"
+                          class="q-pl-xl"
                         >
+                          <q-item-section avatar>
+                            <q-icon name="qr_code_2" color="grey-6" />
+                          </q-item-section>
+                          <q-item-section>
+                            <q-item-label>{{ b.barras }}</q-item-label>
+                            <q-item-label caption v-if="b.codprodutoembalagem">
+                              embalagem #{{ b.codprodutoembalagem }}
+                            </q-item-label>
+                          </q-item-section>
+                          <q-item-section side>
+                            <div class="row items-center no-wrap">
+                              <q-btn
+                                v-if="v.ProdutoBarraS.length > 1"
+                                flat
+                                dense
+                                round
+                                size="sm"
+                                color="grey-7"
+                                icon="call_merge"
+                                @click="abrirUnifBarra(b)"
+                              >
+                                <q-tooltip>Unificar com outro código</q-tooltip>
+                              </q-btn>
+                              <q-btn
+                                flat
+                                dense
+                                round
+                                size="sm"
+                                color="grey-7"
+                                icon="edit"
+                                @click="abrirBarraEditar(v, b)"
+                              >
+                                <q-tooltip>Editar</q-tooltip>
+                              </q-btn>
+                              <q-btn
+                                flat
+                                dense
+                                round
+                                size="sm"
+                                color="grey-7"
+                                icon="delete"
+                                @click="excluirBarra(b)"
+                              >
+                                <q-tooltip>Excluir</q-tooltip>
+                              </q-btn>
+                            </div>
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-expansion-item>
+                  </q-list>
+                </q-card>
+              </div>
+
+              <!-- Imagens, embalagens e dados -->
+              <div class="col-12 col-md-4">
+                <q-card flat bordered class="q-mb-md">
+                  <q-item-label header class="row items-center no-wrap">
+                    Imagens
+                    <q-space />
+                    <q-file
+                      ref="fileInput"
+                      accept="image/*"
+                      class="hidden"
+                      @update:model-value="uploadImagem"
+                    />
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="primary"
+                      icon="add_a_photo"
+                      :loading="uploadingImg"
+                      @click="escolherImagem"
+                    >
+                      <q-tooltip>Adicionar imagem</q-tooltip>
+                    </q-btn>
+                  </q-item-label>
+                  <q-card-section
+                    v-if="produto.ProdutoImagemS && produto.ProdutoImagemS.length"
+                    class="q-pt-none"
+                  >
+                    <div class="row q-col-gutter-xs">
+                      <div
+                        v-for="(pi, idx) in produto.ProdutoImagemS"
+                        :key="pi.codprodutoimagem"
+                        class="col-4"
+                      >
+                        <q-img :src="pi.url" :ratio="1" class="rounded-borders">
+                          <div class="absolute-top-right q-pa-none">
+                            <q-btn
+                              dense
+                              flat
+                              round
+                              size="sm"
+                              color="white"
+                              icon="close"
+                              @click="removerImagem(pi)"
+                            />
+                          </div>
+                          <div class="absolute-bottom row justify-between q-pa-none bg-transparent">
+                            <q-btn
+                              dense
+                              flat
+                              round
+                              size="sm"
+                              color="white"
+                              icon="chevron_left"
+                              @click="moverImagem(idx, -1)"
+                            />
+                            <q-btn
+                              dense
+                              flat
+                              round
+                              size="sm"
+                              color="white"
+                              icon="chevron_right"
+                              @click="moverImagem(idx, 1)"
+                            />
+                          </div>
+                        </q-img>
+                      </div>
+                    </div>
+                  </q-card-section>
+                  <q-card-section v-else class="text-grey-7">Nenhuma imagem</q-card-section>
+                </q-card>
+
+                <q-card flat bordered class="q-mb-md">
+                  <q-item-label header class="row items-center no-wrap">
+                    Embalagens
+                    <q-space />
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="primary"
+                      icon="add"
+                      @click="abrirEmbNovo"
+                    >
+                      <q-tooltip>Nova embalagem</q-tooltip>
+                    </q-btn>
+                  </q-item-label>
+                  <q-card-section
+                    v-if="!produto.ProdutoEmbalagemS || !produto.ProdutoEmbalagemS.length"
+                    class="text-grey-7"
+                  >
+                    Nenhuma embalagem
+                  </q-card-section>
+                  <q-list v-else separator>
+                    <q-item v-for="e in produto.ProdutoEmbalagemS" :key="e.codprodutoembalagem">
+                      <q-item-section>
+                        <q-item-label>C/{{ formataNum(e.quantidade) }}</q-item-label>
+                        <q-item-label caption>
+                          {{
+                            e.preco
+                              ? formataMoeda(e.preco)
+                              : formataMoeda(produto.preco * e.quantidade) + ' (calc)'
+                          }}
+                        </q-item-label>
                       </q-item-section>
                       <q-item-section side>
-                        <div class="row no-wrap">
+                        <div class="row items-center no-wrap">
                           <q-btn
                             flat
                             dense
                             round
                             size="sm"
                             color="grey-7"
-                            icon="add"
-                            @click.stop="abrirBarraNovo(v)"
+                            icon="swap_horiz"
+                            @click="converterEmbalagem(e)"
                           >
-                            <q-tooltip>Nova barra</q-tooltip>
+                            <q-tooltip>Converter para unidade</q-tooltip>
                           </q-btn>
                           <q-btn
                             flat
@@ -626,34 +856,9 @@ onMounted(async () => {
                             size="sm"
                             color="grey-7"
                             icon="edit"
-                            @click.stop="abrirVarEditar(v)"
+                            @click="abrirEmbEditar(e)"
                           >
-                            <q-tooltip>Editar variação</q-tooltip>
-                          </q-btn>
-                          <q-btn
-                            v-if="produto.ProdutoVariacaoS.length > 1"
-                            flat
-                            dense
-                            round
-                            size="sm"
-                            color="grey-7"
-                            icon="call_merge"
-                            @click.stop="abrirUnifVar(v)"
-                          >
-                            <q-tooltip>Unificar com outra variação</q-tooltip>
-                          </q-btn>
-                          <q-btn
-                            flat
-                            dense
-                            round
-                            size="sm"
-                            color="grey-7"
-                            :icon="v.descontinuado ? 'play_arrow' : 'block'"
-                            @click.stop="toggleDescontinuar(v)"
-                          >
-                            <q-tooltip>{{
-                              v.descontinuado ? 'Reativar' : 'Descontinuar'
-                            }}</q-tooltip>
+                            <q-tooltip>Editar</q-tooltip>
                           </q-btn>
                           <q-btn
                             flat
@@ -662,252 +867,96 @@ onMounted(async () => {
                             size="sm"
                             color="grey-7"
                             icon="delete"
-                            @click.stop="excluirVar(v)"
+                            @click="excluirEmb(e)"
                           >
-                            <q-tooltip>Excluir variação</q-tooltip>
+                            <q-tooltip>Excluir</q-tooltip>
                           </q-btn>
                         </div>
                       </q-item-section>
-                    </template>
+                    </q-item>
+                  </q-list>
+                </q-card>
 
-                    <q-list>
-                      <q-item v-for="b in v.ProdutoBarraS" :key="b.codprodutobarra" class="q-pl-xl">
-                        <q-item-section avatar
-                          ><q-icon name="qr_code_2" color="grey-6"
-                        /></q-item-section>
-                        <q-item-section>
-                          <q-item-label>{{ b.barras }}</q-item-label>
-                          <q-item-label caption v-if="b.codprodutoembalagem">
-                            embalagem #{{ b.codprodutoembalagem }}
-                          </q-item-label>
-                        </q-item-section>
-                        <q-item-section side>
-                          <div class="row no-wrap">
-                            <q-btn
-                              v-if="v.ProdutoBarraS.length > 1"
-                              flat
-                              dense
-                              round
-                              size="sm"
-                              color="grey-7"
-                              icon="call_merge"
-                              @click="abrirUnifBarra(b)"
-                            >
-                              <q-tooltip>Unificar com outro código</q-tooltip>
-                            </q-btn>
-                            <q-btn
-                              flat
-                              dense
-                              round
-                              size="sm"
-                              color="grey-7"
-                              icon="edit"
-                              @click="abrirBarraEditar(v, b)"
-                            />
-                            <q-btn
-                              flat
-                              dense
-                              round
-                              size="sm"
-                              color="grey-7"
-                              icon="delete"
-                              @click="excluirBarra(b)"
-                            />
-                          </div>
-                        </q-item-section>
-                      </q-item>
-                    </q-list>
-                  </q-expansion-item>
-                </q-list>
-              </div>
+                <q-card flat bordered class="q-mb-md">
+                  <q-item-label header>Produto</q-item-label>
+                  <q-list>
+                    <q-item>
+                      <q-item-section avatar>
+                        <q-icon name="attach_money" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label class="text-h6 text-primary">
+                          {{ formataMoeda(produto.preco) }}
+                        </q-item-label>
+                        <q-item-label caption>Preço</q-item-label>
+                      </q-item-section>
+                    </q-item>
+                    <q-item v-if="produto.tipoproduto">
+                      <q-item-section avatar>
+                        <q-icon name="category" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>{{ produto.tipoproduto }}</q-item-label>
+                        <q-item-label caption>Tipo</q-item-label>
+                      </q-item-section>
+                    </q-item>
+                    <q-item v-if="produto.tributacao">
+                      <q-item-section avatar>
+                        <q-icon name="gavel" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>{{ produto.tributacao }}</q-item-label>
+                        <q-item-label caption>Tributação</q-item-label>
+                      </q-item-section>
+                    </q-item>
+                    <q-item>
+                      <q-item-section avatar>
+                        <q-icon name="inventory" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>Controla estoque</q-item-label>
+                      </q-item-section>
+                      <q-item-section side>
+                        <q-icon
+                          :name="produto.estoque ? 'check' : 'close'"
+                          :color="produto.estoque ? 'green' : 'grey'"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-card>
 
-              <!-- Embalagens + dados -->
-              <div class="col-12 col-md-4">
-                <div class="text-overline text-grey-8 row items-center">
-                  IMAGENS
-                  <q-space />
-                  <q-file
-                    ref="fileInput"
-                    accept="image/*"
-                    style="display: none"
-                    @update:model-value="uploadImagem"
-                  />
-                  <q-btn
-                    flat
-                    round
-                    dense
-                    size="sm"
-                    color="primary"
-                    icon="add_a_photo"
-                    :loading="uploadingImg"
-                    @click="escolherImagem"
-                  >
-                    <q-tooltip>Adicionar imagem</q-tooltip>
-                  </q-btn>
-                </div>
-                <div
-                  v-if="produto.ProdutoImagemS && produto.ProdutoImagemS.length"
-                  class="row q-col-gutter-xs q-mb-md"
-                >
-                  <div
-                    v-for="(pi, idx) in produto.ProdutoImagemS"
-                    :key="pi.codprodutoimagem"
-                    class="col-4"
-                  >
-                    <q-img :src="pi.url" :ratio="1" class="rounded-borders">
-                      <div class="absolute-top-right q-pa-none">
-                        <q-btn
-                          dense
-                          flat
-                          round
-                          size="sm"
-                          color="white"
-                          icon="close"
-                          @click="removerImagem(pi)"
-                        />
-                      </div>
-                      <div class="absolute-bottom row justify-between q-pa-none bg-transparent">
-                        <q-btn
-                          dense
-                          flat
-                          round
-                          size="sm"
-                          color="white"
-                          icon="chevron_left"
-                          @click="moverImagem(idx, -1)"
-                        />
-                        <q-btn
-                          dense
-                          flat
-                          round
-                          size="sm"
-                          color="white"
-                          icon="chevron_right"
-                          @click="moverImagem(idx, 1)"
-                        />
-                      </div>
-                    </q-img>
-                  </div>
-                </div>
-                <div v-else class="text-caption text-grey-6 q-mb-md">Nenhuma imagem</div>
-
-                <div class="text-overline text-grey-8 row items-center">
-                  EMBALAGENS
-                  <q-space />
-                  <q-btn
-                    flat
-                    round
-                    dense
-                    size="sm"
-                    color="primary"
-                    icon="add"
-                    @click="abrirEmbNovo"
-                  >
-                    <q-tooltip>Nova embalagem</q-tooltip>
-                  </q-btn>
-                </div>
-                <q-list bordered separator class="rounded-borders q-mb-md">
-                  <q-item v-if="!produto.ProdutoEmbalagemS || !produto.ProdutoEmbalagemS.length">
-                    <q-item-section class="text-grey-6">Nenhuma embalagem</q-item-section>
-                  </q-item>
-                  <q-item v-for="e in produto.ProdutoEmbalagemS" :key="e.codprodutoembalagem">
-                    <q-item-section>
-                      <q-item-label>C/{{ formataNum(e.quantidade) }}</q-item-label>
-                      <q-item-label caption>
-                        {{
-                          e.preco
-                            ? formataMoeda(e.preco)
-                            : formataMoeda(produto.preco * e.quantidade) + ' (calc)'
-                        }}
-                      </q-item-label>
-                    </q-item-section>
-                    <q-item-section side>
-                      <div class="row no-wrap">
-                        <q-btn
-                          flat
-                          dense
-                          round
-                          size="sm"
-                          color="grey-7"
-                          icon="swap_horiz"
-                          @click="converterEmbalagem(e)"
-                        >
-                          <q-tooltip>Converter para unidade</q-tooltip>
-                        </q-btn>
-                        <q-btn
-                          flat
-                          dense
-                          round
-                          size="sm"
-                          color="grey-7"
-                          icon="edit"
-                          @click="abrirEmbEditar(e)"
-                        />
-                        <q-btn
-                          flat
-                          dense
-                          round
-                          size="sm"
-                          color="grey-7"
-                          icon="delete"
-                          @click="excluirEmb(e)"
-                        />
-                      </div>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-
-                <q-list bordered class="rounded-borders">
-                  <q-item>
-                    <q-item-section>Tipo</q-item-section>
-                    <q-item-section side>{{ produto.tipoproduto }}</q-item-section>
-                  </q-item>
-                  <q-separator />
-                  <q-item>
-                    <q-item-section>Tributação</q-item-section>
-                    <q-item-section side>{{ produto.tributacao }}</q-item-section>
-                  </q-item>
-                  <q-separator />
-                  <q-item>
-                    <q-item-section>Controla estoque</q-item-section>
-                    <q-item-section side>
-                      <q-icon
-                        :name="produto.estoque ? 'check' : 'close'"
-                        :color="produto.estoque ? 'green' : 'grey'"
-                      />
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-
-                <div v-if="produto.observacoes" class="q-mt-md text-body2 text-grey-7">
-                  <div class="text-overline text-grey-8">OBSERVAÇÕES</div>
-                  {{ produto.observacoes }}
-                </div>
+                <q-card v-if="produto.observacoes" flat bordered>
+                  <q-item-label header>Observações</q-item-label>
+                  <q-card-section class="q-pt-none" style="white-space: pre-line">{{
+                    produto.observacoes
+                  }}</q-card-section>
+                </q-card>
               </div>
             </div>
           </q-tab-panel>
 
           <!-- ───────────── Estoque ───────────── -->
-          <q-tab-panel name="estoque">
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <div v-if="estoque && estoque.length">
+          <q-tab-panel name="estoque" class="q-pa-none">
+            <div v-if="loadingTab" class="row justify-center q-my-xl">
+              <q-spinner-dots color="primary" size="40px" />
+            </div>
+            <template v-else-if="estoque && estoque.length">
               <q-card
                 v-for="loc in estoque"
                 :key="loc.codestoquelocal"
-                bordered
                 flat
+                bordered
                 class="q-mb-md"
               >
-                <q-card-section class="row items-center bg-grey-1">
-                  <div class="text-subtitle2">{{ loc.estoquelocal }}</div>
+                <q-item-label header class="row items-center no-wrap">
+                  {{ loc.estoquelocal }}
                   <q-space />
-                  <div class="text-caption">
+                  <span>
                     Físico: <b>{{ formataNum(loc.fisico.saldoquantidade) }}</b> · Fiscal:
                     <b>{{ formataNum(loc.fiscal.saldoquantidade) }}</b>
-                  </div>
-                </q-card-section>
+                  </span>
+                </q-item-label>
                 <q-markup-table flat dense>
                   <thead>
                     <tr>
@@ -937,233 +986,265 @@ onMounted(async () => {
                   </tbody>
                 </q-markup-table>
               </q-card>
-            </div>
-            <div v-else-if="!loadingTab" class="text-grey-6 q-pa-md text-center">
-              Sem saldo de estoque
-            </div>
+            </template>
+            <q-card v-else flat bordered>
+              <q-card-section class="text-grey-7">Sem saldo de estoque</q-card-section>
+            </q-card>
           </q-tab-panel>
 
           <!-- ───────────── NCM ───────────── -->
-          <q-tab-panel name="ncm">
-            <q-list bordered separator class="rounded-borders">
-              <q-item>
-                <q-item-section>NCM</q-item-section>
-                <q-item-section side
-                  >{{ produto.Ncm?.ncm }} — {{ produto.Ncm?.descricao }}</q-item-section
-                >
-              </q-item>
-              <q-item>
-                <q-item-section>CEST</q-item-section>
-                <q-item-section side>{{ produto.Cest?.cest || '—' }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section>Tributação</q-item-section>
-                <q-item-section side>{{ produto.tributacao }}</q-item-section>
-              </q-item>
-            </q-list>
+          <q-tab-panel name="ncm" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header>NCM</q-item-label>
+              <q-list>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="receipt_long" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>
+                      {{ produto.Ncm?.ncm }} — {{ produto.Ncm?.descricao }}
+                    </q-item-label>
+                    <q-item-label caption>NCM</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="produto.Cest?.cest">
+                  <q-item-section avatar>
+                    <q-icon name="tag" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ produto.Cest.cest }}</q-item-label>
+                    <q-item-label caption>CEST</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="produto.tributacao">
+                  <q-item-section avatar>
+                    <q-icon name="gavel" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ produto.tributacao }}</q-item-label>
+                    <q-item-label caption>Tributação</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
           </q-tab-panel>
 
           <!-- ───────────── Negócios / Notas / Compras ───────────── -->
-          <q-tab-panel name="negocios">
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <q-markup-table v-if="negocios" flat dense>
-              <thead>
-                <tr>
-                  <th class="text-left">Negócio</th>
-                  <th class="text-left">Data</th>
-                  <th class="text-left">Pessoa</th>
-                  <th class="text-left">Operação</th>
-                  <th class="text-right">Qtd</th>
-                  <th class="text-right">Unit.</th>
-                  <th class="text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="n in negocios" :key="n.codnegocioprodutobarra">
-                  <td>{{ n.codnegocio }}</td>
-                  <td>{{ formataData(n.lancamento) || '—' }}</td>
-                  <td>{{ n.pessoa }}</td>
-                  <td>{{ n.naturezaoperacao }}</td>
-                  <td class="text-right">{{ formataNum(n.quantidade) }}</td>
-                  <td class="text-right">{{ formataMoeda(n.valorunitario) }}</td>
-                  <td class="text-right">{{ formataMoeda(n.valortotal) }}</td>
-                </tr>
-                <tr v-if="!negocios.length">
-                  <td colspan="7" class="text-center text-grey-6">Nenhum negócio</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
+          <q-tab-panel name="negocios" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header>Negócios</q-item-label>
+              <q-inner-loading :showing="loadingTab"
+                ><q-spinner-dots color="primary"
+              /></q-inner-loading>
+              <q-markup-table v-if="negocios" flat dense>
+                <thead>
+                  <tr>
+                    <th class="text-left">Negócio</th>
+                    <th class="text-left">Data</th>
+                    <th class="text-left">Pessoa</th>
+                    <th class="text-left">Operação</th>
+                    <th class="text-right">Qtd</th>
+                    <th class="text-right">Unit.</th>
+                    <th class="text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="n in negocios" :key="n.codnegocioprodutobarra">
+                    <td>{{ n.codnegocio }}</td>
+                    <td>{{ formataData(n.lancamento) || '—' }}</td>
+                    <td>{{ n.pessoa }}</td>
+                    <td>{{ n.naturezaoperacao }}</td>
+                    <td class="text-right">{{ formataNum(n.quantidade) }}</td>
+                    <td class="text-right">{{ formataMoeda(n.valorunitario) }}</td>
+                    <td class="text-right">{{ formataMoeda(n.valortotal) }}</td>
+                  </tr>
+                  <tr v-if="!negocios.length">
+                    <td colspan="7" class="text-center text-grey-6">Nenhum negócio</td>
+                  </tr>
+                </tbody>
+              </q-markup-table>
+            </q-card>
           </q-tab-panel>
 
-          <q-tab-panel name="notas">
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <q-markup-table v-if="notas" flat dense>
-              <thead>
-                <tr>
-                  <th class="text-left">NF</th>
-                  <th class="text-left">Saída</th>
-                  <th class="text-left">Pessoa</th>
-                  <th class="text-left">Operação</th>
-                  <th class="text-right">Qtd</th>
-                  <th class="text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="n in notas" :key="n.codnotafiscalprodutobarra">
-                  <td>{{ n.numero }}/{{ n.serie }}</td>
-                  <td>{{ formataData(n.saida) || '—' }}</td>
-                  <td>{{ n.pessoa }}</td>
-                  <td>{{ n.naturezaoperacao }}</td>
-                  <td class="text-right">{{ formataNum(n.quantidade) }}</td>
-                  <td class="text-right">{{ formataMoeda(n.valortotal) }}</td>
-                </tr>
-                <tr v-if="!notas.length">
-                  <td colspan="6" class="text-center text-grey-6">Nenhuma nota</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
+          <q-tab-panel name="notas" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header>Notas Fiscais</q-item-label>
+              <q-inner-loading :showing="loadingTab"
+                ><q-spinner-dots color="primary"
+              /></q-inner-loading>
+              <q-markup-table v-if="notas" flat dense>
+                <thead>
+                  <tr>
+                    <th class="text-left">NF</th>
+                    <th class="text-left">Saída</th>
+                    <th class="text-left">Pessoa</th>
+                    <th class="text-left">Operação</th>
+                    <th class="text-right">Qtd</th>
+                    <th class="text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="n in notas" :key="n.codnotafiscalprodutobarra">
+                    <td>{{ n.numero }}/{{ n.serie }}</td>
+                    <td>{{ formataData(n.saida) || '—' }}</td>
+                    <td>{{ n.pessoa }}</td>
+                    <td>{{ n.naturezaoperacao }}</td>
+                    <td class="text-right">{{ formataNum(n.quantidade) }}</td>
+                    <td class="text-right">{{ formataMoeda(n.valortotal) }}</td>
+                  </tr>
+                  <tr v-if="!notas.length">
+                    <td colspan="6" class="text-center text-grey-6">Nenhuma nota</td>
+                  </tr>
+                </tbody>
+              </q-markup-table>
+            </q-card>
           </q-tab-panel>
 
-          <q-tab-panel name="compras">
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <q-markup-table v-if="compras" flat dense>
-              <thead>
-                <tr>
-                  <th class="text-left">Emissão</th>
-                  <th class="text-left">Produto (NF)</th>
-                  <th class="text-right">Qtd</th>
-                  <th class="text-right">Custo unit.</th>
-                  <th class="text-right">Custo total</th>
-                  <th class="text-right">Margem</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="c in compras" :key="c.codnfeterceiroitem">
-                  <td>{{ formataData(c.emissao) || '—' }}</td>
-                  <td>{{ c.xprod }}</td>
-                  <td class="text-right">{{ formataNum(c.quantidadetotal) }}</td>
-                  <td class="text-right">{{ formataMoeda(c.vuncom) }}</td>
-                  <td class="text-right">{{ formataMoeda(c.valortotal) }}</td>
-                  <td class="text-right">
-                    {{ c.margem ? Number(c.margem).toFixed(1) + '%' : '—' }}
-                  </td>
-                </tr>
-                <tr v-if="!compras.length">
-                  <td colspan="6" class="text-center text-grey-6">Nenhuma compra</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
+          <q-tab-panel name="compras" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header>Compras</q-item-label>
+              <q-inner-loading :showing="loadingTab"
+                ><q-spinner-dots color="primary"
+              /></q-inner-loading>
+              <q-markup-table v-if="compras" flat dense>
+                <thead>
+                  <tr>
+                    <th class="text-left">Emissão</th>
+                    <th class="text-left">Produto (NF)</th>
+                    <th class="text-right">Qtd</th>
+                    <th class="text-right">Custo unit.</th>
+                    <th class="text-right">Custo total</th>
+                    <th class="text-right">Margem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in compras" :key="c.codnfeterceiroitem">
+                    <td>{{ formataData(c.emissao) || '—' }}</td>
+                    <td>{{ c.xprod }}</td>
+                    <td class="text-right">{{ formataNum(c.quantidadetotal) }}</td>
+                    <td class="text-right">{{ formataMoeda(c.vuncom) }}</td>
+                    <td class="text-right">{{ formataMoeda(c.valortotal) }}</td>
+                    <td class="text-right">
+                      {{ c.margem ? Number(c.margem).toFixed(1) + '%' : '—' }}
+                    </td>
+                  </tr>
+                  <tr v-if="!compras.length">
+                    <td colspan="6" class="text-center text-grey-6">Nenhuma compra</td>
+                  </tr>
+                </tbody>
+              </q-markup-table>
+            </q-card>
           </q-tab-panel>
 
           <!-- ───────────── Mercos ───────────── -->
-          <q-tab-panel name="mercos">
-            <div class="row items-center q-mb-sm">
-              <div class="text-overline text-grey-8">INTEGRAÇÃO MERCOS</div>
-              <q-space />
-              <q-btn
-                unelevated
-                color="primary"
-                icon="cloud_upload"
-                label="Exportar ao Mercos"
-                @click="exportarMercos"
-              />
-            </div>
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <q-markup-table v-if="mercos" flat dense>
-              <thead>
-                <tr>
-                  <th class="text-left">Variação</th>
-                  <th class="text-left">Embalagem</th>
-                  <th class="text-left">ID Mercos</th>
-                  <th class="text-right">Preço</th>
-                  <th class="text-right">Saldo</th>
-                  <th class="text-left">Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="m in mercos" :key="m.codmercosproduto">
-                  <td>{{ m.variacao || '{Sem variação}' }}</td>
-                  <td>{{ m.embalagem ? 'C/' + formataNum(m.embalagem) : 'Unidade' }}</td>
-                  <td>{{ m.produtoid || '—' }}</td>
-                  <td class="text-right">{{ formataMoeda(m.preco) }}</td>
-                  <td class="text-right">{{ formataNum(m.saldoquantidade) }}</td>
-                  <td>
-                    <q-badge
-                      :color="m.inativo ? 'grey-5' : 'green-6'"
-                      :label="m.inativo ? 'Inativo' : 'Ativo'"
-                    />
-                  </td>
-                </tr>
-                <tr v-if="!mercos.length">
-                  <td colspan="6" class="text-center text-grey-6">Não exportado ao Mercos</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
+          <q-tab-panel name="mercos" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Integração Mercos
+                <q-space />
+                <q-btn
+                  unelevated
+                  color="primary"
+                  icon="cloud_upload"
+                  label="Exportar ao Mercos"
+                  @click="exportarMercos"
+                />
+              </q-item-label>
+              <q-inner-loading :showing="loadingTab"
+                ><q-spinner-dots color="primary"
+              /></q-inner-loading>
+              <q-markup-table v-if="mercos" flat dense>
+                <thead>
+                  <tr>
+                    <th class="text-left">Variação</th>
+                    <th class="text-left">Embalagem</th>
+                    <th class="text-left">ID Mercos</th>
+                    <th class="text-right">Preço</th>
+                    <th class="text-right">Saldo</th>
+                    <th class="text-left">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="m in mercos" :key="m.codmercosproduto">
+                    <td>{{ m.variacao || '{Sem variação}' }}</td>
+                    <td>{{ m.embalagem ? 'C/' + formataNum(m.embalagem) : 'Unidade' }}</td>
+                    <td>{{ m.produtoid || '—' }}</td>
+                    <td class="text-right">{{ formataMoeda(m.preco) }}</td>
+                    <td class="text-right">{{ formataNum(m.saldoquantidade) }}</td>
+                    <td>
+                      <q-badge
+                        :color="m.inativo ? 'grey-5' : 'green-6'"
+                        :label="m.inativo ? 'Inativo' : 'Ativo'"
+                      />
+                    </td>
+                  </tr>
+                  <tr v-if="!mercos.length">
+                    <td colspan="6" class="text-center text-grey-6">Não exportado ao Mercos</td>
+                  </tr>
+                </tbody>
+              </q-markup-table>
+            </q-card>
           </q-tab-panel>
 
           <!-- ───────────── WooCommerce ───────────── -->
-          <q-tab-panel name="woo">
-            <div class="row items-center q-mb-sm">
-              <div class="text-overline text-grey-8">INTEGRAÇÃO WOOCOMMERCE</div>
-              <q-space />
-              <q-btn
-                unelevated
-                color="primary"
-                icon="cloud_upload"
-                label="Exportar ao Woo"
-                @click="exportarWoo"
-              />
-            </div>
-            <q-inner-loading :showing="loadingTab"
-              ><q-spinner-dots color="primary"
-            /></q-inner-loading>
-            <q-markup-table v-if="woo" flat dense>
-              <thead>
-                <tr>
-                  <th class="text-left">Variação</th>
-                  <th class="text-left">ID</th>
-                  <th class="text-left">Integração</th>
-                  <th class="text-left">Exportado</th>
-                  <th class="text-left">Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="w in woo" :key="w.codwooproduto">
-                  <td>{{ w.variacao || '{Sem variação}' }}</td>
-                  <td>{{ w.id }}{{ w.idvariation ? ' / ' + w.idvariation : '' }}</td>
-                  <td>{{ w.integracao === 'P' ? 'Parcial' : 'Completa' }}</td>
-                  <td>{{ formataData(w.exportacao) || '—' }}</td>
-                  <td>
-                    <q-badge
-                      :color="w.inativo ? 'grey-5' : 'green-6'"
-                      :label="w.inativo ? 'Inativo' : 'Ativo'"
-                    />
-                  </td>
-                </tr>
-                <tr v-if="!woo.length">
-                  <td colspan="5" class="text-center text-grey-6">Não exportado ao Woo</td>
-                </tr>
-              </tbody>
-            </q-markup-table>
+          <q-tab-panel name="woo" class="q-pa-none">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Integração WooCommerce
+                <q-space />
+                <q-btn
+                  unelevated
+                  color="primary"
+                  icon="cloud_upload"
+                  label="Exportar ao Woo"
+                  @click="exportarWoo"
+                />
+              </q-item-label>
+              <q-inner-loading :showing="loadingTab"
+                ><q-spinner-dots color="primary"
+              /></q-inner-loading>
+              <q-markup-table v-if="woo" flat dense>
+                <thead>
+                  <tr>
+                    <th class="text-left">Variação</th>
+                    <th class="text-left">ID</th>
+                    <th class="text-left">Integração</th>
+                    <th class="text-left">Exportado</th>
+                    <th class="text-left">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="w in woo" :key="w.codwooproduto">
+                    <td>{{ w.variacao || '{Sem variação}' }}</td>
+                    <td>{{ w.id }}{{ w.idvariation ? ' / ' + w.idvariation : '' }}</td>
+                    <td>{{ w.integracao === 'P' ? 'Parcial' : 'Completa' }}</td>
+                    <td>{{ formataData(w.exportacao) || '—' }}</td>
+                    <td>
+                      <q-badge
+                        :color="w.inativo ? 'grey-5' : 'green-6'"
+                        :label="w.inativo ? 'Inativo' : 'Ativo'"
+                      />
+                    </td>
+                  </tr>
+                  <tr v-if="!woo.length">
+                    <td colspan="5" class="text-center text-grey-6">Não exportado ao Woo</td>
+                  </tr>
+                </tbody>
+              </q-markup-table>
+            </q-card>
           </q-tab-panel>
         </q-tab-panels>
-      </q-card>
+      </template>
     </div>
 
     <!-- Dialog Variação -->
     <q-dialog v-model="dlgVar">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">{{
-          varNovo ? 'NOVA VARIAÇÃO' : 'EDITAR VARIAÇÃO'
-        }}</q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="varNovo">Nova Variação</template>
+          <template v-else>Editar Variação</template>
+        </q-item-label>
         <q-form @submit.prevent="salvarVar">
           <q-separator inset />
           <q-card-section class="q-gutter-md">
@@ -1194,9 +1275,10 @@ onMounted(async () => {
     <!-- Dialog Barra -->
     <q-dialog v-model="dlgBarra">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">{{
-          barraNovo ? 'NOVO CÓDIGO' : 'EDITAR CÓDIGO'
-        }}</q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="barraNovo">Novo Código</template>
+          <template v-else>Editar Código</template>
+        </q-item-label>
         <q-form @submit.prevent="salvarBarra">
           <q-separator inset />
           <q-card-section class="q-gutter-md">
@@ -1229,9 +1311,10 @@ onMounted(async () => {
     <!-- Dialog Embalagem -->
     <q-dialog v-model="dlgEmb">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">{{
-          embNovo ? 'NOVA EMBALAGEM' : 'EDITAR EMBALAGEM'
-        }}</q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="embNovo">Nova Embalagem</template>
+          <template v-else>Editar Embalagem</template>
+        </q-item-label>
         <q-form @submit.prevent="salvarEmb">
           <q-separator inset />
           <q-card-section class="q-gutter-md">
@@ -1269,7 +1352,7 @@ onMounted(async () => {
     <!-- Dialog Unificar Variação -->
     <q-dialog v-model="dlgUnifVar">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">UNIFICAR VARIAÇÃO</q-card-section>
+        <q-item-label header class="text-h6">Unificar Variação</q-item-label>
         <q-separator inset />
         <q-card-section class="q-gutter-md">
           <div class="text-body2">
@@ -1307,7 +1390,7 @@ onMounted(async () => {
     <!-- Dialog Unificar Código de Barras -->
     <q-dialog v-model="dlgUnifBarra">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">UNIFICAR CÓDIGO DE BARRAS</q-card-section>
+        <q-item-label header class="text-h6">Unificar Código de Barras</q-item-label>
         <q-separator inset />
         <q-card-section class="q-gutter-md">
           <div class="text-body2">

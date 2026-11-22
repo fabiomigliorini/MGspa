@@ -145,6 +145,7 @@ onMounted(() => {
                   size="15px"
                   flat
                   round
+                  color="grey-7"
                   icon="point_of_sale"
                   :to="'/negocio/' + ped.codnegocio"
                   v-if="ped.codnegocio"
@@ -154,6 +155,7 @@ onMounted(() => {
                   size="15px"
                   flat
                   round
+                  color="grey-7"
                   icon="refresh"
                   @click="consultar(ped)"
                   :loading="rodando === 'consultar' + ped.codpagarmepedido"
@@ -164,6 +166,7 @@ onMounted(() => {
                   size="15px"
                   flat
                   round
+                  color="grey-7"
                   icon="cancel"
                   @click="cancelar(ped)"
                   :loading="rodando === 'cancelar' + ped.codpagarmepedido"

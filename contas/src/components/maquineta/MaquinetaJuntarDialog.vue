@@ -18,7 +18,7 @@ const submit = async () => {
 <template>
   <q-dialog v-model="dialogJuntar">
     <q-card flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">JUNTAR MAQUINETA</q-card-section>
+      <q-item-label header class="text-h6">Juntar maquineta</q-item-label>
       <q-form @submit.prevent="submit">
         <q-separator inset />
         <q-card-section>

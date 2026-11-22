@@ -109,7 +109,15 @@ onMounted(async () => {
               </q-item-label>
             </q-item-section>
             <q-item-section side>
-              <q-btn flat round size="sm" color="grey-7" icon="delete" @click="sGerador.remover(i)">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                icon="delete"
+                @click="sGerador.remover(i)"
+              >
                 <q-tooltip>Tirar do rascunho</q-tooltip>
               </q-btn>
             </q-item-section>

@@ -219,9 +219,9 @@ onMounted(() => store.fetchItems(true))
 
     <q-dialog v-model="dialog">
       <q-card bordered flat style="width: 500px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ isNovo ? 'NOVO TIPO DE MOVIMENTO' : 'EDITAR TIPO DE MOVIMENTO' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ isNovo ? 'Novo tipo de movimento' : 'Editar tipo de movimento' }}
+        </q-item-label>
         <q-form @submit.prevent="submit">
           <q-separator inset />
           <q-card-section>

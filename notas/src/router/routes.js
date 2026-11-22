@@ -44,6 +44,7 @@ const routes = [
         name: 'nota-fiscal-create',
         component: () => import('pages/NotaFiscalFormPage.vue'),
         meta: {
+          voltar: '/nota',
           auth: true,
           title: 'Notas Fiscais',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -65,6 +66,7 @@ const routes = [
         name: 'nota-fiscal-edit',
         component: () => import('pages/NotaFiscalFormPage.vue'),
         meta: {
+          voltar: (r) => `/nota/${r.params.codnotafiscal}`,
           auth: true,
           title: 'Notas Fiscais',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -76,6 +78,7 @@ const routes = [
         name: 'nota-fiscal-item-edit',
         component: () => import('src/pages/items/NotaFiscalItemEditPage.vue'),
         meta: {
+          voltar: (r) => `/nota/${r.params.codnotafiscal}`,
           auth: true,
           title: 'Notas Fiscais',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -97,6 +100,7 @@ const routes = [
         name: 'nota-servico-create',
         component: () => import('pages/NotaFiscalServicoFormPage.vue'),
         meta: {
+          voltar: '/nota-servico',
           auth: true,
           title: 'Notas de Serviço',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -118,6 +122,7 @@ const routes = [
         name: 'nota-servico-edit',
         component: () => import('pages/NotaFiscalServicoFormPage.vue'),
         meta: {
+          voltar: (r) => `/nota-servico/${r.params.codnotafiscalservico}`,
           auth: true,
           title: 'Notas de Serviço',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -128,6 +133,7 @@ const routes = [
         name: 'nota-fiscal-devolucao',
         component: () => import('pages/NotaFiscalDevolucaoPage.vue'),
         meta: {
+          voltar: (r) => `/nota/${r.params.codnotafiscal}`,
           auth: true,
           title: 'Notas Fiscais',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -210,6 +216,7 @@ const routes = [
         name: 'nfe-terceiro-view',
         component: () => import('pages/NfeTerceiroViewPage.vue'),
         meta: {
+          voltar: '/nfe-terceiro',
           auth: true,
           title: 'NFe de Terceiros',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -220,6 +227,7 @@ const routes = [
         name: 'nfe-terceiro-item-view',
         component: () => import('pages/NfeTerceiroItemViewPage.vue'),
         meta: {
+          voltar: (r) => `/nfe-terceiro/${r.params.codnfeterceiro}`,
           auth: true,
           title: 'Item NFe de Terceiros',
           permissions: ['Administrador', 'Financeiro', 'Publico'],
@@ -371,6 +379,7 @@ const routes = [
         name: 'natureza-operacao-view',
         component: () => import('pages/NaturezaOperacaoViewPage.vue'),
         meta: {
+          voltar: '/natureza-operacao',
           auth: true,
           title: 'Detalhes Natureza de Operação',
           leftDrawer: TributacaoNaturezaOperacaoFiltrosDrawer,
@@ -402,6 +411,7 @@ const routes = [
         name: 'tributacao-natureza-operacao-view',
         component: () => import('pages/TributacaoNaturezaOperacaoViewPage.vue'),
         meta: {
+          voltar: (r) => `/natureza-operacao/${r.params.codnaturezaoperacao}`,
           auth: true,
           title: 'Detalhes Tributação',
           permissions: ['Administrador', 'Contador'],
@@ -456,6 +466,7 @@ const routes = [
         name: 'mdfe-view',
         component: () => import('pages/MdfeViewPage.vue'),
         meta: {
+          voltar: '/mdfe',
           auth: true,
           title: 'MDFe',
           permissions: ['Administrador', 'Financeiro', 'Publico'],

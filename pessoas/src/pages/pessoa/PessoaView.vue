@@ -16,7 +16,8 @@ import CardArquivos from 'components/pessoa/CardArquivos.vue'
 import CardRegistroSpc from 'components/pessoa/CardRegistroSpc.vue'
 import CardCertidoes from 'components/pessoa/CardCertidoes.vue'
 import MGLayout from 'layouts/MGLayout.vue'
-import { tempoRelativo } from '@components/formatters'
+import { tempoRelativo, formataNumero, formataData } from '@components/formatters'
+import { verificaPassadoFuturo } from '@components/utils/datas'
 
 const route = useRoute()
 const sPessoa = pessoaStore()
@@ -50,27 +51,97 @@ watch(
 
     <template #content>
       <q-page>
-        <div v-if="sPessoa.item" style="max-width: 1280px; margin: auto">
-          <q-item class="q-pt-lg q-pb-sm">
-            <q-item-section avatar>
-              <q-avatar color="grey-8" text-color="grey-4" size="80px" v-if="sPessoa.item.fantasia">
-                {{ sPessoa.item.fantasia.slice(0, 1) }}
-              </q-avatar>
-            </q-item-section>
-            <q-item-section>
-              <div class="text-h4 text-grey-9">
-                {{ sPessoa.item.fantasia }}
-              </div>
-              <div class="text-h5 text-grey-7">
+        <div v-if="sPessoa.item" class="q-pa-md" style="max-width: 1086px; margin: auto">
+          <!-- Cabeçalho: inicial, nome e razão social -->
+          <div class="row items-center no-wrap q-mb-md">
+            <q-avatar color="grey-8" text-color="grey-4" v-if="sPessoa.item.fantasia">
+              {{ sPessoa.item.fantasia.slice(0, 1) }}
+            </q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ sPessoa.item.fantasia }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge v-if="sPessoa.item.inativo" color="orange-7" label="Inativo" />
                 {{ sPessoa.item.pessoa }}
-                <span v-if="sPessoa.item.inativo" class="text-negative">
-                  (Inativo {{ tempoRelativo(sPessoa.item.inativo) }})
-                </span>
+                <template v-if="sPessoa.item.inativo">
+                  · inativo {{ tempoRelativo(sPessoa.item.inativo) }}
+                </template>
               </div>
-            </q-item-section>
-          </q-item>
+            </div>
+          </div>
 
-          <div class="row q-col-gutter-md q-pa-md">
+          <!-- Resumo do cliente (financeiro) -->
+          <div v-if="sPessoa.item.permissaoFinanceiro" class="row q-col-gutter-md q-mb-md">
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Em Aberto</div>
+                <div
+                  class="text-h6"
+                  :class="
+                    sPessoa.item.aberto.quantidade > 0 &&
+                    verificaPassadoFuturo(sPessoa.item.aberto.vencimento)
+                      ? 'text-red'
+                      : 'text-grey-8'
+                  "
+                >
+                  R$ {{ formataNumero(sPessoa.item.aberto.saldo || 0) }}
+                </div>
+                <div class="text-caption text-grey-7">
+                  {{ sPessoa.item.aberto.quantidade || 0 }} título(s)
+                </div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Vencimento</div>
+                <template v-if="sPessoa.item.aberto.quantidade > 0">
+                  <div
+                    class="text-h6"
+                    :class="
+                      verificaPassadoFuturo(sPessoa.item.aberto.vencimento)
+                        ? 'text-red'
+                        : 'text-grey-8'
+                    "
+                  >
+                    {{ formataData(sPessoa.item.aberto.vencimento) }}
+                  </div>
+                  <div class="text-caption text-grey-7">
+                    {{
+                      verificaPassadoFuturo(sPessoa.item.aberto.vencimento)
+                        ? 'Mais atrasado'
+                        : 'Primeiro vencimento'
+                    }}
+                    {{ tempoRelativo(sPessoa.item.aberto.vencimento) }}
+                  </div>
+                </template>
+                <div v-else class="text-h6 text-grey-8">-</div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Limite de Crédito</div>
+                <div class="text-h6 text-grey-8">
+                  R$ {{ formataNumero(sPessoa.item.credito || 0) }}
+                </div>
+                <div v-if="sPessoa.item.creditobloqueado" class="text-caption text-red">
+                  Crédito bloqueado
+                </div>
+                <div v-else class="text-caption text-grey-7">
+                  Tolerância {{ sPessoa.item.toleranciaatraso || 0 }} dia(s)
+                </div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Desconto</div>
+                <div class="text-h6 text-grey-8">{{ sPessoa.item.desconto || 0 }}%</div>
+                <div class="text-caption text-grey-7 ellipsis">
+                  {{ sPessoa.item.FormaPagamento?.formapagamento }}
+                </div>
+              </q-card>
+            </div>
+          </div>
+
+          <div class="row q-col-gutter-md">
             <div class="col-xs-12 col-md-8">
               <div class="row q-col-gutter-md">
                 <!-- CARD PESSOA -->

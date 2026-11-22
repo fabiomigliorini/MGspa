@@ -48,6 +48,8 @@ class TributacaoNaturezaOperacaoDetailResource extends JsonResource
             'observacoesnf' => $this->observacoesnf,
             'usuarioCriacao' => $this->relationLoaded('UsuarioCriacao') ? $this->getRelationValue('UsuarioCriacao')?->only(['codusuario', 'usuario']) : null,
             'usuarioAlteracao' => $this->relationLoaded('UsuarioAlteracao') ? $this->getRelationValue('UsuarioAlteracao')?->only(['codusuario', 'usuario']) : null,
+            'codusuariocriacao' => $this->codusuariocriacao,
+            'codusuarioalteracao' => $this->codusuarioalteracao,
             'criacao' => $this->criacao,
             'alteracao' => $this->alteracao,
         ];

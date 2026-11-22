@@ -156,7 +156,7 @@ const filter = ref('')
           <q-list>
             <q-item-label header>
               Período
-              <q-btn icon="replay" @click="buscar()" flat round no-caps />
+              <q-btn icon="replay" @click="buscar()" flat dense round color="grey-7" no-caps />
             </q-item-label>
           </q-list>
         </q-card>

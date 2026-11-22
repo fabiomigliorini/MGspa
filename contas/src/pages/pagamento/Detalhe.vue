@@ -109,16 +109,8 @@ watch(() => route.fullPath, carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1000px; margin: auto">
-      <q-btn
-        flat
-        round
-        icon="arrow_back"
-        :to="{ name: 'pagamento' }"
-        aria-label="Voltar"
-        class="q-mb-sm"
-      />
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <MgPagamentoDetalhe
         v-if="pag"
         :pode-estornar="podeMutar"
@@ -134,6 +126,7 @@ watch(() => route.fullPath, carregar)
           <q-btn
             v-if="podeMutar && pag.duplicavel"
             flat
+            dense
             round
             size="sm"
             icon="content_copy"
@@ -145,6 +138,7 @@ watch(() => route.fullPath, carregar)
           <q-btn
             v-if="podeEditar"
             flat
+            dense
             round
             size="sm"
             icon="edit"

@@ -28,7 +28,15 @@
           <q-list>
             <q-item-label header>
               Filtro Pessoa
-              <q-btn icon="replay" @click="buscarPessoas()" flat round no-caps />
+              <q-btn
+                icon="replay"
+                @click="buscarPessoas()"
+                flat
+                dense
+                round
+                color="grey-7"
+                no-caps
+              />
             </q-item-label>
           </q-list>
         </q-card>

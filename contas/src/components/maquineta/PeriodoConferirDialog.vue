@@ -65,7 +65,7 @@ async function conferir() {
   <q-dialog v-model="aberto">
     <q-card flat style="width: 400px; max-width: 95vw">
       <q-form @submit.prevent="conferir">
-        <q-card-section class="text-grey-9 text-overline">CONFERIR COM O BORDERÔ</q-card-section>
+        <q-item-label header class="text-h6">Conferir com o borderô</q-item-label>
         <q-separator inset />
 
         <!-- PASSO 1: A FOTO -->

@@ -163,6 +163,7 @@ const excluir = (entidade, registro) => {
                 <q-item-section side>
                   <div class="row no-wrap">
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -173,6 +174,7 @@ const excluir = (entidade, registro) => {
                       <q-tooltip>Editar</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -183,6 +185,7 @@ const excluir = (entidade, registro) => {
                       <q-tooltip>{{ v.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -230,6 +233,7 @@ const excluir = (entidade, registro) => {
                 <q-item-section side>
                   <div class="row no-wrap">
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -240,6 +244,7 @@ const excluir = (entidade, registro) => {
                       <q-tooltip>Editar</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -250,6 +255,7 @@ const excluir = (entidade, registro) => {
                       <q-tooltip>{{ c.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -294,10 +300,19 @@ const excluir = (entidade, registro) => {
                 </q-item-section>
                 <q-item-section side>
                   <div class="row no-wrap">
-                    <q-btn flat round size="sm" color="grey-7" icon="edit" @click="editarTipo(t)">
+                    <q-btn
+                      dense
+                      flat
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="edit"
+                      @click="editarTipo(t)"
+                    >
                       <q-tooltip>Editar</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"
@@ -308,6 +323,7 @@ const excluir = (entidade, registro) => {
                       <q-tooltip>{{ t.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       size="sm"

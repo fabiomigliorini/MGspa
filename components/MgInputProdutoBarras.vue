@@ -122,10 +122,18 @@ onUnmounted(() => window.removeEventListener('keydown', atalho))
       @keydown.enter.prevent="buscar"
     >
       <template #append>
-        <q-btn round flat icon="add" :disable="!codigo" @click="buscar">
+        <q-btn flat dense round color="primary" icon="add" :disable="!codigo" @click="buscar">
           <q-tooltip>Adicionar</q-tooltip>
         </q-btn>
-        <q-btn v-if="pesquisa" round flat icon="search" @click="dialogPesquisa = true">
+        <q-btn
+          v-if="pesquisa"
+          flat
+          dense
+          round
+          color="grey-7"
+          icon="search"
+          @click="dialogPesquisa = true"
+        >
           <q-tooltip>Pesquisar (F1)</q-tooltip>
         </q-btn>
       </template>

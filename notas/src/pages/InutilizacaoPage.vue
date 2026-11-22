@@ -61,6 +61,7 @@ onMounted(() => inutilizacaoStore.inicializar())
         </div>
         <div class="col-auto">
           <q-btn
+            dense
             flat
             round
             size="sm"
@@ -71,6 +72,7 @@ onMounted(() => inutilizacaoStore.inicializar())
             <q-tooltip>Detectar Lacunas</q-tooltip>
           </q-btn>
           <q-btn
+            dense
             flat
             round
             size="sm"
@@ -181,6 +183,7 @@ onMounted(() => inutilizacaoStore.inicializar())
                   <td class="text-right text-no-wrap">
                     <MgInfoCriacao :registro="faixa" />
                     <q-btn
+                      dense
                       v-if="faixa.temxml"
                       flat
                       round

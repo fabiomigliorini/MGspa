@@ -150,7 +150,7 @@ onMounted(() => {
       no-data-label="Nenhum titulo encontrado"
     >
       <template v-slot:top-left>
-        <div class="text-grey-9 text-overline">TITULOS ABERTOS</div>
+        <q-item-label header class="q-pa-none">Títulos Abertos</q-item-label>
       </template>
       <template v-slot:top-right>
         <select-pessoas

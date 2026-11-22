@@ -137,11 +137,8 @@ const avisoAliquota = computed(() =>
   <div v-if="cad.form">
     <!-- Nota: filial e competencia -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="receipt" size="1.5em" class="q-mr-sm" />
-        Nota
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Nota</q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-6">
             <MgSelect
@@ -171,11 +168,8 @@ const avisoAliquota = computed(() =>
 
     <!-- Substituicao: so na substituta (TASK-279 #5) -->
     <q-card v-if="substituida" flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="find_replace" size="1.5em" class="q-mr-sm" />
-        Substituição
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Substituição</q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-12">
             <div class="text-caption text-grey-7">Substitui a</div>
@@ -224,11 +218,8 @@ const avisoAliquota = computed(() =>
 
     <!-- Tomador e retencao do ISS (quem retem e' o tomador) -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="business" size="1.5em" class="q-mr-sm" />
-        Tomador
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Tomador</q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-12">
             <MgSelectPessoa
@@ -261,11 +252,8 @@ const avisoAliquota = computed(() =>
 
     <!-- Servico -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="design_services" size="1.5em" class="q-mr-sm" />
-        Serviço
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Serviço</q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-12">
             <MgSelectTributacaoNacional
@@ -311,11 +299,8 @@ const avisoAliquota = computed(() =>
 
     <!-- Valores -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="attach_money" size="1.5em" class="q-mr-sm" />
-        Valores
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Valores</q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-xs-6 col-md-6">
             <MgInputValor
@@ -403,11 +388,8 @@ const avisoAliquota = computed(() =>
 
     <!-- Observacoes -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section class="bg-primary text-white text-body2">
-        <q-icon name="notes" size="1.5em" class="q-mr-sm" />
-        Observações
-      </q-card-section>
-      <q-card-section>
+      <q-item-label header>Observações</q-item-label>
+      <q-card-section class="q-pt-none">
         <MgInput
           v-model="cad.form.observacoes"
           type="textarea"

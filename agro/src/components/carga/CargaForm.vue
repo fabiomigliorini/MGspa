@@ -86,7 +86,12 @@ watch(
   { immediate: true },
 )
 watch(
-  () => [props.carga?.codcarga, props.carga?.sincronizado, props.carga?.syncerro, props.carga?.versao],
+  () => [
+    props.carga?.codcarga,
+    props.carga?.sincronizado,
+    props.carga?.syncerro,
+    props.carga?.versao,
+  ],
   ([codcarga, sincronizado, syncerro, versao]) => {
     if (!local.value || !props.carga || props.carga.uuid !== local.value.uuid) return
     // `versao` entra aqui pelo mesmo motivo: sem isso, salvar de novo com o form
@@ -162,7 +167,6 @@ function trocarOperacao(sentido) {
       html: true,
       cancel: { label: 'Voltar', flat: true, color: 'grey-8' },
       ok: { label: 'Trocar', flat: true, color: 'primary' },
-      persistent: true,
     })
       .onOk(() => {
         aplicarTroca(sentido)
@@ -337,7 +341,6 @@ function cancelarCarga() {
       : 'Descartar esta carga pendente? Ela ainda não foi enviada ao servidor.',
     cancel: { label: 'Voltar', flat: true, color: 'grey-8' },
     ok: { label: 'Cancelar carga', flat: true, color: 'negative' },
-    persistent: true,
   }).onOk(() => emit('cancelar', local.value))
 }
 
@@ -449,7 +452,12 @@ const BLOCOS = {
   pesagem: blocoPesagem,
   classificacao: blocoClassificacao,
 }
-const PASSO_DA_ETAPA = { PBT: 'pesagem', TARA: 'pesagem', CLASSIFICACAO: 'classificacao', FISCAL: 'pontos' }
+const PASSO_DA_ETAPA = {
+  PBT: 'pesagem',
+  TARA: 'pesagem',
+  CLASSIFICACAO: 'classificacao',
+  FISCAL: 'pontos',
+}
 // Cadastro incompleto, na ordem do balcão: quem opera → de onde/pra onde.
 // Devolve a chave em BLOCOS ou null.
 function cadastroPendente() {

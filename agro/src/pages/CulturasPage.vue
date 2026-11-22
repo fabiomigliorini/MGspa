@@ -27,7 +27,15 @@ onMounted(() => store.carregarCulturas())
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat class="q-mb-md">
         <q-card-section class="row items-center no-wrap">
-          <q-btn flat round size="sm" color="grey-7" icon="arrow_back" :to="{ name: 'home' }" />
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            color="grey-7"
+            icon="arrow_back"
+            :to="{ name: 'home' }"
+          />
           <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="category" class="q-ml-sm" />
           <div class="col q-ml-md">
             <div class="text-h6">Culturas</div>
@@ -38,6 +46,7 @@ onMounted(() => store.carregarCulturas())
           <q-btn
             flat
             round
+            dense
             size="sm"
             color="primary"
             icon="add"
@@ -80,11 +89,10 @@ onMounted(() => store.carregarCulturas())
       <q-dialog v-model="dialogCultura">
         <q-card flat style="width: 440px; max-width: 95vw">
           <q-form @submit.prevent="store.salvarCultura()">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-h6">
-                {{ formCultura.codcultura ? 'Editar Cultura' : 'Nova Cultura' }}
-              </div>
-            </q-card-section>
+            <q-item-label header class="text-h6">{{
+              formCultura.codcultura ? 'Editar Cultura' : 'Nova Cultura'
+            }}</q-item-label>
+            <q-separator inset />
             <q-card-section class="q-pt-md">
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-8">
@@ -144,6 +152,7 @@ onMounted(() => store.carregarCulturas())
                 </div>
               </div>
             </q-card-section>
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
               <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvandoCultura" />

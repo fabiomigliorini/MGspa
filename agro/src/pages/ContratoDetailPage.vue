@@ -48,7 +48,8 @@ const contratoCad = useCadastro('contrato', 'codcontrato', 'Contrato', { refetch
 
 const corTipo = { FIXO: 'green-7', FIXAR: 'orange-8', BARTER: 'deep-purple-6' }
 
-// Destino do voltar: a safra do contrato (centro de comando); fallback início.
+// Destino depois de excluir: a safra do contrato (centro de comando); fallback
+// início. A seta de voltar da barra vai para o mesmo lugar (meta da rota).
 const voltarTo = computed(() =>
   contrato.value?.codsafra
     ? { name: 'safra-detalhe', params: { codsafra: contrato.value.codsafra } }
@@ -109,70 +110,53 @@ onMounted(() => store.carregar(cod))
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-card-section class="row items-center">
-          <div class="col-12 col-sm row items-center no-wrap">
-            <q-btn flat round size="sm" color="grey-7" icon="arrow_back" :to="voltarTo" />
-            <q-avatar
-              :color="corTipo[contrato?.tipo] || 'indigo-7'"
-              text-color="white"
-              icon="description"
-              class="q-ml-sm"
-            />
-            <div class="col q-ml-md">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: comprador, tipo, Nº Nosso, cultura e safra; ações do contrato à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar
+            :color="corTipo[contrato?.tipo] || 'indigo-7'"
+            text-color="white"
+            icon="description"
+          />
+          <div class="col q-ml-md overflow-hidden">
+            <!-- Título: com quem o contrato foi feito (comprador) -->
+            <div class="text-h5 ellipsis">
+              {{ contrato?.Pessoa?.fantasia || contrato?.Pessoa?.pessoa || 'Contrato' }}
+            </div>
+            <div class="text-caption text-grey-7 ellipsis">
+              <q-badge
+                v-if="contrato"
+                :color="corTipo[contrato.tipo] || 'grey-7'"
+                :label="contrato.tipo"
+              />
               <!-- Nº Nosso (CULTURA-AA/AA-NNNN) -->
-              <div v-if="contrato?.contrato" class="text-overline text-grey-7 q-mb-none">
-                {{ contrato.contrato }}
-              </div>
-              <!-- Título: com quem o contrato foi feito (comprador) -->
-              <div class="text-h6">
-                {{ contrato?.Pessoa?.fantasia || contrato?.Pessoa?.pessoa || 'Contrato' }}
-                <q-chip
-                  v-if="contrato"
-                  :color="corTipo[contrato.tipo] || 'grey-7'"
-                  text-color="white"
-                  :label="contrato.tipo"
-                  class="q-ml-sm q-my-none"
-                />
-              </div>
-              <div class="text-caption text-grey-7">
-                {{ contrato?.Cultura?.cultura }}
-                <span v-if="contrato?.Safra"> · {{ contrato.Safra.safra }}</span>
-              </div>
+              <span v-if="contrato?.contrato"> · {{ contrato.contrato }}</span>
+              <span v-if="contrato?.Cultura"> · {{ contrato.Cultura.cultura }}</span>
+              <span v-if="contrato?.Safra"> · {{ contrato.Safra.safra }}</span>
             </div>
           </div>
-          <div
-            class="col-12 col-sm-auto row items-center justify-end no-wrap"
-            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="contrato" />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="contrato?.inativo ? 'play_arrow' : 'pause'"
+            @click="alternarInativoContrato"
           >
-            <MgInfoCriacao :registro="contrato" />
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              :icon="contrato?.inativo ? 'play_arrow' : 'pause'"
-              @click="alternarInativoContrato"
-            >
-              <q-tooltip>{{ contrato?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirContrato">
-              <q-tooltip>Excluir</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              color="green-7"
-              icon="local_shipping"
-              label="Pátio"
-              :to="{ name: 'carga' }"
-            />
-          </div>
-        </q-card-section>
-      </q-card>
+            <q-tooltip>{{ contrato?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirContrato">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+          <q-btn flat color="green-7" icon="local_shipping" label="Pátio" :to="{ name: 'carga' }" />
+        </div>
+      </div>
 
       <!-- Reconciliação físico / fiscal / financeiro -->
       <div class="row q-col-gutter-md q-mb-md">

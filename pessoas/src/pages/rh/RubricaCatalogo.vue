@@ -182,10 +182,10 @@ onMounted(() => {
   <!-- DIALOG RUBRICA -->
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">
-        <template v-if="isNovo">NOVA RUBRICA</template>
-        <template v-else>EDITAR RUBRICA</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="isNovo">Nova Rubrica</template>
+        <template v-else>Editar Rubrica</template>
+      </q-item-label>
 
       <q-form @submit.prevent="submit()">
         <q-separator inset />
@@ -220,6 +220,7 @@ onMounted(() => {
               <q-space />
               <q-btn
                 flat
+                dense
                 round
                 icon="add"
                 size="sm"
@@ -275,11 +276,20 @@ onMounted(() => {
                   </td>
                   <td class="text-right">
                     <template v-if="podeEditar">
-                      <q-btn flat round icon="edit" size="sm" color="grey-7" @click="editar(r)">
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        icon="edit"
+                        size="sm"
+                        color="grey-7"
+                        @click="editar(r)"
+                      >
                         <q-tooltip>Editar</q-tooltip>
                       </q-btn>
                       <q-btn
                         flat
+                        dense
                         round
                         size="sm"
                         color="grey-7"
@@ -288,7 +298,15 @@ onMounted(() => {
                       >
                         <q-tooltip>{{ r.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
                       </q-btn>
-                      <q-btn flat round icon="delete" size="sm" color="grey-7" @click="excluir(r)">
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        icon="delete"
+                        size="sm"
+                        color="grey-7"
+                        @click="excluir(r)"
+                      >
                         <q-tooltip>Excluir</q-tooltip>
                       </q-btn>
                       <MgInfoCriacao :registro="r" />

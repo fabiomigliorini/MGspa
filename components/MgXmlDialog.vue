@@ -74,13 +74,23 @@ const baixarLog = () => baixarArquivo(props.conteudo, props.nomeArquivo)
 <template>
   <q-dialog ref="dialogRef" :maximized="$q.screen.lt.md" @hide="onDialogHide">
     <q-card flat class="column" :style="{ width: '1100px', maxWidth: '95vw', height: '90vh' }">
-      <q-card-section class="text-grey-9 text-overline row items-center no-wrap q-py-sm">
+      <q-item-label header class="text-h6 row items-center no-wrap">
         <div class="col ellipsis">{{ titulo }}</div>
-        <q-btn v-if="log" flat round size="sm" color="grey-7" icon="save_alt" @click="baixarLog">
+        <q-btn
+          v-if="log"
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="save_alt"
+          @click="baixarLog"
+        >
           <q-tooltip>Baixar log completo</q-tooltip>
         </q-btn>
-        <q-btn v-close-popup flat round size="sm" color="grey-7" icon="close" />
-      </q-card-section>
+        <q-btn v-close-popup flat dense round size="sm" color="grey-7" icon="close" />
+      </q-item-label>
+      <q-separator inset />
 
       <template v-if="log">
         <q-tabs
@@ -121,7 +131,7 @@ const baixarLog = () => baixarArquivo(props.conteudo, props.nomeArquivo)
         </q-tab-panels>
       </template>
 
-      <q-card-section v-else class="col column no-wrap q-pt-none">
+      <q-card-section v-else class="col column no-wrap">
         <MgXmlViewer class="col" :xml="conteudo" :nome-arquivo="nomeArquivo" />
       </q-card-section>
     </q-card>

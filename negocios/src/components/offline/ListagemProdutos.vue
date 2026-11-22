@@ -214,7 +214,7 @@ const linkProduto = (codproduto) => {
     <q-dialog v-model="dialogItem">
       <div class="q-pa-md">
         <q-card>
-          <q-form ref="formItem" @submit="salvar(index)">
+          <q-form ref="formItem" @submit="salvar">
             <q-card-section>
               <div class="row justify-end q-col-gutter-md">
                 <div class="col-6">
@@ -320,7 +320,7 @@ const linkProduto = (codproduto) => {
                 </div>
               </div>
             </q-card-section>
-
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn
                 flat

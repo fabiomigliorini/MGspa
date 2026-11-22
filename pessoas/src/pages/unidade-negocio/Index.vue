@@ -434,10 +434,10 @@ onMounted(async () => {
   <q-dialog v-model="dialogUnidade">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submitUnidade()">
-        <q-card-section class="text-grey-9 text-overline">
-          <template v-if="isNovoUnidade">NOVA UNIDADE DE NEGÓCIO</template>
-          <template v-else>EDITAR UNIDADE DE NEGÓCIO</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovoUnidade">Nova Unidade de Negócio</template>
+          <template v-else>Editar Unidade de Negócio</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -472,10 +472,10 @@ onMounted(async () => {
   <q-dialog v-model="dialogSetor">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submitSetor()">
-        <q-card-section class="text-grey-9 text-overline">
-          <template v-if="isNovoSetor">NOVO SETOR</template>
-          <template v-else>EDITAR SETOR</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovoSetor">Novo Setor</template>
+          <template v-else>Editar Setor</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -528,10 +528,10 @@ onMounted(async () => {
   <q-dialog v-model="dialogTipoSetor">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submitTipoSetor()">
-        <q-card-section class="text-grey-9 text-overline">
-          <template v-if="isNovoTipoSetor">NOVO TIPO DE SETOR</template>
-          <template v-else>EDITAR TIPO DE SETOR</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovoTipoSetor">Novo Tipo de Setor</template>
+          <template v-else>Editar Tipo de Setor</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -570,21 +570,19 @@ onMounted(async () => {
                 <q-card-section class="text-grey-9 text-overline row items-center">
                   UNIDADES DE NEGÓCIO
                   <q-space />
-                  <q-btn-toggle
-                    v-model="filtroUnidade"
-                    color="grey-3"
-                    toggle-color="primary"
-                    text-color="grey-7"
-                    toggle-text-color="grey-3"
-                    unelevated
+                  <q-btn
+                    flat
                     dense
-                    no-caps
+                    round
                     size="sm"
-                    :options="[
-                      { label: 'Ativos', value: 'ativos' },
-                      { label: 'Todos', value: 'todos' },
-                    ]"
-                  />
+                    :color="filtroUnidade === 'todos' ? 'primary' : 'grey-7'"
+                    :icon="filtroUnidade === 'todos' ? 'visibility' : 'visibility_off'"
+                    @click="filtroUnidade = filtroUnidade === 'todos' ? 'ativos' : 'todos'"
+                  >
+                    <q-tooltip>{{
+                      filtroUnidade === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+                    }}</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     round
@@ -681,21 +679,19 @@ onMounted(async () => {
                 <q-card-section class="text-grey-9 text-overline row items-center">
                   TIPOS DE SETOR
                   <q-space />
-                  <q-btn-toggle
-                    v-model="filtroTipoSetor"
-                    color="grey-3"
-                    toggle-color="primary"
-                    text-color="grey-7"
-                    toggle-text-color="grey-3"
-                    unelevated
+                  <q-btn
+                    flat
                     dense
-                    no-caps
+                    round
                     size="sm"
-                    :options="[
-                      { label: 'Ativos', value: 'ativos' },
-                      { label: 'Todos', value: 'todos' },
-                    ]"
-                  />
+                    :color="filtroTipoSetor === 'todos' ? 'primary' : 'grey-7'"
+                    :icon="filtroTipoSetor === 'todos' ? 'visibility' : 'visibility_off'"
+                    @click="filtroTipoSetor = filtroTipoSetor === 'todos' ? 'ativos' : 'todos'"
+                  >
+                    <q-tooltip>{{
+                      filtroTipoSetor === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+                    }}</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     round
@@ -785,21 +781,19 @@ onMounted(async () => {
                 <q-card-section class="text-grey-9 text-overline row items-center">
                   SETORES
                   <q-space />
-                  <q-btn-toggle
-                    v-model="filtroSetor"
-                    color="grey-3"
-                    toggle-color="primary"
-                    text-color="grey-7"
-                    toggle-text-color="grey-3"
-                    unelevated
+                  <q-btn
+                    flat
                     dense
-                    no-caps
+                    round
                     size="sm"
-                    :options="[
-                      { label: 'Ativos', value: 'ativos' },
-                      { label: 'Todos', value: 'todos' },
-                    ]"
-                  />
+                    :color="filtroSetor === 'todos' ? 'primary' : 'grey-7'"
+                    :icon="filtroSetor === 'todos' ? 'visibility' : 'visibility_off'"
+                    @click="filtroSetor = filtroSetor === 'todos' ? 'ativos' : 'todos'"
+                  >
+                    <q-tooltip>{{
+                      filtroSetor === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+                    }}</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     round

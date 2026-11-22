@@ -74,12 +74,13 @@ onMounted(async () => {
           label="Safra"
           class="col"
         />
-        <q-btn flat round size="sm" color="primary" icon="add" @click="store.novoAjuste">
+        <q-btn flat round dense size="sm" color="primary" icon="add" @click="store.novoAjuste">
           <q-tooltip>Ajuste manual</q-tooltip>
         </q-btn>
         <q-btn
           flat
           round
+          dense
           size="sm"
           color="grey-7"
           icon="refresh"
@@ -191,6 +192,7 @@ onMounted(async () => {
                 v-if="m.manual"
                 flat
                 round
+                dense
                 size="sm"
                 color="grey-7"
                 icon="undo"
@@ -211,10 +213,11 @@ onMounted(async () => {
     <q-dialog v-model="dialog">
       <q-card flat style="width: 520px; max-width: 90vw">
         <q-form @submit.prevent="store.salvarAjuste">
-          <q-card-section class="bg-primary text-white">
-            <div class="text-h6">Ajuste manual</div>
-            <div class="text-caption">Lançamento complementar (não altera os automáticos)</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Ajuste manual</q-item-label>
+          <q-separator inset />
+          <q-card-section class="text-caption text-grey-7 q-pb-none"
+            >Lançamento complementar (não altera os automáticos)</q-card-section
+          >
           <q-card-section class="q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-6">
@@ -314,6 +317,7 @@ onMounted(async () => {
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn type="submit" flat label="Lançar" color="primary" :loading="salvando" />

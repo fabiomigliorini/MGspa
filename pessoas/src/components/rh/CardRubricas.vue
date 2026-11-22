@@ -142,11 +142,12 @@ const linhaClasse = (r) => (!r.concedido ? 'text-grey-5' : '')
 
 <template>
   <q-card bordered flat class="q-mb-md">
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      RUBRICAS
+    <q-item-label header class="row items-center no-wrap">
+      Rubricas
       <q-space />
       <q-btn
         flat
+        dense
         round
         icon="add"
         size="sm"
@@ -156,7 +157,7 @@ const linhaClasse = (r) => (!r.concedido ? 'text-grey-5' : '')
       >
         <q-tooltip>Nova Rubrica</q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
     <MgTabelaValores
       :colunas="colunas"

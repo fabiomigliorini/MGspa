@@ -213,16 +213,9 @@ async function salvar() {
       @keydown.f3.prevent.stop="formRef.submit($event)"
     >
       <q-form ref="formRef" class="col column no-wrap" @submit="salvar">
+        <q-item-label header class="text-h6">Classificação</q-item-label>
+        <q-separator inset />
         <q-card-section class="col scroll">
-          <div class="row items-center text-subtitle1 q-mb-md">
-            <q-icon
-              :name="ETAPA_META.CLASSIFICACAO.icon"
-              :color="ETAPA_META.CLASSIFICACAO.color"
-              size="24px"
-              class="q-mr-sm"
-            />
-            Classificação
-          </div>
           <q-banner
             v-if="avisoClassificacao"
             dense
@@ -268,15 +261,10 @@ async function salvar() {
             </div>
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right" class="col-auto">
           <q-btn label="Cancelar (Esc)" flat color="grey-8" v-close-popup tabindex="-1" />
-          <q-btn
-            :label="`${rotuloConfirmar} (Enter)`"
-            type="submit"
-            :flat="!etapaAtual"
-            :unelevated="!!etapaAtual"
-            color="primary"
-          />
+          <q-btn :label="`${rotuloConfirmar} (Enter)`" type="submit" flat color="primary" />
         </q-card-actions>
       </q-form>
     </q-card>
@@ -291,16 +279,9 @@ async function salvar() {
       :class="{ 'carga-dialog': !$q.screen.lt.sm }"
       @keydown.f3.prevent.stop
     >
-      <q-card-section class="col-auto row items-center text-subtitle1">
-        <q-icon
-          :name="ETAPA_META.CLASSIFICACAO.icon"
-          :color="ETAPA_META.CLASSIFICACAO.color"
-          size="24px"
-          class="q-mr-sm"
-        />
-        Descontos da classificação
-      </q-card-section>
-      <q-card-section class="col scroll q-pt-none">
+      <q-item-label header class="text-h6">Descontos da classificação</q-item-label>
+      <q-separator inset />
+      <q-card-section class="col scroll">
         <!-- Mesmas colunas da ficha do romaneio (CargaDetailPage). -->
         <q-markup-table flat class="tabela-descontos">
           <thead>
@@ -332,6 +313,7 @@ async function salvar() {
           O desconto em kg sai depois da tara.
         </div>
       </q-card-section>
+      <q-separator inset />
       <q-card-actions align="right" class="col-auto">
         <q-btn label="Fechar (Esc)" flat color="grey-8" v-close-popup />
       </q-card-actions>

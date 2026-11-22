@@ -274,6 +274,7 @@ onMounted(async () => {
                   <!-- Ações no celular e no tablet: embaixo, à direita -->
                   <div class="q-px-sm col-12 row justify-end lt-md">
                     <q-btn
+                      dense
                       v-for="acao in acoes(item)"
                       :key="acao.icon"
                       flat
@@ -295,6 +296,7 @@ onMounted(async () => {
               <q-item-section side top style="width: 210px" class="gt-sm">
                 <div class="row no-wrap justify-end full-width">
                   <q-btn
+                    dense
                     v-for="acao in acoes(item)"
                     :key="acao.icon"
                     flat

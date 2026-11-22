@@ -100,12 +100,13 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="row items-center q-mb-sm">
-      <div class="col text-subtitle1 text-weight-medium">Contratos de venda</div>
-      <q-btn v-if="online" flat round size="sm" color="primary" icon="add" @click="novo">
+    <q-item-label header class="row items-center no-wrap q-px-none q-pt-none q-pb-sm">
+      Contratos de venda
+      <q-space />
+      <q-btn v-if="online" flat dense round size="sm" color="primary" icon="add" @click="novo">
         <q-tooltip>Novo contrato</q-tooltip>
       </q-btn>
-    </div>
+    </q-item-label>
 
     <!-- Resumo comercial (ex.: preço médio) injetado pela página — fica dentro da
          seção, logo abaixo do label. -->
@@ -133,7 +134,7 @@ onMounted(() => {
             </q-item-section>
             <q-item-section>
               <!-- Nº Nosso (CULTURA-AA/AA-NNNN) -->
-              <q-item-label v-if="c.contrato" caption class="text-overline">
+              <q-item-label v-if="c.contrato" caption>
                 {{ c.contrato }}
               </q-item-label>
               <!-- Título: contraparte + modo do contrato (chip) ao lado -->

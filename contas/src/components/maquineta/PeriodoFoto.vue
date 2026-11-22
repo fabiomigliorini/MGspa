@@ -49,7 +49,7 @@ onBeforeUnmount(() => fotos.value.forEach((f) => URL.revokeObjectURL(f.url)))
     <q-expansion-item
       :default-opened="$q.screen.gt.sm"
       :label="fotos.length ? `Foto do borderô (${fotos.length})` : 'Foto do borderô'"
-      header-class="text-subtitle1 text-weight-medium"
+      header-class="text-grey-7"
     >
       <q-card-section class="q-pt-none">
         <div v-for="f in fotos" :key="f.arquivo" class="relative-position q-mb-sm">
@@ -58,6 +58,7 @@ onBeforeUnmount(() => fotos.value.forEach((f) => URL.revokeObjectURL(f.url)))
           </a>
           <q-btn
             flat
+            dense
             round
             size="sm"
             color="grey-7"

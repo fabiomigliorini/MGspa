@@ -38,10 +38,10 @@ defineExpose({ abrirNovo, editar })
   <q-dialog v-model="dialog">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline">
-          <template v-if="isNovo">NOVO CARGO</template>
-          <template v-else>EDITAR CARGO</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovo">Novo Cargo</template>
+          <template v-else>Editar Cargo</template>
+        </q-item-label>
 
         <q-separator inset />
 

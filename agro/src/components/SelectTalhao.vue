@@ -47,7 +47,7 @@ function onSelect(p) {
       <q-icon v-else name="grass" color="grey-5" />
     </template>
     <template #append>
-      <q-btn flat round dense icon="map" color="primary" @click.stop="dialog = true">
+      <q-btn flat round dense icon="map" color="grey-7" @click.stop="dialog = true">
         <q-tooltip>Escolher no mapa</q-tooltip>
       </q-btn>
     </template>

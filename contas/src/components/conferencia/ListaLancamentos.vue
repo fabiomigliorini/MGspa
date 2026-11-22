@@ -64,6 +64,7 @@ const legenda = (l) =>
         <div class="row no-wrap">
           <q-btn
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -75,6 +76,7 @@ const legenda = (l) =>
           <q-btn
             v-if="!l.origem || l.origem !== 'T'"
             flat
+            dense
             round
             size="sm"
             color="grey-7"

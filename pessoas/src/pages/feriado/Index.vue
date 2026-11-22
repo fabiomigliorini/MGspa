@@ -234,10 +234,10 @@ onMounted(async () => {
   <q-dialog v-model="dialogFeriado">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline">
-          <template v-if="isNovo">NOVO FERIADO</template>
-          <template v-else>EDITAR FERIADO</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovo">Novo Feriado</template>
+          <template v-else>Editar Feriado</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -277,7 +277,7 @@ onMounted(async () => {
   <q-dialog v-model="dialogGerarAno">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submitGerarAno()">
-        <q-card-section class="text-grey-9 text-overline"> GERAR FERIADOS </q-card-section>
+        <q-item-label header class="text-h6">Gerar Feriados</q-item-label>
 
         <q-separator inset />
 
@@ -380,21 +380,19 @@ onMounted(async () => {
             <q-card-section class="text-grey-9 text-overline row items-center">
               FERIADOS
               <q-space />
-              <q-btn-toggle
-                v-model="filtroFeriado"
-                color="grey-3"
-                toggle-color="primary"
-                text-color="grey-7"
-                toggle-text-color="grey-3"
-                unelevated
+              <q-btn
+                flat
                 dense
-                no-caps
+                round
                 size="sm"
-                :options="[
-                  { label: 'Ativos', value: 'ativos' },
-                  { label: 'Todos', value: 'todos' },
-                ]"
-              />
+                :color="filtroFeriado === 'todos' ? 'primary' : 'grey-7'"
+                :icon="filtroFeriado === 'todos' ? 'visibility' : 'visibility_off'"
+                @click="filtroFeriado = filtroFeriado === 'todos' ? 'ativos' : 'todos'"
+              >
+                <q-tooltip>{{
+                  filtroFeriado === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+                }}</q-tooltip>
+              </q-btn>
               <q-btn
                 flat
                 round

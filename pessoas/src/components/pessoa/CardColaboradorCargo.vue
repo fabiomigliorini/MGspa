@@ -220,15 +220,14 @@ defineExpose({ novoColaboradorCargo })
 </script>
 
 <template>
-  <q-list v-if="colaboradorCargos.ColaboradorCargo?.length > 0">
+  <q-list separator v-if="colaboradorCargos.ColaboradorCargo?.length > 0">
     <template
       v-for="colaboradorCargo in cargosOrdenados"
       v-bind:key="colaboradorCargo.codcolaboradorcargo"
     >
-      <q-separator inset />
       <q-item>
         <q-item-section avatar>
-          <q-btn round flat icon="work" color="primary" />
+          <q-btn dense round flat icon="work" color="primary" />
         </q-item-section>
 
         <q-item-section>
@@ -300,10 +299,10 @@ defineExpose({ novoColaboradorCargo })
   <q-dialog v-model="dialogColaboradorCargo">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="editarCargo">EDITAR CARGO</template>
-          <template v-else>NOVO CARGO</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="editarCargo">Editar Cargo</template>
+          <template v-else>Novo Cargo</template>
+        </q-item-label>
         <q-separator inset />
         <q-card-section>
           <MgSelectCargo
@@ -356,8 +355,10 @@ defineExpose({ novoColaboradorCargo })
           </div>
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right" class="text-primary">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn flat label="Salvar" type="submit" />
         </q-card-actions>
       </q-form>

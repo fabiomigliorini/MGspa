@@ -128,7 +128,8 @@ const fazendasView = computed(() => {
     for (const p of ps) {
       // Sem variedade (talhão copiado de outra safra) a chave é '' — a mesma que
       // o backend usa no porVariedade, senão o grupo fica sem total.
-      const key = modo === 'variedade' ? (p.codvariedade ?? '') : p.talhao || `Talhão ${p.codplantio}`
+      const key =
+        modo === 'variedade' ? (p.codvariedade ?? '') : p.talhao || `Talhão ${p.codplantio}`
       const nome =
         modo === 'variedade'
           ? p.Variedade?.variedade || 'sem variedade'
@@ -245,53 +246,41 @@ onMounted(async () => {
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-card-section class="row items-center">
-          <div class="col-12 col-sm row items-center no-wrap">
-            <q-btn flat round size="sm" color="grey-7" icon="arrow_back" :to="{ name: 'safras' }" />
-            <IconeCultura :codcultura="codcultura" class="q-ml-sm" />
-            <div class="col q-ml-md">
-              <div class="text-h6">{{ safra?.safra || 'Safra' }}</div>
-              <div class="text-caption text-grey-7">
-                {{ safra?.Cultura?.cultura }}<span v-if="periodo"> · {{ periodo }}</span>
-              </div>
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: safra, cultura e período; ações da safra à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <IconeCultura :codcultura="codcultura" />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ safra?.safra || 'Safra' }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ safra?.Cultura?.cultura }}<span v-if="periodo"> · {{ periodo }}</span>
             </div>
           </div>
-          <div
-            class="col-12 col-sm-auto row items-center justify-end no-wrap"
-            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="safra" />
+          <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarSafra">
+            <q-tooltip>Editar safra</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="safra?.inativo ? 'play_arrow' : 'pause'"
+            @click="alternarInativoSafra"
           >
-            <MgInfoCriacao :registro="safra" />
-            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarSafra">
-              <q-tooltip>Editar safra</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              :icon="safra?.inativo ? 'play_arrow' : 'pause'"
-              @click="alternarInativoSafra"
-            >
-              <q-tooltip>{{ safra?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirSafra">
-              <q-tooltip>Excluir</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              color="green-7"
-              icon="local_shipping"
-              label="Pátio"
-              :to="{ name: 'carga' }"
-            />
-          </div>
-        </q-card-section>
-      </q-card>
+            <q-tooltip>{{ safra?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirSafra">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+          <q-btn flat color="green-7" icon="local_shipping" label="Pátio" :to="{ name: 'carga' }" />
+        </div>
+      </div>
 
       <!-- ===== Comercial: KPIs (prontos do backend) + lista de contratos ===== -->
       <!-- ===== Linha 1: realidade física/agronômica da safra ===== -->
@@ -428,8 +417,9 @@ onMounted(async () => {
       </div>
 
       <!-- Título da seção + agrupamento + adicionar (escolhe a fazenda no dialog) -->
-      <div class="row items-center q-mb-sm">
-        <div class="col text-subtitle1 text-weight-medium">Plantios por fazenda</div>
+      <q-item-label header class="row items-center q-px-none q-pt-none q-pb-sm">
+        Plantios por fazenda
+        <q-space />
         <q-btn-toggle
           v-model="agrupamento"
           flat
@@ -443,6 +433,7 @@ onMounted(async () => {
         />
         <q-btn
           flat
+          dense
           round
           size="sm"
           color="primary"
@@ -452,44 +443,38 @@ onMounted(async () => {
         >
           <q-tooltip>Plantar talhão</q-tooltip>
         </q-btn>
-      </div>
+      </q-item-label>
 
       <!-- Um card por fazenda: cabeçalho c/ totais + mapa + tabela agrupada -->
       <div v-if="fazendasView.length" class="row q-col-gutter-md">
         <div v-for="g in fazendasView" :key="g.codfazenda" class="col-12">
-          <q-card bordered flat>
-            <q-item>
-              <q-item-section avatar>
-                <q-avatar color="green-1" text-color="green-8" icon="agriculture" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-subtitle1">{{ g.fazenda }}</q-item-label>
-                <q-item-label v-if="g.total" caption>
-                  {{ fmt(g.total.area, 1) }} ha · {{ fmt(g.total.expectativa) }} sc prev. ·
-                  {{ fmt(g.total.colhido) }} sc colh. ·
-                  <span class="text-grey-8">{{ fmt(g.total.esperada, 1) }}</span>
-                  <template v-if="g.total.realizada != null">
-                    /
-                    <span class="text-green-8 text-weight-medium">{{
-                      fmt(g.total.realizada, 1)
-                    }}</span> </template
-                  >sc/ha
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  color="primary"
-                  icon="add"
-                  @click="novoPlantio(g.codfazenda)"
-                >
-                  <q-tooltip>Plantar talhão nesta fazenda</q-tooltip>
-                </q-btn>
-              </q-item-section>
-            </q-item>
-            <q-separator />
+          <q-card flat bordered class="overflow-hidden">
+            <q-item-label header class="row items-center no-wrap">
+              {{ g.fazenda }}
+              <q-space />
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="primary"
+                icon="add"
+                @click="novoPlantio(g.codfazenda)"
+              >
+                <q-tooltip>Plantar talhão nesta fazenda</q-tooltip>
+              </q-btn>
+            </q-item-label>
+            <q-card-section v-if="g.total" class="q-pt-none text-caption text-grey-7">
+              {{ fmt(g.total.area, 1) }} ha · {{ fmt(g.total.expectativa) }} sc prev. ·
+              {{ fmt(g.total.colhido) }} sc colh. ·
+              <span class="text-grey-8">{{ fmt(g.total.esperada, 1) }}</span>
+              <template v-if="g.total.realizada != null">
+                /
+                <span class="text-green-8 text-weight-medium">{{
+                  fmt(g.total.realizada, 1)
+                }}</span> </template
+              >sc/ha
+            </q-card-section>
 
             <MapaTalhoes
               v-if="g.comGeo.length"
@@ -505,17 +490,9 @@ onMounted(async () => {
                Métricas em grade col-6 col-sm-3: 4-em-linha no desktop e 2×2 no mobile
                (Colhido sob Plantado, Média sob Previsão) — a ordem do DOM é a que faz o
                reflow cair certo, já que o Quasar não tem `order` responsivo. -->
-          <q-card v-for="grp in g.grupos" :key="grp.key" bordered flat class="q-mt-md">
+          <q-card v-for="grp in g.grupos" :key="grp.key" flat bordered class="q-mt-md">
+            <q-item-label header>{{ rotuloGrupo(grp.nome) }}</q-item-label>
             <q-list separator>
-              <!-- faixa: nome do grupo -->
-              <q-item class="bg-grey-2">
-                <q-item-section>
-                  <q-item-label class="text-weight-medium">{{
-                    rotuloGrupo(grp.nome)
-                  }}</q-item-label>
-                </q-item-section>
-              </q-item>
-
               <!-- um item por talhão: linha inteira navega pro detalhe do plantio -->
               <q-item
                 v-for="l in grp.linhas"
@@ -653,12 +630,12 @@ onMounted(async () => {
     <q-dialog v-model="store.dialogSafra">
       <q-card flat style="width: 440px; max-width: 95vw">
         <q-form @submit.prevent="store.salvarSafra()">
-          <q-card-section class="bg-primary text-white">
-            <div class="text-h6">Editar Safra</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Editar Safra</q-item-label>
+          <q-separator inset />
           <q-card-section class="q-pt-md">
             <SafraForm :form="store.formSafra" />
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn

@@ -144,102 +144,95 @@ function abrirPeriodo() {
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="portador">
-        <!-- portador: voltar, nome e ações, como nas outras telas de detalhe; no celular o saldo e
-             as ações descem para a linha de baixo -->
-        <div class="row items-center q-col-gutter-x-sm q-mb-sm">
-          <div class="col-auto">
-            <q-btn flat round icon="arrow_back" color="grey-7" :to="{ name: 'portador' }" />
-          </div>
-          <div class="col" style="min-width: 0">
-            <div
-              class="text-h5 ellipsis"
-              :class="portador.inativo ? 'text-strike text-grey-6' : 'text-grey-9'"
-            >
-              {{ portador.portador }}
-              <q-badge
-                v-if="caixaAberto"
-                color="green-7"
-                class="q-ml-sm text-body2"
-                label="Aberto"
-              />
-            </div>
-            <div class="text-caption text-grey-7">
-              <q-badge
-                :color="portadorTipoColor(portador.tipo)"
-                :label="portador.ehGaveta ? 'Gaveta' : portadorTipoLabel(portador.tipo)"
-                class="q-mr-xs"
-              />
-              {{ portador.filial ?? 'Sem filial' }}
-              <template v-if="portador.banco"> · {{ portador.banco }}</template>
-              <template v-if="portador.conta">
-                · ag {{ portador.agencia }} cc {{ portador.conta }}-{{ portador.contadigito }}
-              </template>
-              <template v-if="portador.inativo"> · inativo</template>
-            </div>
-          </div>
-          <div class="col-12 col-sm-auto">
-            <div class="row items-center no-wrap">
-              <div v-if="portador.tipo === 'E'" class="text-h6 text-grey-9 q-mr-sm">
-                R$ {{ formataNumero(portador.saldo) }}
+        <!-- Cabeçalho: inicial, nome e resumo; saldo e ações à direita. No celular o saldo e as
+             ações descem para a linha de baixo -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar color="grey-8" text-color="grey-4">{{
+              portador.portador.slice(0, 1)
+            }}</q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ portador.portador }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge v-if="portador.inativo" color="orange-7" label="Inativo" class="q-mr-xs" />
+                <q-badge v-if="caixaAberto" color="green-7" label="Aberto" class="q-mr-xs" />
+                <q-badge
+                  :color="portadorTipoColor(portador.tipo)"
+                  :label="portador.ehGaveta ? 'Gaveta' : portadorTipoLabel(portador.tipo)"
+                  class="q-mr-xs"
+                />
+                {{ portador.filial ?? 'Sem filial' }}
+                <template v-if="portador.banco"> · {{ portador.banco }}</template>
+                <template v-if="portador.conta">
+                  · ag {{ portador.agencia }} cc {{ portador.conta }}-{{ portador.contadigito }}
+                </template>
               </div>
-              <div v-else class="text-caption text-grey-6 q-mr-sm">saldo após a conciliação</div>
-              <q-space />
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <div v-if="portador.tipo === 'E'" class="text-h6 text-primary q-mr-sm">
+              R$ {{ formataNumero(portador.saldo) }}
+            </div>
+            <div v-else class="text-caption text-grey-6 q-mr-sm">saldo após a conciliação</div>
+            <q-space />
+            <q-btn
+              v-if="portador.tipo === 'B'"
+              flat
+              no-caps
+              color="primary"
+              icon="receipt_long"
+              :label="$q.screen.gt.xs ? 'Extrato do banco' : undefined"
+              :to="extrato"
+            >
+              <q-tooltip v-if="$q.screen.xs">Extrato do banco</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="pode.usuarios"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="admin_panel_settings"
+              @click="store.dialogUsuarios = true"
+            >
+              <q-tooltip>Usuários e papéis</q-tooltip>
+            </q-btn>
+            <template v-if="pode.cadastro">
+              <MgInfoCriacao :registro="portador" />
               <q-btn
-                v-if="portador.tipo === 'B'"
                 flat
-                no-caps
-                color="primary"
-                icon="receipt_long"
-                :label="$q.screen.gt.xs ? 'Extrato do banco' : undefined"
-                :to="extrato"
-              >
-                <q-tooltip v-if="$q.screen.xs">Extrato do banco</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="pode.usuarios"
-                flat
+                dense
                 round
                 size="sm"
                 color="grey-7"
-                icon="admin_panel_settings"
-                @click="store.dialogUsuarios = true"
+                icon="edit"
+                @click="sPortador.editar(portador)"
               >
-                <q-tooltip>Usuários e papéis</q-tooltip>
+                <q-tooltip>Editar</q-tooltip>
               </q-btn>
-              <template v-if="pode.cadastro">
-                <MgInfoCriacao :registro="portador" />
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="edit"
-                  @click="sPortador.editar(portador)"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  color="grey-7"
-                  :icon="portador.inativo ? 'play_arrow' : 'pause'"
-                  @click="sPortador.alternarInativo(portador)"
-                >
-                  <q-tooltip>{{ portador.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
-                </q-btn>
-                <q-btn flat round size="sm" color="grey-7" icon="delete" @click="excluir">
-                  <q-tooltip>Excluir (só sem movimento)</q-tooltip>
-                </q-btn>
-              </template>
-            </div>
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                :icon="portador.inativo ? 'play_arrow' : 'pause'"
+                @click="sPortador.alternarInativo(portador)"
+              >
+                <q-tooltip>{{ portador.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+              </q-btn>
+              <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir">
+                <q-tooltip>Excluir (só sem movimento)</q-tooltip>
+              </q-btn>
+            </template>
           </div>
         </div>
 
         <!-- PDVs que apontam para ele (o que o faz gaveta); a gaveta se troca no cadastro do PDV -->
         <q-card v-if="portador.pdvs?.length" flat bordered class="q-mb-md">
+          <q-item-label header>PDVs vinculados</q-item-label>
           <q-list separator>
-            <q-item-label header class="q-py-sm text-weight-medium">PDVs vinculados</q-item-label>
             <q-item
               v-for="d in portador.pdvs"
               :key="d.codpdv"
@@ -248,7 +241,7 @@ function abrirPeriodo() {
               target="_blank"
             >
               <q-item-section avatar>
-                <q-icon name="point_of_sale" color="grey-7" />
+                <q-icon name="point_of_sale" color="grey-6" />
               </q-item-section>
               <q-item-section>
                 <q-item-label :class="d.inativo ? 'text-strike text-grey-6' : ''">

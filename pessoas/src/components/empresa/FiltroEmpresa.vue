@@ -14,7 +14,7 @@ const emit = defineEmits(['buscar'])
       <q-list>
         <q-item-label header>
           Filtro Empresa
-          <q-btn icon="replay" @click="emit('buscar')" flat round no-caps />
+          <q-btn icon="replay" @click="emit('buscar')" flat dense round color="grey-7" no-caps />
         </q-item-label>
       </q-list>
     </q-card>

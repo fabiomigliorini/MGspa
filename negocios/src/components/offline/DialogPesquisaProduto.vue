@@ -120,13 +120,20 @@ onUnmounted(desligarInatividade)
             @blur="manterFoco"
           >
             <template v-slot:append>
-              <q-btn round flat icon="close" tabindex="-1" @click="sProduto.textoPesquisa = ''">
+              <q-btn
+                dense
+                round
+                flat
+                icon="close"
+                tabindex="-1"
+                @click="sProduto.textoPesquisa = ''"
+              >
                 <q-tooltip class="bg-accent">Limpar</q-tooltip>
               </q-btn>
-              <q-btn round flat icon="search" tabindex="-1" @click="sProduto.pesquisar()">
+              <q-btn dense round flat icon="search" tabindex="-1" @click="sProduto.pesquisar()">
                 <q-tooltip class="bg-accent">Pesquisar</q-tooltip>
               </q-btn>
-              <q-btn round flat icon="logout" tabindex="-1" @click="fechar">
+              <q-btn dense round flat icon="logout" tabindex="-1" @click="fechar">
                 <q-tooltip class="bg-accent">Fechar</q-tooltip>
               </q-btn>
             </template>

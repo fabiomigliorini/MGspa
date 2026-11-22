@@ -162,51 +162,59 @@ function unificar() {
 
 <template>
   <q-card flat bordered>
-    <q-card-section class="row no-wrap items-start">
-      <div class="col">
-        <div class="text-subtitle1 text-weight-medium">
-          Período da maquineta
-          <q-badge class="q-ml-sm" :color="BADGE[situacao].cor" :label="BADGE[situacao].label" />
-          <q-badge v-if="periodo.semBordero" class="q-ml-xs" color="orange-8" label="sem borderô" />
-        </div>
-        <div v-for="l in linhas" :key="l" class="text-caption text-grey-7">{{ l }}</div>
-        <div v-if="avisoPendente" class="text-caption text-amber-10 q-mt-xs">
-          {{ avisoPendente }}
-        </div>
-        <div v-if="avisoDias" class="text-caption text-amber-10 q-mt-xs">
-          {{ avisoDias }}
-        </div>
-        <div
-          v-for="(l, i) in periodo.observacoes?.split('\n') ?? []"
-          :key="i"
-          class="text-caption text-grey-9"
+    <q-item-label header class="row items-center no-wrap">
+      Período da maquineta
+      <q-space />
+      <template v-if="naoConferido">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="edit_calendar"
+          @click="prepararDatas"
         >
-          {{ l }}
-        </div>
-      </div>
-      <div class="col-auto row no-wrap items-center q-ml-sm">
-        <template v-if="naoConferido">
-          <q-btn flat round size="sm" color="grey-7" icon="edit_calendar" @click="prepararDatas">
-            <q-tooltip>Início e fim</q-tooltip>
-          </q-btn>
-          <q-btn flat round size="sm" color="grey-7" icon="call_split" @click="prepararDividir">
-            <q-tooltip>Dividir numa data</q-tooltip>
-          </q-btn>
-          <q-btn
-            v-if="podeUnificar"
-            flat
-            round
-            size="sm"
-            color="grey-7"
-            icon="merge"
-            @click="unificar"
-          >
-            <q-tooltip>Unificar com o anterior</q-tooltip>
-          </q-btn>
-        </template>
-        <q-btn v-else flat round size="sm" color="grey-7" icon="lock_reset" @click="reabrir">
-          <q-tooltip>Reabrir</q-tooltip>
+          <q-tooltip>Início e fim</q-tooltip>
         </q-btn>
+        <q-btn flat dense round size="sm" color="grey-7" icon="call_split" @click="prepararDividir">
+          <q-tooltip>Dividir numa data</q-tooltip>
+        </q-btn>
+        <q-btn
+          v-if="podeUnificar"
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="merge"
+          @click="unificar"
+        >
+          <q-tooltip>Unificar com o anterior</q-tooltip>
+        </q-btn>
+      </template>
+      <q-btn v-else flat dense round size="sm" color="grey-7" icon="lock_reset" @click="reabrir">
+        <q-tooltip>Reabrir</q-tooltip>
+      </q-btn>
+    </q-item-label>
+    <q-card-section class="q-pt-none">
+      <div>
+        <q-badge :color="BADGE[situacao].cor" :label="BADGE[situacao].label" />
+        <q-badge v-if="periodo.semBordero" class="q-ml-xs" color="orange-8" label="sem borderô" />
+      </div>
+      <div v-for="l in linhas" :key="l" class="text-caption text-grey-7">{{ l }}</div>
+      <div v-if="avisoPendente" class="text-caption text-amber-10 q-mt-xs">
+        {{ avisoPendente }}
+      </div>
+      <div v-if="avisoDias" class="text-caption text-amber-10 q-mt-xs">
+        {{ avisoDias }}
+      </div>
+      <div
+        v-for="(l, i) in periodo.observacoes?.split('\n') ?? []"
+        :key="i"
+        class="text-caption text-grey-9"
+      >
+        {{ l }}
       </div>
     </q-card-section>
     <PeriodoResumo />
@@ -216,7 +224,7 @@ function unificar() {
   <q-dialog v-model="dialogDatas">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarDatas">
-        <q-card-section class="text-grey-9 text-overline">INÍCIO E FIM</q-card-section>
+        <q-item-label header class="text-h6">Início e fim</q-item-label>
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           Sem invadir os períodos vizinhos. Os lançamentos ficam onde estão.
@@ -260,7 +268,7 @@ function unificar() {
   <q-dialog v-model="dialogDividir">
     <q-card flat style="width: 600px; max-width: 95vw">
       <q-form @submit.prevent="salvarDividir">
-        <q-card-section class="text-grey-9 text-overline">DIVIDIR</q-card-section>
+        <q-item-label header class="text-h6">Dividir</q-item-label>
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           A primeira parte termina no corte e fica pendente, sem borderô digitado; a segunda fica

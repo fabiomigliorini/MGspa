@@ -190,10 +190,10 @@ const submit = () => {
   <q-dialog v-model="dialogCertidao">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="editCertidao">EDITAR CERTIDÃO</template>
-          <template v-else>NOVA CERTIDÃO</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="editCertidao">Editar Certidão</template>
+          <template v-else>Nova Certidão</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -244,24 +244,22 @@ const submit = () => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      CERTIDÕES
+    <q-item-label header class="row items-center no-wrap">
+      Certidões
       <q-space />
-      <q-btn-toggle
-        v-model="filtroCertidaomodel"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Válidas', value: 'validas' },
-          { label: 'Todas', value: 'todas' },
-        ]"
-      />
+        :color="filtroCertidaomodel === 'todas' ? 'primary' : 'grey-7'"
+        :icon="filtroCertidaomodel === 'todas' ? 'visibility' : 'visibility_off'"
+        @click="filtroCertidaomodel = filtroCertidaomodel === 'todas' ? 'validas' : 'todas'"
+      >
+        <q-tooltip>{{
+          filtroCertidaomodel === 'todas' ? 'Mostrar só as válidas' : 'Mostrar as vencidas'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -272,14 +270,13 @@ const submit = () => {
         v-if="user.temPermissao('Publico')"
         @click=";((dialogCertidao = true), (modelCertidao = {}), (editCertidao = false))"
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="certidoesFiltradas.length > 0">
+    <q-list separator v-if="certidoesFiltradas.length > 0">
       <template v-for="certidao in certidoesFiltradas" v-bind:key="certidao.codpessoacertidao">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
-            <q-btn round flat icon="description" color="primary" />
+            <q-btn dense round flat icon="description" color="primary" />
           </q-item-section>
 
           <q-item-section>

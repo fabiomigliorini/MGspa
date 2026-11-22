@@ -68,9 +68,7 @@ const aoFechar = () => {
 <template>
   <q-dialog ref="dialogRef" @hide="aoFechar">
     <q-card bordered flat class="column" :style="cardStyle">
-      <q-card-section
-        class="text-grey-9 text-overline row items-center q-py-sm text-h2 text-uppercase"
-      >
+      <q-item-label header class="text-h6 row items-center no-wrap">
         {{ title }}
         <q-space />
         <template v-if="onImprimir">
@@ -86,8 +84,9 @@ const aoFechar = () => {
           />
         </template>
         <q-btn flat round dense icon="close" size="sm" color="grey-7" v-close-popup />
-      </q-card-section>
-      <q-card-section class="col q-pt-none">
+      </q-item-label>
+      <q-separator inset />
+      <q-card-section class="col">
         <iframe :src="pdfUrl" style="width: 100%; height: 100%; border: none"></iframe>
       </q-card-section>
     </q-card>

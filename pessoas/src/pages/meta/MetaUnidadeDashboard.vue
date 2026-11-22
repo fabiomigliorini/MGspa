@@ -96,6 +96,7 @@ watch(
     <template #botaoVoltar>
       <q-btn
         flat
+        dense
         round
         :to="{
           name: 'metaDashboard',

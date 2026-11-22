@@ -590,11 +590,11 @@ const getProdutoUrl = (codproduto) => {
 
       <q-card-actions align="right" v-if="!notaBloqueada">
         <q-btn
-          flat
           dense
+          flat
           round
           icon="edit"
-          color="primary"
+          color="grey-7"
           size="sm"
           :disable="notaBloqueada"
           :to="{
@@ -608,11 +608,11 @@ const getProdutoUrl = (codproduto) => {
           <q-tooltip>Editar</q-tooltip>
         </q-btn>
         <q-btn
-          flat
           dense
+          flat
           round
           icon="delete"
-          color="negative"
+          color="grey-7"
           size="sm"
           :disable="notaBloqueada"
           @click="emit('delete', item)"

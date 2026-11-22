@@ -352,10 +352,19 @@ onBeforeUnmount(() => {
         @keyup.enter="buscarLocal"
       >
         <template #append>
-          <q-btn flat round icon="search" :loading="buscando" @click="buscarLocal" />
           <q-btn
             flat
             round
+            dense
+            color="grey-7"
+            icon="search"
+            :loading="buscando"
+            @click="buscarLocal"
+          />
+          <q-btn
+            flat
+            round
+            dense
             color="white"
             text-color="grey-8"
             icon="my_location"

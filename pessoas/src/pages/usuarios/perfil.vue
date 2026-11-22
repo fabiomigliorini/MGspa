@@ -166,7 +166,7 @@ onMounted(async () => {
       <q-dialog v-model="dialogAlterarSenha">
         <q-card style="width: 400px">
           <q-form @submit.prevent="salvar()">
-            <q-card-section class="text-grey-9 text-overline"> ALTERAR SENHA </q-card-section>
+            <q-item-label header class="text-h6">Alterar Senha</q-item-label>
 
             <q-separator inset />
 
@@ -228,6 +228,8 @@ onMounted(async () => {
                 </template>
               </MgInput>
             </q-card-section>
+
+            <q-separator inset />
 
             <q-card-actions align="right" class="text-primary">
               <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

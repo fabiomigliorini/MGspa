@@ -761,11 +761,10 @@ defineExpose({ emitir, podeEmitir, loadingEmitir: emitindo })
 
     <q-dialog v-model="statusDialog">
       <q-card flat style="width: 600px; max-width: 90vw">
-        <q-card-section>
-          <div class="text-h6">Alterar Status da NFe</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Alterar Status da NFe</q-item-label>
+        <q-separator inset />
 
-        <q-card-section class="q-pt-none">
+        <q-card-section>
           <q-banner class="bg-warning text-grey-8 rounded-borders q-mb-sm">
             <template v-slot:avatar>
               <q-icon name="warning" />
@@ -815,8 +814,9 @@ defineExpose({ emitir, podeEmitir, loadingEmitir: emitindo })
           </template>
         </q-card-section>
 
+        <q-separator inset />
         <q-card-actions align="right">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
         </q-card-actions>
       </q-card>
     </q-dialog>

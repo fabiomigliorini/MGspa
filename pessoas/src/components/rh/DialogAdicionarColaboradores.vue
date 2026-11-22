@@ -85,10 +85,10 @@ const submit = async () => {
 <template>
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        ADICIONAR COLABORADORES
+      <q-item-label header class="text-h6">
+        Adicionar Colaboradores
         <span v-if="setorNome" class="text-grey-6 q-ml-xs">— {{ setorNome }}</span>
-      </q-card-section>
+      </q-item-label>
 
       <q-separator inset />
 

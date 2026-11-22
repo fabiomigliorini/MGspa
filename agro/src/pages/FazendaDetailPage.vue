@@ -108,53 +108,40 @@ onMounted(() => {
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-card-section class="row items-center">
-          <div class="col-12 col-sm row items-center no-wrap">
-            <q-btn
-              flat
-              round
-              size="sm"
-              color="grey-7"
-              icon="arrow_back"
-              :to="{ name: 'fazendas' }"
-            />
-            <q-avatar color="green-1" text-color="green-8" icon="agriculture" class="q-ml-sm" />
-            <div class="col q-ml-md">
-              <div class="text-h6">{{ fazenda?.fazenda || 'Fazenda' }}</div>
-              <div class="text-caption text-grey-7">
-                {{ fmt(resumo.areatalhoes, 1) }} ha de área total
-              </div>
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: fazenda e área; ações da fazenda à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar color="green-1" text-color="green-8" icon="agriculture" />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ fazenda?.fazenda || 'Fazenda' }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ fmt(resumo.areatalhoes, 1) }} ha de área total
             </div>
           </div>
-          <div
-            class="col-12 col-sm-auto row items-center justify-end no-wrap"
-            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="fazenda" />
+          <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarFazenda">
+            <q-tooltip>Editar fazenda</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="fazenda?.inativo ? 'play_arrow' : 'pause'"
+            @click="alternarInativoFazenda"
           >
-            <MgInfoCriacao :registro="fazenda" />
-            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarFazenda">
-              <q-tooltip>Editar fazenda</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              :icon="fazenda?.inativo ? 'play_arrow' : 'pause'"
-              @click="alternarInativoFazenda"
-            >
-              <q-tooltip>{{ fazenda?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirFazenda">
-              <q-tooltip>Excluir</q-tooltip>
-            </q-btn>
-          </div>
-        </q-card-section>
-      </q-card>
+            <q-tooltip>{{ fazenda?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirFazenda">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
       <!-- KPIs -->
       <div class="row q-col-gutter-md q-mb-md">
@@ -172,31 +159,22 @@ onMounted(() => {
       </div>
 
       <!-- Talhões -->
-      <q-card bordered flat class="q-mb-md">
-        <q-item>
-          <q-item-section avatar>
-            <q-avatar color="brown-1" text-color="brown-8" icon="grass" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Layout base</q-item-label>
-            <q-item-label caption
-              >Modelo de talhões da fazenda — cada safra clona e ajusta</q-item-label
-            >
-          </q-item-section>
-          <q-item-section side>
-            <q-btn
-              flat
-              round
-              size="sm"
-              color="primary"
-              icon="add"
-              @click="store.novoTalhao(codfazenda)"
-            >
-              <q-tooltip>Novo talhão</q-tooltip>
-            </q-btn>
-          </q-item-section>
-        </q-item>
-        <q-separator />
+      <q-card flat bordered class="q-mb-md">
+        <q-item-label header class="row items-center no-wrap">
+          Layout base
+          <q-space />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="primary"
+            icon="add"
+            @click="store.novoTalhao(codfazenda)"
+          >
+            <q-tooltip>Novo talhão</q-tooltip>
+          </q-btn>
+        </q-item-label>
         <q-list separator>
           <q-item v-for="t in talhoes" :key="t.codtalhao" :class="{ 'bg-grey-2': t.inativo }">
             <q-item-section avatar>
@@ -271,17 +249,8 @@ onMounted(() => {
       </q-card>
 
       <!-- Por safra -->
-      <q-card bordered flat class="overflow-hidden q-mb-md">
-        <q-item>
-          <q-item-section avatar>
-            <q-avatar color="light-green-1" text-color="light-green-9" icon="eco" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Por safra</q-item-label>
-            <q-item-label caption>Plantio e produtividade nesta fazenda</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-separator />
+      <q-card flat bordered class="overflow-hidden q-mb-md">
+        <q-item-label header>Por safra</q-item-label>
         <q-list separator>
           <q-item
             v-for="s in resumo.safras"
@@ -310,17 +279,8 @@ onMounted(() => {
       </q-card>
 
       <!-- Mapa (abaixo do "Por safra") -->
-      <q-card bordered flat>
-        <q-item>
-          <q-item-section avatar>
-            <q-avatar color="green-1" text-color="green-8" icon="map" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Mapa</q-item-label>
-            <q-item-label caption>Layout base sobre imagem de satélite</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-separator />
+      <q-card flat bordered class="overflow-hidden">
+        <q-item-label header>Mapa</q-item-label>
         <MapaTalhoes v-if="talhoesComGeo.length" :talhoes="talhoesComGeo" height="400px" />
         <MgEmptyState v-else plain icon="map">
           Nenhum talhão com polígono ainda. Use <q-icon name="add" /> para desenhar o primeiro.
@@ -331,9 +291,8 @@ onMounted(() => {
       <q-dialog v-model="dialogFazenda">
         <q-card flat style="width: 440px; max-width: 95vw">
           <q-form @submit.prevent="store.salvarFazenda()">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-h6">Editar Fazenda</div>
-            </q-card-section>
+            <q-item-label header class="text-h6">Editar Fazenda</q-item-label>
+            <q-separator inset />
             <q-card-section class="q-pt-md">
               <div class="row q-col-gutter-md">
                 <div class="col-12">
@@ -351,6 +310,7 @@ onMounted(() => {
                 </div>
               </div>
             </q-card-section>
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
               <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvandoFazenda" />

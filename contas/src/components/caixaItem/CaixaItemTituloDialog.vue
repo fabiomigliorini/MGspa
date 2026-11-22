@@ -24,7 +24,7 @@ const naoFuturo = () =>
 <template>
   <q-dialog v-model="tituloDialog">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">GERAR TÍTULO A PAGAR</q-card-section>
+      <q-item-label header class="text-h6">Gerar título a pagar</q-item-label>
       <q-form @submit.prevent="store.gerarTitulo">
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">

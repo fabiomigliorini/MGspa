@@ -316,6 +316,7 @@ async function fecharCorte() {
           <q-btn
             v-if="pdv"
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -328,6 +329,7 @@ async function fecharCorte() {
           <span v-else-if="naoFechado">
             <q-btn
               flat
+              dense
               round
               size="sm"
               color="grey-7"
@@ -338,15 +340,32 @@ async function fecharCorte() {
             <q-tooltip>{{ naoFecha || 'Fechar' }}</q-tooltip>
           </span>
           <template v-if="gestor && naoFechado">
-            <q-btn flat round size="sm" color="grey-7" icon="edit_calendar" @click="prepararDatas">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit_calendar"
+              @click="prepararDatas"
+            >
               <q-tooltip>Início e fim</q-tooltip>
             </q-btn>
-            <q-btn flat round size="sm" color="grey-7" icon="call_split" @click="prepararDividir">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="call_split"
+              @click="prepararDividir"
+            >
               <q-tooltip>Dividir numa data</q-tooltip>
             </q-btn>
             <q-btn
               v-if="podeUnificar"
               flat
+              dense
               round
               size="sm"
               color="grey-7"
@@ -359,6 +378,7 @@ async function fecharCorte() {
           <q-btn
             v-if="gestor && situacao === 'fechado'"
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -371,6 +391,7 @@ async function fecharCorte() {
           <q-btn
             v-if="periodo && !pdv"
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -384,6 +405,7 @@ async function fecharCorte() {
           <q-btn
             v-if="naoFechado"
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -392,7 +414,16 @@ async function fecharCorte() {
           >
             <q-tooltip>{{ periodo.corrente ? 'Fechar com corte' : 'Fechar' }}</q-tooltip>
           </q-btn>
-          <q-btn v-else flat round size="sm" color="grey-7" icon="lock_reset" @click="reabrir">
+          <q-btn
+            v-else
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            icon="lock_reset"
+            @click="reabrir"
+          >
             <q-tooltip>Reabrir</q-tooltip>
           </q-btn>
         </template>
@@ -405,21 +436,13 @@ async function fecharCorte() {
   <q-dialog v-model="dialogContagem">
     <q-card flat style="width: 400px; max-width: 95vw">
       <q-form @submit.prevent="salvarContagem">
-        <q-card-section class="row items-center">
-          <div class="col">
-            <div class="text-grey-9 text-overline text-uppercase">
-              Contagem {{ momento }} · {{ nomeDoBloco(bloco) }}
-            </div>
-            <div
-              v-if="momento === 'inicial' && aberturaDoBloco(bloco) != null"
-              class="text-caption text-grey-7"
-            >
-              {{ nomeDoBloco(bloco) }} na abertura {{ reais(aberturaDoBloco(bloco)) }}
-            </div>
-          </div>
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          Contagem {{ momento }} · {{ nomeDoBloco(bloco) }}
+          <q-space />
           <q-btn
             v-if="copia && !soConsulta"
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -429,6 +452,12 @@ async function fecharCorte() {
           >
             <q-tooltip>{{ copia.titulo }}</q-tooltip>
           </q-btn>
+        </q-item-label>
+        <q-card-section
+          v-if="momento === 'inicial' && aberturaDoBloco(bloco) != null"
+          class="text-caption text-grey-7 q-pt-none"
+        >
+          {{ nomeDoBloco(bloco) }} na abertura {{ reais(aberturaDoBloco(bloco)) }}
         </q-card-section>
         <q-separator inset />
         <q-card-section>
@@ -462,7 +491,7 @@ async function fecharCorte() {
   <q-dialog v-model="dialogDatas">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarDatas">
-        <q-card-section class="text-grey-9 text-overline">INÍCIO E FIM</q-card-section>
+        <q-item-label header class="text-h6">Início e fim</q-item-label>
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           Sem invadir os períodos vizinhos nem deixar lançamento de fora.
@@ -506,7 +535,7 @@ async function fecharCorte() {
   <q-dialog v-model="dialogDividir">
     <q-card flat style="width: 600px; max-width: 95vw">
       <q-form @submit.prevent="salvarDividir">
-        <q-card-section class="text-grey-9 text-overline">DIVIDIR</q-card-section>
+        <q-item-label header class="text-h6">Dividir</q-item-label>
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           A primeira parte termina no corte e fica pendente, sem contagem final; a segunda fica com
@@ -569,7 +598,7 @@ async function fecharCorte() {
   <q-dialog v-model="dialogCorte">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="fecharCorte">
-        <q-card-section class="text-grey-9 text-overline">FECHAR COM CORTE</q-card-section>
+        <q-item-label header class="text-h6">Fechar com corte</q-item-label>
         <q-separator inset />
         <q-card-section>
           <div class="text-caption text-grey-7 q-mb-sm">

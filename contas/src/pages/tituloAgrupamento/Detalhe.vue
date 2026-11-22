@@ -189,30 +189,83 @@ watch(() => route.fullPath, carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1100px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="ag">
-        <q-item class="q-pb-md q-px-none">
-          <q-item-section avatar>
+        <!-- Cabeçalho: situação, título e resumo; ações do agrupamento à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar
+              :icon="estornado ? 'undo' : 'receipt_long'"
+              :color="estornado ? 'grey' : 'indigo-7'"
+              text-color="white"
+            />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">
+                Agrupamento {{ formataCodigo(ag.codtituloagrupamento) }}
+              </div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <span v-if="estornado" class="text-negative">
+                  Estornado em {{ formataData(ag.cancelamento) }} ·
+                </span>
+                {{ ag.fantasia }} · R$ {{ formataNumero(ag.valor) }} {{ ag.operacao }}
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="ag" />
             <q-btn
+              v-if="podeMutar"
               flat
               dense
               round
-              icon="arrow_back"
-              :to="{ name: 'agrupamento' }"
-              aria-label="Voltar"
-            />
-          </q-item-section>
-          <q-item-section>
-            <div class="text-h4 text-grey-9">
-              Agrupamento {{ formataCodigo(ag.codtituloagrupamento) }}
-            </div>
-            <div v-if="estornado" class="text-negative">
-              Estornado em {{ formataData(ag.cancelamento) }}
-            </div>
-          </q-item-section>
-        </q-item>
+              size="sm"
+              icon="edit"
+              color="grey-7"
+              @click="abrirDialogEditar"
+            >
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="!estornado"
+              flat
+              dense
+              round
+              size="sm"
+              icon="email"
+              color="grey-7"
+              @click="abrirDialogEmail"
+            >
+              <q-tooltip>Enviar por e-mail</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="!estornado"
+              flat
+              dense
+              round
+              size="sm"
+              icon="print"
+              color="grey-7"
+              @click="abrirRelatorio"
+            >
+              <q-tooltip>Relatório</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="podeEstornar"
+              flat
+              dense
+              round
+              size="sm"
+              icon="undo"
+              color="grey-7"
+              @click="estornar"
+            >
+              <q-tooltip>Estornar</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
 
+        <!-- Resumo -->
         <div class="row q-col-gutter-md q-mb-md">
           <div class="col-xs-6 col-sm-4">
             <q-card bordered flat class="q-py-sm text-center">
@@ -247,84 +300,38 @@ watch(() => route.fullPath, carregar)
           </div>
         </div>
 
-        <!-- Linha 2 -->
         <div class="row q-col-gutter-md">
-          <!-- DETALHES -->
-          <div class="col-xs-12 col-sm-8">
-            <q-card bordered flat>
-              <q-card-section class="text-grey-9 text-overline row items-center">
-                DETALHES DO AGRUPAMENTO
-                <q-space />
-                <q-btn
-                  v-if="podeMutar"
-                  flat
-                  round
-                  size="sm"
-                  icon="edit"
-                  color="grey-7"
-                  @click="abrirDialogEditar"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="email"
-                  size="sm"
-                  color="grey-7"
-                  @click="abrirDialogEmail"
-                  v-if="!estornado"
-                >
-                  <q-tooltip>Enviar por e-mail</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="print"
-                  size="sm"
-                  color="grey-7"
-                  @click="abrirRelatorio"
-                  v-if="!estornado"
-                >
-                  <q-tooltip>Relatório</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="podeEstornar"
-                  flat
-                  round
-                  dense
-                  icon="undo"
-                  size="sm"
-                  color="grey-7"
-                  @click="estornar"
-                >
-                  <q-tooltip>Estornar</q-tooltip>
-                </q-btn>
-                <MgInfoCriacao :registro="ag" />
-              </q-card-section>
-              <q-card-section class="q-pt-none">
-                <div
-                  class="text-body2 bg-grey-2 rounded-borders q-pa-md"
-                  style="white-space: pre-line"
-                >
-                  <span v-if="ag.observacao">
-                    {{ ag.observacao }}
-                  </span>
-                  <span v-else class="text-italic text-grey-7"> Sem Observações </span>
-                </div>
-              </q-card-section>
+          <!-- Detalhes do Agrupamento -->
+          <div class="col-12 col-sm-8">
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Detalhes do Agrupamento</q-item-label>
+              <q-list v-if="ag.observacao">
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="notes" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label style="white-space: pre-line">{{ ag.observacao }}</q-item-label>
+                    <q-item-label caption>Observações</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+              <q-card-section v-else class="text-grey-7">Sem observações</q-card-section>
             </q-card>
           </div>
 
-          <!-- WHATSAPP -->
-          <div class="col-xs-12 col-sm-4">
-            <!-- WhatsApp -->
-            <q-card bordered flat>
-              <q-card-section class="text-grey-9 text-overline">
-                WHATSAPP ({{ ag.pessoa_telefones.length }})
-              </q-card-section>
+          <!-- WhatsApp -->
+          <div class="col-12 col-sm-4">
+            <q-card flat bordered class="full-height">
+              <q-item-label header class="row items-center no-wrap">
+                WhatsApp
+                <q-badge
+                  rounded
+                  color="grey-6"
+                  :label="ag.pessoa_telefones.length"
+                  class="q-ml-xs"
+                />
+              </q-item-label>
               <q-list separator>
                 <q-item
                   v-for="t in ag.pessoa_telefones"
@@ -343,36 +350,33 @@ watch(() => route.fullPath, carregar)
                   </q-item-section>
                 </q-item>
               </q-list>
-              <q-card-section class="text-caption text-grey-7 q-pt-none">
+              <q-card-section class="text-caption text-grey-7">
                 Clique em um número de telefone acima para enviar a mensagem de confirmação de
                 recebimento dos documentos por email.
               </q-card-section>
             </q-card>
           </div>
-        </div>
 
-        <!-- Linha 3 -->
-        <div class="row q-col-gutter-md">
-          <!-- NOTAS -->
-          <div class="col-xs-12 col-sm-4">
-            <!-- Notas Fiscais -->
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline row">
-                NOTAS FISCAIS ({{ ag.notas_fiscais.length }})
+          <!-- Notas Fiscais -->
+          <div class="col-12 col-sm-4">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Notas Fiscais
+                <q-badge rounded color="grey-6" :label="ag.notas_fiscais.length" class="q-ml-xs" />
                 <q-space />
                 <q-btn
                   v-if="podeMutar && !estornado"
                   flat
-                  round
                   dense
-                  icon="receipt_long"
+                  round
                   size="sm"
+                  icon="receipt_long"
                   color="grey-7"
                   @click="abrirDialogModelo"
                 >
                   <q-tooltip>Gerar Nota Fiscal</q-tooltip>
                 </q-btn>
-              </q-card-section>
+              </q-item-label>
               <q-list separator>
                 <q-item
                   v-for="n in ag.notas_fiscais"
@@ -413,13 +417,18 @@ watch(() => route.fullPath, carregar)
             </q-card>
           </div>
 
-          <!-- GERADOS -->
-          <div class="col-xs-12 col-sm-4">
-            <!-- Títulos Gerados -->
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline">
-                TÍTULOS GERADOS ({{ ag.titulos_gerados?.length || 0 }})
-              </q-card-section>
+          <!-- Títulos Gerados -->
+          <div class="col-12 col-sm-4">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Títulos Gerados
+                <q-badge
+                  rounded
+                  color="grey-6"
+                  :label="ag.titulos_gerados?.length || 0"
+                  class="q-ml-xs"
+                />
+              </q-item-label>
               <q-list separator v-if="ag.titulos_gerados?.length">
                 <q-item
                   v-for="t in ag.titulos_gerados"
@@ -453,13 +462,18 @@ watch(() => route.fullPath, carregar)
             </q-card>
           </div>
 
-          <!-- BAIXADOS -->
-          <div class="col-xs-12 col-sm-4">
-            <!-- Títulos Baixados -->
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline">
-                MOVIMENTOS ({{ ag.titulos_baixados?.length || 0 }})
-              </q-card-section>
+          <!-- Movimentos (títulos baixados) -->
+          <div class="col-12 col-sm-4">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Movimentos
+                <q-badge
+                  rounded
+                  color="grey-6"
+                  :label="ag.titulos_baixados?.length || 0"
+                  class="q-ml-xs"
+                />
+              </q-item-label>
               <q-list separator v-if="ag.titulos_baixados?.length">
                 <q-item
                   v-for="m in ag.titulos_baixados"
@@ -524,7 +538,7 @@ watch(() => route.fullPath, carregar)
     <!-- Dialog Editar -->
     <q-dialog v-model="dialogEditar">
       <q-card bordered flat style="width: 500px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">EDITAR AGRUPAMENTO</q-card-section>
+        <q-item-label header class="text-h6">Editar agrupamento</q-item-label>
         <q-form @submit.prevent="salvarEdicao">
           <q-separator inset />
           <q-card-section class="">
@@ -571,9 +585,7 @@ watch(() => route.fullPath, carregar)
     <!-- Dialog Modelo Nota Fiscal -->
     <q-dialog v-model="dialogModelo">
       <q-card bordered flat style="width: 400px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          GERAR QUAL MODELO DE NOTA FISCAL?
-        </q-card-section>
+        <q-item-label header class="text-h6">Gerar qual modelo de nota fiscal?</q-item-label>
         <q-separator inset />
         <q-card-section>
           <q-checkbox v-model="gerarTodos" label="Incluir itens que já possuem nota fiscal" />
@@ -593,7 +605,7 @@ watch(() => route.fullPath, carregar)
     <!-- Dialog Email -->
     <q-dialog v-model="dialogEmail">
       <q-card bordered flat style="width: 500px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">ENVIAR POR E-MAIL</q-card-section>
+        <q-item-label header class="text-h6">Enviar por e-mail</q-item-label>
         <q-form @submit.prevent="enviarEmail">
           <q-separator inset />
           <q-card-section v-if="ag?.pessoa_emails?.length">

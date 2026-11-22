@@ -420,10 +420,18 @@ const handleSaveCidade = async () => {
             </q-chip>
           </template>
           <div alingn="right" class="absolute-top-right q-pa-sm">
-            <q-btn flat round size="sm" icon="edit" color="primary" @click="handleEditEstado">
+            <q-btn dense flat round size="sm" icon="edit" color="grey-7" @click="handleEditEstado">
               <q-tooltip>Editar</q-tooltip>
             </q-btn>
-            <q-btn flat round size="sm" icon="delete" color="negative" @click="handleDeleteEstado">
+            <q-btn
+              dense
+              flat
+              round
+              size="sm"
+              icon="delete"
+              color="grey-7"
+              @click="handleDeleteEstado"
+            >
               <q-tooltip>Excluir</q-tooltip>
             </q-btn>
           </div>
@@ -490,19 +498,21 @@ const handleSaveCidade = async () => {
             <q-separator />
             <q-card-section class="q-pa-none" align="right">
               <q-btn
+                dense
                 flat
                 round
                 icon="edit"
-                color="primary"
+                color="grey-7"
                 size="sm"
                 @click="handleEditCidade(cidade)"
               />
               <q-btn
+                dense
                 flat
                 size="sm"
                 round
                 icon="delete"
-                color="negative"
+                color="grey-7"
                 class="q-mr-sm"
                 @click="handleDeleteCidade(cidade)"
               />
@@ -534,9 +544,11 @@ const handleSaveCidade = async () => {
     <!-- Dialog Estado (Novo/Editar) -->
     <q-dialog v-model="dialogEstado">
       <q-card style="min-width: 350px">
-        <q-card-section class="text-h6 text-white bg-primary">
-          {{ estadoDialogMode === 'create' ? 'Novo Estado' : 'Editar Estado' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">{{
+          estadoDialogMode === 'create' ? 'Novo Estado' : 'Editar Estado'
+        }}</q-item-label>
+
+        <q-separator inset />
 
         <q-card-section>
           <MgInput
@@ -556,8 +568,10 @@ const handleSaveCidade = async () => {
           />
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
             color="primary"
@@ -573,11 +587,11 @@ const handleSaveCidade = async () => {
     <!-- Dialog Novo Pais -->
     <q-dialog v-model="dialogPais">
       <q-card style="min-width: 350px">
-        <q-card-section>
-          <div class="text-h6">Novo Pais</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Novo Pais</q-item-label>
 
-        <q-card-section class="q-pt-none">
+        <q-separator inset />
+
+        <q-card-section>
           <MgInput
             v-model="novoPais.pais"
             label="Nome do Pais"
@@ -597,8 +611,10 @@ const handleSaveCidade = async () => {
           />
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
             color="primary"
@@ -613,10 +629,15 @@ const handleSaveCidade = async () => {
     <!-- Dialog Cidade (Nova/Editar) -->
     <q-dialog v-model="dialogCidade">
       <q-card style="min-width: 350px">
-        <q-card-section class="text-h6 text-white bg-primary">
-          {{ cidadeDialogMode === 'create' ? 'Nova Cidade' : 'Editar Cidade' }}
-          <div class="text-caption">{{ currentEstado?.estado }}</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">{{
+          cidadeDialogMode === 'create' ? 'Nova Cidade' : 'Editar Cidade'
+        }}</q-item-label>
+
+        <q-separator inset />
+
+        <q-card-section v-if="currentEstado?.estado" class="text-caption text-grey-7 q-pb-none">{{
+          currentEstado?.estado
+        }}</q-card-section>
 
         <q-card-section>
           <MgInput
@@ -636,8 +657,10 @@ const handleSaveCidade = async () => {
           />
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
             icon="save"

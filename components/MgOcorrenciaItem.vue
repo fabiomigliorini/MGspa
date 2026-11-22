@@ -54,6 +54,7 @@ const urlNegocio = (codnegocio) => `${process.env.NEGOCIOS_URL}/negocio/${codneg
         <q-btn
           v-if="mostraNegocio"
           flat
+          dense
           round
           size="sm"
           color="grey-7"

@@ -307,31 +307,6 @@ onMounted(() => {
       <div style="max-width: 700px; margin: 0 auto">
         <!-- Header -->
         <div class="row items-center q-mb-md" style="flex-wrap: nowrap">
-          <template v-if="isEditMode">
-            <q-btn
-              flat
-              dense
-              round
-              icon="arrow_back"
-              :to="'/nota/' + route.params.codnotafiscal"
-              class="q-mr-sm"
-              :disable="loading"
-              style="flex-shrink: 0"
-            />
-          </template>
-          <template v-else>
-            <q-btn
-              flat
-              dense
-              round
-              icon="arrow_back"
-              to="/nota"
-              class="q-mr-sm"
-              size="1.5em"
-              :disable="loading"
-              style="flex-shrink: 0"
-            />
-          </template>
           <div class="text-h5 ellipsis" style="flex: 1; min-width: 0">
             <template v-if="isEditMode">
               {{ getModeloLabel(form.modelo) }}
@@ -352,13 +327,8 @@ onMounted(() => {
 
         <!-- Dados Principais -->
         <q-card flat bordered class="q-mb-md full-height">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="description" size="sm" class="q-mr-xs" />
-            Dados Principais
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Dados Principais</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- Filial -->
               <div class="col-12 col-sm-6">
@@ -486,13 +456,8 @@ onMounted(() => {
 
         <!-- Destinatário -->
         <q-card flat bordered class="q-mb-md full-height">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="person" size="sm" class="q-mr-xs" />
-            Destinatário / Remetente
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Destinatário / Remetente</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- Cliente/Fornecedor -->
               <div class="col-12">
@@ -523,13 +488,8 @@ onMounted(() => {
 
         <!-- Operação Fiscal -->
         <q-card flat bordered class="q-mb-md full-height">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="compare_arrows" size="sm" class="q-mr-xs" />
-            Operação Fiscal
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Operação Fiscal</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- Natureza de Operação -->
               <div class="col-12">
@@ -546,13 +506,8 @@ onMounted(() => {
 
         <!-- Valores -->
         <q-card flat bordered class="q-mb-md" v-if="nota?.valorprodutos">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="payments" size="sm" class="q-mr-xs" />
-            Valores
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Valores</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- Valor Produtos (somente leitura) -->
               <div class="col-12 col-sm-4" v-if="isEditMode">
@@ -630,13 +585,8 @@ onMounted(() => {
 
         <!-- Transporte -->
         <q-card flat bordered class="q-mb-md">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="local_shipping" size="sm" class="q-mr-xs" />
-            Transporte
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Transporte</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- Modalidade Frete -->
               <div class="col-12 col-sm-6">
@@ -754,13 +704,8 @@ onMounted(() => {
 
         <!-- Observações -->
         <q-card flat bordered class="q-mb-md">
-          <q-card-section
-            class="text-subtitle1 text-weight-bold q-mb-md text-white bg-primary q-pa-sm"
-          >
-            <q-icon name="notes" size="sm" class="q-mr-xs" />
-            Observações
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Observações</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <MgInput

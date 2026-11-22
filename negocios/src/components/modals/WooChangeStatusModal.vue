@@ -71,6 +71,7 @@ const changeStatus = async (statusValue) => {
         </div>
       </q-card-section>
 
+      <q-separator inset />
       <q-card-actions align="right" class="bg-grey-1 q-pa-sm">
         <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
       </q-card-actions>

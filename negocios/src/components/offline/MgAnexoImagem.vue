@@ -59,7 +59,7 @@ const abrirNovaAba = () => {
       </q-item>
       <q-space />
       <q-card-actions align="right">
-        <q-btn flat dense round size="sm" icon="delete" color="negative" @click="emit('excluir')">
+        <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="emit('excluir')">
           <q-tooltip class="bg-accent">Excluir</q-tooltip>
         </q-btn>
       </q-card-actions>

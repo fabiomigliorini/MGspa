@@ -71,19 +71,16 @@ const pedidoData = computed(() => {
 
   <q-dialog v-model="show" transition-show="fade" transition-hide="fade">
     <q-card style="width: 700px; max-width: 90vw; height: 600px" class="column no-wrap">
-      <q-card-section class="bg-primary text-white q-pb-none">
-        <div class="row items-center no-wrap">
-          <div class="col">
-            <div class="text-h6">Pedido #{{ sWoo.pedido.id }} | {{ sWoo.pedido.nome }}</div>
-          </div>
-        </div>
-
+      <q-item-label header class="text-h6 ellipsis">
+        Pedido #{{ sWoo.pedido.id }} | {{ sWoo.pedido.nome }}
+      </q-item-label>
+      <q-separator inset />
+      <q-card-section class="q-pb-none">
         <q-tabs
           v-model="tab"
           align="left"
-          class="q-mt-md"
-          active-color="white"
-          indicator-color="white"
+          active-color="primary"
+          indicator-color="primary"
           dense
           no-caps
         >

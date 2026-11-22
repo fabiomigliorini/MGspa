@@ -162,10 +162,10 @@ watch(
   <q-dialog v-model="dialogEditarHistorico">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="cobrancaNova">NOVO HISTÓRICO DE COBRANÇA</template>
-          <template v-else>EDITAR HISTÓRICO DE COBRANÇA</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="cobrancaNova">Novo Histórico de Cobrança</template>
+          <template v-else>Editar Histórico de Cobrança</template>
+        </q-item-label>
 
         <q-separator inset />
 
@@ -194,8 +194,8 @@ watch(
 
   <q-infinite-scroll @load="scrollHistorico" :disable="loading">
     <q-card bordered flat>
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        HISTÓRICO DE COBRANÇA
+      <q-item-label header class="row items-center no-wrap">
+        Histórico de Cobrança
         <q-space />
         <q-btn
           flat
@@ -209,17 +209,16 @@ watch(
             ;((dialogEditarHistorico = true), (modelCobrancaHistorico = {}), (cobrancaNova = true))
           "
         />
-      </q-card-section>
+      </q-item-label>
 
-      <q-list v-if="HistoricosCobranca?.length > 0">
+      <q-list separator v-if="HistoricosCobranca?.length > 0">
         <template
           v-for="historico in HistoricosCobranca"
           v-bind:key="historico.codcobrancahistorico"
         >
-          <q-separator inset />
           <q-item>
             <q-item-section avatar>
-              <q-btn round flat icon="history" color="primary" />
+              <q-btn dense round flat icon="history" color="primary" />
             </q-item-section>
 
             <q-item-section>

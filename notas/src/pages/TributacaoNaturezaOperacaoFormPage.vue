@@ -193,7 +193,15 @@ onMounted(async () => {
       <q-form @submit.prevent="handleSubmit">
         <!-- Header -->
         <div class="row items-center q-mb-md">
-          <q-btn flat dense round icon="arrow_back" @click="handleCancel" :disable="loading" />
+          <q-btn
+            color="grey-7"
+            flat
+            dense
+            round
+            icon="arrow_back"
+            @click="handleCancel"
+            :disable="loading"
+          />
           <div class="text-h5 q-ml-sm">
             <template v-if="isEditMode">
               Alterar Tributação #{{ route.params.codtributacaonaturezaoperacao }}

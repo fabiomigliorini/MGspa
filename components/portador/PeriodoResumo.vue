@@ -96,6 +96,7 @@ const saldoInicialSaida = computed(() =>
               <q-btn
                 v-if="l.bloco"
                 flat
+                dense
                 round
                 size="sm"
                 color="grey-7"
@@ -112,6 +113,7 @@ const saldoInicialSaida = computed(() =>
               <q-btn
                 v-if="l.bloco"
                 flat
+                dense
                 round
                 size="sm"
                 color="grey-7"

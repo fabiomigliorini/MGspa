@@ -293,6 +293,7 @@ const apropriar = () => {
             </div>
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" @click="dialogPessoa = false" tabindex="-1" />
           <q-btn type="submit" flat label="Salvar" color="primary" />
@@ -305,9 +306,8 @@ const apropriar = () => {
   <q-dialog v-model="dialogRequisicao">
     <q-card flat style="width: 400px; max-width: 95vw">
       <q-form @submit.prevent="ligarRequisicao">
-        <q-card-section class="text-grey-9 text-overline text-uppercase">
-          Ligar a uma requisição
-        </q-card-section>
+        <q-item-label header class="text-h6">Ligar a uma requisição</q-item-label>
+        <q-separator inset />
         <q-card-section>
           <div class="row q-col-gutter-md">
             <div class="col-12">
@@ -329,6 +329,7 @@ const apropriar = () => {
             </div>
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
           <q-btn flat label="Ligar" color="primary" type="submit" />
@@ -453,6 +454,7 @@ const apropriar = () => {
         <q-item-section side v-if="sNegocio.podeEditar">
           <q-btn
             flat
+            dense
             round
             size="sm"
             color="grey-7"

@@ -31,7 +31,7 @@ onMounted(store.carregar)
     <div style="max-width: 1086px; margin: auto">
       <div class="row items-center q-mb-md">
         <div class="text-h5 col">Unidades Armazenadoras</div>
-        <q-btn flat round size="sm" color="primary" icon="add" @click="store.novo">
+        <q-btn flat round dense size="sm" color="primary" icon="add" @click="store.novo">
           <q-tooltip>Nova unidade</q-tooltip>
         </q-btn>
       </div>
@@ -60,6 +60,7 @@ onMounted(store.carregar)
                 <q-btn
                   flat
                   round
+                  dense
                   size="sm"
                   color="grey-7"
                   :icon="u.inativo ? 'play_arrow' : 'pause'"
@@ -67,7 +68,15 @@ onMounted(store.carregar)
                 >
                   <q-tooltip>{{ u.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
                 </q-btn>
-                <q-btn flat round size="sm" color="grey-7" icon="edit" @click="store.editar(u)">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  color="grey-7"
+                  icon="edit"
+                  @click="store.editar(u)"
+                >
                   <q-tooltip>Editar</q-tooltip>
                 </q-btn>
               </div>
@@ -84,9 +93,10 @@ onMounted(store.carregar)
     <q-dialog v-model="dialog">
       <q-card flat style="width: 500px; max-width: 90vw">
         <q-form @submit.prevent="store.salvar()">
-          <q-card-section class="bg-primary text-white">
-            <div class="text-h6">{{ isNovo ? 'Nova unidade' : 'Editar unidade' }}</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">{{
+            isNovo ? 'Nova unidade' : 'Editar unidade'
+          }}</q-item-label>
+          <q-separator inset />
           <q-card-section class="q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-12">
@@ -123,7 +133,11 @@ onMounted(store.carregar)
                 />
               </div>
               <div v-if="form.tipo === 'TERCEIRO'" class="col-12">
-                <MgSelectPessoa v-model="form.codpessoa" label="Dono (armazém de terceiro)" clearable />
+                <MgSelectPessoa
+                  v-model="form.codpessoa"
+                  label="Dono (armazém de terceiro)"
+                  clearable
+                />
               </div>
               <div class="col-12">
                 <MgInput
@@ -136,6 +150,7 @@ onMounted(store.carregar)
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvando" />

@@ -93,7 +93,15 @@
           <q-list>
             <q-item-label header>
               Filtro Usuário
-              <q-btn icon="replay" @click="buscarUsuarios()" flat round no-caps />
+              <q-btn
+                icon="replay"
+                @click="buscarUsuarios()"
+                flat
+                dense
+                round
+                color="grey-7"
+                no-caps
+              />
             </q-item-label>
           </q-list>
         </q-card>

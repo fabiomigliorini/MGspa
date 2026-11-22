@@ -563,12 +563,12 @@ onUnmounted(() => {
     <!-- ORCAMENTO SELECIONAR -->
     <q-dialog v-model="dialogOrcamentoSelecionar">
       <q-card>
-        <q-card-section>
-          <div class="text-h6">Selecione uma opção</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Selecione uma opção</q-item-label>
+        <q-separator inset />
         <q-card-section>
           <p>Selecione o tipo de impressão para o orçamento.</p>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="center">
           <q-btn color="primary" flat label="Papel A4" @click="selecionarOrcamento('papela4')" />
           <q-btn color="primary" flat label="Térmica" @click="selecionarOrcamento('termica')" />
@@ -586,6 +586,7 @@ onUnmounted(() => {
             :src="'/offline/' + sNegocio.negocio.uuid + '/orcamento'"
           />
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn color="primary" flat label="Imprimir" @click="imprimirOrcamento()" />
           <q-btn color="primary" flat label="Fechar" v-close-popup />
@@ -603,6 +604,7 @@ onUnmounted(() => {
             :src="'/offline/' + sNegocio.negocio.uuid + '/orcamento-termica'"
           ></iframe>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn color="primary" flat label="Imprimir" @click="imprimirOrcamentoTermica()" />
           <q-btn color="primary" flat label="Fechar" v-close-popup />
@@ -613,11 +615,12 @@ onUnmounted(() => {
     <!-- VERIFICAR DUPLICADOS -->
     <q-dialog v-model="sNegocio.dialogVerificarDuplicados">
       <q-card style="width: 500px; max-width: 90vw">
-        <q-card-section class="row items-center q-pb-none">
-          <div class="text-h6">Produtos duplicados</div>
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          Produtos duplicados
           <q-space />
-          <q-btn icon="close" flat round dense v-close-popup />
-        </q-card-section>
+          <q-btn icon="close" flat round dense color="grey-7" v-close-popup />
+        </q-item-label>
+        <q-separator inset />
         <q-card-section>
           <div v-if="sNegocio.gruposDuplicadosPorBarras.length === 0" class="text-grey-7">
             Nenhum produto duplicado na lista.
@@ -665,6 +668,7 @@ onUnmounted(() => {
             </q-item>
           </q-list>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Fechar" color="primary" v-close-popup />
         </q-card-actions>

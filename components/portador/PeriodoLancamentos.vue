@@ -190,9 +190,7 @@ function cancelar(l) {
 
 <template>
   <q-card v-if="periodo" flat bordered>
-    <q-card-section class="row items-center q-pb-sm">
-      <div class="col text-subtitle1 text-weight-medium">Lançamentos</div>
-    </q-card-section>
+    <q-item-label header>Lançamentos</q-item-label>
     <!-- o filtro e os cancelados numa linha própria, sem apertar o título -->
     <q-card-section v-if="filtro || cancelados" class="row items-center q-gutter-sm q-pt-none">
       <q-chip
@@ -283,6 +281,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.fotos?.length || l.podeAnexar"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -296,6 +295,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.contraparte"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -308,6 +308,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.podeConfirmar"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -319,6 +320,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.podeAlterarData"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -330,6 +332,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.podeCancelar"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"

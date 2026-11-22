@@ -123,26 +123,37 @@ function indevido(x) {
 
 <template>
   <q-card flat bordered>
-    <q-card-section class="row items-center">
-      <div class="col row items-center">
-        <div class="text-subtitle1 text-weight-medium">Detalhe</div>
-        <!-- a linha clicada no resumo -->
-        <q-chip
-          v-if="filtro"
-          removable
-          color="blue-1"
-          text-color="primary"
-          :label="filtro.descricao"
-          @remove="filtro = null"
-        />
-      </div>
-      <q-toggle
-        v-if="bordero.cancelados"
-        v-model="mostrarCancelados"
-        :label="`Mostrar cancelados (${bordero.cancelados})`"
-        color="primary"
+    <q-item-label header class="row items-center no-wrap">
+      Detalhe
+      <!-- a linha clicada no resumo -->
+      <q-chip
+        v-if="filtro"
+        removable
+        color="blue-1"
+        text-color="primary"
+        :label="filtro.descricao"
+        @remove="filtro = null"
       />
-    </q-card-section>
+      <q-space />
+      <q-btn
+        v-if="bordero.cancelados"
+        flat
+        dense
+        round
+        size="sm"
+        :color="mostrarCancelados ? 'primary' : 'grey-7'"
+        :icon="mostrarCancelados ? 'visibility' : 'visibility_off'"
+        @click="mostrarCancelados = !mostrarCancelados"
+      >
+        <q-tooltip>
+          {{
+            mostrarCancelados
+              ? 'Esconder os cancelados'
+              : `Mostrar cancelados (${bordero.cancelados})`
+          }}
+        </q-tooltip>
+      </q-btn>
+    </q-item-label>
     <q-tabs
       v-if="!vazio"
       v-model="ordem"
@@ -200,6 +211,7 @@ function indevido(x) {
                 <q-btn
                   v-if="podeAlterarData(x)"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -213,6 +225,7 @@ function indevido(x) {
                 <template v-if="podeCorrigir(x)">
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     color="grey-7"
@@ -224,6 +237,7 @@ function indevido(x) {
                   <q-btn
                     v-if="x.l.origem !== 'T'"
                     flat
+                    dense
                     round
                     size="sm"
                     color="grey-7"
@@ -272,6 +286,7 @@ function indevido(x) {
                 <q-btn
                   v-if="podeAlterarData(x)"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"

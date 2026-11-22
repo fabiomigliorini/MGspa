@@ -327,19 +327,17 @@ async function salvar() {
     <q-dialog v-model="dialogFinalizar">
       <q-card bordered flat style="width: 600px; max-width: 90vw">
         <q-form @submit.prevent="salvar">
-          <q-card-section class="q-pb-none">
-            <div class="text-grey-9 text-overline">FINALIZAR AGRUPAMENTO</div>
-            <div class="text-grey-7 q-mb-md text-caption">
-              {{ linhas.length }} títulos selecionados — Total a parcelar:
-              <span
-                class="text-weight-bold"
-                :class="operacao === 'CR' ? 'text-orange' : 'text-green'"
-              >
-                R$ {{ formataNumero(totalLiquido) }} {{ operacao }}
-              </span>
-            </div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Finalizar agrupamento</q-item-label>
           <q-separator inset />
+          <q-card-section class="text-caption text-grey-7 q-pb-none">
+            {{ linhas.length }} títulos selecionados — Total a parcelar:
+            <span
+              class="text-weight-bold"
+              :class="operacao === 'CR' ? 'text-orange' : 'text-green'"
+            >
+              R$ {{ formataNumero(totalLiquido) }} {{ operacao }}
+            </span>
+          </q-card-section>
 
           <q-card-section>
             <div class="row q-col-gutter-md">

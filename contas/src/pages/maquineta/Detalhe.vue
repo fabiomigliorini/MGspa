@@ -128,94 +128,100 @@ watch(
       style="max-width: 1086px; margin: auto"
     >
       <template v-if="maquineta">
-        <div class="row items-center q-col-gutter-x-sm q-mb-sm">
-          <div class="col-auto">
-            <q-btn flat round icon="arrow_back" color="grey-7" :to="{ name: 'maquineta' }" />
+        <!-- Cabeçalho: inicial, apelido e resumo; o cadastro à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar color="grey-8" text-color="grey-4">{{
+              maquineta.apelido.slice(0, 1)
+            }}</q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ maquineta.apelido }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge
+                  v-if="maquineta.inativo"
+                  color="orange-7"
+                  label="Inativa"
+                  class="q-mr-xs"
+                />
+                <q-badge
+                  :color="maquinetaIntegracaoColor(maquineta.integracao)"
+                  :label="maquinetaIntegracaoLabel(maquineta.integracao)"
+                  class="q-mr-xs"
+                />
+                <q-badge
+                  v-if="maquineta.integracao === 'S' && !maquineta.pareada"
+                  color="orange-8"
+                  label="Sem aparelho pareado"
+                  class="q-mr-xs"
+                />
+                {{ maquineta.adquirente }} ·
+                {{ maquineta.compartilhada ? 'Todas as filiais' : maquineta.filial }}
+                <template v-if="maquineta.serial"> · {{ maquineta.serial }}</template>
+              </div>
+            </div>
           </div>
-          <div class="col" style="min-width: 0">
-            <div
-              class="text-h5 ellipsis"
-              :class="maquineta.inativo ? 'text-strike text-grey-6' : 'text-grey-9'"
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="maquineta" />
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit"
+              @click="sMaquineta.abrirEditar(maquineta)"
             >
-              {{ maquineta.apelido }}
-            </div>
-            <div class="text-caption text-grey-7">
-              <q-badge
-                :color="maquinetaIntegracaoColor(maquineta.integracao)"
-                :label="maquinetaIntegracaoLabel(maquineta.integracao)"
-                class="q-mr-xs"
-              />
-              <q-badge
-                v-if="maquineta.integracao === 'S' && !maquineta.pareada"
-                color="orange-8"
-                label="Sem aparelho pareado"
-                class="q-mr-xs"
-              />
-              {{ maquineta.adquirente }} ·
-              {{ maquineta.compartilhada ? 'Todas as filiais' : maquineta.filial }}
-              <template v-if="maquineta.serial"> · {{ maquineta.serial }}</template>
-              <template v-if="maquineta.inativo"> · inativa</template>
-            </div>
-          </div>
-          <div class="col-12 col-sm-auto">
-            <div class="row items-center no-wrap justify-end">
-              <MgInfoCriacao :registro="maquineta" />
-              <q-btn
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="edit"
-                @click="sMaquineta.abrirEditar(maquineta)"
-              >
-                <q-tooltip>Editar</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="maquineta.integracao === 'S' && !maquineta.inativo"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="qr_code_2"
-                @click="sMaquineta.abrirParear(maquineta)"
-              >
-                <q-tooltip>Parear</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="!maquineta.integracao"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="merge"
-                @click="sMaquineta.abrirJuntar(maquineta)"
-              >
-                <q-tooltip>Juntar com outra</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                :icon="maquineta.inativo ? 'play_arrow' : 'pause'"
-                @click="sMaquineta.alternarInativo(maquineta)"
-              >
-                <q-tooltip>{{ maquineta.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="
-                  !maquineta.integracao || (maquineta.integracao === 'S' && !maquineta.codsauruspdv)
-                "
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="delete"
-                @click="excluir"
-              >
-                <q-tooltip>Excluir</q-tooltip>
-              </q-btn>
-            </div>
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="maquineta.integracao === 'S' && !maquineta.inativo"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="qr_code_2"
+              @click="sMaquineta.abrirParear(maquineta)"
+            >
+              <q-tooltip>Parear</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="!maquineta.integracao"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="merge"
+              @click="sMaquineta.abrirJuntar(maquineta)"
+            >
+              <q-tooltip>Juntar com outra</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              :icon="maquineta.inativo ? 'play_arrow' : 'pause'"
+              @click="sMaquineta.alternarInativo(maquineta)"
+            >
+              <q-tooltip>{{ maquineta.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="
+                !maquineta.integracao || (maquineta.integracao === 'S' && !maquineta.codsauruspdv)
+              "
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="delete"
+              @click="excluir"
+            >
+              <q-tooltip>Excluir</q-tooltip>
+            </q-btn>
           </div>
         </div>
 

@@ -253,8 +253,11 @@ const confirmar = async () => {
 
       <template v-if="!loading && dadosColaborador">
         <!-- CABEÇALHO -->
+        <q-item-label header class="text-h6">{{ dadosColaborador.nome }}</q-item-label>
+
+        <q-separator inset />
+
         <q-card-section class="q-pb-sm">
-          <div class="text-h6 text-grey-9">{{ dadosColaborador.nome }}</div>
           <div class="text-caption text-grey-7">
             {{ dadosColaborador.cargo }}
             <template v-if="dadosColaborador.tempo_casa">
@@ -337,6 +340,7 @@ const confirmar = async () => {
                   <q-icon :name="titulo.saldo < 0 ? 'south' : 'north'" size="12px" />
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     :icon="isPreenchido(titulo) ? 'close' : 'add'"

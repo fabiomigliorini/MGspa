@@ -123,7 +123,7 @@ onMounted(() => {
   <!-- DIALOG NOVO PERÍODO -->
   <q-dialog v-model="dialogNovoPeriodo">
     <q-card bordered flat style="width: 500px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline"> NOVO PERÍODO </q-card-section>
+      <q-item-label header class="text-h6">Novo Período</q-item-label>
 
       <q-form @submit="criarPeriodo()">
         <q-separator inset />

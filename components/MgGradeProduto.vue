@@ -527,7 +527,8 @@ defineExpose({ teclar, soltar, aberto: dialogProduto })
         style="width: 710px; max-width: 95vw"
         @keydown="teclarProduto"
       >
-        <q-card-section class="text-h6">{{ produtoAberto.titulo }}</q-card-section>
+        <q-item-label header class="text-h6">{{ produtoAberto.titulo }}</q-item-label>
+        <q-separator inset />
         <!-- rola a seção, não o card: a barra nativa do card cobre o canto arredondado.
              Com as colunas lado a lado (md para cima) só a lista de variações rola, e a
              embalagem e o saldo ficam à vista; empilhadas, rola a seção inteira -->
@@ -538,7 +539,7 @@ defineExpose({ teclar, soltar, aberto: dialogProduto })
         >
           <div class="row q-col-gutter-md">
             <div class="col-12 col-md-5">
-              <div class="text-overline text-grey-7">Variação</div>
+              <q-item-label header>Variação</q-item-label>
               <q-list
                 :class="{ scroll: !colunasEmPilha }"
                 :style="colunasEmPilha ? '' : 'max-height: 70vh'"
@@ -566,7 +567,7 @@ defineExpose({ teclar, soltar, aberto: dialogProduto })
               </q-list>
             </div>
             <div ref="colunaEmbalagem" class="col-8 col-md-5">
-              <div class="text-overline text-grey-7">Embalagem</div>
+              <q-item-label header>Embalagem</q-item-label>
               <q-list>
                 <q-item
                   v-for="(embalagem, i) in variacaoAtual.embalagens"
@@ -595,7 +596,7 @@ defineExpose({ teclar, soltar, aberto: dialogProduto })
               </q-list>
             </div>
             <div class="col-4 col-md-2">
-              <div class="text-overline text-grey-7">Saldo</div>
+              <q-item-label header class="q-px-sm">Saldo</q-item-label>
               <div
                 v-if="saldoAtual?.dados && !saldoAtual.dados.locais.length"
                 class="q-pa-sm text-caption text-grey-7"

@@ -17,7 +17,7 @@ class PessoaEmailController extends MgController
     public function create(Request $request, $codpessoa)
     {
         Autorizador::autoriza(['Publico']);
-        $request->validate(['email' => ['required']]);
+        $request->validate(['email' => ['required', 'email']], ['email.email' => 'E-mail inválido.']);
 
         $data = $request->all();
         $data['codpessoa'] = $codpessoa;
@@ -35,6 +35,7 @@ class PessoaEmailController extends MgController
     public function update(Request $request, $codpessoa, $codpessoaemail)
     {
         Autorizador::autoriza(['Publico']);
+        $request->validate(['email' => ['sometimes', 'required', 'email']], ['email.email' => 'E-mail inválido.']);
         $email = PessoaEmail::findOrFail($codpessoaemail);
         $email = PessoaEmailService::update($email, $request->all());
         return new PessoaEmailResource($email);

@@ -238,9 +238,10 @@ async function salvar() {
   <q-dialog v-model="aberto">
     <q-card flat style="width: 560px; max-width: 96vw">
       <q-form @submit.prevent="salvar">
-        <q-card-section class="bg-primary text-white q-py-sm">
-          <div class="text-h6">{{ editando ? 'Editar fixação' : 'Nova fixação' }}</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">{{
+          editando ? 'Editar fixação' : 'Nova fixação'
+        }}</q-item-label>
+        <q-separator inset />
 
         <q-card-section>
           <div class="row q-col-gutter-md">
@@ -346,7 +347,7 @@ async function salvar() {
                   dense
                   round
                   no-caps
-                  color="primary"
+                  color="grey-7"
                   icon="refresh"
                   :loading="carregando"
                   @click="carregarPadrao"
@@ -385,6 +386,7 @@ async function salvar() {
           </div>
         </q-card-section>
 
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvando" />

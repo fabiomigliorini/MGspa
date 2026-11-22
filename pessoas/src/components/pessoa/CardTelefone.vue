@@ -301,10 +301,10 @@ const baixo = async (codpessoa, codpessoatelefone) => {
   <!-- DIALOG NOVO/EDITAR TELEFONE -->
   <q-dialog v-model="dialogTel">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="telNovo">NOVO TELEFONE</template>
-        <template v-else>EDITAR TELEFONE</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="telNovo">Novo Telefone</template>
+        <template v-else>Editar Telefone</template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -432,24 +432,22 @@ const baixo = async (codpessoa, codpessoatelefone) => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      TELEFONES
+    <q-item-label header class="row items-center no-wrap">
+      Telefones
       <q-space />
-      <q-btn-toggle
-        v-model="filtroTelefone"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="filtroTelefone === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroTelefone === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroTelefone = filtroTelefone === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>
+          {{ filtroTelefone === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos' }}
+        </q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -460,15 +458,15 @@ const baixo = async (codpessoa, codpessoatelefone) => {
         v-if="user.temPermissao('Publico')"
         @click=";((dialogTel = true), (modelTel = { tipo: 2, pais: '+55' }), (telNovo = true))"
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="telefonesFiltrados.length > 0">
+    <q-list separator v-if="telefonesFiltrados.length > 0">
       <template v-for="(element, i) in telefonesFiltrados" v-bind:key="element.codpessoatelefone">
-        <q-separator inset />
         <q-item>
           <!-- BOTAO TELEFONE -->
           <q-item-section avatar>
             <q-btn
+              dense
               round
               :icon="iconeFone(element.tipo)"
               color="primary"

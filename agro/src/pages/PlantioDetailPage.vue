@@ -136,61 +136,47 @@ onMounted(async () => {
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-card-section class="row items-center">
-          <div class="col-12 col-sm row items-center no-wrap">
-            <q-btn
-              flat
-              round
-              size="sm"
-              color="grey-7"
-              icon="arrow_back"
-              :to="{ name: 'safra-detalhe', params: { codsafra } }"
-            />
-            <q-avatar
-              text-color="white"
-              icon="place"
-              class="q-ml-sm"
-              :style="{ backgroundColor: corTalhao(plantio || {}) }"
-            />
-            <div class="col q-ml-md">
-              <div class="text-h6">Talhão {{ plantio?.talhao || codplantio }}</div>
-              <div class="text-caption text-grey-7">
-                {{ plantio?.Variedade?.variedade || 'sem variedade' }}
-                <span v-if="plantio?.Fazenda"> · {{ plantio.Fazenda.fazenda }}</span>
-                <span v-if="plantio?.Safra"> · {{ plantio.Safra.safra }}</span>
-                <span v-if="periodo"> · {{ periodo }}</span>
-              </div>
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: talhão, variedade, fazenda e safra; ações do plantio à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar
+            text-color="white"
+            icon="place"
+            :style="{ backgroundColor: corTalhao(plantio || {}) }"
+          />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">Talhão {{ plantio?.talhao || codplantio }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ plantio?.Variedade?.variedade || 'sem variedade' }}
+              <span v-if="plantio?.Fazenda"> · {{ plantio.Fazenda.fazenda }}</span>
+              <span v-if="plantio?.Safra"> · {{ plantio.Safra.safra }}</span>
+              <span v-if="periodo"> · {{ periodo }}</span>
             </div>
           </div>
-          <div
-            class="col-12 col-sm-auto row items-center justify-end no-wrap"
-            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="plantio" />
+          <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarPlantio">
+            <q-tooltip>Editar / desenhar</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="plantio?.inativo ? 'play_arrow' : 'pause'"
+            @click="alternarInativo"
           >
-            <MgInfoCriacao :registro="plantio" />
-            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarPlantio">
-              <q-tooltip>Editar / desenhar</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              :icon="plantio?.inativo ? 'play_arrow' : 'pause'"
-              @click="alternarInativo"
-            >
-              <q-tooltip>{{ plantio?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir">
-              <q-tooltip>Excluir</q-tooltip>
-            </q-btn>
-          </div>
-        </q-card-section>
-      </q-card>
+            <q-tooltip>{{ plantio?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
       <template v-if="plantio">
         <!-- KPIs -->
@@ -245,17 +231,8 @@ onMounted(async () => {
         </div>
 
         <!-- Mapa do talhão -->
-        <q-card bordered flat class="q-mb-md overflow-hidden">
-          <q-item>
-            <q-item-section avatar>
-              <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="map" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label class="text-subtitle1">Mapa</q-item-label>
-              <q-item-label caption>Polígono plantado deste talhão</q-item-label>
-            </q-item-section>
-          </q-item>
-          <q-separator />
+        <q-card flat bordered class="q-mb-md overflow-hidden">
+          <q-item-label header>Mapa</q-item-label>
           <MapaTalhoes
             v-if="plantio.geometria"
             :talhoes="[plantio]"

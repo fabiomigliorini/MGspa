@@ -123,9 +123,9 @@ const handleKeyNavigation = (event) => {
     <q-card class="dialog-card">
       <q-form @submit.prevent="handleSave">
         <!-- CABECALHO -->
-        <q-card-section class="bg-primary text-white">
-          <div class="text-h6 ellipsis">Adicionar item na Nota Fiscal</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Adicionar item na Nota Fiscal</q-item-label>
+
+        <q-separator inset />
 
         <!-- campo de busca -->
         <q-card-section class="q-pt-md q-pb-md">
@@ -236,9 +236,12 @@ const handleKeyNavigation = (event) => {
         </q-card-section>
 
         <!-- BOTOES -->
+
+        <q-separator inset />
+
         <q-card-actions align="right" class="q-pa-md">
           <q-space />
-          <q-btn flat label="Cancelar" color="grey-8" @click="close" />
+          <q-btn flat label="Cancelar" color="grey-8" @click="close" tabindex="-1" />
           <q-btn
             flat
             label="Adicionar"

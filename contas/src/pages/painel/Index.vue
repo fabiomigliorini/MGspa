@@ -173,7 +173,7 @@ onMounted(() => {
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div class="row items-center q-col-gutter-x-sm q-mb-md">
         <div v-if="store.codfilial" class="col-auto">
-          <q-btn flat round icon="arrow_back" color="grey-7" :to="{ name: 'painel' }" />
+          <q-btn flat dense round icon="arrow_back" color="grey-7" :to="{ name: 'painel' }" />
         </div>
         <div class="col" style="min-width: 0">
           <div v-if="store.codfilial" class="text-h5 text-grey-9 ellipsis">{{ nomeFilial }}</div>
@@ -182,9 +182,10 @@ onMounted(() => {
         <div class="col-auto">
           <q-btn
             flat
+            dense
             round
             size="sm"
-            color="primary"
+            color="grey-7"
             icon="refresh"
             :loading="store.carregando"
             @click="store.buscar"

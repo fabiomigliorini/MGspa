@@ -244,7 +244,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
 </script>
 
 <template>
-  <q-btn flat round icon="apps" aria-label="Telas" @click="abrirDialog()">
+  <q-btn flat dense round icon="apps" aria-label="Telas" @click="abrirDialog()">
     <q-tooltip>Apps e Telas · Ctrl+M</q-tooltip>
   </q-btn>
 
@@ -270,7 +270,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
               <q-icon name="search" />
             </template>
           </MgInput>
-          <q-btn flat round icon="close" aria-label="Fechar" v-close-popup />
+          <q-btn flat dense round color="grey-7" icon="close" aria-label="Fechar" v-close-popup />
         </div>
       </q-card-section>
 

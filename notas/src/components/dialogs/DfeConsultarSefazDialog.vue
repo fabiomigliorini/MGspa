@@ -90,12 +90,13 @@ const close = () => emit('update:modelValue', false)
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
     <q-card style="width: 500px; max-width: 95vw">
-      <q-card-section class="bg-primary text-white">
-        <div class="text-h6">Consultar SEFAZ</div>
-        <div class="text-caption">Selecione as filiais para buscar novos documentos</div>
-      </q-card-section>
+      <q-item-label header class="text-h6">Consultar SEFAZ</q-item-label>
 
-      <q-separator />
+      <q-separator inset />
+
+      <q-card-section class="text-caption text-grey-7 q-pb-none"
+        >Selecione as filiais para buscar novos documentos</q-card-section
+      >
 
       <q-card-section style="max-height: 60vh" class="scroll q-pa-none">
         <div v-if="carregando" class="row justify-center q-pa-lg">
@@ -132,10 +133,17 @@ const close = () => emit('update:modelValue', false)
         </q-list>
       </q-card-section>
 
-      <q-separator />
+      <q-separator inset />
 
       <q-card-actions align="right" class="q-pa-md">
-        <q-btn flat label="Cancelar" color="grey-8" @click="close" :disable="pesquisando" />
+        <q-btn
+          flat
+          label="Cancelar"
+          color="grey-8"
+          @click="close"
+          :disable="pesquisando"
+          tabindex="-1"
+        />
         <q-btn
           flat
           label="Pesquisar"

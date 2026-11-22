@@ -17,15 +17,11 @@ function fmt(v, dec = 0) {
 
 <template>
   <q-card flat bordered class="q-mb-md">
-    <q-item>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Entregas</q-item-label>
-        <q-item-label caption
-          >{{ fmt(carregadokg) }} kg (≈ {{ fmt(carregadosc, 1) }} sc) entregue</q-item-label
-        >
-      </q-item-section>
-    </q-item>
-    <q-separator />
+    <q-item-label header class="row items-center">
+      Entregas
+      <q-space />
+      {{ fmt(carregadokg) }} kg (≈ {{ fmt(carregadosc, 1) }} sc) entregue
+    </q-item-label>
     <q-list separator>
       <q-item v-for="e in entregas" :key="e.codmovimentograo">
         <q-item-section avatar>

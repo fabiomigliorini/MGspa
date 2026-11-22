@@ -71,9 +71,9 @@ function salvar() {
   <q-dialog v-model="model">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvar">
-        <q-card-section class="text-grey-9 text-overline text-uppercase">
+        <q-item-label header class="text-h6">
           {{ comObservacoes ? 'Editar lançamento' : `Alterar ${rotulo}` }}
-        </q-card-section>
+        </q-item-label>
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           Data atual: {{ formataTimestamp(data) }}. O lançamento vai para o período da data nova.

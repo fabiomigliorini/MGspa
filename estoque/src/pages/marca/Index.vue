@@ -256,9 +256,10 @@ onMounted(() => store.fetchItems(true))
 
     <q-dialog v-model="dialog">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ isNovo ? 'NOVA MARCA' : 'EDITAR MARCA' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="isNovo">Nova Marca</template>
+          <template v-else>Editar Marca</template>
+        </q-item-label>
         <q-form @submit.prevent="submit">
           <q-separator inset />
           <q-card-section>

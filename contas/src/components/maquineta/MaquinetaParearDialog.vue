@@ -12,9 +12,7 @@ const { dialogParear, registro, salvando, qr } = storeToRefs(store)
 <template>
   <q-dialog v-model="dialogParear">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">
-        PAREAR {{ registro?.apelido }}
-      </q-card-section>
+      <q-item-label header class="text-h6">Parear {{ registro?.apelido }}</q-item-label>
       <q-separator inset />
       <q-card-section class="column items-center">
         <img v-if="qr.qrcode" :src="qr.qrcode" style="width: 220px; height: 220px" alt="QR Code" />

@@ -342,7 +342,7 @@ onMounted(focarBarras)
 
     <q-dialog v-model="dialogImprimir">
       <q-card bordered flat style="width: 420px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">IMPRIMIR ETIQUETAS</q-card-section>
+        <q-item-label header class="text-h6">Imprimir Etiquetas</q-item-label>
         <q-separator inset />
         <q-card-section>
           <div class="text-caption text-grey-7 q-mb-md">

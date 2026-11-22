@@ -74,7 +74,7 @@ const tiposDependente = [
 const cardsConfig = computed(() => [
   {
     key: 'responsavel',
-    titulo: 'MEUS DEPENDENTES',
+    titulo: 'Meus Dependentes',
     filtro: filtroResponsavel,
     dados:
       filtroResponsavel.value === 'ativos'
@@ -89,7 +89,7 @@ const cardsConfig = computed(() => [
   },
   {
     key: 'dependente',
-    titulo: 'SOU DEPENDENTE DE',
+    titulo: 'Sou Dependente de',
     filtro: filtroDependenteDe,
     dados:
       filtroDependenteDe.value === 'ativos'
@@ -305,10 +305,10 @@ const ativar = async (coddependente) => {
   <!-- DIALOG NOVO/EDITAR DEPENDENTE -->
   <q-dialog v-model="dialogDependente">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="isNovo">NOVO DEPENDENTE</template>
-        <template v-else>EDITAR DEPENDENTE</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="isNovo">Novo Dependente</template>
+        <template v-else>Editar Dependente</template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -443,24 +443,22 @@ const ativar = async (coddependente) => {
     flat
     :class="{ 'q-mb-md': card.key === 'responsavel' }"
   >
-    <q-card-section class="text-grey-9 text-overline row items-center">
+    <q-item-label header class="row items-center no-wrap">
       {{ card.titulo }}
       <q-space />
-      <q-btn-toggle
-        v-model="card.filtro.value"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="card.filtro.value === 'todos' ? 'primary' : 'grey-7'"
+        :icon="card.filtro.value === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="card.filtro.value = card.filtro.value === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>{{
+          card.filtro.value === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         v-if="user.temPermissao('Publico')"
         flat
@@ -473,14 +471,14 @@ const ativar = async (coddependente) => {
       >
         <q-tooltip>{{ card.tooltipAdd }}</q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="card.dados && card.dados.length > 0">
+    <q-list separator v-if="card.dados && card.dados.length > 0">
       <template v-for="dep in card.dados" :key="dep.coddependente">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
             <q-btn
+              dense
               round
               flat
               :icon="card.icon"

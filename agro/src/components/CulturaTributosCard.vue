@@ -53,29 +53,22 @@ onMounted(() => {
 </script>
 
 <template>
-  <q-card bordered flat class="overflow-hidden">
-    <q-item>
-      <q-item-section avatar>
-        <q-avatar color="indigo-1" text-color="indigo-8" icon="account_balance" />
-      </q-item-section>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Tributos / Descontos</q-item-label>
-        <q-item-label caption>FETHAB, IAGRO, SENAR e Funrural deduzidos nas fixações</q-item-label>
-      </q-item-section>
-      <q-item-section side>
-        <q-btn
-          flat
-          round
-          size="sm"
-          color="primary"
-          icon="add"
-          @click="store.novoTributo(codcultura)"
-        >
-          <q-tooltip>Novo tributo</q-tooltip>
-        </q-btn>
-      </q-item-section>
-    </q-item>
-    <q-separator />
+  <q-card flat bordered class="overflow-hidden">
+    <q-item-label header class="row items-center no-wrap">
+      Tributos / Descontos
+      <q-space />
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="primary"
+        icon="add"
+        @click="store.novoTributo(codcultura)"
+      >
+        <q-tooltip>Novo tributo</q-tooltip>
+      </q-btn>
+    </q-item-label>
     <q-list separator>
       <q-item v-for="t in culturatributos" :key="t.codculturatributo">
         <q-item-section avatar>
@@ -104,20 +97,26 @@ onMounted(() => {
             <MgInfoCriacao :registro="t" />
             <q-btn
               flat
+              dense
               round
               size="sm"
               color="grey-7"
               icon="edit"
               @click="store.editarTributo(t)"
-            />
+            >
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
             <q-btn
               flat
+              dense
               round
               size="sm"
               color="grey-7"
               icon="delete"
               @click="store.excluirTributo(t)"
-            />
+            >
+              <q-tooltip>Excluir</q-tooltip>
+            </q-btn>
           </div>
         </q-item-section>
       </q-item>
@@ -131,9 +130,10 @@ onMounted(() => {
     <q-dialog v-model="dialogTributo">
       <q-card flat style="width: 480px; max-width: 95vw">
         <q-form @submit.prevent="store.salvarTributo()">
-          <q-card-section class="bg-primary text-white">
-            <div class="text-h6">{{ isNovo ? 'Novo Tributo' : 'Editar Tributo' }}</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">{{
+            isNovo ? 'Novo Tributo' : 'Editar Tributo'
+          }}</q-item-label>
+          <q-separator inset />
           <q-card-section class="q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-12">
@@ -197,6 +197,7 @@ onMounted(() => {
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvandoTributo" />

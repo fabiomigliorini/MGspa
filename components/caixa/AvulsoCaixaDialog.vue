@@ -61,9 +61,9 @@ async function salvar() {
   <q-dialog v-model="store.dialogAvulso">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvar">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ TIPOS.length ? 'LANÇAMENTO' : 'AJUSTE' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ TIPOS.length ? 'Lançamento' : 'Ajuste' }}
+        </q-item-label>
         <q-separator inset />
         <q-card-section v-if="ajuste" class="text-caption text-grey-7 q-pb-none">
           Acerto do saldo, sem contraparte. Pagamento, vale e venda não são ajuste. Valor negativo é

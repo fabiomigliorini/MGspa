@@ -154,6 +154,27 @@ fechar o que ficou para trás, criar registro "de apoio") só existe quando quem
 Não inventar; na dúvida, perguntar. Exemplo do que não fazer: o ajuste automático na abertura e no
 fechamento do caixa (TASK-39), inventado e depois removido.
 
+## Visual das telas — o padrão está no doc-9
+
+**Antes de montar ou mexer numa tela, leia `backlog/docs/doc-9 - Padrão-visual-das-telas.md`.**
+Ali estão o detalhe, a janela, os botões e a seta de voltar, com trechos de código copiados das
+telas modelo (`notas/src/pages/NotaFiscalServicoViewPage.vue`, `NotaFiscalViewPage.vue` e os
+cards da tela da pessoa). Formulário e listagem ainda estão marcados como "a definir": não invente.
+
+O resumo, para não errar o básico:
+
+- Título de card é `<q-item-label header>`, discreto e em letra normal; o da janela é o mesmo com
+  `class="text-h6"`. Nada de faixa azul (`bg-primary`) nem `text-overline` em maiúsculas.
+- Detalhe abre com o **resumo em cards** logo abaixo do cabeçalho (situação, datas, valores — modelo:
+  título do contas). Converter tela nunca funde nem remove card de resumo ou painel de números.
+- Campo de detalhe é um `q-item`: ícone `grey-6`, **o valor em cima e o nome embaixo**
+  (`q-item-label caption`).
+- Cada campo é escrito no template. Lista de campos montada no script e percorrida com `v-for` é
+  regressão; `v-for` é só para registros.
+- Botão redondo de ícone: `flat dense round size="sm" color="grey-7"` com tooltip; o `+` é
+  `primary` e vem por último.
+- Seta de voltar na barra azul do layout, com destino fixo por tela, nunca na página.
+
 ## Campos de formulário — os componentes da casa, nunca o Quasar cru
 
 **Campo de texto é `@components/MgInput.vue`, não `<q-input>`.** É o mesmo q-input, com as

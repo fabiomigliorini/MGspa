@@ -195,10 +195,10 @@ async function salvar() {
       <q-form class="col column no-wrap" @submit.prevent="avancar">
         <!-- CABEÇALHO: o título do passo, o filtro (só no desktop) e a pergunta em vermelho; não
              rola com a lista -->
-        <q-card-section>
-          <div class="text-grey-9 text-overline text-uppercase">
-            {{ ['Saindo de', 'Recebendo em', 'Transferência'][passo - 1] }}
-          </div>
+        <q-item-label header class="text-h6">
+          {{ ['Saindo de', 'Recebendo em', 'Transferência'][passo - 1] }}
+        </q-item-label>
+        <q-card-section v-if="passo < 3" class="q-pt-none">
           <MgInput
             v-if="passo < 3 && !$q.platform.is.mobile"
             :key="passo"

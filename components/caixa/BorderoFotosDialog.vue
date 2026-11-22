@@ -69,7 +69,7 @@ onBeforeUnmount(limpar)
 <template>
   <q-dialog v-model="aberto">
     <q-card flat style="width: 600px; max-width: 95vw">
-      <q-card-section class="text-grey-9 text-overline">FOTO DO BORDERÔ</q-card-section>
+      <q-item-label header class="text-h6">Foto do borderô</q-item-label>
       <q-separator inset />
       <q-card-section>
         <MgEmptyState v-if="!fotos.length && !podeAnexar" plain icon="no_photography">
@@ -84,6 +84,7 @@ onBeforeUnmount(limpar)
               <q-btn
                 v-if="podeAnexar"
                 flat
+                dense
                 round
                 size="sm"
                 color="grey-7"

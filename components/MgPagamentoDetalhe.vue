@@ -221,19 +221,28 @@ const cancelar = () => {
       <!-- detalhes + ações -->
       <div class="col-xs-12 col-sm-7">
         <q-card bordered flat>
-          <q-card-section class="text-grey-9 text-overline row items-center">
-            DETALHES
+          <q-item-label header class="row items-center no-wrap">
+            Detalhes
             <q-space />
             <slot name="acoes" :pagamento="pag" />
-            <q-btn flat round size="sm" icon="receipt" color="grey-7" @click="abrirRecibo">
+            <q-btn flat dense round size="sm" icon="receipt" color="grey-7" @click="abrirRecibo">
               <q-tooltip>Recibo</q-tooltip>
             </q-btn>
-            <q-btn flat round size="sm" icon="print" color="grey-7" @click="abrirReciboTermica">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              icon="print"
+              color="grey-7"
+              @click="abrirReciboTermica"
+            >
               <q-tooltip>Recibo térmica</q-tooltip>
             </q-btn>
             <q-btn
               v-if="podeEstornar && pag.cancelavel"
               flat
+              dense
               round
               size="sm"
               icon="block"
@@ -243,11 +252,10 @@ const cancelar = () => {
               <q-tooltip>Cancelar pagamento</q-tooltip>
             </q-btn>
             <MgInfoCriacao :registro="pag" />
-          </q-card-section>
+          </q-item-label>
           <q-list separator>
             <q-item>
               <q-item-section>
-                <q-item-label caption>{{ pag.origemdescricao }}</q-item-label>
                 <q-item-label>
                   <a
                     v-if="pag.codnegocio"
@@ -260,6 +268,7 @@ const cancelar = () => {
                   </a>
                   <template v-else>{{ pag.documento }}</template>
                 </q-item-label>
+                <q-item-label caption>{{ pag.origemdescricao }}</q-item-label>
               </q-item-section>
               <q-item-section side v-if="pag.pdv || pag.filial">
                 <q-item-label caption>{{ pag.filial }}</q-item-label>
@@ -268,19 +277,14 @@ const cancelar = () => {
             </q-item>
             <q-item v-if="pag.portadororigem || pag.portadordestino">
               <q-item-section>
-                <q-item-label caption>De → Para</q-item-label>
                 <q-item-label>
                   {{ pag.portadororigem || 'fora' }} → {{ pag.portadordestino || 'fora' }}
                 </q-item-label>
+                <q-item-label caption>De → Para</q-item-label>
               </q-item-section>
             </q-item>
             <q-item v-if="pag.maquineta || pag.autorizacao">
               <q-item-section>
-                <q-item-label caption>
-                  {{
-                    [3, 4].includes(Number(pag.meio)) || pag.maquineta ? 'Cartão' : 'Autorização'
-                  }}
-                </q-item-label>
                 <q-item-label>
                   {{
                     [
@@ -293,49 +297,62 @@ const cancelar = () => {
                       .join(' · ')
                   }}
                 </q-item-label>
+                <q-item-label caption>
+                  {{
+                    [3, 4].includes(Number(pag.meio)) || pag.maquineta ? 'Cartão' : 'Autorização'
+                  }}
+                </q-item-label>
               </q-item-section>
             </q-item>
             <q-item v-if="pag.cmc7">
               <q-item-section>
-                <q-item-label caption>Cheque</q-item-label>
                 <q-item-label>
                   {{ pag.chequeemitente }} · bom para {{ formataData(pag.chequevencimento) }}
                 </q-item-label>
+                <q-item-label caption>Cheque</q-item-label>
                 <q-item-label caption>{{ pag.cmc7 }}</q-item-label>
               </q-item-section>
             </q-item>
             <q-item v-if="pag.pagamentoorigem">
               <q-item-section>
-                <q-item-label caption>Devolução do pagamento</q-item-label>
                 <q-item-label>
                   {{ formataCodigo(pag.pagamentoorigem.codpagamento) }} ·
                   {{ pag.pagamentoorigem.meiodescricao }} · R$
                   {{ formataNumero(pag.pagamentoorigem.total) }} de
                   {{ formataData(pag.pagamentoorigem.transacao) }}
                 </q-item-label>
+                <q-item-label caption>Devolução do pagamento</q-item-label>
               </q-item-section>
             </q-item>
             <q-item v-if="pag.estado === 'E'">
               <q-item-section>
-                <q-item-label caption>Referente a (sai no recibo)</q-item-label>
                 <q-item-label v-if="pag.referente">{{ pag.referente }}</q-item-label>
                 <q-item-label v-else class="text-italic text-grey-6"
                   >vazio: não sai no recibo</q-item-label
                 >
+                <q-item-label caption>Referente a (sai no recibo)</q-item-label>
               </q-item-section>
               <q-item-section side>
-                <q-btn flat round size="sm" icon="edit" color="grey-7" @click="abrirReferente">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="edit"
+                  color="grey-7"
+                  @click="abrirReferente"
+                >
                   <q-tooltip>Alterar o Referente a</q-tooltip>
                 </q-btn>
               </q-item-section>
             </q-item>
             <q-item v-for="c in pag.contrarios" :key="c.codpagamento">
               <q-item-section>
-                <q-item-label caption>Devolvido</q-item-label>
                 <q-item-label :class="c.estado === 'C' ? 'text-strike text-grey-6' : ''">
                   {{ formataCodigo(c.codpagamento) }} · R$ {{ formataNumero(c.total) }} em
                   {{ formataData(c.transacao) }}
                 </q-item-label>
+                <q-item-label caption>Devolvido</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -379,9 +396,10 @@ const cancelar = () => {
       <div class="col-xs-12 col-sm-5" v-if="pag.movimentos?.length || pag.razao?.length">
         <!-- títulos movimentados -->
         <q-card bordered flat v-if="pag.movimentos?.length" class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline">
-            TÍTULOS ({{ pag.movimentos.length }})
-          </q-card-section>
+          <q-item-label header class="row items-center no-wrap">
+            Títulos
+            <q-badge rounded color="grey-6" :label="pag.movimentos.length" class="q-ml-xs" />
+          </q-item-label>
           <q-list separator>
             <q-item
               v-for="m in pag.movimentos"
@@ -437,6 +455,7 @@ const cancelar = () => {
               <q-item-section side v-if="!m.estornado && m.titulo?.saldo < 0">
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   icon="confirmation_number"
@@ -452,7 +471,7 @@ const cancelar = () => {
 
         <!-- razão (M10): o que caiu em cada portador; riscado = desfeito -->
         <q-card bordered flat v-if="pag.razao?.length" class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline">RAZÃO</q-card-section>
+          <q-item-label header>Razão</q-item-label>
           <q-list separator>
             <q-item
               v-for="r in pag.razao"
@@ -493,7 +512,7 @@ const cancelar = () => {
 
     <q-dialog v-model="dialogReferente">
       <q-card flat style="width: 600px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">REFERENTE A</q-card-section>
+        <q-item-label header class="text-h6">Referente a</q-item-label>
         <q-form @submit.prevent="salvarReferente">
           <q-separator inset />
           <q-card-section>
@@ -505,6 +524,7 @@ const cancelar = () => {
               hint="Vazio, não sai no recibo"
             />
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn flat label="Salvar" color="primary" type="submit" :loading="salvandoReferente" />

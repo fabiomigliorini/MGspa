@@ -200,7 +200,6 @@ const inativar = (recarga) => {
       recarga.colaboradores.length +
       ' colaboradores voltam a ter saldo pendente. Continuar?',
     cancel: true,
-    persistent: true,
   }).onOk(async () => {
     try {
       const ret = await sRh.inativarRecarga(route.params.codperiodo, recarga.codbeerecarga)
@@ -244,6 +243,7 @@ onMounted(carregar)
           <div>
             <q-btn
               flat
+              dense
               round
               icon="arrow_back"
               size="md"
@@ -381,6 +381,7 @@ onMounted(carregar)
                     <q-btn
                       v-if="podeEditar"
                       flat
+                      dense
                       round
                       icon="add"
                       size="sm"

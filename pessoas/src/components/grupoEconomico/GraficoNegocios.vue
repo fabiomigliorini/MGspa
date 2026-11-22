@@ -105,7 +105,7 @@ onMounted(() => {
 
 <template>
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center"> NEGÓCIOS </q-card-section>
+    <q-item-label header>Negócios</q-item-label>
 
     <q-card-section>
       <div class="row q-col-gutter-md">

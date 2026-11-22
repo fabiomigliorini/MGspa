@@ -272,9 +272,7 @@ const salvarDetalhes = async () => {
   <q-dialog v-model="DialogDetalhes">
     <q-card bordered flat style="width: 800px; max-width: 80vw">
       <q-form @submit="salvarDetalhes()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          EDITAR DETALHES
-        </q-card-section>
+        <q-item-label header class="text-h6"> Editar Detalhes </q-item-label>
 
         <q-separator inset />
 
@@ -514,9 +512,7 @@ const salvarDetalhes = async () => {
   <q-dialog v-model="DialogMercos">
     <q-card bordered flat style="width: 300px">
       <q-form @submit="salvarMercos">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          TRANSFERIR MERCOS ID
-        </q-card-section>
+        <q-item-label header class="text-h6"> Transferir Mercos ID </q-item-label>
 
         <q-separator inset />
 
@@ -550,8 +546,8 @@ const salvarDetalhes = async () => {
 
   <!-- CARD PRINCIPAL -->
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      DETALHES DA PESSOA
+    <q-item-label header class="row items-center no-wrap">
+      Detalhes da Pessoa
       <q-space />
       <template v-if="user.temPermissao('Publico')">
         <q-btn flat round dense icon="edit" size="sm" color="grey-7" @click="editarDetalhes()">
@@ -594,186 +590,247 @@ const salvarDetalhes = async () => {
         </q-btn>
         <MgInfoCriacao :registro="sPessoa.item" />
       </template>
-    </q-card-section>
+    </q-item-label>
 
     <!-- Info Grid -->
-    <div class="row q-col-gutter-sm q-pa-md">
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Codigo</div>
-        <div class="text-body2">
-          {{ formataCodigo(sPessoa.item.codpessoa) }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-for="mid in sPessoa.item.mercosId" :key="mid">
-        <div class="text-overline text-grey-7">
-          Mercos Id
-          <q-btn
-            dense
-            flat
-            icon="launch"
-            size="xs"
-            color="primary"
-            :href="'https://app.mercos.com/354041/clientes/' + mid"
-            target="_blank"
+    <q-list class="row">
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="tag" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ formataCodigo(sPessoa.item.codpessoa) }}
+          </q-item-label>
+          <q-item-label caption>Código</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-for="mid in sPessoa.item.mercosId" :key="mid">
+        <q-item-section avatar>
+          <q-icon name="hub" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>{{ mid }}</q-item-label>
+          <q-item-label caption
+            >Mercos Id
+            <q-btn
+              dense
+              flat
+              icon="launch"
+              size="xs"
+              color="primary"
+              :href="'https://app.mercos.com/354041/clientes/' + mid"
+              target="_blank"
+            >
+              <q-tooltip>Ir para Mercos!</q-tooltip>
+            </q-btn>
+            <q-btn
+              dense
+              flat
+              icon="manage_accounts"
+              size="xs"
+              color="primary"
+              @click="abrirDialogMercos"
+            >
+              <q-tooltip>Transferir MercosID</q-tooltip>
+            </q-btn></q-item-label
           >
-            <q-tooltip>Ir para Mercos!</q-tooltip>
-          </q-btn>
-          <q-btn
-            dense
-            flat
-            icon="manage_accounts"
-            size="xs"
-            color="primary"
-            @click="abrirDialogMercos"
-          >
-            <q-tooltip>Transferir MercosID</q-tooltip>
-          </q-btn>
-        </div>
-        <div class="text-body2">{{ mid }}</div>
-      </div>
-
-      <div
+        </q-item-section>
+      </q-item>
+      <q-item
         class="col-xs-12 col-sm-6"
         v-for="usuario in sPessoa.item.UsuarioS"
         :key="usuario.codusuario"
       >
-        <div class="text-overline text-grey-7">Usuário</div>
-        <div class="text-body2">
-          <q-btn
-            flat
-            dense
-            no-caps
-            padding="0"
-            color="primary"
-            :to="'/usuarios/' + usuario.codusuario"
-            :label="usuario.usuario"
-          />
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Documentos</div>
-        <div class="text-body2">
-          {{ sPessoa.item.fisica ? formataCpf(sPessoa.item.cnpj) : formataCnpj(sPessoa.item.cnpj) }}
-          <span v-if="sPessoa.item.ie"> / {{ formataIe(sPessoa.item.ie, ufNfe) }} </span>
-          <span v-if="sPessoa.item.inscricaomunicipal">
-            / IM {{ sPessoa.item.inscricaomunicipal }}
-          </span>
-          <span v-if="sPessoa.item.rg"> / {{ sPessoa.item.rg }} </span>
-        </div>
-        <div class="text-body2" v-if="sPessoa.item.retemiss">Retém ISS</div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.nascimento">
-        <div class="text-overline text-grey-7">Idade / Nascimento</div>
-        <div class="text-body2">
-          {{ verificaIdade(sPessoa.item.nascimento) }} anos
-          <template v-if="sPessoa.item.codcidadenascimento">
-            , nascido em {{ sPessoa.item.cidadenascimento }}/{{ sPessoa.item.ufnascimento }}
-          </template>
-          , {{ formataData(sPessoa.item.nascimento) }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.codgrupoeconomico">
-        <div class="text-overline text-grey-7">Grupo Economico</div>
-        <div class="text-body2">
-          <q-btn
-            flat
-            dense
-            no-caps
-            padding="0"
-            color="primary"
-            :to="'/grupoeconomico/' + sPessoa.item.codgrupoeconomico"
-            :label="sPessoa.item.GrupoEconomico.grupoeconomico"
-          />
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.pai || sPessoa.item.mae">
-        <div class="text-overline text-grey-7">Filiacao</div>
-        <div class="text-body2">
-          {{ sPessoa.item.pai }}
-          <template v-if="sPessoa.item.pai && sPessoa.item.mae"> e </template>
-          {{ sPessoa.item.mae }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.pispasep">
-        <div class="text-overline text-grey-7">PIS/PASEP</div>
-        <div class="text-body2">
-          {{ formataPisPasep(sPessoa.item.pispasep) }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.tituloeleitor">
-        <div class="text-overline text-grey-7">Titulo Eleitor / Zona / Secao</div>
-        <div class="text-body2">
-          {{ formataTitulo(sPessoa.item.tituloeleitor) }} /
-          {{ String(sPessoa.item.titulozona ?? '').padStart(3, '0') }} /
-          {{ String(sPessoa.item.titulosecao ?? '').padStart(4, '0') }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.ctps">
-        <div class="text-overline text-grey-7">CTPS</div>
-        <div class="text-body2">
-          {{ sPessoa.item.ctps }} / Serie {{ sPessoa.item.seriectps }} /
-          {{ sPessoa.item.ufctpsS }} /
-          {{ formataData(sPessoa.item.emissaoctps) }}
-        </div>
-      </div>
-
-      <div
+        <q-item-section avatar>
+          <q-icon name="account_circle" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            <q-btn
+              flat
+              dense
+              no-caps
+              padding="0"
+              color="primary"
+              :to="'/usuarios/' + usuario.codusuario"
+              :label="usuario.usuario"
+            />
+          </q-item-label>
+          <q-item-label caption>Usuário</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="badge" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{
+              sPessoa.item.fisica ? formataCpf(sPessoa.item.cnpj) : formataCnpj(sPessoa.item.cnpj)
+            }}
+            <span v-if="sPessoa.item.ie"> / {{ formataIe(sPessoa.item.ie, ufNfe) }} </span>
+            <span v-if="sPessoa.item.inscricaomunicipal">
+              / IM {{ sPessoa.item.inscricaomunicipal }}
+            </span>
+            <span v-if="sPessoa.item.rg"> / {{ sPessoa.item.rg }} </span> </q-item-label
+          ><q-item-label v-if="sPessoa.item.retemiss">Retém ISS</q-item-label>
+          <q-item-label caption>Documentos</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.nascimento">
+        <q-item-section avatar>
+          <q-icon name="cake" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ verificaIdade(sPessoa.item.nascimento) }} anos
+            <template v-if="sPessoa.item.codcidadenascimento">
+              , nascido em {{ sPessoa.item.cidadenascimento }}/{{ sPessoa.item.ufnascimento }}
+            </template>
+            , {{ formataData(sPessoa.item.nascimento) }}
+          </q-item-label>
+          <q-item-label caption>Idade / Nascimento</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.codgrupoeconomico">
+        <q-item-section avatar>
+          <q-icon name="groups" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            <q-btn
+              flat
+              dense
+              no-caps
+              padding="0"
+              color="primary"
+              :to="'/grupoeconomico/' + sPessoa.item.codgrupoeconomico"
+              :label="sPessoa.item.GrupoEconomico.grupoeconomico"
+            />
+          </q-item-label>
+          <q-item-label caption>Grupo Econômico</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.pai || sPessoa.item.mae">
+        <q-item-section avatar>
+          <q-icon name="family_restroom" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.pai }}
+            <template v-if="sPessoa.item.pai && sPessoa.item.mae"> e </template>
+            {{ sPessoa.item.mae }}
+          </q-item-label>
+          <q-item-label caption>Filiação</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.pispasep">
+        <q-item-section avatar>
+          <q-icon name="assignment_ind" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ formataPisPasep(sPessoa.item.pispasep) }}
+          </q-item-label>
+          <q-item-label caption>PIS/PASEP</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.tituloeleitor">
+        <q-item-section avatar>
+          <q-icon name="how_to_vote" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ formataTitulo(sPessoa.item.tituloeleitor) }} /
+            {{ String(sPessoa.item.titulozona ?? '').padStart(3, '0') }} /
+            {{ String(sPessoa.item.titulosecao ?? '').padStart(4, '0') }}
+          </q-item-label>
+          <q-item-label caption>Título Eleitor / Zona / Seção</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.ctps">
+        <q-item-section avatar>
+          <q-icon name="work" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.ctps }} / Serie {{ sPessoa.item.seriectps }} /
+            {{ sPessoa.item.ufctpsS }} /
+            {{ formataData(sPessoa.item.emissaoctps) }}
+          </q-item-label>
+          <q-item-label caption>CTPS</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item
         class="col-xs-12 col-sm-6"
         v-if="
           sPessoa.item.fisica &&
           (sPessoa.item.estadocivil || sPessoa.item.etnia || sPessoa.item.grauinstrucao)
         "
       >
-        <div class="text-overline text-grey-7">Estado Civil / Etnia / Instrucao</div>
-        <div class="text-body2">
-          <template v-if="sPessoa.item.estadocivil">
-            {{ sPessoa.item.estadocivil }}
-          </template>
-          <template v-if="sPessoa.item.etnia">
-            {{ sPessoa.item.estadocivil ? ' / ' : '' }}{{ sPessoa.item.etnia }}
-          </template>
-          <template v-if="sPessoa.item.grauinstrucao">
-            {{ sPessoa.item.estadocivil || sPessoa.item.etnia ? ' / ' : ''
-            }}{{ sPessoa.item.grauinstrucao }}
-          </template>
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.rntrc || sPessoa.item.tipotransportador">
-        <div class="text-overline text-grey-7">RNTRC</div>
-        <div class="text-body2">
-          <template v-if="sPessoa.item.tipotransportador">
-            <span v-if="sPessoa.item.tipotransportador == 1">ETC - Empresa</span>
-            <span v-if="sPessoa.item.tipotransportador == 2">TAC - Autonomo</span>
-            <span v-if="sPessoa.item.tipotransportador == 3">CTC - Cooperativa</span>
-            |
-          </template>
-          {{ sPessoa.item.rntrc }}
-        </div>
-      </div>
-
-      <div class="col-6">
-        <div class="text-overline text-grey-7">Possui Dependentes</div>
-        <span class="text-body2 bg-grey-2 rounded-borders q-pa-sm">
-          {{ temDependentes ? 'Sim' : 'Não' }}
-        </span>
-      </div>
-
-      <div class="col-12" v-if="sPessoa.item.observacoes">
-        <div class="text-overline text-grey-7">Observacoes</div>
-        <div class="text-body2 bg-grey-2 rounded-borders q-pa-sm" style="white-space: pre-line">
-          {{ sPessoa.item.observacoes }}
-        </div>
-      </div>
-    </div>
+        <q-item-section avatar>
+          <q-icon name="person" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            <template v-if="sPessoa.item.estadocivil">
+              {{ sPessoa.item.estadocivil }}
+            </template>
+            <template v-if="sPessoa.item.etnia">
+              {{ sPessoa.item.estadocivil ? ' / ' : '' }}{{ sPessoa.item.etnia }}
+            </template>
+            <template v-if="sPessoa.item.grauinstrucao">
+              {{ sPessoa.item.estadocivil || sPessoa.item.etnia ? ' / ' : ''
+              }}{{ sPessoa.item.grauinstrucao }}
+            </template>
+          </q-item-label>
+          <q-item-label caption>Estado Civil / Etnia / Instrução</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item
+        class="col-xs-12 col-sm-6"
+        v-if="sPessoa.item.rntrc || sPessoa.item.tipotransportador"
+      >
+        <q-item-section avatar>
+          <q-icon name="local_shipping" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            <template v-if="sPessoa.item.tipotransportador">
+              <span v-if="sPessoa.item.tipotransportador == 1">ETC - Empresa</span>
+              <span v-if="sPessoa.item.tipotransportador == 2">TAC - Autonomo</span>
+              <span v-if="sPessoa.item.tipotransportador == 3">CTC - Cooperativa</span>
+              |
+            </template>
+            {{ sPessoa.item.rntrc }}
+          </q-item-label>
+          <q-item-label caption>RNTRC</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-6">
+        <q-item-section avatar>
+          <q-icon name="escalator_warning" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ temDependentes ? 'Sim' : 'Não' }}
+          </q-item-label>
+          <q-item-label caption>Possui Dependentes</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-12" v-if="sPessoa.item.observacoes">
+        <q-item-section avatar>
+          <q-icon name="notes" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label style="white-space: pre-line">
+            {{ sPessoa.item.observacoes }}
+          </q-item-label>
+          <q-item-label caption>Observações</q-item-label>
+        </q-item-section>
+      </q-item>
+    </q-list>
   </q-card>
 </template>
 

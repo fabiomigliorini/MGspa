@@ -379,141 +379,157 @@ watch(
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div v-if="sRequisicao.carregando && !r" class="row justify-center q-my-xl">
         <q-spinner-dots color="primary" size="40px" />
       </div>
 
       <template v-else-if="r">
-        <!-- CABEÇALHO -->
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="row items-center">
-            <q-avatar :icon="status.icone" :color="status.cor" text-color="white" class="q-mr-md" />
-            <div class="col" style="min-width: 0">
+        <!-- Cabeçalho: situação, título e resumo; ações da requisição à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar :icon="status.icone" :color="status.cor" text-color="white" />
+            <div class="col q-ml-md overflow-hidden">
               <div class="text-h5 ellipsis">Requisição {{ formataCodigo(r.codrequisicao) }}</div>
-              <!-- na entrega no endereço, quem busca onde; o endereço vai no card de entrega -->
-              <div v-if="saida?.frase" class="text-caption text-grey-7">{{ saida.frase(r) }}</div>
-              <div v-else class="text-caption text-grey-7">
-                {{ r.requisitante }} pede para {{ r.requisitada || 'Compras' }} ·
-                {{ r.destinodescricao }}
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge :color="status.cor" :label="status.label" />
+                <!-- na entrega no endereço, quem busca onde; o endereço vai no card de entrega -->
+                <template v-if="saida?.frase"> · {{ saida.frase(r) }}</template>
+                <template v-else>
+                  · {{ r.requisitante }} pede para {{ r.requisitada || 'Compras' }} ·
+                  {{ r.destinodescricao }}
+                </template>
               </div>
             </div>
-            <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
-              <MgInfoCriacao :registro="r" />
-              <MgHistorico tabela="tblrequisicao" :codigo="r.codrequisicao" />
-              <q-btn
-                v-if="r.podeprioridade"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="flag"
-                @click="abrirPrioridade"
-              >
-                <q-tooltip>Prioridade</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podeseparar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="shopping_cart"
-                @click="separar"
-              >
-                <q-tooltip>Separar (abre um negócio no PDV ligado a esta requisição)</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.poderetirar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="handshake"
-                @click="abrirRetirar"
-              >
-                <q-tooltip>{{ saida?.label }}</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podeentregar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="local_shipping"
-                @click="abrirEntregar"
-              >
-                <q-tooltip>{{ r.comcodigo ? 'Entregar ao cliente' : 'Recebido' }}</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podefinalizar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="done_all"
-                @click="finalizar"
-              >
-                <q-tooltip>Finalizar separação</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podereabrir"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="lock_open"
-                @click="abrirReabrir"
-              >
-                <q-tooltip>Reabrir (desfaz o Finalizar)</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="refresh"
-                @click="sRequisicao.reprocessar(r)"
-              >
-                <q-tooltip>Reprocessar</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podeeditar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="edit"
-                :to="`/requisicao/${r.codrequisicao}/editar`"
-              >
-                <q-tooltip>Editar</q-tooltip>
-              </q-btn>
-              <q-btn flat round size="sm" color="grey-7" icon="print" @click="abrirImprimir">
-                <q-tooltip>Imprimir</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="r.podecancelar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="block"
-                @click="cancelar"
-              >
-                <q-tooltip>Cancelar requisição</q-tooltip>
-              </q-btn>
-            </div>
-          </q-card-section>
-          <q-separator />
-          <q-list>
-            <q-item>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="r" />
+            <MgHistorico tabela="tblrequisicao" :codigo="r.codrequisicao" />
+            <q-btn
+              v-if="r.podeprioridade"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="flag"
+              @click="abrirPrioridade"
+            >
+              <q-tooltip>Prioridade</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podeseparar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="shopping_cart"
+              @click="separar"
+            >
+              <q-tooltip>Separar (abre um negócio no PDV ligado a esta requisição)</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.poderetirar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="handshake"
+              @click="abrirRetirar"
+            >
+              <q-tooltip>{{ saida?.label }}</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podeentregar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="local_shipping"
+              @click="abrirEntregar"
+            >
+              <q-tooltip>{{ r.comcodigo ? 'Entregar ao cliente' : 'Recebido' }}</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podefinalizar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="done_all"
+              @click="finalizar"
+            >
+              <q-tooltip>Finalizar separação</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podereabrir"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="lock_open"
+              @click="abrirReabrir"
+            >
+              <q-tooltip>Reabrir (desfaz o Finalizar)</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="refresh"
+              @click="sRequisicao.reprocessar(r)"
+            >
+              <q-tooltip>Reprocessar</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podeeditar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit"
+              :to="`/requisicao/${r.codrequisicao}/editar`"
+            >
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round size="sm" color="grey-7" icon="print" @click="abrirImprimir">
+              <q-tooltip>Imprimir</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="r.podecancelar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="block"
+              @click="cancelar"
+            >
+              <q-tooltip>Cancelar requisição</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
+
+        <!-- REQUISIÇÃO -->
+        <q-card flat bordered class="q-mb-md">
+          <q-item-label header>Requisição</q-item-label>
+          <q-list class="row">
+            <q-item class="col-12 col-sm-6">
               <q-item-section avatar>
-                <q-icon :name="status.icone" :color="status.cor" />
+                <q-icon :name="status.icone" color="grey-6" />
               </q-item-section>
               <q-item-section>
-                <q-item-label caption>Situação</q-item-label>
                 <q-item-label>{{ status.label }}</q-item-label>
+                <q-item-label caption>Situação</q-item-label>
                 <q-item-label v-if="r.cancelamento" caption>
                   Cancelada em {{ formataTimestamp(r.cancelamento) }} por
                   {{ r.usuariocancelamento }}
@@ -523,24 +539,24 @@ watch(
                 </q-item-label>
               </q-item-section>
             </q-item>
-            <q-item>
+            <q-item class="col-12 col-sm-6">
               <q-item-section avatar>
-                <q-icon name="flag" :color="prioridadeAtual.cor" />
+                <q-icon name="flag" color="grey-6" />
               </q-item-section>
               <q-item-section>
-                <q-item-label caption>Prioridade</q-item-label>
                 <q-item-label>{{ prioridadeAtual.label }}</q-item-label>
+                <q-item-label caption>Prioridade</q-item-label>
               </q-item-section>
             </q-item>
-            <q-item v-if="enderecoParaEntrega">
+            <q-item v-if="enderecoParaEntrega" class="col-12 col-sm-6">
               <q-item-section avatar>
-                <q-icon name="delivery_dining" color="teal-7" />
+                <q-icon name="delivery_dining" color="grey-6" />
               </q-item-section>
               <q-item-section>
-                <q-item-label caption>Endereço para entrega</q-item-label>
                 <q-item-label class="text-subtitle1 text-weight-medium">
                   {{ enderecoParaEntrega }}
                 </q-item-label>
+                <q-item-label caption>Endereço para entrega</q-item-label>
               </q-item-section>
             </q-item>
             <!-- só as pontas do código (77XX82, o XX em cinza), com os dígitos espaçados (1,8x
@@ -551,16 +567,10 @@ watch(
               v-if="
                 r.comcodigo && r.codigoretiradamascarado && (r.ehrequisitante || !entregaNoEndereco)
               "
+              class="col-12 col-sm-6"
             >
-              <q-item-section avatar><q-icon name="key" color="primary" /></q-item-section>
+              <q-item-section avatar><q-icon name="key" color="grey-6" /></q-item-section>
               <q-item-section>
-                <q-item-label caption>
-                  {{
-                    r.ehrequisitante
-                      ? 'Código de retirada (inteiro só na via do cliente)'
-                      : 'Código de retirada (confira com o do cliente)'
-                  }}
-                </q-item-label>
                 <q-item-label class="text-h5 text-weight-bold" style="letter-spacing: 0.8ch">
                   <span
                     v-for="(digito, i) in r.codigoretiradamascarado"
@@ -569,36 +579,48 @@ watch(
                     >{{ digito }}</span
                   >
                 </q-item-label>
+                <q-item-label caption>
+                  {{
+                    r.ehrequisitante
+                      ? 'Código de retirada (inteiro só na via do cliente)'
+                      : 'Código de retirada (confira com o do cliente)'
+                  }}
+                </q-item-label>
               </q-item-section>
             </q-item>
-            <q-item v-if="r.nomes?.length || r.pessoa">
-              <q-item-section avatar><q-icon name="person" color="grey-7" /></q-item-section>
+            <q-item v-if="r.nomes?.length || r.pessoa" class="col-12 col-sm-6">
+              <q-item-section avatar><q-icon name="person" color="grey-6" /></q-item-section>
               <q-item-section>
-                <q-item-label caption>Cliente</q-item-label>
                 <q-item-label v-if="!r.nomes?.length">{{ r.pessoa }}</q-item-label>
                 <q-item-label v-for="(nome, i) in r.nomes" :key="i">
                   {{ nome }}
                   <span class="text-grey-7">· {{ formataTelefone(r.telefones[i]) }}</span>
                 </q-item-label>
+                <q-item-label caption>Cliente</q-item-label>
                 <!-- na entrega no endereço, ele está em destaque no card de entrega -->
                 <q-item-label v-if="r.endereco && !entregaNoEndereco" caption>
                   {{ r.endereco }}
                 </q-item-label>
               </q-item-section>
             </q-item>
-            <q-item v-if="r.codnegocio" clickable :to="`/negocio/${r.codnegocio}`">
-              <q-item-section avatar><q-icon name="shopping_cart" color="grey-7" /></q-item-section>
+            <q-item
+              v-if="r.codnegocio"
+              clickable
+              :to="`/negocio/${r.codnegocio}`"
+              class="col-12 col-sm-6"
+            >
+              <q-item-section avatar><q-icon name="shopping_cart" color="grey-6" /></q-item-section>
               <q-item-section>
-                <q-item-label caption>Venda de origem</q-item-label>
                 <q-item-label>{{ formataCodigo(r.codnegocio) }}</q-item-label>
+                <q-item-label caption>Venda de origem</q-item-label>
               </q-item-section>
               <q-item-section side><q-icon name="chevron_right" /></q-item-section>
             </q-item>
-            <q-item v-if="r.observacoes">
-              <q-item-section avatar><q-icon name="notes" color="grey-7" /></q-item-section>
+            <q-item v-if="r.observacoes" class="col-12 col-sm-6">
+              <q-item-section avatar><q-icon name="notes" color="grey-6" /></q-item-section>
               <q-item-section>
-                <q-item-label caption>Observações</q-item-label>
                 <q-item-label style="white-space: pre-line">{{ r.observacoes }}</q-item-label>
+                <q-item-label caption>Observações</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -606,9 +628,7 @@ watch(
 
         <!-- ITENS -->
         <q-card flat bordered class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline q-pb-none"
-            >Produtos pedidos</q-card-section
-          >
+          <q-item-label header>Produtos pedidos</q-item-label>
           <q-item
             v-for="p in partesAbertas"
             :key="p.codnegocio"
@@ -665,6 +685,7 @@ watch(
               <q-item-section side v-if="r.podefinalizar && i.motivo">
                 <q-btn
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -680,9 +701,7 @@ watch(
 
         <!-- FORA DO PEDIDO -->
         <q-card v-if="r.foradopedido?.length" flat bordered class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline q-pb-none"
-            >Fora do pedido</q-card-section
-          >
+          <q-item-label header>Fora do pedido</q-item-label>
           <q-list separator>
             <q-item v-for="(f, indice) in r.foradopedido" :key="indice">
               <q-item-section>
@@ -711,7 +730,7 @@ watch(
 
         <!-- PARTES (negócios de separação) -->
         <q-card v-if="r.partes?.length" flat bordered class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline q-pb-none">Partes</q-card-section>
+          <q-item-label header>Partes</q-item-label>
           <q-list separator>
             <q-item
               v-for="p in r.partes"
@@ -750,9 +769,8 @@ watch(
     <q-dialog v-model="dialogRetirar">
       <q-card flat style="width: 600px; max-width: 95vw">
         <q-form @submit.prevent="retirar">
-          <q-card-section class="text-grey-9 text-overline text-uppercase">
-            {{ saida?.label }}
-          </q-card-section>
+          <q-item-label header class="text-h6">{{ saida?.label }}</q-item-label>
+          <q-separator inset />
           <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
@@ -787,6 +805,7 @@ watch(
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn
@@ -804,9 +823,10 @@ watch(
     <q-dialog v-model="dialogEntregar">
       <q-card flat style="width: 600px; max-width: 95vw">
         <q-form @submit.prevent="entregar">
-          <q-card-section class="text-grey-9 text-overline text-uppercase">
+          <q-item-label header class="text-h6">
             {{ r?.comcodigo ? 'Entregar ao cliente' : 'Recebido' }}
-          </q-card-section>
+          </q-item-label>
+          <q-separator inset />
           <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
@@ -871,6 +891,7 @@ watch(
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn
@@ -891,8 +912,9 @@ watch(
     <q-dialog v-model="dialogPrioridade">
       <q-card flat style="width: 400px; max-width: 95vw">
         <q-form @submit.prevent="salvarPrioridade">
-          <q-card-section class="text-h6">Prioridade</q-card-section>
-          <q-card-section class="q-pt-none">
+          <q-item-label header class="text-h6">Prioridade</q-item-label>
+          <q-separator inset />
+          <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <q-option-group
@@ -912,6 +934,7 @@ watch(
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn flat label="Gravar" color="primary" type="submit" />
@@ -923,8 +946,9 @@ watch(
     <q-dialog v-model="dialogReabrir">
       <q-card flat style="width: 400px; max-width: 95vw">
         <q-form @submit.prevent="reabrir">
-          <q-card-section class="text-h6">Reabrir</q-card-section>
-          <q-card-section class="q-pt-none">
+          <q-item-label header class="text-h6">Reabrir</q-item-label>
+          <q-separator inset />
+          <q-card-section>
             <div class="text-body2 text-grey-8 q-mb-md">
               Desfaz o Finalizar: a requisição volta a pendente e pode receber outro negócio. As
               justificativas dos itens ficam.
@@ -937,6 +961,7 @@ watch(
               :rules="[(v) => !!v?.trim() || 'Informe o motivo']"
             />
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn flat label="Reabrir" color="primary" type="submit" />
@@ -948,9 +973,10 @@ watch(
     <q-dialog v-model="dialogJustificar">
       <q-card flat style="width: 600px; max-width: 95vw">
         <q-form @submit.prevent="justificar">
-          <q-card-section class="text-grey-9 text-overline text-uppercase">
+          <q-item-label header class="text-h6">
             {{ justificativa.item?.produto.descricao }}
-          </q-card-section>
+          </q-item-label>
+          <q-separator inset />
           <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
@@ -977,6 +1003,7 @@ watch(
               </div>
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
             <q-btn flat label="Gravar" color="primary" type="submit" />
@@ -994,11 +1021,10 @@ watch(
         style="width: 480px; max-width: 95vw"
         @keydown="teclaImprimir"
       >
-        <q-card-section class="q-pb-none">
-          <div class="text-grey-9 text-overline text-uppercase">Imprimir</div>
-          <div class="text-caption text-grey-7">
-            {{ etapa === 1 ? 'Qual via' : 'Formato do papel' }}
-          </div>
+        <q-item-label header class="text-h6">Imprimir</q-item-label>
+        <q-separator inset />
+        <q-card-section class="text-caption text-grey-7 q-pb-none">
+          {{ etapa === 1 ? 'Qual via' : 'Formato do papel' }}
         </q-card-section>
         <q-card-section class="q-pt-sm">
           <ListaOpcoes
@@ -1009,6 +1035,7 @@ watch(
             @escolher="escolherImpressao"
           />
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn
             flat
@@ -1031,8 +1058,9 @@ watch(
         @keydown="teclaImpressora"
       >
         <!-- CABEÇALHO: título e filtro; não rola com a lista -->
+        <q-item-label header class="text-h6">Imprimir</q-item-label>
+        <q-separator inset />
         <q-card-section>
-          <div class="text-grey-9 text-overline text-uppercase">Imprimir</div>
           <div class="text-caption text-grey-7">Em qual impressora</div>
           <MgInput
             ref="filtroImpressoraRef"

@@ -1,14 +1,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { api } from 'src/services/api'
-import { goBack } from 'src/utils/goBack'
 import { notifySuccess, notifyError } from 'src/utils/notify'
 import MgInput from '@components/MgInput.vue'
 import { formataData } from '@components/formatters'
 
 const route = useRoute()
-const router = useRouter()
 
 const marca = ref(null)
 const loading = ref(true)
@@ -94,181 +92,223 @@ onMounted(carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1080px; margin: auto">
-      <div class="row items-center q-mb-md">
-        <q-btn flat round dense icon="arrow_back" @click="goBack(router)" />
-        <div class="text-h5 q-ml-sm">{{ marca?.marca || 'Marca' }}</div>
-        <q-badge v-if="marca?.inativo" color="orange-7" class="q-ml-sm">Inativo</q-badge>
-        <q-space />
-        <q-btn flat round dense color="grey-7" icon="edit" @click="abrirEditar">
-          <q-tooltip>Editar</q-tooltip>
-        </q-btn>
-        <q-btn
-          flat
-          round
-          dense
-          color="grey-7"
-          :icon="marca?.inativo ? 'play_arrow' : 'pause'"
-          @click="toggleInativo"
-        >
-          <q-tooltip>{{ marca?.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
-        </q-btn>
-      </div>
-
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div v-if="loading" class="row justify-center q-my-xl">
         <q-spinner-dots color="primary" size="40px" />
       </div>
 
-      <div v-else-if="marca" class="row q-col-gutter-md">
-        <!-- Coluna esquerda: logo + identificação -->
-        <div class="col-xs-12 col-md-4">
-          <q-card bordered flat>
-            <q-card-section class="column items-center">
-              <q-avatar rounded size="160px" color="grey-3" text-color="grey-7">
-                <img v-if="marca.imagem && marca.imagem.url" :src="marca.imagem.url" />
-                <q-icon v-else name="sell" size="64px" />
-              </q-avatar>
-              <div class="text-caption text-grey-6 q-mt-md">{{ codFormatado(marca.codmarca) }}</div>
-              <q-rating
-                :model-value="marca.abccategoria || 0"
-                max="3"
-                size="22px"
-                color="amber-7"
-                icon="star_border"
-                icon-selected="star"
-                readonly
-                class="q-mt-xs"
-              />
-              <div v-if="marca.abcposicao" class="text-caption text-grey-6">
-                Posição ABC: {{ marca.abcposicao }}
-              </div>
-            </q-card-section>
-            <q-separator inset />
-            <q-list>
-              <q-item>
-                <q-item-section>No site</q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="marca.site ? 'check_circle' : 'cancel'"
-                    :color="marca.site ? 'green-6' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section>Controlada</q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="marca.controlada ? 'check_circle' : 'cancel'"
-                    :color="marca.controlada ? 'green-6' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section>Ignora curva ABC</q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="marca.abcignorar ? 'check_circle' : 'cancel'"
-                    :color="marca.abcignorar ? 'amber-8' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-card>
-        </div>
-
-        <!-- Coluna direita: métricas + descrição + ações -->
-        <div class="col-xs-12 col-md-8">
-          <q-card bordered flat>
-            <q-card-section class="text-grey-9 text-overline">Vendas</q-card-section>
-            <q-separator inset />
-            <div class="row q-pa-md q-col-gutter-md">
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Bimestre</div>
-                <div class="text-subtitle1">{{ formataMoeda(marca.vendabimestrevalor) }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Semestre</div>
-                <div class="text-subtitle1">{{ formataMoeda(marca.vendasemestrevalor) }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Ano</div>
-                <div class="text-subtitle1">{{ formataMoeda(marca.vendaanovalor) }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">% do total/ano</div>
-                <div class="text-subtitle1">
-                  {{
-                    marca.vendaanopercentual ? Number(marca.vendaanopercentual).toFixed(2) : '0'
-                  }}%
-                </div>
+      <template v-else-if="marca">
+        <!-- Cabeçalho: logo, nome e código; ações da marca à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar rounded size="72px" color="grey-3" text-color="grey-7">
+              <img v-if="marca.imagem && marca.imagem.url" :src="marca.imagem.url" />
+              <q-icon v-else name="sell" />
+            </q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ marca.marca }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <template v-if="marca.inativo">
+                  <q-badge color="orange-7" label="Inativo" /> ·
+                </template>
+                {{ codFormatado(marca.codmarca) }}
               </div>
             </div>
-          </q-card>
-
-          <q-card bordered flat class="q-mt-md">
-            <q-card-section class="text-grey-9 text-overline">Estoque</q-card-section>
-            <q-separator inset />
-            <div class="row q-pa-md q-col-gutter-md">
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Itens faltando</div>
-                <div class="text-subtitle1 text-red-6">{{ marca.itensabaixominimo || 0 }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Itens sobrando</div>
-                <div class="text-subtitle1 text-orange-8">{{ marca.itensacimamaximo || 0 }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Última compra</div>
-                <div class="text-subtitle1">{{ formataData(marca.dataultimacompra) || '—' }}</div>
-              </div>
-              <div class="col-6 col-sm-3">
-                <div class="text-caption text-grey-6">Estoque (dias)</div>
-                <div class="text-subtitle1">
-                  {{ marca.estoqueminimodias || 0 }}–{{ marca.estoquemaximodias || 0 }}
-                </div>
-              </div>
-            </div>
-          </q-card>
-
-          <q-card v-if="marca.descricaosite" bordered flat class="q-mt-md">
-            <q-card-section class="text-grey-9 text-overline">Descrição do site</q-card-section>
-            <q-separator inset />
-            <q-card-section class="text-body2 text-grey-8" style="white-space: pre-line">
-              {{ marca.descricaosite }}
-            </q-card-section>
-          </q-card>
-
-          <q-card bordered flat class="q-mt-md">
-            <q-card-section class="text-grey-9 text-overline">Relatórios</q-card-section>
-            <q-separator inset />
-            <q-card-actions>
-              <q-btn
-                flat
-                color="primary"
-                icon="print"
-                label="Planilha de Pedido"
-                :loading="gerando"
-                @click="gerarPlanilha('pedido')"
-              />
-              <q-btn
-                flat
-                color="primary"
-                icon="print"
-                label="Distribuição de Saldo"
-                :loading="gerando"
-                @click="gerarPlanilha('distribuicao')"
-              />
-            </q-card-actions>
-          </q-card>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="abrirEditar">
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              :icon="marca.inativo ? 'play_arrow' : 'pause'"
+              @click="toggleInativo"
+            >
+              <q-tooltip>{{ marca.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+          </div>
         </div>
-      </div>
+
+        <div class="row q-col-gutter-md">
+          <!-- Coluna esquerda: curva ABC e site -->
+          <div class="col-12 col-md-4">
+            <q-card flat bordered>
+              <q-item-label header>Marca</q-item-label>
+              <q-list>
+                <q-item v-if="marca.abccategoria || marca.abcposicao">
+                  <q-item-section avatar>
+                    <q-icon name="star" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>
+                      <q-rating
+                        :model-value="marca.abccategoria || 0"
+                        max="3"
+                        size="22px"
+                        color="amber-7"
+                        icon="star_border"
+                        icon-selected="star"
+                        readonly
+                      />
+                    </q-item-label>
+                    <q-item-label caption>
+                      Curva ABC
+                      <template v-if="marca.abcposicao">
+                        · Posição ABC: {{ marca.abcposicao }}</template
+                      >
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="language" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>No site</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-icon
+                      :name="marca.site ? 'check_circle' : 'cancel'"
+                      :color="marca.site ? 'green-6' : 'grey-5'"
+                    />
+                  </q-item-section>
+                </q-item>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="lock" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Controlada</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-icon
+                      :name="marca.controlada ? 'check_circle' : 'cancel'"
+                      :color="marca.controlada ? 'green-6' : 'grey-5'"
+                    />
+                  </q-item-section>
+                </q-item>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="do_not_disturb_on" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Ignora curva ABC</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-icon
+                      :name="marca.abcignorar ? 'check_circle' : 'cancel'"
+                      :color="marca.abcignorar ? 'amber-8' : 'grey-5'"
+                    />
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </div>
+
+          <!-- Coluna direita: métricas + descrição + relatórios -->
+          <div class="col-12 col-md-8">
+            <q-card flat bordered class="q-mb-md">
+              <q-item-label header>Vendas</q-item-label>
+              <q-card-section class="q-pt-none">
+                <div class="row q-col-gutter-md">
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Bimestre</div>
+                    <div class="text-subtitle1">{{ formataMoeda(marca.vendabimestrevalor) }}</div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Semestre</div>
+                    <div class="text-subtitle1">{{ formataMoeda(marca.vendasemestrevalor) }}</div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Ano</div>
+                    <div class="text-subtitle1">{{ formataMoeda(marca.vendaanovalor) }}</div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">% do total/ano</div>
+                    <div class="text-subtitle1">
+                      {{
+                        marca.vendaanopercentual
+                          ? Number(marca.vendaanopercentual).toFixed(2)
+                          : '0'
+                      }}%
+                    </div>
+                  </div>
+                </div>
+              </q-card-section>
+            </q-card>
+
+            <q-card flat bordered class="q-mb-md">
+              <q-item-label header>Estoque</q-item-label>
+              <q-card-section class="q-pt-none">
+                <div class="row q-col-gutter-md">
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Itens faltando</div>
+                    <div class="text-subtitle1 text-red-6">{{ marca.itensabaixominimo || 0 }}</div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Itens sobrando</div>
+                    <div class="text-subtitle1 text-orange-8">
+                      {{ marca.itensacimamaximo || 0 }}
+                    </div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Última compra</div>
+                    <div class="text-subtitle1">
+                      {{ formataData(marca.dataultimacompra) || '—' }}
+                    </div>
+                  </div>
+                  <div class="col-6 col-sm-3">
+                    <div class="text-caption text-grey-6">Estoque (dias)</div>
+                    <div class="text-subtitle1">
+                      {{ marca.estoqueminimodias || 0 }}–{{ marca.estoquemaximodias || 0 }}
+                    </div>
+                  </div>
+                </div>
+              </q-card-section>
+            </q-card>
+
+            <q-card v-if="marca.descricaosite" flat bordered class="q-mb-md">
+              <q-item-label header>Descrição do site</q-item-label>
+              <q-card-section class="q-pt-none" style="white-space: pre-line">{{
+                marca.descricaosite
+              }}</q-card-section>
+            </q-card>
+
+            <q-card flat bordered>
+              <q-item-label header>Relatórios</q-item-label>
+              <q-card-actions class="q-pt-none">
+                <q-btn
+                  flat
+                  color="primary"
+                  icon="print"
+                  label="Planilha de Pedido"
+                  :loading="gerando"
+                  @click="gerarPlanilha('pedido')"
+                />
+                <q-btn
+                  flat
+                  color="primary"
+                  icon="print"
+                  label="Distribuição de Saldo"
+                  :loading="gerando"
+                  @click="gerarPlanilha('distribuicao')"
+                />
+              </q-card-actions>
+            </q-card>
+          </div>
+        </div>
+      </template>
     </div>
 
     <!-- Dialog de edição -->
     <q-dialog v-model="dialog">
       <q-card bordered flat style="width: 460px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">EDITAR MARCA</q-card-section>
+        <q-item-label header class="text-h6">Editar Marca</q-item-label>
         <q-form @submit.prevent="salvar">
           <q-separator inset />
           <q-card-section v-if="model">

@@ -94,6 +94,8 @@ const submit = async () => {
     <div style="max-width: 800px; margin: auto">
       <div class="row items-center q-mb-md">
         <q-btn
+          color="grey-7"
+          dense
           flat
           round
           icon="arrow_back"
@@ -202,6 +204,7 @@ const submit = async () => {
               </div>
               <div class="col-auto">
                 <q-btn
+                  dense
                   flat
                   round
                   size="sm"

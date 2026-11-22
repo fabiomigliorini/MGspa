@@ -152,7 +152,7 @@ onMounted(() => {
       @row-click="linkMgSis"
     >
       <template v-slot:top-left>
-        <div class="text-grey-9 text-overline">NFE TERCEIRO</div>
+        <q-item-label header class="q-pa-none">NF-e de Terceiro</q-item-label>
       </template>
       <template v-slot:top-right>
         <select-pessoas

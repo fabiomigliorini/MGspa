@@ -42,9 +42,9 @@ const carregarMais = async (index, done) => {
       class="column no-wrap"
       :style="$q.screen.xs ? undefined : 'width: 700px; max-width: 95vw; max-height: 90vh'"
     >
-      <q-card-section class="col-auto text-grey-9 text-overline text-uppercase">
+      <q-item-label header class="col-auto text-h6">
         {{ item?.item }} · {{ fechamentosCaixa?.portador }}
-      </q-card-section>
+      </q-item-label>
       <q-separator inset />
       <q-card-section v-if="fechamentosTotais" class="col-auto row q-col-gutter-md">
         <div

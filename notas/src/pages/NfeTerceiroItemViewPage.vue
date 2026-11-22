@@ -6,7 +6,12 @@ import { useQuasar } from 'quasar'
 import { useNfeTerceiroStore } from '../stores/nfeTerceiroStore'
 import MgSelectProdutoBarra from '@components/MgSelectProdutoBarra.vue'
 import MgInputValor from '@components/MgInputValor.vue'
-import { formataNumero, formataData, formataTimestamp } from '@components/formatters'
+import {
+  formataNumero,
+  formataNumeroInteligente,
+  formataData,
+  formataTimestamp,
+} from '@components/formatters'
 import { conformidades, corConformidade } from 'src/utils/nfeTerceiroItemConformidade'
 
 const route = useRoute()
@@ -259,7 +264,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
 </script>
 
 <template>
-  <q-page padding>
+  <q-page>
     <div v-if="loading" class="row justify-center q-py-xl">
       <q-spinner color="primary" size="3em" />
     </div>
@@ -268,68 +273,102 @@ watch(codnfeterceiroitem, () => carregarAnalise())
       <div class="text-h6 text-grey-7">Item não encontrado</div>
     </div>
 
-    <div v-else>
-      <!-- Header -->
-      <div class="row items-center q-mb-md no-wrap">
-        <q-btn
-          flat
-          dense
-          round
-          icon="arrow_back"
-          :to="{ name: 'nfe-terceiro-view', params: { codnfeterceiro: codnfeterceiro } }"
-          class="q-mr-sm flex-shrink-0"
-        >
-          <q-tooltip>Voltar</q-tooltip>
-        </q-btn>
-
-        <div class="col" style="min-width: 0">
-          <div class="text-h5 ellipsis">{{ item.xprod }}</div>
-          <div class="row items-center q-gutter-xs q-mt-xs" v-if="produto">
-            <a
-              v-if="produto.codproduto"
-              :href="`${mglaraUrl}produto/${produto.codproduto}`"
-              target="_blank"
-              class="text-primary text-weight-bold"
-              style="text-decoration: none"
-            >
-              {{ produto.produto }}
-            </a>
-            <span class="text-grey-7" v-if="variacao?.variacao">| {{ variacao.variacao }}</span>
-            <q-badge
-              v-if="abcBadge(produto)"
-              :color="abcBadge(produto).color"
-              :label="abcBadge(produto).label"
-              class="q-ml-xs"
-            >
-              <q-tooltip>Classificação ABC</q-tooltip>
-            </q-badge>
-            <q-badge v-if="produto.inativo" color="red" class="q-ml-xs">
-              Inativo desde {{ formataData(produto.inativo) }}
-            </q-badge>
+    <div v-else class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: número do item, descrição da NF e produto; ações à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar :color="item.conferencia ? 'green' : 'grey-6'" text-color="white">
+            {{ item.nitem }}
+          </q-avatar>
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ item.xprod }}</div>
+            <div v-if="produto" class="text-caption text-grey-7 ellipsis">
+              <a
+                v-if="produto.codproduto"
+                :href="`${mglaraUrl}produto/${produto.codproduto}`"
+                target="_blank"
+                class="text-primary"
+                style="text-decoration: none"
+                >{{ produto.produto }}</a
+              >
+              <span v-if="variacao?.variacao"> | {{ variacao.variacao }}</span>
+              <q-badge
+                v-if="abcBadge(produto)"
+                :color="abcBadge(produto).color"
+                :label="abcBadge(produto).label"
+                class="q-ml-xs"
+              >
+                <q-tooltip>Classificação ABC</q-tooltip>
+              </q-badge>
+              <q-badge v-if="produto.inativo" color="red" class="q-ml-xs">
+                Inativo desde {{ formataData(produto.inativo) }}
+              </q-badge>
+            </div>
           </div>
         </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            icon="task_alt"
+            :color="item.conferencia ? 'green' : 'grey-7'"
+            @click="handleConferencia"
+          >
+            <q-tooltip>{{ conferenciaTooltip }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" icon="edit_note" color="grey-7" @click="abrirDetalhes">
+            <q-tooltip>Informar Detalhes</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
-        <q-btn
-          flat
-          dense
-          icon="task_alt"
-          :color="item.conferencia ? 'green' : 'grey-7'"
-          class="q-mr-sm flex-shrink-0"
-          @click="handleConferencia"
-        >
-          <q-tooltip>{{ conferenciaTooltip }}</q-tooltip>
-        </q-btn>
-
-        <q-btn
-          flat
-          dense
-          icon="edit_note"
-          color="grey-7"
-          class="flex-shrink-0"
-          @click="abrirDetalhes"
-        >
-          <q-tooltip>Informar Detalhes</q-tooltip>
-        </q-btn>
+      <!-- Resumo -->
+      <div class="row q-col-gutter-md q-mb-md">
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Conferência</div>
+            <div class="q-my-xs">
+              <q-badge
+                :color="item.conferencia ? 'green' : 'grey-6'"
+                :label="item.conferencia ? 'Conferido' : 'Não conferido'"
+                class="text-subtitle2"
+              />
+            </div>
+            <div v-if="item.conferencia" class="text-caption text-grey-7">
+              {{ formataTimestamp(item.conferencia, 4, true) }}
+            </div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Quantidade</div>
+            <div class="text-h6 text-grey-8">
+              {{ formataNumeroInteligente(item.qcom, 3) }} {{ item.ucom }}
+            </div>
+            <div class="text-caption text-grey-7">
+              Tributável {{ formataNumeroInteligente(item.qtrib, 3) }} {{ item.utrib }}
+            </div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Preço</div>
+            <div class="text-h6 text-grey-8">R$ {{ formataNumeroInteligente(item.vuncom, 6) }}</div>
+            <div class="text-caption text-grey-7">
+              Tributável R$ {{ formataNumeroInteligente(item.vuntrib, 6) }}
+            </div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Total</div>
+            <div class="text-h6 text-primary text-weight-bold">
+              R$ {{ formataNumero(item.vprod) }}
+            </div>
+          </q-card>
+        </div>
       </div>
 
       <!-- Banner: infadprod -->
@@ -337,7 +376,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
         v-if="item.infadprod"
         rounded
         dense
-        class="bg-grey-2 text-grey-9 q-mb-md"
+        class="bg-grey-3 text-grey-9 q-mb-md"
         icon="info"
       >
         {{ item.infadprod }}
@@ -348,13 +387,10 @@ watch(codnfeterceiroitem, () => carregarAnalise())
         <!-- Card: Embalagens -->
         <div class="col-12 col-md-5">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="inventory_2" size="1.5em" class="q-mr-sm" />
-                Embalagens
-                <q-spinner v-if="loadingAnalise" color="white" size="1em" class="q-ml-sm" />
-              </div>
-            </q-card-section>
+            <q-item-label header class="row items-center no-wrap">
+              Embalagens
+              <q-spinner v-if="loadingAnalise" color="primary" size="1em" class="q-ml-sm" />
+            </q-item-label>
             <q-card-section v-if="!analise && !loadingAnalise" class="text-center text-grey-6">
               Sem produto vinculado para calcular sugestão
             </q-card-section>
@@ -427,12 +463,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
         <!-- Card: Custo -->
         <div class="col-12 col-md-4">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="payments" size="1.5em" class="q-mr-sm" />
-                Custo
-              </div>
-            </q-card-section>
+            <q-item-label header>Custo</q-item-label>
             <q-list dense separator>
               <q-item v-for="(l, idx) in linhasCusto" :key="idx">
                 <q-item-section>
@@ -541,12 +572,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
         <!-- Card: Conformidade -->
         <div class="col-12 col-md-3">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="rule" size="1.5em" class="q-mr-sm" />
-                NF × Cadastro
-              </div>
-            </q-card-section>
+            <q-item-label header>NF × Cadastro</q-item-label>
             <q-list dense separator>
               <q-item v-for="(c, key) in conf" :key="key">
                 <q-item-section avatar>
@@ -583,293 +609,254 @@ watch(codnfeterceiroitem, () => carregarAnalise())
         <!-- Card: Dados da Nota -->
         <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="receipt_long" size="1.5em" class="q-mr-sm" />
-                Dados da Nota
-              </div>
-            </q-card-section>
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Identificação</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">#</div>
-                  <div class="text-body2">{{ item.codnfeterceiroitem }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Item</div>
-                  <div class="text-body2">{{ item.nitem }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Referência</div>
-                  <div class="text-body2">{{ item.cprod }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Classificação Fiscal</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">CFOP</div>
-                  <div class="text-body2">{{ item.cfop }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">CST/CSOSN</div>
-                  <div class="text-body2" :class="corConformidade(conf.cst)">
+            <q-item-label header>Dados da Nota</q-item-label>
+            <q-list class="row">
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ item.codnfeterceiroitem }}</q-item-label>
+                  <q-item-label caption>#</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="format_list_numbered" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ item.nitem }}</q-item-label>
+                  <q-item-label caption>Item</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.cprod" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="bookmark" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ item.cprod }}</q-item-label>
+                  <q-item-label caption>Referência</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.cfop" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="swap_horiz" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ item.cfop }}</q-item-label>
+                  <q-item-label caption>CFOP</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="gavel" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="corConformidade(conf.cst)">
                     {{ item.cst }}{{ item.csosn }}
                     <q-tooltip v-if="produto?.tributacao?.tributacao">
                       Cadastro: {{ produto.tributacao.tributacao }}
                     </q-tooltip>
-                  </div>
-                </div>
-                <div class="col-12 col-sm-4">
-                  <div class="text-caption text-grey-7">Origem</div>
-                  <div class="text-body2" :class="corConformidade(conf.origem)">
-                    {{ item.orig }} - {{ origemDescricao(item.orig) }}
-                  </div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Códigos</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">EAN</div>
-                  <div
-                    class="text-body2"
-                    :class="corConformidade(conf.cean)"
-                    style="font-family: monospace"
-                  >
-                    {{ item.cean || '-' }}
-                  </div>
-                </div>
-                <div v-if="item.ceantrib && item.ceantrib !== item.cean" class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">EAN Trib</div>
-                  <div
-                    class="text-body2"
+                  </q-item-label>
+                  <q-item-label caption>CST/CSOSN</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.ncm" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="category" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="corConformidade(conf.ncm)">
+                    {{ item.ncm }}
+                    <q-tooltip v-if="produto?.ncm?.ncm">Cadastro: {{ produto.ncm.ncm }}</q-tooltip>
+                  </q-item-label>
+                  <q-item-label caption>NCM</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.cest" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="label" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="corConformidade(conf.cest)">
+                    {{ item.cest }}
+                    <q-tooltip v-if="produto?.cest?.cest">
+                      Cadastro: {{ produto.cest.cest }}
+                    </q-tooltip>
+                  </q-item-label>
+                  <q-item-label caption>CEST</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.cean" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="qr_code" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="corConformidade(conf.cean)" style="font-family: monospace">
+                    {{ item.cean }}
+                  </q-item-label>
+                  <q-item-label caption>EAN</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.ceantrib && item.ceantrib !== item.cean" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="qr_code" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
                     :class="corConformidade(conf.ceantrib)"
                     style="font-family: monospace"
                   >
                     {{ item.ceantrib }}
-                  </div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">NCM</div>
-                  <div class="text-body2" :class="corConformidade(conf.ncm)">
-                    {{ item.ncm }}
-                    <q-tooltip v-if="produto?.ncm?.ncm">Cadastro: {{ produto.ncm.ncm }}</q-tooltip>
-                  </div>
-                </div>
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey-7">CEST</div>
-                  <div class="text-body2" :class="corConformidade(conf.cest)">
-                    {{ item.cest || '-' }}
-                    <q-tooltip v-if="produto?.cest?.cest">
-                      Cadastro: {{ produto.cest.cest }}
-                    </q-tooltip>
-                  </div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Comercial</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Quantidade</div>
-                  <div class="text-body2">{{ formataNumero(item.qcom, 3) }} {{ item.ucom }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Preço</div>
-                  <div class="text-body2">{{ formataNumero(item.vuncom, 6) }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Total</div>
-                  <div class="text-subtitle1 text-weight-bold">
-                    R$ {{ formataNumero(item.vprod) }}
-                  </div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Tributário</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Quantidade</div>
-                  <div class="text-body2">{{ formataNumero(item.qtrib, 3) }} {{ item.utrib }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Preço</div>
-                  <div class="text-body2">{{ formataNumero(item.vuntrib, 6) }}</div>
-                </div>
-              </div>
-            </q-card-section>
+                  </q-item-label>
+                  <q-item-label caption>EAN Trib</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12">
+                <q-item-section avatar>
+                  <q-icon name="public" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="corConformidade(conf.origem)">
+                    {{ item.orig }} - {{ origemDescricao(item.orig) }}
+                  </q-item-label>
+                  <q-item-label caption>Origem</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
         <!-- Card: Impostos -->
         <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="account_balance" size="1.5em" class="q-mr-sm" />
-                Impostos
-              </div>
-            </q-card-section>
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">ICMS</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Base</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vbc) }}</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Alíquota</div>
-                  <div class="text-body2">{{ formataNumero(item.picms, 2) }}%</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vicms) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">ICMS ST</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Base</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vbcst) }}</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Alíquota</div>
-                  <div class="text-body2">{{ formataNumero(item.picmsst, 2) }}%</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vicmsst) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">IPI</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Base</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.ipivbc) }}</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Alíquota</div>
-                  <div class="text-body2">{{ formataNumero(item.ipipipi, 2) }}%</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.ipivipi) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">PIS</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Base</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.pisvbc) }}</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Alíquota</div>
-                  <div class="text-body2">{{ formataNumero(item.pisppis, 2) }}%</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.pisvpis) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">COFINS</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Base</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.cofinsvbc) }}</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Alíquota</div>
-                  <div class="text-body2">{{ formataNumero(item.cofinspcofins, 2) }}%</div>
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.cofinsvcofins) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-section class="q-py-sm">
-              <div class="text-caption text-weight-bold q-mb-xs">Outros Valores</div>
-              <div class="row q-col-gutter-sm">
-                <div class="col-4" v-if="item.vfrete">
-                  <div class="text-caption text-grey-7">Frete</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vfrete) }}</div>
-                </div>
-                <div class="col-4" v-if="item.vseg">
-                  <div class="text-caption text-grey-7">Seguro</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vseg) }}</div>
-                </div>
-                <div class="col-4" v-if="item.vdesc">
-                  <div class="text-caption text-grey-7">Desconto</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vdesc) }}</div>
-                </div>
-                <div class="col-4" v-if="item.voutro">
-                  <div class="text-caption text-grey-7">Outras</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.voutro) }}</div>
-                </div>
-                <div class="col-4" v-if="item.complemento">
-                  <div class="text-caption text-grey-7">Complemento</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.complemento) }}</div>
-                </div>
-                <div class="col-4" v-if="item.margem">
-                  <div class="text-caption text-grey-7">Margem</div>
-                  <div class="text-body2">{{ formataNumero(item.margem, 2) }}%</div>
-                </div>
-              </div>
-            </q-card-section>
+            <q-item-label header>Impostos</q-item-label>
+            <q-list class="row">
+              <q-item v-if="item.vbc > 0 || item.vicms > 0" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.vicms) }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataNumero(item.picms, 2) }}% de R$ {{ formataNumero(item.vbc) }} (ICMS)
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.vbcst > 0 || item.vicmsst > 0" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.vicmsst) }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataNumero(item.picmsst, 2) }}% de R$
+                    {{ formataNumero(item.vbcst) }} (ICMS ST)
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.ipivbc > 0 || item.ipivipi > 0" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="factory" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.ipivipi) }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataNumero(item.ipipipi, 2) }}% de R$
+                    {{ formataNumero(item.ipivbc) }} (IPI)
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.pisvbc > 0 || item.pisvpis > 0" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.pisvpis) }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataNumero(item.pisppis, 2) }}% de R$
+                    {{ formataNumero(item.pisvbc) }} (PIS)
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.cofinsvbc > 0 || item.cofinsvcofins > 0" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.cofinsvcofins) }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataNumero(item.cofinspcofins, 2) }}% de R$
+                    {{ formataNumero(item.cofinsvbc) }} (COFINS)
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.vfrete" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="local_shipping" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.vfrete) }}</q-item-label>
+                  <q-item-label caption>Frete</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.vseg" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="shield" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.vseg) }}</q-item-label>
+                  <q-item-label caption>Seguro</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.vdesc" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="remove_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.vdesc) }}</q-item-label>
+                  <q-item-label caption>Desconto</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.voutro" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="add_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.voutro) }}</q-item-label>
+                  <q-item-label caption>Outras</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.complemento" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="add_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(item.complemento) }}</q-item-label>
+                  <q-item-label caption>Complemento</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="item.margem" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="percent" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ formataNumero(item.margem, 2) }}%</q-item-label>
+                  <q-item-label caption>Margem</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
       </div>
 
       <!-- Dialog: Informar Detalhes -->
       <q-dialog v-model="showDetalhes">
-        <q-card style="min-width: 700px; max-width: 900px">
+        <q-card flat style="width: 900px; max-width: 95vw">
           <q-form @submit.prevent="salvarDetalhes">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="edit_note" size="1.5em" class="q-mr-sm" />
-                Informar Detalhes
-              </div>
-            </q-card-section>
+            <q-item-label header class="text-h6">Informar Detalhes</q-item-label>
+
+            <q-separator inset />
 
             <q-card-section class="q-pb-none">
               <MgSelectProdutoBarra
@@ -974,11 +961,11 @@ watch(codnfeterceiroitem, () => carregarAnalise())
               />
             </q-card-section>
 
-            <q-separator />
+            <q-separator inset />
 
             <q-card-actions align="right">
-              <q-btn flat label="Cancelar" v-close-popup />
-              <q-btn type="submit" color="primary" label="Salvar" />
+              <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+              <q-btn flat type="submit" color="primary" label="Salvar" />
             </q-card-actions>
           </q-form>
         </q-card>

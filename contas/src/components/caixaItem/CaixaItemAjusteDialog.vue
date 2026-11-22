@@ -20,7 +20,7 @@ const { ajusteDialog, ajusteModel, salvando } = storeToRefs(store)
 <template>
   <q-dialog v-model="ajusteDialog">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">AJUSTE NA CONTA CORRENTE</q-card-section>
+      <q-item-label header class="text-h6">Ajuste na conta corrente</q-item-label>
       <q-form @submit.prevent="store.ajustarConta">
         <q-separator inset />
         <q-card-section>

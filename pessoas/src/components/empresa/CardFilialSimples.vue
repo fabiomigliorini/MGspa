@@ -140,10 +140,10 @@ const excluir = (item) => {
   <!-- Dialog novo/editar mes -->
   <q-dialog v-model="dialog">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="codfilialsimples">EDITAR MÊS DO SIMPLES</template>
-        <template v-else>NOVO MÊS DO SIMPLES</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="codfilialsimples">Editar Mês do Simples</template>
+        <template v-else>Novo Mês do Simples</template>
+      </q-item-label>
 
       <q-form @submit.prevent="salvar">
         <q-separator inset />
@@ -197,20 +197,19 @@ const excluir = (item) => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      SIMPLES NACIONAL (NFS-e)
+    <q-item-label header class="row items-center no-wrap">
+      Simples Nacional (NFS-e)
       <q-space />
-      <q-btn flat round size="sm" color="primary" icon="add" @click="abrirNovo">
+      <q-btn flat dense round size="sm" color="primary" icon="add" @click="abrirNovo">
         <q-tooltip>Novo mês</q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
-    <q-list>
+    <q-list separator>
       <template v-for="item in sEmpresa.filialSimples" :key="item.codfilialsimples">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
-            <q-icon color="primary" name="percent" size="xs" />
+            <q-icon name="percent" color="grey-6" />
           </q-item-section>
           <q-item-section>
             <q-item-label>
@@ -224,10 +223,18 @@ const excluir = (item) => {
           </q-item-section>
           <q-item-section side>
             <q-item-label caption>
-              <q-btn flat round size="sm" color="grey-7" icon="edit" @click="abrirEditar(item)">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                icon="edit"
+                @click="abrirEditar(item)"
+              >
                 <q-tooltip>Editar</q-tooltip>
               </q-btn>
-              <q-btn flat round size="sm" color="grey-7" icon="delete" @click="excluir(item)">
+              <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir(item)">
                 <q-tooltip>Excluir</q-tooltip>
               </q-btn>
             </q-item-label>

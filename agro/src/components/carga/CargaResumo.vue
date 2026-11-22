@@ -190,6 +190,7 @@ function kgPonto(p) {
         <q-item-section avatar top>
           <q-btn
             round
+            dense
             :color="carga.syncerro ? 'negative' : carga.sincronizado ? 'secondary' : 'accent'"
             :icon="carga.syncerro ? 'sync_problem' : 'file_upload'"
             @click="store.reenviar(carga)"

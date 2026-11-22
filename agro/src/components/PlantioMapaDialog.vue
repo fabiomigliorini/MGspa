@@ -126,8 +126,7 @@ watch(
     safraSel.value = safraTravada.value
       ? props.codsafra
       : atual?.codsafra || opcoesSafra.value[0]?.codsafra || null
-    fazendaSel.value =
-      atual && atual.codsafra === safraSel.value ? atual.codfazenda || null : null
+    fazendaSel.value = atual && atual.codsafra === safraSel.value ? atual.codfazenda || null : null
     autoFazenda()
   },
 )
@@ -152,12 +151,12 @@ function escolher(codplantio) {
 <template>
   <q-dialog v-model="show" :maximized="$q.screen.lt.md">
     <q-card flat class="column no-wrap plantio-mapa-card">
-      <q-card-section class="row items-center bg-primary text-white q-py-sm">
-        <q-icon name="map" size="sm" class="q-mr-sm" />
-        <div class="text-h6">Escolher talhão no mapa</div>
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        Escolher talhão no mapa
         <q-space />
-        <q-btn flat round dense icon="close" v-close-popup tabindex="-1" />
-      </q-card-section>
+        <q-btn flat round dense color="grey-7" icon="close" v-close-popup tabindex="-1" />
+      </q-item-label>
+      <q-separator inset />
 
       <!-- Passo 1: cultura / safra (só quando a carga ainda não tem safra) -->
       <q-card-section v-if="safraTravada" class="q-py-sm text-caption text-grey-7">

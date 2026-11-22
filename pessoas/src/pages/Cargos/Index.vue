@@ -159,21 +159,19 @@ onMounted(async () => {
             <q-card-section class="text-grey-9 text-overline row items-center">
               CARGOS
               <q-space />
-              <q-btn-toggle
-                v-model="filtro"
-                color="grey-3"
-                toggle-color="primary"
-                text-color="grey-7"
-                toggle-text-color="grey-3"
-                unelevated
+              <q-btn
+                flat
                 dense
-                no-caps
+                round
                 size="sm"
-                :options="[
-                  { label: 'Ativos', value: 'ativos' },
-                  { label: 'Todos', value: 'todos' },
-                ]"
-              />
+                :color="filtro === 'todos' ? 'primary' : 'grey-7'"
+                :icon="filtro === 'todos' ? 'visibility' : 'visibility_off'"
+                @click="filtro = filtro === 'todos' ? 'ativos' : 'todos'"
+              >
+                <q-tooltip>{{
+                  filtro === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+                }}</q-tooltip>
+              </q-btn>
               <q-btn
                 flat
                 round

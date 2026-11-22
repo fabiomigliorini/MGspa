@@ -88,11 +88,9 @@ defineExpose({ anexar })
   <!-- dialogs de anexar: abertos pelo botao de clipe no cabecalho (IndexPage) -->
   <q-dialog v-model="dialogConfissao">
     <q-card>
+      <q-item-label header class="text-h6">Anexar Foto da Confissão de Dívida</q-item-label>
+      <q-separator inset />
       <q-card-section>
-        <div class="text-h6">Anexar Foto da Confissão de Dívida</div>
-      </q-card-section>
-
-      <q-card-section class="q-pt-none">
         <q-select
           outlined
           class="q-mb-md"
@@ -107,36 +105,32 @@ defineExpose({ anexar })
           @imagem="(b64) => anexarImagem('confissao', confissaoRatio, b64)"
         />
       </q-card-section>
-
+      <q-separator inset />
       <q-card-actions align="right">
-        <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+        <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
       </q-card-actions>
     </q-card>
   </q-dialog>
 
   <q-dialog v-model="dialogImagem">
     <q-card>
+      <q-item-label header class="text-h6">Anexar Imagem</q-item-label>
+      <q-separator inset />
       <q-card-section>
-        <div class="text-h6">Anexar Imagem</div>
-      </q-card-section>
-
-      <q-card-section class="q-pt-none">
         <mg-slim ratio="free" @imagem="(b64) => anexarImagem('imagem', 'free', b64)" />
       </q-card-section>
-
+      <q-separator inset />
       <q-card-actions align="right">
-        <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+        <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
       </q-card-actions>
     </q-card>
   </q-dialog>
 
   <q-dialog v-model="dialogPdf">
     <q-card>
+      <q-item-label header class="text-h6">Anexar PDF</q-item-label>
+      <q-separator inset />
       <q-card-section>
-        <div class="text-h6">Anexar PDF</div>
-      </q-card-section>
-
-      <q-card-section class="q-pt-none">
         <q-file
           style="min-width: 250px"
           v-model="arquivosPdf"
@@ -151,9 +145,9 @@ defineExpose({ anexar })
           counter
         />
       </q-card-section>
-
+      <q-separator inset />
       <q-card-actions align="right">
-        <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+        <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" v-close-popup />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -216,7 +210,7 @@ defineExpose({ anexar })
           round
           size="sm"
           icon="delete"
-          color="negative"
+          color="grey-7"
           @click="excluirAnexo('pdf', anexo)"
         >
           <q-tooltip class="bg-accent">Excluir</q-tooltip>

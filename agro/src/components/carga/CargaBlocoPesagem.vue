@@ -142,20 +142,11 @@ async function salvar() {
       @keydown.f3.prevent.stop="formRef.submit($event)"
     >
       <q-form ref="formRef" class="col column no-wrap" @submit="salvar">
-        <q-card-section class="col-auto q-pb-none">
-          <div class="row items-center text-subtitle1">
-            <template v-if="etapaAtual">
-              <q-icon
-                :name="ETAPA_META[etapaAtual].icon"
-                :color="ETAPA_META[etapaAtual].color"
-                size="24px"
-                class="q-mr-sm"
-              />
-              {{ ETAPA_META[etapaAtual].label }}
-            </template>
-            <template v-else>Pesagem</template>
-          </div>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="etapaAtual">{{ ETAPA_META[etapaAtual].label }}</template>
+          <template v-else>Pesagem</template>
+        </q-item-label>
+        <q-separator inset />
         <!-- Mesmo desenho do "Receber" do /negocios (ReceberDialog, passo 2):
              número grande no campo, resultado grande embaixo, à direita,
              centralizado na vertical. -->
@@ -224,15 +215,10 @@ async function salvar() {
             </div>
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right" class="col-auto">
           <q-btn label="Cancelar (Esc)" flat color="grey-8" v-close-popup tabindex="-1" />
-          <q-btn
-            :label="`${rotuloConfirmar} (Enter)`"
-            type="submit"
-            :flat="!etapaAtual"
-            :unelevated="!!etapaAtual"
-            color="primary"
-          />
+          <q-btn :label="`${rotuloConfirmar} (Enter)`" type="submit" flat color="primary" />
         </q-card-actions>
       </q-form>
     </q-card>

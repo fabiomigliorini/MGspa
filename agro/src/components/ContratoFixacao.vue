@@ -102,19 +102,15 @@ function excluirCambio(f, c) {
 
 <template>
   <q-card flat bordered class="q-mb-md">
-    <q-item>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Fixação de preço</q-item-label>
-      </q-item-section>
-      <q-item-section side>
-        <q-btn flat round size="sm" color="primary" icon="add" @click="novaFixacao">
-          <q-tooltip>Nova fixação</q-tooltip>
-        </q-btn>
-      </q-item-section>
-    </q-item>
-    <q-separator />
+    <q-item-label header class="row items-center no-wrap">
+      Fixação de preço
+      <q-space />
+      <q-btn flat dense round size="sm" color="primary" icon="add" @click="novaFixacao">
+        <q-tooltip>Nova fixação</q-tooltip>
+      </q-btn>
+    </q-item-label>
 
-    <q-card-section>
+    <q-card-section class="q-pt-none">
       <MgEmptyState v-if="!fixacoes.length" plain icon="sell">
         Nenhuma fixação lançada.
       </MgEmptyState>
@@ -144,20 +140,26 @@ function excluirCambio(f, c) {
                   <MgInfoCriacao :registro="f" />
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     color="grey-7"
                     icon="edit"
                     @click="editarFixacao(f)"
-                  />
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     color="grey-7"
                     icon="delete"
                     @click="excluirFixacao(f)"
-                  />
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
                 </div>
               </div>
             </q-card-section>
@@ -215,20 +217,26 @@ function excluirCambio(f, c) {
                   </span>
                   <q-btn
                     flat
+                    dense
                     round
                     size="xs"
-                    color="grey-6"
+                    color="grey-7"
                     icon="edit"
                     @click="editarCambio(f, c)"
-                  />
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
+                    dense
                     round
                     size="xs"
-                    color="grey-6"
+                    color="grey-7"
                     icon="delete"
                     @click="excluirCambio(f, c)"
-                  />
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
                 </div>
                 <q-btn
                   v-if="f.saldomoeda > 0.005"

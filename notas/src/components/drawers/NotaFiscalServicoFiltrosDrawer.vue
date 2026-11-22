@@ -38,6 +38,7 @@ const limparFiltros = () => {
           {{ activeFiltersCount === 1 ? 'filtro ativo' : 'filtros ativos' }}
         </div>
         <q-btn
+          dense
           v-if="activeFiltersCount > 0"
           flat
           round

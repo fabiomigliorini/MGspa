@@ -418,9 +418,9 @@ onMounted(() => {
     <q-dialog v-model="dialogLancamento">
       <q-card bordered flat style="width: 400px; max-width: 90vw">
         <q-form @submit="submitLancamento()">
-          <q-card-section class="text-grey-9 text-overline">
-            {{ isNovoLancamento ? 'NOVO LANÇAMENTO MANUAL' : 'EDITAR LANÇAMENTO MANUAL' }}
-          </q-card-section>
+          <q-item-label header class="text-h6">
+            {{ isNovoLancamento ? 'Novo Lançamento Manual' : 'Editar Lançamento Manual' }}
+          </q-item-label>
 
           <q-separator inset />
 

@@ -117,8 +117,8 @@ const ativar = async (codusuario) => {
 
 <template>
   <q-card bordered flat v-if="sUsuario.detalheUsuarios">
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      DETALHES DO USUÁRIO
+    <q-item-label header class="row items-center no-wrap">
+      Detalhes do Usuário
       <q-space />
       <q-btn
         v-if="user.temPermissao('Administrador')"
@@ -185,21 +185,20 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <MgInfoCriacao :registro="sUsuario.detalheUsuarios" />
-    </q-card-section>
+    </q-item-label>
 
-    <q-separator inset />
-
-    <q-list>
+    <q-list class="row">
       <!-- PESSOA -->
       <q-item
         v-if="sUsuario.detalheUsuarios.codpessoa"
+        class="col-12 col-sm-6"
         :to="'/pessoa/' + sUsuario.detalheUsuarios.codpessoa"
       >
         <q-item-section avatar>
-          <q-icon color="primary" name="badge" size="xs" />
+          <q-icon name="badge" color="grey-6" />
         </q-item-section>
         <q-item-section>
-          <q-item-label class="ellipsis text-caption">
+          <q-item-label class="ellipsis">
             {{ sUsuario.detalheUsuarios.Pessoa?.pessoa }}
           </q-item-label>
           <q-item-label caption>Pessoa</q-item-label>
@@ -207,38 +206,34 @@ const ativar = async (codusuario) => {
       </q-item>
 
       <!-- FILIAL -->
-      <q-item v-if="sUsuario.detalheUsuarios.codfilial">
+      <q-item v-if="sUsuario.detalheUsuarios.codfilial" class="col-12 col-sm-6">
         <q-item-section avatar>
-          <q-icon color="primary" name="corporate_fare" size="xs" />
+          <q-icon name="corporate_fare" color="grey-6" />
         </q-item-section>
         <q-item-section>
-          <q-item-label class="ellipsis text-caption">
-            {{ sUsuario.detalheUsuarios.filial }}
-          </q-item-label>
+          <q-item-label class="ellipsis">{{ sUsuario.detalheUsuarios.filial }}</q-item-label>
           <q-item-label caption>Filial</q-item-label>
         </q-item-section>
       </q-item>
 
       <!-- PORTADOR -->
-      <q-item v-if="sUsuario.detalheUsuarios.codportador">
+      <q-item v-if="sUsuario.detalheUsuarios.codportador" class="col-12 col-sm-6">
         <q-item-section avatar>
-          <q-icon color="primary" name="wallet" size="xs" />
+          <q-icon name="wallet" color="grey-6" />
         </q-item-section>
         <q-item-section>
-          <q-item-label class="ellipsis text-caption">
-            {{ sUsuario.detalheUsuarios.portador }}
-          </q-item-label>
+          <q-item-label class="ellipsis">{{ sUsuario.detalheUsuarios.portador }}</q-item-label>
           <q-item-label caption>Portador</q-item-label>
         </q-item-section>
       </q-item>
 
       <!-- ÚLTIMO ACESSO -->
-      <q-item v-if="sUsuario.detalheUsuarios.ultimoacesso">
+      <q-item v-if="sUsuario.detalheUsuarios.ultimoacesso" class="col-12 col-sm-6">
         <q-item-section avatar>
-          <q-icon color="primary" name="login" size="xs" />
+          <q-icon name="login" color="grey-6" />
         </q-item-section>
         <q-item-section>
-          <q-item-label class="ellipsis text-caption">
+          <q-item-label class="ellipsis">
             {{ formataDataAbreviada(sUsuario.detalheUsuarios.ultimoacesso, 4) }}
             - {{ tempoRelativo(sUsuario.detalheUsuarios.ultimoacesso) }}
           </q-item-label>
@@ -247,12 +242,12 @@ const ativar = async (codusuario) => {
       </q-item>
 
       <!-- DATA INATIVAÇÃO -->
-      <q-item v-if="sUsuario.detalheUsuarios.inativo">
+      <q-item v-if="sUsuario.detalheUsuarios.inativo" class="col-12 col-sm-6">
         <q-item-section avatar>
-          <q-icon color="red" name="event_busy" size="xs" />
+          <q-icon name="event_busy" color="grey-6" />
         </q-item-section>
         <q-item-section>
-          <q-item-label class="ellipsis text-caption">
+          <q-item-label class="ellipsis">
             {{ formataTimestamp(sUsuario.detalheUsuarios.inativo) }}
           </q-item-label>
           <q-item-label caption>Data de inativação</q-item-label>
@@ -265,7 +260,7 @@ const ativar = async (codusuario) => {
   <q-dialog v-model="dialogSenha">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarSenha">
-        <q-card-section class="text-grey-9 text-overline">ALTERAR SENHA</q-card-section>
+        <q-item-label header class="text-h6">Alterar Senha</q-item-label>
 
         <q-separator inset />
 
@@ -309,6 +304,8 @@ const ativar = async (codusuario) => {
             </template>
           </MgInput>
         </q-card-section>
+
+        <q-separator inset />
 
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

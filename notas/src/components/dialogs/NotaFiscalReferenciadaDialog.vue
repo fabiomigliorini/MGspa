@@ -107,11 +107,11 @@ watch(
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
     <q-card class="dialog-card">
-      <q-card-section class="bg-primary text-white">
-        <div class="text-h6">{{ isEditMode ? 'Editar' : 'Nova' }} Nota Fiscal Referenciada</div>
-      </q-card-section>
+      <q-item-label header class="text-h6"
+        >{{ isEditMode ? 'Editar' : 'Nova' }} Nota Fiscal Referenciada</q-item-label
+      >
 
-      <q-separator />
+      <q-separator inset />
 
       <q-form @submit.prevent="handleSave">
         <q-card-section class="q-pt-md q-pb-md">
@@ -140,6 +140,8 @@ watch(
           </div>
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right" class="q-pa-md">
           <q-btn
             v-if="isEditMode && !notaBloqueada"
@@ -149,7 +151,7 @@ watch(
             @click="handleDelete"
           />
           <q-space />
-          <q-btn flat label="Cancelar" color="grey-8" @click="close" />
+          <q-btn flat label="Cancelar" color="grey-8" @click="close" tabindex="-1" />
           <q-btn
             flat
             label="Salvar"

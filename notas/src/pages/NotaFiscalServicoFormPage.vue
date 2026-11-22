@@ -16,10 +16,6 @@ const isEditMode = computed(() => !!route.params.codnotafiscalservico)
 const nota = computed(() => store.nota)
 const bloqueada = computed(() => isEditMode.value && store.notaBloqueada)
 
-const voltarPara = computed(() =>
-  isEditMode.value ? `/nota-servico/${route.params.codnotafiscalservico}` : '/nota-servico',
-)
-
 async function carregar() {
   try {
     if (isEditMode.value) {
@@ -66,14 +62,6 @@ onMounted(() => carregar())
     <q-form @submit.prevent="salvar" v-if="store.form">
       <div style="max-width: 700px; margin: 0 auto">
         <div class="row items-center q-mb-md no-wrap">
-          <q-btn
-            flat
-            round
-            icon="arrow_back"
-            :to="voltarPara"
-            class="q-mr-sm"
-            :disable="store.salvando"
-          />
           <div class="text-h5 ellipsis col">
             <template v-if="isEditMode && nota?.numero">
               DPS {{ formataNumeroNota(nota.numero) }} - Série {{ nota.serie }}

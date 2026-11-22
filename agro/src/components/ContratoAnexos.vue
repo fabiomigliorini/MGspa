@@ -103,17 +103,8 @@ onMounted(store.carregarAnexos)
 
 <template>
   <q-card flat bordered>
-    <q-item>
-      <q-item-section avatar>
-        <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="attach_file" />
-      </q-item-section>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Anexos</q-item-label>
-        <q-item-label caption>Contratos, aditivos e documentos (PDF/imagem)</q-item-label>
-      </q-item-section>
-    </q-item>
-    <q-separator />
-    <q-card-section class="row q-col-gutter-sm items-center">
+    <q-item-label header>Anexos</q-item-label>
+    <q-card-section class="row q-col-gutter-sm items-center q-pt-none">
       <div class="col">
         <q-file
           v-model="novoAnexo"
@@ -162,7 +153,7 @@ onMounted(store.carregarAnexos)
               dense
               round
               size="sm"
-              color="primary"
+              color="grey-7"
               icon="visibility"
               @click="visualizar(a)"
             >
@@ -180,7 +171,9 @@ onMounted(store.carregarAnexos)
       <MgEmptyState v-if="anexosErro" plain icon="error_outline">
         Não foi possível carregar os anexos.
       </MgEmptyState>
-      <MgEmptyState v-else-if="!anexos.length" plain icon="attach_file"> Nenhum anexo. </MgEmptyState>
+      <MgEmptyState v-else-if="!anexos.length" plain icon="attach_file">
+        Nenhum anexo.
+      </MgEmptyState>
     </q-list>
   </q-card>
 </template>

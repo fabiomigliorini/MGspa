@@ -661,8 +661,9 @@ const alterarCategoriaPai = (codpranchetacategorianova) => {
                         <q-btn-group flat>
                           <q-btn
                             flat
+                            dense
                             round
-                            color="secondary"
+                            color="grey-7"
                             icon="arrow_upward"
                             @click="categoriaParaCima()"
                           >
@@ -670,8 +671,9 @@ const alterarCategoriaPai = (codpranchetacategorianova) => {
                           </q-btn>
                           <q-btn
                             flat
+                            dense
                             round
-                            color="secondary"
+                            color="grey-7"
                             icon="arrow_downward"
                             @click="categoriaParaBaixo()"
                           >
@@ -735,8 +737,9 @@ const alterarCategoriaPai = (codpranchetacategorianova) => {
                         <q-btn-group flat>
                           <q-btn
                             flat
+                            dense
                             round
-                            color="secondary"
+                            color="grey-7"
                             icon="arrow_upward"
                             @click="produtoParaCima()"
                           >
@@ -744,8 +747,9 @@ const alterarCategoriaPai = (codpranchetacategorianova) => {
                           </q-btn>
                           <q-btn
                             flat
+                            dense
                             round
-                            color="secondary"
+                            color="grey-7"
                             icon="arrow_downward"
                             @click="produtoParaBaixo()"
                           >
@@ -756,7 +760,9 @@ const alterarCategoriaPai = (codpranchetacategorianova) => {
                           </q-btn>
                           <q-btn
                             icon="launch"
+                            dense
                             round
+                            color="grey-7"
                             flat
                             :href="linkProduto(produto.codproduto)"
                             target="_blank"

@@ -88,9 +88,10 @@ async function salvar() {
   <q-dialog v-model="cad.dialog">
     <q-card flat style="width: 600px; max-width: 95vw">
       <q-form @submit.prevent="salvar">
-        <q-card-section class="bg-primary text-white q-py-sm">
-          <div class="text-h6">{{ cad.isNovo ? 'Novo Contrato' : 'Editar Contrato' }}</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">{{
+          cad.isNovo ? 'Novo Contrato' : 'Editar Contrato'
+        }}</q-item-label>
+        <q-separator inset />
 
         <!-- NOVO: rascunho mínimo (só identificação). Quantidade, preço, fixação,
              entrega e fiscal configuram-se depois na tela do contrato. -->
@@ -272,7 +273,7 @@ async function salvar() {
           </div>
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn type="submit" flat label="Salvar" color="primary" :loading="cad.salvando" />

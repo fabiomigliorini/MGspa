@@ -66,10 +66,10 @@ const menuGroups = [
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
 
-// meta.backTo: caminho fixo, ou funcao da rota quando o destino depende dela
-const backTo = computed(() => {
-  const b = route.meta.backTo
-  return typeof b === 'function' ? b(route) : b
+// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+const voltar = computed(() => {
+  const v = route.meta.voltar
+  return typeof v === 'function' ? v(route) : v
 })
 </script>
 
@@ -86,7 +86,7 @@ const backTo = computed(() => {
           icon="menu"
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
-        <q-btn dense flat round icon="arrow_back" :to="backTo" v-if="backTo" />
+        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
 
         <!-- TITULO -->
         <MgPageTitle app-name="Negócios" home-route="/" />

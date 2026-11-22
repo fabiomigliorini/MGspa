@@ -404,7 +404,7 @@ watch(tab, (novoTab) => {
   <q-dialog v-model="dialogPeriodo">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvarPeriodo()">
-        <q-card-section class="text-grey-9 text-overline">EDITAR PERÍODO</q-card-section>
+        <q-item-label header class="text-h6">Editar Período</q-item-label>
 
         <q-separator inset />
 
@@ -461,7 +461,7 @@ watch(tab, (novoTab) => {
   <q-dialog v-model="dialogMassa">
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="aplicarMassa()">
-        <q-card-section class="text-grey-9 text-overline">APLICAR RUBRICA A TODOS</q-card-section>
+        <q-item-label header class="text-h6">Aplicar Rubrica a Todos</q-item-label>
 
         <q-separator inset />
 
@@ -518,6 +518,7 @@ watch(tab, (novoTab) => {
             <q-btn
               v-if="periodo.status === 'A'"
               flat
+              dense
               round
               icon="edit"
               size="sm"
@@ -529,6 +530,7 @@ watch(tab, (novoTab) => {
             <q-btn
               v-if="periodo.status === 'A'"
               flat
+              dense
               round
               icon="lock"
               size="sm"
@@ -541,6 +543,7 @@ watch(tab, (novoTab) => {
             <q-btn
               v-if="periodo.status === 'F'"
               flat
+              dense
               round
               icon="lock_open"
               size="sm"
@@ -551,6 +554,7 @@ watch(tab, (novoTab) => {
             </q-btn>
             <q-btn
               flat
+              dense
               round
               icon="content_copy"
               size="sm"
@@ -562,6 +566,7 @@ watch(tab, (novoTab) => {
             <q-btn
               v-if="periodo.status === 'A'"
               flat
+              dense
               round
               icon="cloud_download"
               size="sm"
@@ -573,6 +578,7 @@ watch(tab, (novoTab) => {
             <q-btn
               v-if="periodo.status === 'A'"
               flat
+              dense
               round
               icon="sync"
               size="sm"
@@ -584,6 +590,7 @@ watch(tab, (novoTab) => {
             </q-btn>
             <q-btn
               flat
+              dense
               round
               icon="delete"
               size="sm"
@@ -617,6 +624,7 @@ watch(tab, (novoTab) => {
                   <q-btn
                     v-if="podeEditar && periodo.status === 'A'"
                     flat
+                    dense
                     round
                     icon="edit"
                     size="xs"
@@ -641,6 +649,7 @@ watch(tab, (novoTab) => {
                   />
                   <q-btn
                     flat
+                    dense
                     round
                     icon="done"
                     size="sm"
@@ -649,10 +658,11 @@ watch(tab, (novoTab) => {
                   />
                   <q-btn
                     flat
+                    dense
                     round
                     icon="close"
                     size="sm"
-                    color="grey"
+                    color="grey-7"
                     @click="editandoDiasUteis = false"
                   />
                 </div>
@@ -772,6 +782,7 @@ watch(tab, (novoTab) => {
               <q-space />
               <q-btn
                 flat
+                dense
                 round
                 icon="cancel"
                 size="sm"
@@ -818,6 +829,7 @@ watch(tab, (novoTab) => {
           <q-btn
             v-if="podeEditar"
             flat
+            dense
             round
             icon="add"
             size="sm"

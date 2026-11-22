@@ -163,6 +163,7 @@ watch(
         <q-item-section side v-if="colaborador.status === 'A'">
           <q-btn
             flat
+            dense
             round
             icon="refresh"
             color="grey-7"

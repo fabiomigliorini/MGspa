@@ -280,6 +280,7 @@ onMounted(() => {
                 <template v-if="!item.utilizacao">
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     icon="receipt_long"
@@ -290,6 +291,7 @@ onMounted(() => {
                   </q-btn>
                   <q-btn
                     flat
+                    dense
                     round
                     size="sm"
                     icon="savings"
@@ -298,13 +300,22 @@ onMounted(() => {
                   >
                     <q-tooltip>Adiantamento</q-tooltip>
                   </q-btn>
-                  <q-btn flat round size="sm" icon="done" color="grey-7" @click="marcar(item)">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    icon="done"
+                    color="grey-7"
+                    @click="marcar(item)"
+                  >
                     <q-tooltip>Marcar como usado</q-tooltip>
                   </q-btn>
                 </template>
                 <q-btn
                   v-else-if="!item.codpagamento"
                   flat
+                  dense
                   round
                   size="sm"
                   icon="remove_done"
@@ -352,9 +363,8 @@ onMounted(() => {
     <!-- Dialog Consultar PIX -->
     <q-dialog v-model="dialogConsulta">
       <q-card bordered flat style="width: 500px; max-width: 90vw">
-        <q-card-section>
-          <div class="text-h6">Consultar PIX</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Consultar PIX</q-item-label>
+        <q-separator inset />
         <q-card-section>
           <div v-for="p in portadoresConsulta" :key="p.codportador" class="q-mb-md">
             <div class="row items-center no-wrap q-mb-xs">
@@ -378,12 +388,14 @@ onMounted(() => {
             <div v-if="p.erro" class="text-caption text-red q-mt-xs">{{ p.erro }}</div>
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions align="right">
           <q-btn
             v-if="!consultaFinalizada"
             flat
             label="Cancelar"
-            color="red"
+            color="grey-8"
+            tabindex="-1"
             @click="cancelarConsulta()"
           />
           <q-btn v-else flat label="Fechar" color="grey-8" @click="dialogConsulta = false" />

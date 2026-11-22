@@ -60,6 +60,7 @@ onMounted(() => store.fetchItems())
         <div class="row justify-end q-mb-sm">
           <q-btn
             flat
+            dense
             round
             size="sm"
             color="grey-7"
@@ -80,12 +81,19 @@ onMounted(() => store.fetchItems())
                     <q-item-label class="text-grey-7">{{ c.titulo }}</q-item-label>
                   </q-item-section>
                   <q-item-section side>
-                    <q-toggle
-                      :model-value="!!inativos[c.chave]"
-                      label="Inativos"
-                      left-label
-                      @update:model-value="(v) => (inativos[c.chave] = v)"
-                    />
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      :color="inativos[c.chave] ? 'primary' : 'grey-7'"
+                      :icon="inativos[c.chave] ? 'visibility' : 'visibility_off'"
+                      @click="inativos[c.chave] = !inativos[c.chave]"
+                    >
+                      <q-tooltip>
+                        {{ inativos[c.chave] ? 'Mostrar só os ativos' : 'Mostrar inativos' }}
+                      </q-tooltip>
+                    </q-btn>
                   </q-item-section>
                 </q-item>
                 <q-item

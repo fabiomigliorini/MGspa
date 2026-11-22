@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-06 19:43'
-updated_date: '2026-10-12 15:32'
+updated_date: '2026-11-21 23:55'
 labels:
   - components
 dependencies: []
@@ -34,13 +34,13 @@ Dúvida para o Fábio antes de começar: o modelo de títulos usa q-card bordere
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Diálogos do pessoas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #2 Diálogos do notas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #3 Diálogos do negocios no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #4 Diálogos do contas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #5 Diálogos do estoque no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #6 Diálogos do agro no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
-- [ ] #7 Diálogos do @components (componentes compartilhados) no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #1 Diálogos do pessoas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #2 Diálogos do notas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #3 Diálogos do negocios no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #4 Diálogos do contas no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #5 Diálogos do estoque no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #6 Diálogos do agro no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
+- [x] #7 Diálogos do @components (componentes compartilhados) no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
 - [x] #8 Usuários do caixa (cadeado do portador): lista longa rola só no corpo da janela; título, legenda e botões ficam fixos e os cantos arredondados não se perdem
 - [x] #9 Usuários do caixa: usuário inativo aparece com o selo laranja Inativo, não só riscado
 <!-- AC:END -->
@@ -53,4 +53,8 @@ Revisão do backlog com o Fábio (10/10/2026, 2ª varredura): contagem nova (arq
 12/10/2026 — contas/src/components/portador/PortadorUsuariosDialog.vue: rolagem só no corpo com o mesmo padrão do CaixaItemFechamentosDialog (q-card flat class="column no-wrap" max-height 90vh; seções e ações col-auto; q-list col scroll), o que evita a barra de rolagem da janela inteira cortando o arredondado da direita. Usuário inativo com q-badge orange-7 Inativo (padrão das listas do contas) em vez de text-strike. Os dois q-select crus viraram MgSelect (manutenção da tela).
 
 12/10/2026 (ajuste) — a q-list estava solta direto no q-card, sem o padding lateral do q-card-section (já era assim antes da TASK-199): agora fica dentro de <q-card-section class="col scroll q-pt-none">, e é ele que rola. Linhas da lista alinhadas com os campos de cima.
+
+21/11/2026 — O Fábio mudou o modelo do título das janelas: sai o text-overline em maiúsculas e entra o mesmo título discreto dos cards (TASK-294), <q-item-label header>Novo E-mail</q-item-label>, em letra normal; com botões, class="row items-center no-wrap" + q-space. As linhas q-separator inset abaixo do título e acima dos botões continuam. Aplicado nas 21 janelas dos cards da tela da pessoa (pessoas/src/components/pessoa/Card*.vue).
+
+21/11/2026 — Modelo de janela mudou (doc-9, TASK-294): título <q-item-label header class="text-h6"> em letra normal (sai o text-overline maiúsculo), q-separator inset abaixo do título e acima dos botões, q-card flat, botões flat, Cancelar grey-8 tabindex -1, sem persistent. Aplicado nas janelas de todos os apps e de components/ na varredura da TASK-294. Exceções mantidas: janela de sincronização do PDV continua persistent (fechar no meio aborta a sincronização), pesquisa F1 (MgDialogPesquisaProduto/DialogPesquisaProduto) e assistente de pagamento do PDV sem título, editores do agro em tela cheia sobre o mapa.
 <!-- SECTION:NOTES:END -->

@@ -317,12 +317,11 @@ defineExpose({ nova })
 </script>
 
 <template>
-  <q-list v-if="colaborador.Ferias?.length > 0">
+  <q-list separator v-if="colaborador.Ferias?.length > 0">
     <template v-for="ferias in feriasOrdenadas" v-bind:key="ferias.codferias">
-      <q-separator inset />
       <q-item>
         <q-item-section avatar>
-          <q-btn round flat icon="celebration" color="primary" />
+          <q-btn dense round flat icon="celebration" color="primary" />
         </q-item-section>
 
         <q-item-section>
@@ -373,10 +372,10 @@ defineExpose({ nova })
   <q-dialog v-model="dialogEditar">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
       <q-form @submit="submit()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          <template v-if="editarFerias">EDITAR FÉRIAS</template>
-          <template v-else>NOVA FÉRIAS</template>
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          <template v-if="editarFerias">Editar Férias</template>
+          <template v-else>Novas Férias</template>
+        </q-item-label>
         <q-separator inset />
         <q-card-section>
           <div class="row q-col-gutter-md">
@@ -492,8 +491,10 @@ defineExpose({ nova })
           />
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right" class="text-primary">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn flat label="Salvar" type="submit" />
         </q-card-actions>
       </q-form>

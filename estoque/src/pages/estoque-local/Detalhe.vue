@@ -50,28 +50,33 @@ watch(periodo, carregarIndicadores, { deep: true })
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div v-if="sLocal.carregandoLocal && !sLocal.local" class="row justify-center q-my-xl">
         <q-spinner-dots color="primary" size="40px" />
       </div>
 
       <template v-else-if="sLocal.local">
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="row items-center no-wrap">
-            <q-btn flat round icon="arrow_back" class="q-mr-sm" :to="{ name: 'estoque-local' }" />
-            <q-avatar color="brown-6" text-color="white" font-size="14px" class="q-mr-md">
+        <!-- Cabeçalho: sigla, nome e resumo; ações do local à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar color="brown-6" text-color="white" font-size="14px">
               {{ sLocal.local.sigla }}
             </q-avatar>
-            <div class="col">
+            <div class="col q-ml-md overflow-hidden">
               <div class="text-h5 ellipsis">{{ sLocal.local.estoquelocal }}</div>
-              <div class="text-caption text-grey-7">
+              <div class="text-caption text-grey-7 ellipsis">
+                <template v-if="sLocal.local.inativo">
+                  <q-badge color="orange-7" label="Inativo" /> ·
+                </template>
                 {{ formataCodigo(sLocal.local.codestoquelocal) }} · {{ sLocal.local.filial }}
               </div>
             </div>
-            <q-badge v-if="sLocal.local.inativo" color="orange-7" class="q-mr-sm">Inativo</q-badge>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
             <q-btn
               flat
+              dense
               round
               size="sm"
               color="grey-7"
@@ -82,6 +87,7 @@ watch(periodo, carregarIndicadores, { deep: true })
             </q-btn>
             <q-btn
               flat
+              dense
               round
               size="sm"
               color="grey-7"
@@ -90,27 +96,34 @@ watch(periodo, carregarIndicadores, { deep: true })
             >
               <q-tooltip>{{ sLocal.local.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
             </q-btn>
-          </q-card-section>
-          <q-separator />
+          </div>
+        </div>
+
+        <q-card flat bordered class="q-mb-md">
+          <q-item-label header>Local</q-item-label>
           <q-list>
             <q-item>
-              <q-item-section avatar><q-icon name="print" color="grey-7" /></q-item-section>
+              <q-item-section avatar>
+                <q-icon name="print" color="grey-6" />
+              </q-item-section>
               <q-item-section>
-                <q-item-label caption>Impressora da via de separação</q-item-label>
                 <q-item-label>{{
                   sLocal.local.impressora || 'Nenhuma (não imprime sozinho)'
                 }}</q-item-label>
+                <q-item-label caption>Impressora da via de separação</q-item-label>
               </q-item-section>
             </q-item>
             <q-item>
-              <q-item-section avatar><q-icon name="inventory" color="grey-7" /></q-item-section>
+              <q-item-section avatar>
+                <q-icon name="inventory" color="grey-6" />
+              </q-item-section>
               <q-item-section>
-                <q-item-label caption>Estoque</q-item-label>
                 <q-item-label>
                   {{ sLocal.local.controlaestoque ? 'Controla estoque' : 'Não controla estoque' }}
                   <template v-if="sLocal.local.deposito"> · depósito</template>
                   <template v-if="sLocal.local.defeito"> · defeito</template>
                 </q-item-label>
+                <q-item-label caption>Estoque</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -118,10 +131,8 @@ watch(periodo, carregarIndicadores, { deep: true })
 
         <!-- INDICADORES DE QUALIDADE DO ESTOQUE (como requisitado) -->
         <q-card flat bordered class="q-mb-md">
-          <q-card-section class="text-grey-9 text-overline q-pb-none">
-            Qualidade do estoque nas requisições atendidas
-          </q-card-section>
-          <q-card-section>
+          <q-item-label header>Qualidade do estoque nas requisições atendidas</q-item-label>
+          <q-card-section class="q-pt-none">
             <div class="row q-col-gutter-md">
               <div class="col-6 col-sm-3">
                 <MgInputData v-model="periodo.inicio" label="De" />

@@ -122,7 +122,7 @@ watch(
   <!-- DIALOG ADICIONAR UNIDADE -->
   <q-dialog v-model="dialogAddUnidade">
     <q-card bordered flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline"> ADICIONAR UNIDADE </q-card-section>
+      <q-item-label header class="text-h6">Adicionar Unidade</q-item-label>
 
       <q-form @submit="salvarAddUnidade()">
         <q-separator inset />
@@ -158,7 +158,7 @@ watch(
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat round :to="{ name: 'metaIndex' }" icon="arrow_back" aria-label="Voltar" />
+      <q-btn flat dense round :to="{ name: 'metaIndex' }" icon="arrow_back" aria-label="Voltar" />
     </template>
 
     <template #content>

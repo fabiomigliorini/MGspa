@@ -10,7 +10,7 @@ import {
   formataNumeroNota,
   formataCodigo,
 } from '@components/formatters'
-import { diasEntre, hoje } from '@components/utils/datas'
+import { diasEntre, hoje, verificaPassadoFuturo } from '@components/utils/datas'
 import { notifySuccess, notifyError } from 'src/utils/notify'
 import { useAuthStore } from 'src/stores/auth'
 import { PERMISSOES } from 'src/constants/permissoes'
@@ -326,6 +326,15 @@ const classeVencimento = computed(() => {
   return 'text-green'
 })
 
+// a bolinha do cabeçalho: a mesma situação da listagem
+const status = computed(() => {
+  const t = titulo.value
+  if (t.estornado) return { icon: 'undo', color: 'grey' }
+  if (Number(t.saldo) === 0) return { icon: 'done_all', color: 'green' }
+  if (verificaPassadoFuturo(t.vencimento)) return { icon: 'warning', color: 'red' }
+  return { icon: 'receipt_long', color: 'primary' }
+})
+
 const urlMovimento = (m) => {
   if (m.codperiodocolaboradoracerto) {
     // Baixa por Acerto RH (app pessoas) — sem link direto daqui.
@@ -362,33 +371,80 @@ watch(() => route.fullPath, carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1000px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="titulo">
-        <!-- Cabeçalho: voltar + número + fatura -->
-        <q-item class="q-pb-md q-px-none">
-          <q-item-section avatar>
+        <!-- Cabeçalho: situação, número e resumo; ações do título à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar :icon="status.icon" :color="status.color" text-color="white" />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ titulo.numero }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <template v-if="titulo.fatura">{{ titulo.fatura }} · </template>
+                {{ titulo.fantasia }} ·
+                <template v-if="Number(titulo.saldo) !== 0">
+                  R$ {{ formataNumero(Math.abs(titulo.saldo)) }} {{ titulo.operacaosaldo }}
+                </template>
+                <span v-else-if="estornado" class="text-negative">Estornado</span>
+                <template v-else>Liquidado</template>
+              </div>
+              <div v-if="automatico" class="text-caption text-grey-7 ellipsis">
+                Gerado automaticamente — estorno só pela origem
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="titulo" />
+            <q-btn
+              v-if="Number(titulo.saldo) < 0"
+              flat
+              dense
+              round
+              size="sm"
+              icon="confirmation_number"
+              color="grey-7"
+              @click="abrirValeTitulo"
+            >
+              <q-tooltip>Vale</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="podeEditar"
+              flat
+              dense
+              round
+              size="sm"
+              icon="edit"
+              color="grey-7"
+              @click="abrirDialogEditar"
+            >
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
             <q-btn
               flat
               dense
               round
-              icon="arrow_back"
-              :to="{ name: 'titulo' }"
-              aria-label="Voltar"
-            />
-          </q-item-section>
-          <q-item-section>
-            <div class="text-h4 text-grey-9 ellipsis">
-              {{ titulo.numero }}
-            </div>
-            <div class="text-h6 text-grey-7 ellipsis" v-if="titulo.fatura">
-              {{ titulo.fatura }}
-            </div>
-            <div v-if="automatico" class="text-caption text-grey-7">
-              Gerado automaticamente — estorno só pela origem
-            </div>
-          </q-item-section>
-        </q-item>
+              size="sm"
+              icon="content_copy"
+              color="grey-7"
+              @click="abrirDialogDuplicar"
+            >
+              <q-tooltip>Duplicar</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="podeEstornar"
+              flat
+              dense
+              round
+              size="sm"
+              icon="undo"
+              color="grey-7"
+              @click="estornar"
+            >
+              <q-tooltip>Estornar</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
 
         <!-- Cards resumo -->
         <div class="row q-col-gutter-md q-mb-md">
@@ -456,130 +512,97 @@ watch(() => route.fullPath, carregar)
           </div>
         </div>
 
-        <!-- Card Detalhes + Saldo -->
-        <q-card bordered flat>
-          <q-card-section class="text-grey-9 text-overline row items-center">
-            DETALHES DO TÍTULO
-            <q-space />
-            <q-btn
-              v-if="Number(titulo.saldo) < 0"
-              flat
-              round
-              dense
-              icon="confirmation_number"
-              size="sm"
-              color="grey-7"
-              @click="abrirValeTitulo"
-            >
-              <q-tooltip>Vale</q-tooltip>
-            </q-btn>
-            <q-btn
-              v-if="podeEditar"
-              flat
-              round
-              dense
-              icon="edit"
-              size="sm"
-              color="grey-7"
-              @click="abrirDialogEditar"
-            >
-              <q-tooltip>Editar</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              round
-              dense
-              icon="content_copy"
-              size="sm"
-              color="grey-7"
-              @click="abrirDialogDuplicar"
-            >
-              <q-tooltip>Duplicar</q-tooltip>
-            </q-btn>
-            <q-btn
-              v-if="podeEstornar"
-              flat
-              round
-              dense
-              icon="undo"
-              size="sm"
-              color="grey-7"
-              @click="estornar"
-            >
-              <q-tooltip>Estornar</q-tooltip>
-            </q-btn>
-            <MgInfoCriacao :registro="titulo" />
-          </q-card-section>
-
-          <!-- Detalhes -->
-          <div class="row q-col-gutter-lg q-pa-md">
-            <!-- ID -->
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">#</div>
-              <div class="text-body2">
-                {{ formataCodigo(titulo.codtitulo) }}
-              </div>
-            </div>
-
-            <!-- TIPO -->
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">Tipo de Título</div>
-              <div class="text-body2">
-                {{ titulo.tipotitulo }}
-              </div>
-            </div>
-
-            <!-- PESSOA -->
-            <div class="col-xs-6 col-sm-4 col-md-2 ellipsis">
-              <div class="text-overline text-grey-7">Pessoa</div>
-              <div class="text-body2">
-                <q-btn
-                  flat
-                  dense
-                  no-caps
-                  padding="0"
-                  color="primary"
-                  :label="titulo.fantasia"
-                  :href="urlPessoa(titulo.codpessoa)"
-                  target="_blank"
-                />
-              </div>
-            </div>
-
-            <!-- CONTA -->
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">Conta Contábil</div>
-              <div class="text-body2">
-                {{ titulo.contacontabil }}
-              </div>
-            </div>
-
-            <!-- PORTADOR -->
-            <div class="col-xs-6 col-sm-4 col-md-2">
-              <div class="text-overline text-grey-7">Portador</div>
-              <div class="text-body2">
-                {{ titulo.portador }}
-              </div>
-            </div>
-
-            <!-- LIQUIDACAO -->
-            <div class="col-xs-6 col-sm-4 col-md-2" v-if="titulo.transacaoliquidacao">
-              <div class="text-overline text-grey-7">Liquidação</div>
-              <div class="text-body2">{{ formataData(titulo.transacaoliquidacao) }}</div>
-            </div>
-
-            <!-- VALOR ATUALIZADO -->
-            <div class="col-xs-6 col-sm-4 col-md-2" v-if="titulo.valoratualizado > titulo.saldo">
-              <div class="text-overline text-grey-7">Valor Atualizado</div>
-              <div class="col-xs-6 col-sm-4 col-md-2">
-                <div class="text-body2 text-red text-weight-medium">
+        <!-- Detalhes do Título -->
+        <q-card flat bordered class="q-mb-md">
+          <q-item-label header>Detalhes do Título</q-item-label>
+          <q-list class="row">
+            <q-item class="col-12">
+              <q-item-section avatar>
+                <q-icon name="person" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="text-h6">
+                  <a
+                    :href="urlPessoa(titulo.codpessoa)"
+                    target="_blank"
+                    class="text-primary"
+                    style="text-decoration: none"
+                    >{{ titulo.fantasia }}</a
+                  >
+                </q-item-label>
+                <q-item-label caption>Pessoa</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="tag" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ formataCodigo(titulo.codtitulo) }}</q-item-label>
+                <q-item-label caption>Código</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="category" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ titulo.tipotitulo }}</q-item-label>
+                <q-item-label caption>Tipo de Título</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="account_tree" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ titulo.contacontabil }}</q-item-label>
+                <q-item-label caption>Conta Contábil</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="titulo.portador" class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="account_balance_wallet" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ titulo.portador }}</q-item-label>
+                <q-item-label caption>Portador</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="titulo.transacaoliquidacao" class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="done_all" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ formataData(titulo.transacaoliquidacao) }}</q-item-label>
+                <q-item-label caption>Liquidação</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="titulo.valoratualizado > titulo.saldo" class="col-12 col-sm-6">
+              <q-item-section avatar>
+                <q-icon name="trending_up" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="text-red">
                   R$ {{ formataNumero(titulo.valoratualizado) }}
-                </div>
-                <div class="text-caption text-orange">J - R$ {{ formataNumero(titulo.juros) }}</div>
-                <div class="text-caption text-orange">M - R$ {{ formataNumero(titulo.multa) }}</div>
-              </div>
-            </div>
-          </div>
+                </q-item-label>
+                <q-item-label caption class="text-orange">
+                  J - R$ {{ formataNumero(titulo.juros) }} · M - R$
+                  {{ formataNumero(titulo.multa) }}
+                </q-item-label>
+                <q-item-label caption>Valor Atualizado</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="titulo.observacao" class="col-12">
+              <q-item-section avatar>
+                <q-icon name="notes" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label style="white-space: pre-line">{{ titulo.observacao }}</q-item-label>
+                <q-item-label caption>Observações</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
         </q-card>
 
         <!--
@@ -633,37 +656,36 @@ watch(() => route.fullPath, carregar)
         </q-banner>
         -->
 
-        <!-- OBSERVACAOES -->
-        <template v-if="titulo.observacao">
-          <q-card bordered flat class="q-mt-md">
-            <div class="row q-col-gutter-sm q-pa-md">
-              <div class="col-12">
-                <div class="text-overline text-grey-7">Observações</div>
-                <div
-                  class="text-body2 bg-grey-2 rounded-borders q-pa-sm"
-                  style="white-space: pre-line"
-                >
-                  {{ titulo.observacao }}
-                </div>
-              </div>
-            </div>
-          </q-card>
-        </template>
-
         <div class="row q-col-gutter-md">
-          <!-- Card Movimentos -->
-          <div class="col-xs-12 col-sm-6">
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline row items-center">
-                MOVIMENTOS ({{ movimentosVisiveis.length }})
-                <q-space />
-                <q-toggle
-                  v-if="qtdAnulados"
-                  v-model="mostrarEstornos"
-                  size="sm"
-                  :label="`Mostrar estornos (${qtdAnulados})`"
+          <!-- Movimentos -->
+          <div class="col-12 col-sm-6">
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Movimentos
+                <q-badge
+                  rounded
+                  color="grey-6"
+                  :label="movimentosVisiveis.length"
+                  class="q-ml-xs"
                 />
-              </q-card-section>
+                <q-space />
+                <q-btn
+                  v-if="qtdAnulados"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  :color="mostrarEstornos ? 'primary' : 'grey-7'"
+                  :icon="mostrarEstornos ? 'visibility' : 'visibility_off'"
+                  @click="mostrarEstornos = !mostrarEstornos"
+                >
+                  <q-tooltip>
+                    {{
+                      mostrarEstornos ? 'Esconder os estornos' : `Mostrar estornos (${qtdAnulados})`
+                    }}
+                  </q-tooltip>
+                </q-btn>
+              </q-item-label>
 
               <MgEmptyState v-if="!movimentosVisiveis.length" plain icon="undo">
                 Todos os movimentos foram estornados.
@@ -752,33 +774,37 @@ watch(() => route.fullPath, carregar)
                     <q-item-label caption>
                       {{ formataData(m.transacao) }}
                     </q-item-label>
-
-                    <!-- ORIGEM -->
                   </q-item-section>
                 </q-item>
               </q-list>
             </q-card>
           </div>
 
-          <!-- Card Boleto BB -->
-          <div class="col-xs-12 col-sm-6">
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline row items-center">
-                BOLETO BB ({{ titulo.boletos?.length || 0 }})
+          <div class="col-12 col-sm-6">
+            <!-- Boleto BB -->
+            <q-card flat bordered class="q-mb-md">
+              <q-item-label header class="row items-center no-wrap">
+                Boleto BB
+                <q-badge
+                  rounded
+                  color="grey-6"
+                  :label="titulo.boletos?.length || 0"
+                  class="q-ml-xs"
+                />
                 <q-space />
                 <q-btn
                   v-if="podeMutar"
                   flat
-                  round
                   dense
-                  icon="add"
+                  round
                   size="sm"
+                  icon="add"
                   color="primary"
                   @click="bbCriar"
                 >
                   <q-tooltip>Novo Boleto</q-tooltip>
                 </q-btn>
-              </q-card-section>
+              </q-item-label>
 
               <q-list separator v-if="titulo.boletos?.length">
                 <q-item
@@ -862,14 +888,14 @@ watch(() => route.fullPath, carregar)
 
                   <!-- Ações -->
                   <q-item-section side>
-                    <div class="row q-gutter-xs">
+                    <div class="row items-center no-wrap">
                       <q-btn
                         flat
                         dense
                         round
                         size="sm"
                         icon="picture_as_pdf"
-                        color="primary"
+                        color="grey-7"
                         @click="bbAbrirPdf(b)"
                       >
                         <q-tooltip>Abrir Boleto</q-tooltip>
@@ -893,7 +919,7 @@ watch(() => route.fullPath, carregar)
                         round
                         size="sm"
                         icon="block"
-                        color="red-7"
+                        color="grey-7"
                         @click="bbBaixar(b)"
                       >
                         <q-tooltip>Baixar</q-tooltip>
@@ -902,16 +928,15 @@ watch(() => route.fullPath, carregar)
                   </q-item-section>
                 </q-item>
               </q-list>
-              <q-card-section v-else class="text-center text-grey-6 q-pa-md">
-                Nenhum boleto emitido
-              </q-card-section>
+              <q-card-section v-else class="text-grey-7">Nenhum boleto emitido</q-card-section>
             </q-card>
 
-            <!-- Card Notas Fiscais -->
-            <q-card bordered flat class="q-mt-md">
-              <q-card-section class="text-grey-9 text-overline">
-                NOTAS FISCAIS ({{ titulo.notas.length }})
-              </q-card-section>
+            <!-- Notas Fiscais -->
+            <q-card flat bordered>
+              <q-item-label header class="row items-center no-wrap">
+                Notas Fiscais
+                <q-badge rounded color="grey-6" :label="titulo.notas.length" class="q-ml-xs" />
+              </q-item-label>
               <q-list separator>
                 <q-item
                   v-for="n in titulo.notas"
@@ -926,7 +951,6 @@ watch(() => route.fullPath, carregar)
                     <q-item-label caption :class="`text-${getNotaFiscalStatusColor(n.status)} `">
                       {{ n.filial }}
                       &#8226;
-                      <!-- {{ n }} -->
                       <span> {{ getNotaFiscalStatusLabel(n.status) }}</span>
                     </q-item-label>
                   </q-item-section>
@@ -954,9 +978,9 @@ watch(() => route.fullPath, carregar)
     <!-- Dialog de duplicar / editar -->
     <q-dialog v-model="dialogOpen">
       <q-card bordered flat style="width: 700px; max-width: 95vw">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ duplicando ? 'DUPLICAR TÍTULO' : 'EDITAR TÍTULO' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ duplicando ? 'Duplicar título' : 'Editar título' }}
+        </q-item-label>
         <q-form @submit.prevent="salvar">
           <q-separator inset />
           <q-card-section>

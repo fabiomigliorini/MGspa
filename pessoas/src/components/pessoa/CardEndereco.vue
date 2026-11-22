@@ -318,10 +318,10 @@ const baixo = async (codpessoa, codpessoaendereco) => {
   <!-- DIALOG NOVO/EDITAR ENDEREÇO -->
   <q-dialog v-model="dialogEndereco">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="enderecoNovo"> NOVO ENDEREÇO </template>
-        <template v-else> EDITAR ENDEREÇO </template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="enderecoNovo"> Novo Endereço </template>
+        <template v-else> Editar Endereço </template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -428,24 +428,22 @@ const baixo = async (codpessoa, codpessoaendereco) => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      ENDEREÇOS
+    <q-item-label header class="row items-center no-wrap">
+      Endereços
       <q-space />
-      <q-btn-toggle
-        v-model="filtroEndereco"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="filtroEndereco === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroEndereco === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroEndereco = filtroEndereco === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>{{
+          filtroEndereco === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -456,15 +454,15 @@ const baixo = async (codpessoa, codpessoaendereco) => {
         v-if="user.temPermissao('Publico')"
         @click="modalNovoEndereco()"
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="enderecosFiltrados.length > 0">
+    <q-list separator v-if="enderecosFiltrados.length > 0">
       <template v-for="(element, i) in enderecosFiltrados" v-bind:key="element.codpessoaendereco">
-        <q-separator inset />
         <q-item class="q-my-sm">
           <!-- BOTAO MAPA -->
           <q-item-section avatar>
             <q-btn
+              dense
               round
               icon="place"
               color="red"

@@ -76,11 +76,9 @@ const submit = async () => {
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
     <q-card style="width: 500px; max-width: 95vw">
-      <q-card-section class="bg-primary text-white">
-        <div class="text-h6">{{ isNovo ? 'Novo' : 'Editar' }} Conjunto</div>
-      </q-card-section>
+      <q-item-label header class="text-h6">{{ isNovo ? 'Novo' : 'Editar' }} Conjunto</q-item-label>
 
-      <q-separator />
+      <q-separator inset />
 
       <q-form @submit.prevent="submit">
         <q-card-section class="q-gutter-md">
@@ -115,14 +113,22 @@ const submit = async () => {
               />
             </div>
             <div class="col-auto">
-              <q-btn flat round size="sm" color="grey-7" icon="delete" @click="delVeiculo(index)" />
+              <q-btn
+                dense
+                flat
+                round
+                size="sm"
+                color="grey-7"
+                icon="delete"
+                @click="delVeiculo(index)"
+              />
             </div>
           </div>
 
           <q-btn flat color="primary" icon="add" label="Adicionar Veículo" @click="addVeiculo" />
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
 
         <q-card-actions align="right" class="q-pa-md">
           <q-btn flat label="Cancelar" color="grey-8" @click="close" tabindex="-1" />

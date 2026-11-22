@@ -68,12 +68,12 @@ const submit = async () => {
 <template>
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="isNovo">NOVA UNIDADE</template>
-        <template v-else>EDITAR UNIDADE</template>
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        <template v-if="isNovo">Nova Unidade</template>
+        <template v-else>Editar Unidade</template>
         <q-space />
         <MgInfoCriacao v-if="!isNovo" :registro="cad" />
-      </q-card-section>
+      </q-item-label>
 
       <q-form @submit.prevent="submit()">
         <q-separator inset />

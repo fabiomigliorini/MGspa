@@ -46,16 +46,6 @@ const sacasLiquido = computed(() =>
   carga.value?.liquido != null ? Number(carga.value.liquido) / pesosaca.value : null,
 )
 
-const pesos = computed(() => {
-  const c = carga.value || {}
-  return [
-    { label: 'Peso bruto total', valor: c.pbt },
-    { label: 'Tara', valor: c.tara },
-    { label: 'Bruto (carga)', valor: c.bruto },
-    { label: 'Desconto', valor: c.desconto, classe: 'text-orange-9' },
-  ].filter((p) => p.valor != null)
-})
-
 function kgPonto(p) {
   return p.liquido != null ? `${fmtNumero(p.liquido)} kg` : ''
 }
@@ -98,8 +88,8 @@ onMounted(() => carregar(route.params.codcarga))
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div v-if="carregando && !carga" class="text-center q-pa-xl">
         <q-spinner color="primary" size="3em" />
       </div>
@@ -120,10 +110,31 @@ onMounted(() => carregar(route.params.codcarga))
       </q-card>
 
       <template v-else>
-        <!-- Voltar fora do card, na linha de botões do topo — mesmo lugar do
-             "Imprimir lista" da listagem (padrão das telas do negocios). -->
-        <div class="row justify-end q-mb-sm">
-          <q-btn flat color="grey-7" icon="arrow_back" round @click="voltar" />
+        <!-- Cabeçalho: sentido, nº, etapa, líquido e chegada; auditoria à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar :icon="meta.icon" :color="meta.color" text-color="white" />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">
+                {{ meta.label }} <span class="text-grey-6">#{{ carga.codcarga }}</span>
+              </div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge :color="etapa.color" :label="etapa.label" />
+                · {{ fmtNumero(carga.liquido) }} kg
+                <template v-if="sacasLiquido !== null">
+                  ({{ fmtNumero(sacasLiquido, 1) }} sacas de {{ pesosaca }} kg)
+                </template>
+              </div>
+              <div class="text-caption text-grey-7">
+                Chegada {{ formataTimestamp(carga.data) }} · {{ tempoRelativo(carga.data) }} ·
+                {{ carga.Safra?.safra }} · {{ cultura?.cultura }}
+              </div>
+              <CargaEtapaProgresso :carga="carga" labels class="q-mt-sm" />
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <MgInfoCriacao :registro="carga" />
+          </div>
         </div>
 
         <q-banner v-if="carga.inativo" rounded class="bg-red-1 text-red-10 q-mb-md">
@@ -132,70 +143,57 @@ onMounted(() => carregar(route.params.codcarga))
           estoque.
         </q-banner>
 
-        <!-- CABEÇALHO -->
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="row items-center q-col-gutter-md">
-            <div class="col-auto">
-              <q-avatar :icon="meta.icon" :color="meta.color" text-color="white" size="56px" />
-            </div>
-            <div class="col">
-              <div class="text-h5">
-                {{ meta.label }} <span class="text-grey-6">#{{ carga.codcarga }}</span>
-              </div>
-              <div class="text-caption text-grey-7">
-                <q-icon :name="etapa.icon" :color="etapa.color" size="16px" />
-                {{ etapa.label }} · Chegada {{ formataTimestamp(carga.data) }} ·
-                {{ tempoRelativo(carga.data) }}
-              </div>
-              <div class="text-caption text-grey-7">
-                {{ carga.Safra?.safra }} · {{ cultura?.cultura }}
-              </div>
-            </div>
-            <div class="col-12 col-md-4 text-right">
-              <div class="text-h4 text-weight-bolder text-green-8">
-                {{ fmtNumero(carga.liquido) }} <small class="text-grey-6">kg</small>
-              </div>
-              <div v-if="sacasLiquido !== null" class="text-caption text-grey-7">
-                {{ fmtNumero(sacasLiquido, 1) }} sacas de {{ pesosaca }} kg
-              </div>
-            </div>
-          </q-card-section>
-          <q-card-section class="q-pt-none">
-            <CargaEtapaProgresso :carga="carga" labels />
-
-            <div class="q-mt-sm text-right">
-              <MgInfoCriacao :registro="carga" />
-            </div>
-          </q-card-section>
-        </q-card>
-
         <div class="row q-col-gutter-md">
           <!-- PESAGEM -->
           <div class="col-12 col-md-6">
-            <q-card flat bordered class="fit">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle2 text-grey-8">Pesagem</div>
-              </q-card-section>
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Pesagem</q-item-label>
               <q-list>
-                <q-item v-for="p in pesos" :key="p.label">
-                  <q-item-section>
-                    <q-item-label caption>{{ p.label }}</q-item-label>
+                <q-item v-if="Number(carga.pbt) > 0">
+                  <q-item-section avatar>
+                    <q-icon name="local_shipping" color="grey-6" />
                   </q-item-section>
-                  <q-item-section class="text-right">
-                    <q-item-label class="text-subtitle1" :class="p.classe">
-                      {{ fmtNumero(p.valor) }} <small class="text-grey-6">kg</small>
-                    </q-item-label>
+                  <q-item-section>
+                    <q-item-label>{{ fmtNumero(carga.pbt) }} kg</q-item-label>
+                    <q-item-label caption>Peso bruto total</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-separator spaced />
-                <q-item>
-                  <q-item-section>
-                    <q-item-label caption>Líquido</q-item-label>
+                <q-item v-if="Number(carga.tara) > 0">
+                  <q-item-section avatar>
+                    <q-icon name="monitor_weight" color="grey-6" />
                   </q-item-section>
-                  <q-item-section class="text-right">
-                    <q-item-label class="text-h6 text-green-8">
-                      {{ fmtNumero(carga.liquido) }} <small class="text-grey-6">kg</small>
+                  <q-item-section>
+                    <q-item-label>{{ fmtNumero(carga.tara) }} kg</q-item-label>
+                    <q-item-label caption>Tara</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="Number(carga.bruto) > 0">
+                  <q-item-section avatar>
+                    <q-icon name="scale" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ fmtNumero(carga.bruto) }} kg</q-item-label>
+                    <q-item-label caption>Bruto (carga)</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="Number(carga.desconto) > 0">
+                  <q-item-section avatar>
+                    <q-icon name="remove_circle_outline" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ fmtNumero(carga.desconto) }} kg</q-item-label>
+                    <q-item-label caption>Desconto</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="grain" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-h6 text-primary">
+                      {{ fmtNumero(carga.liquido) }} kg
                     </q-item-label>
+                    <q-item-label caption>Líquido</q-item-label>
                   </q-item-section>
                 </q-item>
               </q-list>
@@ -204,14 +202,12 @@ onMounted(() => carregar(route.params.codcarga))
 
           <!-- CAMINHÃO -->
           <div class="col-12 col-md-6">
-            <q-card flat bordered class="fit">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle2 text-grey-8">Caminhão e motorista</div>
-              </q-card-section>
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Caminhão e motorista</q-item-label>
               <q-list>
                 <q-item>
                   <q-item-section avatar>
-                    <q-avatar icon="local_shipping" color="secondary" text-color="white" />
+                    <q-icon name="local_shipping" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
                     <q-item-label>
@@ -220,6 +216,7 @@ onMounted(() => carregar(route.params.codcarga))
                         / {{ reboques(carga) }}
                       </span>
                     </q-item-label>
+                    <q-item-label caption>Caminhão</q-item-label>
                     <q-item-label v-if="carga.Veiculo?.veiculo" caption>
                       {{ carga.Veiculo.veiculo }}
                     </q-item-label>
@@ -227,10 +224,11 @@ onMounted(() => carregar(route.params.codcarga))
                 </q-item>
                 <q-item>
                   <q-item-section avatar>
-                    <q-avatar icon="person" color="secondary" text-color="white" />
+                    <q-icon name="person" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
                     <q-item-label>{{ carga.motorista || 'Não informado' }}</q-item-label>
+                    <q-item-label caption>Motorista</q-item-label>
                     <q-item-label v-if="carga.PessoaMotorista" caption>
                       Cadastrado ·
                       {{ carga.PessoaMotorista.fantasia || carga.PessoaMotorista.pessoa }}
@@ -243,11 +241,9 @@ onMounted(() => carregar(route.params.codcarga))
 
           <!-- ORIGENS / DESTINOS -->
           <div class="col-12 col-md-6">
-            <q-card flat bordered class="fit">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle2 text-grey-8">Origem do grão</div>
-              </q-card-section>
-              <q-list>
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Origem do grão</q-item-label>
+              <q-list v-if="origens.length" separator>
                 <q-item v-for="p in origens" :key="'o' + p.codcargaponto">
                   <q-item-section avatar>
                     <q-avatar icon="login" color="brown-5" text-color="white" />
@@ -257,19 +253,15 @@ onMounted(() => carregar(route.params.codcarga))
                     <q-item-label caption>{{ kgPonto(p) }}</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="!origens.length">
-                  <q-item-section class="text-grey-6">Sem origem registrada</q-item-section>
-                </q-item>
               </q-list>
+              <q-card-section v-else class="text-grey-7">Sem origem registrada</q-card-section>
             </q-card>
           </div>
 
           <div class="col-12 col-md-6">
-            <q-card flat bordered class="fit">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle2 text-grey-8">Destino do grão</div>
-              </q-card-section>
-              <q-list>
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Destino do grão</q-item-label>
+              <q-list v-if="destinos.length" separator>
                 <q-item v-for="p in destinos" :key="'d' + p.codcargaponto">
                   <q-item-section avatar>
                     <q-avatar icon="logout" color="teal-7" text-color="white" />
@@ -283,19 +275,15 @@ onMounted(() => carregar(route.params.codcarga))
                     </q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="!destinos.length">
-                  <q-item-section class="text-grey-6">Sem destino registrado</q-item-section>
-                </q-item>
               </q-list>
+              <q-card-section v-else class="text-grey-7">Sem destino registrado</q-card-section>
             </q-card>
           </div>
 
           <!-- CLASSIFICAÇÃO -->
           <div v-if="classificacao.length" class="col-12">
             <q-card flat bordered>
-              <q-card-section class="q-pb-sm">
-                <div class="text-subtitle2 text-grey-8">Classificação</div>
-              </q-card-section>
+              <q-item-label header>Classificação</q-item-label>
               <q-markup-table flat>
                 <thead>
                   <tr>
@@ -331,10 +319,10 @@ onMounted(() => carregar(route.params.codcarga))
           <!-- OBSERVAÇÃO -->
           <div v-if="carga.observacao" class="col-12">
             <q-card flat bordered>
-              <q-card-section>
-                <div class="text-subtitle2 text-grey-8 q-mb-xs">Observação</div>
-                <div style="white-space: pre-wrap">{{ carga.observacao }}</div>
-              </q-card-section>
+              <q-item-label header>Observação</q-item-label>
+              <q-card-section class="q-pt-none" style="white-space: pre-line">{{
+                carga.observacao
+              }}</q-card-section>
             </q-card>
           </div>
         </div>

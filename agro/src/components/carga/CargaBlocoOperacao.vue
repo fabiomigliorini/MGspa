@@ -549,8 +549,9 @@ async function salvar() {
       @keydown.f3.prevent.stop="formRef.submit($event)"
     >
       <q-form ref="formRef" class="col column no-wrap" @submit="salvar">
+        <q-item-label header class="text-h6">Operação</q-item-label>
+        <q-separator inset />
         <q-card-section class="col scroll">
-          <div class="text-subtitle1 q-mb-md">Operação</div>
           <div class="row q-col-gutter-x-md">
             <!-- `bottom-slots` nos campos sem :rules: reservam o mesmo espaço de
                  mensagem dos vizinhos (senão, empilhados no celular, encostam). -->
@@ -716,6 +717,7 @@ async function salvar() {
             Romaneio finalizado — a operação e a safra não mudam mais.
           </div>
         </q-card-section>
+        <q-separator inset />
         <q-card-actions class="col-auto">
           <!-- Cadastrar ou não é decisão de quem salva: fica no rodapé, junto do
                Salvar. Offline não há como cadastrar — o motorista fica só nesta

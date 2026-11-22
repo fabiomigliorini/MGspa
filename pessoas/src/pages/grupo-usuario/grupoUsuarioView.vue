@@ -115,131 +115,120 @@ watch(
     <template #tituloPagina>Grupo Usuário</template>
 
     <template #content v-if="user.temPermissao('Administrador')">
-      <div
-        style="max-width: 1280px; margin: auto; min-height: 100vh"
-        v-if="sGrupoUsuario.detalheGrupoUsuarios"
-      >
-        <q-item class="q-pt-lg q-pb-sm">
-          <q-item-section avatar>
-            <q-avatar color="grey-8" text-color="grey-4" size="80px">
+      <q-page>
+        <div
+          v-if="sGrupoUsuario.detalheGrupoUsuarios"
+          class="q-pa-md"
+          style="max-width: 1086px; margin: auto"
+        >
+          <!-- Cabeçalho: inicial, grupo e situação -->
+          <div class="row items-center no-wrap q-mb-md">
+            <q-avatar color="grey-8" text-color="grey-4">
               {{ sGrupoUsuario.detalheGrupoUsuarios.grupousuario?.slice(0, 1)?.toUpperCase() }}
             </q-avatar>
-          </q-item-section>
-          <q-item-section>
-            <div class="text-h5 text-grey-9">
-              {{ sGrupoUsuario.detalheGrupoUsuarios.grupousuario }}
-              <q-badge
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">
+                {{ sGrupoUsuario.detalheGrupoUsuarios.grupousuario }}
+              </div>
+              <div
                 v-if="sGrupoUsuario.detalheGrupoUsuarios.inativo"
-                color="red"
-                class="q-ml-sm"
+                class="text-caption text-grey-7 ellipsis"
               >
-                Inativo
-              </q-badge>
+                <q-badge color="orange-7" label="Inativo" />
+              </div>
             </div>
-          </q-item-section>
-        </q-item>
-
-        <div class="row q-col-gutter-md q-pa-md q-pt-none">
-          <!-- CARD DETALHES -->
-          <div class="col-12">
-            <q-card bordered flat>
-              <q-card-section class="text-grey-9 text-overline row items-center">
-                DETALHES DO GRUPO
-                <q-space />
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  icon="edit"
-                  @click="sGrupoUsuario.editarGrupo()"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  icon="delete"
-                  @click="excluir(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
-                >
-                  <q-tooltip>Excluir</q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  v-if="!sGrupoUsuario.detalheGrupoUsuarios.inativo"
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  icon="pause"
-                  @click="inativar(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
-                >
-                  <q-tooltip>Inativar</q-tooltip>
-                </q-btn>
-
-                <q-btn
-                  v-if="sGrupoUsuario.detalheGrupoUsuarios.inativo"
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  icon="play_arrow"
-                  @click="ativar(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
-                >
-                  <q-tooltip>Ativar</q-tooltip>
-                </q-btn>
-              </q-card-section>
-
-              <q-separator inset />
-
-              <q-list>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon color="primary" name="notes" size="xs" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label
-                      class="text-caption"
-                      v-if="sGrupoUsuario.detalheGrupoUsuarios.observacoes"
-                    >
-                      {{ sGrupoUsuario.detalheGrupoUsuarios.observacoes }}
-                    </q-item-label>
-                    <q-item-label class="text-caption" v-else> Sem Observações </q-item-label>
-                    <q-item-label caption>Observações</q-item-label>
-                  </q-item-section>
-                </q-item>
-              </q-list>
-            </q-card>
           </div>
 
-          <!-- USUÁRIOS DO GRUPO -->
-          <div class="col-12">
-            <q-card bordered flat>
-              <q-card-section class="text-grey-9 text-overline"> USUÁRIOS DO GRUPO </q-card-section>
+          <div class="row q-col-gutter-md">
+            <!-- CARD DETALHES -->
+            <div class="col-12">
+              <q-card bordered flat>
+                <q-item-label header class="row items-center no-wrap">
+                  Detalhes do Grupo
+                  <q-space />
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    @click="sGrupoUsuario.editarGrupo()"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
 
-              <q-separator inset />
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    icon="delete"
+                    @click="excluir(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
 
-              <q-list v-if="sGrupoUsuario.detalheGrupoUsuarios.Usuarios?.length">
-                <template
-                  v-for="(usuariosDoGrupo, index) in sGrupoUsuario.detalheGrupoUsuarios.Usuarios"
-                  :key="usuariosDoGrupo.codusuario"
-                >
-                  <q-separator inset v-if="index > 0" />
-                  <q-item :to="'/usuarios/' + usuariosDoGrupo.codusuario">
+                  <q-btn
+                    v-if="!sGrupoUsuario.detalheGrupoUsuarios.inativo"
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    icon="pause"
+                    @click="inativar(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
+                  >
+                    <q-tooltip>Inativar</q-tooltip>
+                  </q-btn>
+
+                  <q-btn
+                    v-if="sGrupoUsuario.detalheGrupoUsuarios.inativo"
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    icon="play_arrow"
+                    @click="ativar(sGrupoUsuario.detalheGrupoUsuarios.codgrupousuario)"
+                  >
+                    <q-tooltip>Ativar</q-tooltip>
+                  </q-btn>
+                </q-item-label>
+
+                <q-list>
+                  <q-item v-if="sGrupoUsuario.detalheGrupoUsuarios.observacoes">
                     <q-item-section avatar>
-                      <q-icon color="primary" name="person" size="xs" />
+                      <q-icon name="notes" color="grey-6" />
                     </q-item-section>
                     <q-item-section>
-                      <q-item-label class="ellipsis text-caption">
-                        {{ usuariosDoGrupo.usuario }}
-                      </q-item-label>
+                      <q-item-label style="white-space: pre-line">{{
+                        sGrupoUsuario.detalheGrupoUsuarios.observacoes
+                      }}</q-item-label>
+                      <q-item-label caption>Observações</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-card>
+            </div>
+
+            <!-- USUÁRIOS DO GRUPO -->
+            <div class="col-12">
+              <q-card bordered flat>
+                <q-item-label header>Usuários do Grupo</q-item-label>
+
+                <q-list separator v-if="sGrupoUsuario.detalheGrupoUsuarios.Usuarios?.length">
+                  <q-item
+                    v-for="usuariosDoGrupo in sGrupoUsuario.detalheGrupoUsuarios.Usuarios"
+                    :key="usuariosDoGrupo.codusuario"
+                    :to="'/usuarios/' + usuariosDoGrupo.codusuario"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="person" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label class="ellipsis">{{ usuariosDoGrupo.usuario }}</q-item-label>
                       <q-item-label caption v-if="usuariosDoGrupo.filiais?.length">
                         <template
                           v-for="(filial, i) in usuariosDoGrupo.filiais"
@@ -251,14 +240,14 @@ watch(
                       </q-item-label>
                     </q-item-section>
                   </q-item>
-                </template>
-              </q-list>
+                </q-list>
 
-              <div v-else class="q-pa-md text-center text-grey">Nenhum usuário neste grupo</div>
-            </q-card>
+                <div v-else class="q-pa-md text-center text-grey">Nenhum usuário neste grupo</div>
+              </q-card>
+            </div>
           </div>
         </div>
-      </div>
+      </q-page>
 
       <dialog-grupo-usuario />
     </template>

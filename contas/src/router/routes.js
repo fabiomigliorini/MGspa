@@ -67,6 +67,7 @@ const routes = [
         name: 'unidade-referencia-detalhe',
         component: () => import('pages/unidadeReferencia/Detalhe.vue'),
         meta: {
+          voltar: '/unidade-referencia',
           auth: true,
           title: 'Unidade de Referência',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],
@@ -118,6 +119,7 @@ const routes = [
         name: 'portador-detalhe',
         component: () => import('pages/portador/Detalhe.vue'),
         meta: {
+          voltar: '/portador',
           auth: true,
           title: 'Portador',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO, PERMISSOES.GERENTE],
@@ -151,6 +153,7 @@ const routes = [
         name: 'caixa-item-detalhe',
         component: () => import('pages/caixaItem/Detalhe.vue'),
         meta: {
+          voltar: '/caixa-item',
           auth: true,
           title: 'Item do Caixa',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],
@@ -161,6 +164,7 @@ const routes = [
         name: 'maquineta-detalhe',
         component: () => import('pages/maquineta/Detalhe.vue'),
         meta: {
+          voltar: '/maquineta',
           auth: true,
           title: 'Maquineta',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO, PERMISSOES.GERENTE],
@@ -197,6 +201,7 @@ const routes = [
         name: 'ocorrencia-detalhe',
         component: () => import('pages/ocorrencia/Detalhe.vue'),
         meta: {
+          voltar: '/ocorrencia',
           auth: true,
           title: 'Ocorrência',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO, PERMISSOES.GERENTE],
@@ -324,6 +329,7 @@ const routes = [
         name: 'titulo-detalhe',
         component: () => import('pages/titulo/Detalhe.vue'),
         meta: {
+          voltar: '/titulo',
           auth: true,
           title: 'Título',
           // Visualização: qualquer usuário autenticado
@@ -389,6 +395,7 @@ const routes = [
         name: 'pagamento-detalhe',
         component: () => import('pages/pagamento/Detalhe.vue'),
         meta: {
+          voltar: '/pagamento',
           auth: true,
           title: 'Pagamento',
           permissions: [
@@ -441,6 +448,7 @@ const routes = [
         name: 'agrupamento-detalhe',
         component: () => import('pages/tituloAgrupamento/Detalhe.vue'),
         meta: {
+          voltar: '/agrupamento',
           auth: true,
           title: 'Agrupamento',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO, PERMISSOES.COBRANCA],
@@ -474,6 +482,7 @@ const routes = [
         name: 'cheque-detalhe',
         component: () => import('pages/cheque/Detalhe.vue'),
         meta: {
+          voltar: '/cheque',
           auth: true,
           title: 'Cheque',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],
@@ -517,6 +526,7 @@ const routes = [
         name: 'cheque-repasse-detalhe',
         component: () => import('pages/chequeRepasse/Detalhe.vue'),
         meta: {
+          voltar: '/cheque-repasse',
           auth: true,
           title: 'Repasse',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],

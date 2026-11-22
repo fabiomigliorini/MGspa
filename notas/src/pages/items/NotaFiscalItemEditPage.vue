@@ -129,16 +129,6 @@ onBeforeUnmount(() => {
       <div style="max-width: 700px; margin: 0 auto">
         <!-- Header -->
         <div class="row items-center q-mb-md" style="flex-wrap: nowrap">
-          <q-btn
-            flat
-            dense
-            round
-            icon="arrow_back"
-            :to="'/nota/' + codnotafiscal"
-            class="q-mr-sm"
-            :disable="notaBloqueada"
-            style="flex-shrink: 0"
-          />
           <div class="text-h5 ellipsis" style="flex: 1; min-width: 0">
             {{ editingItem.produtoBarra.descricao }}
           </div>
@@ -147,14 +137,9 @@ onBeforeUnmount(() => {
         <!-- Produto e Quantidades -->
         <q-card flat bordered class="q-mb-md">
           <!-- Titulo -->
-          <q-card-section
-            class="text-subtitle1 text-weight-bold text-white bg-primary q-pa-sm q-mb-md"
-          >
-            <q-icon name="inventory_2" size="sm" class="q-mr-xs" />
-            PRODUTO
-          </q-card-section>
+          <q-item-label header>Produto</q-item-label>
 
-          <q-card-section class="q-pa-sm">
+          <q-card-section class="q-pa-sm q-pt-none">
             <div class="row q-col-gutter-md">
               <!-- IMAGEM -->
               <div class="col-12 col-sm-3" v-if="editingItem.produtoBarra.imagem">

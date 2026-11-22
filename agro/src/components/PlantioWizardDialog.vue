@@ -184,11 +184,11 @@ const mapaKey = computed(() => form.value.codplantio || `base-${form.value.codta
     <q-card class="relative-position" style="width: 100vw; height: 100vh">
       <!-- PASSO 1 — escolher fazenda -->
       <div v-if="passo === 1" class="fit column no-wrap">
-        <q-card-section class="row items-center no-wrap bg-grey-2">
-          <q-btn flat round icon="close" color="grey-8" v-close-popup tabindex="-1" />
-          <div class="text-h6 q-ml-sm">Em qual fazenda?</div>
-        </q-card-section>
-        <q-separator />
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          <q-btn flat dense round icon="close" color="grey-7" v-close-popup tabindex="-1" />
+          <span class="q-ml-sm">Em qual fazenda?</span>
+        </q-item-label>
+        <q-separator inset />
         <q-scroll-area class="col">
           <div class="q-pa-md row q-col-gutter-md">
             <div
@@ -224,14 +224,14 @@ const mapaKey = computed(() => form.value.codplantio || `base-${form.value.codta
 
       <!-- PASSO 2 — escolher talhão base -->
       <div v-else-if="passo === 2" class="fit column no-wrap">
-        <q-card-section class="row items-center no-wrap bg-grey-2">
-          <q-btn flat round icon="arrow_back" color="grey-8" @click="passo = 1" />
-          <div class="text-h6 q-ml-sm">
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          <q-btn flat dense round icon="arrow_back" color="grey-7" @click="passo = 1" />
+          <span class="q-ml-sm">
             Qual talhão?
             <span class="text-subtitle2 text-grey-7">· {{ nomeFazenda }}</span>
-          </div>
-        </q-card-section>
-        <q-separator />
+          </span>
+        </q-item-label>
+        <q-separator inset />
         <div class="col">
           <MapaTalhoes
             :key="`mapa2-${form.codfazenda}`"

@@ -59,7 +59,14 @@ onMounted(() => store.fetchItems())
     <q-infinite-scroll @load="carregarMais" :offset="250" :disable="store.loading">
       <div class="q-pa-md" style="max-width: 1086px; margin: auto">
         <div class="row items-center q-mb-sm">
-          <q-btn flat round icon="arrow_back" :to="{ name: 'pagamento' }" aria-label="Voltar" />
+          <q-btn
+            flat
+            dense
+            round
+            icon="arrow_back"
+            :to="{ name: 'pagamento' }"
+            aria-label="Voltar"
+          />
           <div class="col q-ml-sm">
             <div class="text-h5 text-grey-9">Divergências</div>
             <div v-if="!store.loading" class="text-caption text-grey-7">

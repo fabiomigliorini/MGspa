@@ -35,7 +35,7 @@ const routes = [
         path: 'marca/:id',
         name: 'marca-detalhe',
         component: () => import('pages/marca/Detalhe.vue'),
-        meta: { auth: true, title: 'Marca', permissions: PERMISSOES_ESTOQUE },
+        meta: { auth: true, title: 'Marca', permissions: PERMISSOES_ESTOQUE, voltar: '/marca' },
       },
 
       // ──────────────────────── Locais de Estoque ─────────────────────
@@ -49,7 +49,12 @@ const routes = [
         path: 'estoque-local/:id',
         name: 'estoque-local-detalhe',
         component: () => import('pages/estoque-local/Detalhe.vue'),
-        meta: { auth: true, title: 'Local de Estoque', permissions: PERMISSOES_ESTOQUE },
+        meta: {
+          auth: true,
+          title: 'Local de Estoque',
+          permissions: PERMISSOES_ESTOQUE,
+          voltar: '/estoque-local',
+        },
       },
 
       // ──────────────────────── Unidades de Medida ────────────────────
@@ -124,7 +129,7 @@ const routes = [
         path: 'produto/:id',
         name: 'produto-detalhe',
         component: () => import('pages/produto/Detalhe.vue'),
-        meta: { auth: true, title: 'Produto', permissions: PERMISSOES_ESTOQUE },
+        meta: { auth: true, title: 'Produto', permissions: PERMISSOES_ESTOQUE, voltar: '/produto' },
       },
 
       // ────────────────────────────── NCM ─────────────────────────────

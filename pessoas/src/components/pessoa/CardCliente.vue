@@ -6,8 +6,6 @@ import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
 import { useAuthStore } from 'src/stores'
-import { tempoRelativo } from '@components/formatters'
-import { verificaPassadoFuturo } from '@components/utils/datas'
 import { api } from 'src/services/api'
 
 import SelectGrupoCliente from '@components/MgSelectGrupoCliente.vue'
@@ -101,8 +99,8 @@ const fecharRelatorio = () => {
 
 <template>
   <q-card bordered flat v-if="sPessoa.item.cliente">
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      DADOS DO CLIENTE E CRÉDITO
+    <q-item-label header class="row items-center no-wrap">
+      Dados do Cliente e Crédito
       <q-space />
       <q-btn
         flat
@@ -120,133 +118,97 @@ const fecharRelatorio = () => {
       <q-btn flat round dense icon="print" size="sm" color="grey-7" @click="abrirRelatorio()">
         <q-tooltip>Relatório de Títulos em aberto!</q-tooltip>
       </q-btn>
-    </q-card-section>
-
-    <div class="row q-col-gutter-sm q-pa-md">
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Saldo em Aberto</div>
-        <div class="text-body2" v-if="sPessoa.item.aberto.quantidade > 0">
-          {{ sPessoa.item.aberto.quantidade }} Títulos totalizando
-          {{
-            new Intl.NumberFormat('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-            }).format(sPessoa.item.aberto.saldo)
-          }}
-          <div>
-            <span v-if="verificaPassadoFuturo(sPessoa.item.aberto.vencimento)" class="text-red-14">
-              Mais atrasado vencido
-              {{ tempoRelativo(sPessoa.item.aberto.vencimento) }}
-            </span>
-            <span v-else>
-              Primeiro Vencimento
-              {{ tempoRelativo(sPessoa.item.aberto.vencimento) }}
-            </span>
-          </div>
-        </div>
-        <div class="text-body2" v-else>Nenhum titulo em aberto</div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Limite de Crédito</div>
-        <div class="text-body2">
-          {{
-            new Intl.NumberFormat('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-            }).format(sPessoa.item.credito)
-          }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Consumidor Final</div>
-        <div class="text-body2">
-          {{ sPessoa.item.consumidor ? 'Sim' : 'Não' }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.GrupoCliente">
-        <div class="text-overline text-grey-7">Grupo Cliente</div>
-        <div class="text-body2">
-          {{ sPessoa.item.GrupoCliente.grupocliente }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Tolerância Atraso</div>
-        <div class="text-body2">{{ sPessoa.item.toleranciaatraso }} Dia(s)</div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Crédito Bloqueado</div>
-        <div class="text-body2">
-          {{ sPessoa.item.creditobloqueado ? 'Sim' : 'Não' }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Desconto</div>
-        <div class="text-body2">
-          {{ sPessoa.item.desconto ? sPessoa.item.desconto + '%' : '0,00%' }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Vendedor</div>
-        <div class="text-body2">
-          {{ sPessoa.item.vendedor ? 'Sim' : 'Não' }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6" v-if="sPessoa.item.codformapagamento">
-        <div class="text-overline text-grey-7">Forma de Pagamento</div>
-        <div class="text-body2">
-          {{ sPessoa.item.FormaPagamento.formapagamento }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Nota Fiscal</div>
-        <div class="text-body2">
-          <span v-if="sPessoa.item.notafiscal == 0">Tratamento Padrão</span>
-          <span v-if="sPessoa.item.notafiscal == 1">Sempre</span>
-          <span v-if="sPessoa.item.notafiscal == 2">Somente Fechamento</span>
-          <span v-if="sPessoa.item.notafiscal == 9">Nunca</span>
-          <span v-if="sPessoa.item.notafiscal == null">Vazio</span>
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Fornecedor</div>
-        <div class="text-body2">
-          {{ sPessoa.item.fornecedor ? 'Sim' : 'Não' }}
-        </div>
-      </div>
-
-      <div class="col-xs-12 col-sm-6">
-        <div class="text-overline text-grey-7">Cliente</div>
-        <div class="text-body2">
-          {{ sPessoa.item.cliente ? 'Sim' : 'Não' }}
-        </div>
-      </div>
-
-      <div class="col-12" v-if="sPessoa.item.mensagemvenda">
-        <div class="text-overline text-grey-7">Mensagem de Venda</div>
-        <div class="text-body2 bg-grey-2 rounded-borders q-pa-sm" style="white-space: pre-line">
-          {{ sPessoa.item.mensagemvenda }}
-        </div>
-      </div>
-    </div>
+    </q-item-label>
+    <q-list class="row">
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="person" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.consumidor ? 'Sim' : 'Não' }}
+          </q-item-label>
+          <q-item-label caption>Consumidor Final</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6" v-if="sPessoa.item.GrupoCliente">
+        <q-item-section avatar>
+          <q-icon name="groups" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.GrupoCliente.grupocliente }}
+          </q-item-label>
+          <q-item-label caption>Grupo Cliente</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="storefront" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.vendedor ? 'Sim' : 'Não' }}
+          </q-item-label>
+          <q-item-label caption>Vendedor</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="receipt" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            <span v-if="sPessoa.item.notafiscal == 0">Tratamento Padrão</span>
+            <span v-if="sPessoa.item.notafiscal == 1">Sempre</span>
+            <span v-if="sPessoa.item.notafiscal == 2">Somente Fechamento</span>
+            <span v-if="sPessoa.item.notafiscal == 9">Nunca</span>
+            <span v-if="sPessoa.item.notafiscal == null">Vazio</span>
+          </q-item-label>
+          <q-item-label caption>Nota Fiscal</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="inventory_2" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.fornecedor ? 'Sim' : 'Não' }}
+          </q-item-label>
+          <q-item-label caption>Fornecedor</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-xs-12 col-sm-6">
+        <q-item-section avatar>
+          <q-icon name="shopping_cart" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>
+            {{ sPessoa.item.cliente ? 'Sim' : 'Não' }}
+          </q-item-label>
+          <q-item-label caption>Cliente</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item class="col-12" v-if="sPessoa.item.mensagemvenda">
+        <q-item-section avatar>
+          <q-icon name="chat" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label style="white-space: pre-line">
+            {{ sPessoa.item.mensagemvenda }}
+          </q-item-label>
+          <q-item-label caption>Mensagem de Venda</q-item-label>
+        </q-item-section>
+      </q-item>
+    </q-list>
   </q-card>
 
   <!-- Dialog Editar Cliente / Crédito -->
   <q-dialog v-model="modelDialogCliente">
     <q-card bordered flat>
       <q-form @submit="salvarCliente()">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          EDITAR CLIENTE E CRÉDITO
-        </q-card-section>
+        <q-item-label header class="text-h6"> Editar Cliente e Crédito </q-item-label>
 
         <q-separator inset />
 
@@ -339,11 +301,11 @@ const fecharRelatorio = () => {
   <!-- Dialog Relatório PDF -->
   <q-dialog v-model="dialogPdfRelatorio" @hide="fecharRelatorio">
     <q-card bordered flat style="width: 90vw; height: 90vh; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        RELATÓRIO DE TÍTULOS EM ABERTO
+      <q-item-label header class="text-h6 row items-center no-wrap">
+        Relatório de Títulos em Aberto
         <q-space />
         <q-btn flat round dense icon="close" size="sm" color="grey-7" v-close-popup />
-      </q-card-section>
+      </q-item-label>
       <q-card-section class="q-pt-none" style="height: calc(90vh - 80px)">
         <div
           v-if="pdfRelatorioUrl"

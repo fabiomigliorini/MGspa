@@ -250,7 +250,7 @@ onMounted(() => {
   <!-- DIALOG NOVA META -->
   <q-dialog v-model="dialogNovaMeta">
     <q-card bordered flat style="width: 500px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline"> NOVA META </q-card-section>
+      <q-item-label header class="text-h6">Nova Meta</q-item-label>
 
       <q-form @submit="criarMeta()">
         <q-separator inset />

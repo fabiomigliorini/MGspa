@@ -26,19 +26,12 @@ const linkCarga = (m) =>
 </script>
 
 <template>
-  <q-card bordered flat class="q-mb-md">
-    <q-item>
-      <q-item-section avatar>
-        <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="local_shipping" />
-      </q-item-section>
-      <q-item-section>
-        <q-item-label class="text-subtitle1">Cargas deste plantio</q-item-label>
-        <q-item-label caption>
-          {{ formataNumero(totalKg, 0) }} kg (≈ {{ formataNumero(totalSc, 0) }} sc) colhido
-        </q-item-label>
-      </q-item-section>
-    </q-item>
-    <q-separator />
+  <q-card flat bordered class="q-mb-md">
+    <q-item-label header class="row items-center">
+      Cargas deste plantio
+      <q-space />
+      {{ formataNumero(totalKg, 0) }} kg (≈ {{ formataNumero(totalSc, 0) }} sc) colhido
+    </q-item-label>
     <q-list separator>
       <q-item
         v-for="m in movimentos"

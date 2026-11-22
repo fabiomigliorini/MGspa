@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import MgUserMenu from '@components/MgUserMenu.vue'
 import MgAppFooter from '@components/MgAppFooter.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
@@ -10,6 +11,13 @@ const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
 
 const auth = useAuth()
+const route = useRoute()
+
+// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+const voltar = computed(() => {
+  const v = route.meta.voltar
+  return typeof v === 'function' ? v(route) : v
+})
 
 const menuGroups = [
   {
@@ -137,6 +145,8 @@ const menuGroups = [
           icon="menu"
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
+
+        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
 
         <MgPageTitle app-name="Contas" :home-route="{ name: 'pix' }" />
 

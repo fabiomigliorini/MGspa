@@ -21,6 +21,7 @@ function limpar() {
   <div class="row items-center no-wrap">
     <q-btn
       flat
+      dense
       round
       size="sm"
       color="grey-7"

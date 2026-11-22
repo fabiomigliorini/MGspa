@@ -35,6 +35,8 @@ class NaturezaOperacaoDetailResource extends JsonResource
             'vendadevolucao' => $this->vendadevolucao,
             'transferencia' => $this->transferencia,
             'preco' => $this->preco,
+            'codusuariocriacao' => $this->codusuariocriacao,
+            'codusuarioalteracao' => $this->codusuarioalteracao,
             'criacao' => $this->criacao,
             'alteracao' => $this->alteracao,
         ];

@@ -356,13 +356,14 @@ function classeVencimento(t) {
   <div>
     <!-- Filtros -->
     <q-card flat bordered class="q-mb-md">
-      <q-card-section>
-        <div class="text-grey-9 text-overline q-mb-sm">
-          BUSCAR TITULOS
-          <q-btn flat dense round size="sm" icon="autorenew" color="grey-8" @click="buscar">
-            <q-tooltip>Atualizar Listagem</q-tooltip>
-          </q-btn>
-        </div>
+      <q-item-label header class="row items-center no-wrap">
+        Buscar títulos
+        <q-space />
+        <q-btn flat dense round size="sm" icon="autorenew" color="grey-7" @click="buscar">
+          <q-tooltip>Atualizar Listagem</q-tooltip>
+        </q-btn>
+      </q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="row q-col-gutter-md">
           <div class="col-xs-12 col-sm-3">
             <MgSelectGrupoEconomico
@@ -484,6 +485,7 @@ function classeVencimento(t) {
             <div class="row">
               <q-btn
                 flat
+                dense
                 round
                 size="sm"
                 icon="event_busy"
@@ -492,22 +494,47 @@ function classeVencimento(t) {
               >
                 <q-tooltip>Selecionar somente títulos vencidos</q-tooltip>
               </q-btn>
-              <q-btn flat round size="sm" icon="done_all" color="grey-8" @click="selecionarTodos">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                icon="done_all"
+                color="grey-7"
+                @click="selecionarTodos"
+              >
                 <q-tooltip>Selecionar todos</q-tooltip>
               </q-btn>
-              <q-btn flat round size="sm" icon="block" color="grey-8" @click="deselecionarTodos">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                icon="block"
+                color="grey-7"
+                @click="deselecionarTodos"
+              >
                 <q-tooltip>Limpar seleção</q-tooltip>
               </q-btn>
               <q-space />
-              <q-btn flat round size="sm" icon="money_off" color="grey-8" @click="limparJurosMulta">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                icon="money_off"
+                color="grey-7"
+                @click="limparJurosMulta"
+              >
                 <q-tooltip>Zerar juros e multa de todos os títulos</q-tooltip>
               </q-btn>
               <q-btn
                 flat
+                dense
                 round
                 size="sm"
                 icon="calculate"
-                color="grey-8"
+                color="grey-7"
                 @click="abrirDialogRecalcular"
               >
                 <q-tooltip>Recalcular juros e multa de todos os títulos</q-tooltip>
@@ -679,9 +706,8 @@ function classeVencimento(t) {
     <q-dialog v-model="dialogRecalcular">
       <q-card bordered flat style="width: 500px; max-width: 90vw">
         <q-form @submit.prevent="confirmarRecalcular">
-          <q-card-section class="row items-center q-pb-none">
-            <div class="text-grey-9 text-overline">RECALCULAR JUROS/MULTA</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Recalcular juros/multa</q-item-label>
+          <q-separator inset />
           <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-4">
@@ -717,7 +743,7 @@ function classeVencimento(t) {
               </div>
             </div>
           </q-card-section>
-          <q-separator />
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn flat label="Recalcular" type="submit" color="primary" />

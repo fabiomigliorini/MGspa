@@ -8,11 +8,12 @@ const emit = defineEmits(['editar', 'toggle-inativo', 'excluir', 'adicionar-seto
 
 <template>
   <div class="row items-center no-wrap">
-    <q-btn flat round size="sm" color="grey-7" icon="edit" @click="emit('editar')">
+    <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="emit('editar')">
       <q-tooltip>Editar unidade</q-tooltip>
     </q-btn>
     <q-btn
       flat
+      dense
       round
       size="sm"
       color="grey-7"
@@ -21,10 +22,10 @@ const emit = defineEmits(['editar', 'toggle-inativo', 'excluir', 'adicionar-seto
     >
       <q-tooltip>{{ unidade.inativo ? 'Ativar' : 'Inativar' }} unidade</q-tooltip>
     </q-btn>
-    <q-btn flat round size="sm" color="grey-7" icon="delete" @click="emit('excluir')">
+    <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="emit('excluir')">
       <q-tooltip>Excluir unidade</q-tooltip>
     </q-btn>
-    <q-btn flat round size="sm" color="primary" icon="add" @click="emit('adicionar-setor')">
+    <q-btn flat dense round size="sm" color="primary" icon="add" @click="emit('adicionar-setor')">
       <q-tooltip>Adicionar setor</q-tooltip>
     </q-btn>
   </div>

@@ -463,12 +463,14 @@ onMounted(async () => {
     <!-- Dialog: Relatório PDF -->
     <q-dialog v-model="relatorioDialog">
       <q-card style="width: 1100px; max-width: 95vw; height: 90vh">
-        <q-card-section class="row items-center q-pb-none">
-          <div class="text-h6">Relatório de Notas Fiscais</div>
+        <q-item-label header class="text-h6 row items-center no-wrap">
+          Relatório de Notas Fiscais
           <q-space />
-          <q-btn icon="close" flat round dense v-close-popup />
-        </q-card-section>
-        <q-card-section class="q-pa-md" style="height: calc(100% - 56px)">
+          <q-btn icon="close" flat round dense color="grey-7" v-close-popup />
+        </q-item-label>
+
+        <q-separator inset />
+        <q-card-section class="q-pa-md" style="height: calc(100% - 65px)">
           <iframe :src="relatorioUrl" style="width: 100%; height: 100%; border: none" />
         </q-card-section>
       </q-card>
@@ -477,10 +479,13 @@ onMounted(async () => {
     <!-- Dialog: Gerar NFC-e Faltantes -->
     <q-dialog v-model="showDialogNfce">
       <q-card flat style="width: 600px; max-width: 90vw">
-        <q-card-section class="bg-orange-7 text-white">
-          <div class="text-h6">Gerar NFC-e Faltantes</div>
-          <div class="text-caption">Negócios fechados sem NFC-e (últimos 30 dias)</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Gerar NFC-e Faltantes</q-item-label>
+
+        <q-separator inset />
+
+        <q-card-section class="text-caption text-grey-7 q-pb-none"
+          >Negócios fechados sem NFC-e (últimos 30 dias)</q-card-section
+        >
 
         <q-card-section>
           <!-- Loading -->
@@ -559,12 +564,13 @@ onMounted(async () => {
           </div>
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
 
         <q-card-actions align="right">
           <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             v-if="!controleStore.resultadoNfce && controleStore.negociosSemNfce.length > 0"
+            flat
             label="Gerar NFC-e"
             color="orange-7"
             :loading="controleStore.gerandoNfce"
@@ -578,10 +584,13 @@ onMounted(async () => {
     <!-- Dialog: Gerar Transferências -->
     <q-dialog v-model="showDialogTransferencias">
       <q-card flat style="width: 600px; max-width: 90vw">
-        <q-card-section class="bg-teal text-white">
-          <div class="text-h6">Gerar Transferências</div>
-          <div class="text-caption">Notas de transferência entre filiais</div>
-        </q-card-section>
+        <q-item-label header class="text-h6">Gerar Transferências</q-item-label>
+
+        <q-separator inset />
+
+        <q-card-section class="text-caption text-grey-7 q-pb-none"
+          >Notas de transferência entre filiais</q-card-section
+        >
 
         <q-card-section>
           <div class="row items-center justify-between q-mb-sm">
@@ -684,7 +693,7 @@ onMounted(async () => {
           </q-list>
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
 
         <q-card-actions align="right">
           <q-btn
@@ -696,6 +705,7 @@ onMounted(async () => {
             tabindex="-1"
           />
           <q-btn
+            flat
             label="Gerar Transferências"
             color="teal"
             :loading="transferenciasRodando"

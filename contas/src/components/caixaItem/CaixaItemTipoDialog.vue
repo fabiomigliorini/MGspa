@@ -25,7 +25,7 @@ const junta = computed(
 <template>
   <q-dialog v-model="tipoDialog">
     <q-card flat style="width: 400px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline">EDITAR DESCRIÇÃO</q-card-section>
+      <q-item-label header class="text-h6">Editar descrição</q-item-label>
       <q-form @submit.prevent="store.salvarTipo">
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">

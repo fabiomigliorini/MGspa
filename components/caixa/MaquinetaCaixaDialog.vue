@@ -130,9 +130,9 @@ async function salvar() {
       @keydown="tecla"
     >
       <q-form @submit.prevent="avancar">
-        <q-card-section class="text-grey-9 text-overline text-uppercase">
+        <q-item-label header class="text-h6">
           {{ titulo }}
-        </q-card-section>
+        </q-item-label>
         <q-separator inset />
 
         <!-- todos os passos na mesma altura, o conteúdo no meio (margem auto: não corta o topo ao

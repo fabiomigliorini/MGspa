@@ -9,6 +9,7 @@ import nfeTerceiroService from '../services/nfeTerceiroService'
 import api from '../services/api'
 import { abrirXml } from '@components/abrirXml'
 import MgInputData from '@components/MgInputData.vue'
+import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import {
   formataCnpjCpf,
   formataTimestamp,
@@ -49,6 +50,7 @@ const pagamentos = computed(() => nfeTerceiroStore.pagamentos)
 const todosConferidos = computed(
   () => itens.value.length > 0 && itens.value.every((i) => i.conferencia),
 )
+const itensConferidos = computed(() => itens.value.filter((i) => i.conferencia).length)
 
 const manifestacaoLabel = (indmanifestacao) => {
   switch (indmanifestacao) {
@@ -469,329 +471,383 @@ onMounted(async () => {
 </script>
 
 <template>
-  <q-page class="q-pa-md">
+  <q-page>
     <!-- Loading -->
     <div v-if="loading && !nfe" class="row justify-center q-py-xl">
       <q-spinner color="primary" size="3em" />
     </div>
 
-    <template v-else-if="nfe">
-      <!-- Cabecalho -->
-      <div class="row items-center q-mb-md" style="flex-wrap: nowrap">
-        <q-btn
-          flat
-          dense
-          round
-          icon="arrow_back"
-          :to="{ name: 'nfe-terceiro' }"
-          class="q-mr-sm"
-          style="flex-shrink: 0"
-        >
-          <q-tooltip>Voltar</q-tooltip>
-        </q-btn>
-
-        <div class="text-h5 ellipsis" style="flex: 1; min-width: 0">
-          NFe {{ nfe.numero }} - Série {{ nfe.serie }}
+    <div v-else-if="nfe" class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: situação, título e resumo; ações da nota à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar
+            icon="move_to_inbox"
+            :color="nfe.codnotafiscal ? 'green' : 'orange'"
+            text-color="white"
+          />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">NFe {{ nfe.numero }} - Série {{ nfe.serie }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ nfe.pessoa?.fantasia || nfe.emitente }}
+            </div>
+          </div>
         </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="nfe" />
 
-        <!-- Manifestacao -->
-        <q-btn-dropdown
-          flat
-          :color="manifestacaoLabel(nfe.indmanifestacao).color"
-          :icon="manifestacaoLabel(nfe.indmanifestacao).icon"
-          :loading="loadingAction"
-          class="q-mr-sm"
-        >
-          <q-tooltip>Manifestação: {{ manifestacaoLabel(nfe.indmanifestacao).label }}</q-tooltip>
-          <q-list>
-            <q-item
-              v-for="opt in manifestacaoOptions"
-              :key="opt.value"
-              clickable
-              v-close-popup
-              @click="handleManifestacao(opt.value)"
-            >
-              <q-item-section>
-                <q-item-label>{{ opt.label }}</q-item-label>
-                <q-item-label caption class="text-grey-7">
-                  {{ manifestacaoDescricao[opt.value] }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-btn-dropdown>
+          <!-- Manifestacao -->
+          <q-btn-dropdown
+            flat
+            dense
+            :color="manifestacaoLabel(nfe.indmanifestacao).color"
+            :icon="manifestacaoLabel(nfe.indmanifestacao).icon"
+            :loading="loadingAction"
+          >
+            <q-tooltip>Manifestação: {{ manifestacaoLabel(nfe.indmanifestacao).label }}</q-tooltip>
+            <q-list>
+              <q-item
+                v-for="opt in manifestacaoOptions"
+                :key="opt.value"
+                clickable
+                v-close-popup
+                @click="handleManifestacao(opt.value)"
+              >
+                <q-item-section>
+                  <q-item-label>{{ opt.label }}</q-item-label>
+                  <q-item-label caption class="text-grey-7">
+                    {{ manifestacaoDescricao[opt.value] }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-btn-dropdown>
 
-        <!-- Revisao -->
-        <q-btn
-          flat
-          icon="rate_review"
-          :color="nfe.revisao ? 'green' : 'grey-7'"
-          class="q-mr-sm"
-          @click="handleRevisao"
-        >
-          <q-tooltip>{{ nfe.revisao ? 'Revisada' : 'Marcar como revisada' }}</q-tooltip>
-        </q-btn>
+          <!-- Revisao -->
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            icon="rate_review"
+            :color="nfe.revisao ? 'green' : 'grey-7'"
+            @click="handleRevisao"
+          >
+            <q-tooltip>{{ nfe.revisao ? 'Revisada' : 'Marcar como revisada' }}</q-tooltip>
+          </q-btn>
 
-        <!-- Conferencia -->
-        <q-btn
-          flat
-          icon="task_alt"
-          :color="nfe.conferencia ? 'green' : 'grey-7'"
-          @click="handleConferencia"
-        >
-          <q-tooltip>{{ nfe.conferencia ? 'Conferida' : 'Marcar como conferida' }}</q-tooltip>
-        </q-btn>
+          <!-- Conferencia -->
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            icon="task_alt"
+            :color="nfe.conferencia ? 'green' : 'grey-7'"
+            @click="handleConferencia"
+          >
+            <q-tooltip>{{ nfe.conferencia ? 'Conferida' : 'Marcar como conferida' }}</q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
-      <!-- Linha 1: Dados da nota / Valores / NFe -->
+      <!-- Resumo -->
       <div class="row q-col-gutter-md q-mb-md">
-        <!-- Card: Dados da Nota -->
-        <div class="col-12 col-md-4">
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Situação</div>
+            <div class="q-my-xs">
+              <q-badge
+                v-if="nfe.codnotafiscal"
+                color="green"
+                class="text-subtitle2"
+                :label="`Importada (NF #${nfe.codnotafiscal})`"
+              />
+              <q-badge v-else color="orange" class="text-subtitle2" label="Pendente Importação" />
+            </div>
+            <div class="text-caption text-grey-7">
+              {{ manifestacaoLabel(nfe.indmanifestacao).label }}
+            </div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Emissão</div>
+            <div class="text-h6 text-grey-8">{{ formataData(nfe.emissao) }}</div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Itens</div>
+            <div class="text-h6 text-grey-8">{{ itens.length }}</div>
+            <div class="text-caption text-grey-7">{{ itensConferidos }} conferido(s)</div>
+          </q-card>
+        </div>
+        <div class="col-xs-6 col-sm-3">
+          <q-card bordered flat class="q-py-sm text-center full-height">
+            <div class="text-caption text-grey-7">Valor Total</div>
+            <div class="text-h6 text-primary text-weight-bold">
+              R$ {{ formataNumero(nfe.valortotal) }}
+            </div>
+            <div class="text-caption text-grey-7">
+              Produtos R$ {{ formataNumero(nfe.valorprodutos || 0) }}
+            </div>
+          </q-card>
+        </div>
+      </div>
+
+      <div class="row q-col-gutter-md q-mb-md">
+        <!-- Dados da Nota -->
+        <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="receipt_long" size="1.5em" class="q-mr-sm" />
-                Dados da Nota
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div class="text-caption text-grey-7">Série / Número</div>
-              <div class="text-subtitle1 text-weight-bold">{{ nfe.serie }} / {{ nfe.numero }}</div>
+            <q-item-label header>Dados da Nota</q-item-label>
+            <q-list>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.serie }} / {{ nfe.numero }}</q-item-label>
+                  <q-item-label caption>Série / Número</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.natureza">
+                <q-item-section avatar>
+                  <q-icon name="swap_horiz" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.natureza }}</q-item-label>
+                  <q-item-label caption>Natureza</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.naturezaOperacao">
+                <q-item-section avatar>
+                  <q-icon name="swap_horiz" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.naturezaOperacao.naturezaoperacao }}</q-item-label>
+                  <q-item-label caption>Nossa Natureza</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.filial?.filial">
+                <q-item-section avatar>
+                  <q-icon name="store" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.filial.filial }}</q-item-label>
+                  <q-item-label caption>Filial Destino</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="schedule" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    nfe.entrada ? formataTimestamp(nfe.entrada, 4, true) : '-'
+                  }}</q-item-label>
+                  <q-item-label caption>Entrada</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    icon="edit_calendar"
+                    color="grey-7"
+                    @click="handleInformarEntrada"
+                  >
+                    <q-tooltip>Informar data/hora de recebimento</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card>
+        </div>
 
-              <div class="text-caption text-grey-7 q-mt-sm">Natureza</div>
-              <div class="text-body2">{{ nfe.natureza }}</div>
+        <!-- Emitente -->
+        <div class="col-12 col-md-6">
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Emitente</q-item-label>
+            <q-list>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon :name="nfe.pessoa?.fisica ? 'person' : 'business'" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-h6">
+                    <a
+                      v-if="nfe.pessoa?.codpessoa"
+                      :href="`${pessoasUrl}/pessoa/${nfe.pessoa.codpessoa}`"
+                      target="_blank"
+                      class="text-primary"
+                      style="text-decoration: none"
+                      >{{ nfe.pessoa?.fantasia || '-' }}</a
+                    >
+                    <template v-else>{{ nfe.emitente || '-' }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nfe.pessoa?.codpessoa" caption>{{
+                    nfe.pessoa?.pessoa || nfe.emitente
+                  }}</q-item-label>
+                  <q-item-label caption>
+                    {{ formataCnpjCpf(nfe.pessoa?.cnpj || nfe.cnpj, nfe.pessoa?.fisica) }}
+                    <template v-if="nfe.pessoa?.ie || nfe.ie">
+                      · IE {{ nfe.pessoa?.ie || nfe.ie }}</template
+                    >
+                  </q-item-label>
+                  <q-item-label v-if="nfe.pessoa?.email || nfe.pessoa?.telefone1" caption>
+                    {{ nfe.pessoa.email }}
+                    <template v-if="nfe.pessoa.telefone1"> · {{ nfe.pessoa.telefone1 }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nfe.pessoa?.endereco" caption>
+                    {{ nfe.pessoa.endereco }}, {{ nfe.pessoa.numero }}
+                    <template v-if="nfe.pessoa.bairro"> · {{ nfe.pessoa.bairro }}</template>
+                  </q-item-label>
+                  <q-item-label v-if="nfe.pessoa?.cidade" caption>
+                    {{ nfe.pessoa.cidade }} / {{ nfe.pessoa.uf }}
+                    <template v-if="nfe.pessoa.cep"> · CEP {{ nfe.pessoa.cep }}</template>
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card>
+        </div>
 
-              <template v-if="nfe.naturezaOperacao">
-                <div class="text-caption text-grey-7 q-mt-sm">Nossa Natureza</div>
-                <div class="text-body2">{{ nfe.naturezaOperacao.naturezaoperacao }}</div>
-              </template>
-
-              <div class="text-caption text-grey-7 q-mt-sm">Emissão</div>
-              <div class="text-body2">{{ formataTimestamp(nfe.emissao, 4, true) }}</div>
-
-              <div class="text-caption text-grey-7 q-mt-sm">Entrada</div>
+        <!-- NFe: as ações da SEFAZ ficam no título do card -->
+        <div class="col-12 col-md-6">
+          <q-card flat bordered class="full-height">
+            <q-item-label header class="row items-center no-wrap">
+              NFe
+              <q-space />
               <div class="row items-center no-wrap">
-                <div class="text-body2 col">
-                  {{ nfe.entrada ? formataTimestamp(nfe.entrada, 4, true) : '-' }}
-                </div>
                 <q-btn
                   flat
                   dense
                   round
                   size="sm"
-                  icon="edit_calendar"
-                  color="primary"
-                  @click="handleInformarEntrada"
+                  color="grey-7"
+                  icon="cloud_download"
+                  @click="handleDownload"
                 >
-                  <q-tooltip>Informar data/hora de recebimento</q-tooltip>
+                  <q-tooltip>Download NFe</q-tooltip>
+                </q-btn>
+                <q-btn flat dense round size="sm" color="grey-7" icon="code" @click="handleOpenXml">
+                  <q-tooltip>XML</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="picture_as_pdf"
+                  @click="handleOpenDanfe"
+                >
+                  <q-tooltip>DANFE</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="!nfe.codnotafiscal"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="check_circle"
+                  :loading="loadingAction"
+                  @click="handleImportar"
+                >
+                  <q-tooltip>Importar</q-tooltip>
                 </q-btn>
               </div>
-            </q-card-section>
+            </q-item-label>
+            <q-list>
+              <q-item v-if="nfe.nfechave">
+                <q-item-section avatar>
+                  <q-icon name="key" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="font-family: monospace">{{
+                    formataChave(nfe.nfechave)
+                  }}</q-item-label>
+                  <q-item-label caption>Chave</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
 
-        <!-- Card: Valores -->
-        <div class="col-12 col-md-4">
+        <!-- Totais -->
+        <div class="col-12 col-md-6">
           <q-card flat bordered class="full-height">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="attach_money" size="1.5em" class="q-mr-sm" />
-                Totais
-              </div>
-            </q-card-section>
-            <q-card-section>
-              <div class="text-caption text-grey-7">Valor Total</div>
-              <div class="text-subtitle1 text-weight-bold text-primary">
-                R$ {{ formataNumero(nfe.valortotal) }}
-              </div>
-
-              <div class="row q-col-gutter-sm q-mt-sm">
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Produtos</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.valorprodutos) }}</div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Frete</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.valorfrete) }}</div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Desconto</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.valordesconto) }}</div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Outras / Seguro</div>
-                  <div class="text-body2">
-                    R$ {{ formataNumero(nfe.valoroutras + nfe.valorseguro) }}
-                  </div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">ICMS</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.icmsvalor) }}</div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">ICMS ST</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.icmsstvalor) }}</div>
-                </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">IPI</div>
-                  <div class="text-body2">R$ {{ formataNumero(nfe.ipivalor) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-
-        <!-- Card: NFe -->
-        <div class="col-12 col-md-4">
-          <q-card flat bordered class="full-height flex column">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon name="description" size="1.5em" class="q-mr-sm" />
-                NFe
-              </div>
-            </q-card-section>
-
-            <q-card-section class="col-grow">
-              <div class="text-caption text-grey-7">Chave</div>
-              <div class="text-caption" style="font-family: monospace">
-                {{ formataChave(nfe.nfechave) }}
-              </div>
-
-              <div class="text-caption text-grey-7 q-mt-sm">Status</div>
-              <div>
-                <q-badge v-if="nfe.codnotafiscal" color="green" class="text-subtitle2">
-                  <q-icon name="check_circle" size="sm" class="q-mr-xs" />
-                  Importada (NF #{{ nfe.codnotafiscal }})
-                </q-badge>
-                <q-badge v-else color="orange" class="text-subtitle2">Pendente Importação</q-badge>
-              </div>
-            </q-card-section>
-
-            <q-separator />
-
-            <q-card-actions align="right">
-              <q-btn dense round flat color="grey-7" icon="cloud_download" @click="handleDownload">
-                <q-tooltip>Download NFe</q-tooltip>
-              </q-btn>
-              <q-btn dense round flat color="grey-7" icon="code" @click="handleOpenXml">
-                <q-tooltip>XML</q-tooltip>
-              </q-btn>
-              <q-btn dense round flat color="grey-7" icon="picture_as_pdf" @click="handleOpenDanfe">
-                <q-tooltip>DANFE</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="!nfe.codnotafiscal"
-                dense
-                round
-                flat
-                color="positive"
-                icon="check_circle"
-                :loading="loadingAction"
-                @click="handleImportar"
-              >
-                <q-tooltip>Importar</q-tooltip>
-              </q-btn>
-            </q-card-actions>
-          </q-card>
-        </div>
-      </div>
-
-      <!-- Linha 2: Emitente -->
-      <div class="row q-mb-md">
-        <div class="col-12">
-          <q-card flat bordered>
-            <q-card-section class="bg-primary text-white">
-              <div class="text-body2">
-                <q-icon
-                  :name="nfe.pessoa?.fisica === true ? 'person' : 'business'"
-                  size="1.5em"
-                  class="q-mr-sm"
-                />
-                Emitente
-              </div>
-            </q-card-section>
-
-            <q-card-section>
-              <div class="row q-col-gutter-sm">
-                <!-- NOME -->
-                <div class="col-12 col-sm-8 col-md-5">
-                  <div class="text-caption text-grey-7">Nome | Razão Social</div>
-                  <div class="text-body1 text-weight-bold text-primary ellipsis">
-                    <a
-                      v-if="nfe.pessoa?.codpessoa"
-                      :href="`${pessoasUrl}/pessoa/${nfe.pessoa.codpessoa}`"
-                      target="_blank"
-                      class="text-primary text-weight-bold"
-                      style="text-decoration: none"
-                    >
-                      {{ nfe.pessoa?.fantasia || '-' }}
-                      <span class="text-grey-7">
-                        | {{ nfe.pessoa?.pessoa || nfe.emitente || '-' }}
-                      </span>
-                    </a>
-                    <template v-else>
-                      {{ nfe.emitente || '-' }}
-                    </template>
-                  </div>
-                </div>
-
-                <!-- CNPJ / CPF -->
-                <div class="col-12 col-sm-4 col-md-2">
-                  <div class="text-caption text-grey-7">
-                    {{ nfe.pessoa?.fisica ? 'CPF' : 'CNPJ' }}
-                  </div>
-                  <div class="text-body1 text-weight-bold text-primary ellipsis">
-                    {{ formataCnpjCpf(nfe.pessoa?.cnpj || nfe.cnpj, nfe.pessoa?.fisica) }}
-                  </div>
-                </div>
-
-                <!-- IE -->
-                <div class="col-6 col-sm-8 col-md-2" v-if="nfe.pessoa?.ie || nfe.ie">
-                  <div class="text-caption text-grey-7">Inscrição Estadual</div>
-                  <div class="text-body2 ellipsis">{{ nfe.pessoa?.ie || nfe.ie }}</div>
-                </div>
-
-                <!-- EMAIL -->
-                <div class="col-12 col-sm-4 col-md-3" v-if="nfe.pessoa?.email">
-                  <div class="text-caption text-grey-7">E-MAIL</div>
-                  <div class="text-body2 ellipsis">{{ nfe.pessoa.email }}</div>
-                </div>
-
-                <!-- ENDEREÇO -->
-                <div class="col-12 col-sm-8 col-md-3" v-if="nfe.pessoa?.endereco">
-                  <div class="text-caption text-grey-7">Endereço Fiscal</div>
-                  <div class="text-body2 ellipsis">
-                    {{ nfe.pessoa.endereco }}, {{ nfe.pessoa.numero }}, {{ nfe.pessoa.cep }}
-                  </div>
-                </div>
-
-                <!-- BAIRRO -->
-                <div class="col-12 col-sm-4 col-md-2" v-if="nfe.pessoa?.bairro">
-                  <div class="text-caption text-grey-7">Bairro</div>
-                  <div class="text-body2 ellipsis">{{ nfe.pessoa.bairro }}</div>
-                </div>
-
-                <!-- CIDADE -->
-                <div class="col-12 col-sm-5 col-md-2" v-if="nfe.pessoa?.cidade">
-                  <div class="text-caption text-grey-7">Cidade</div>
-                  <div class="text-body2 ellipsis">
-                    {{ nfe.pessoa.cidade }} / {{ nfe.pessoa.uf }}
-                  </div>
-                </div>
-
-                <!-- TELEFONE -->
-                <div class="col-6 col-sm-4 col-md-2" v-if="nfe.pessoa?.telefone1">
-                  <div class="text-caption text-grey-7">Telefone</div>
-                  <div class="text-body2 ellipsis">{{ nfe.pessoa.telefone1 }}</div>
-                </div>
-
-                <!-- FILIAL DESTINO -->
-                <div class="col-6 col-sm-4 col-md-2" v-if="nfe.filial?.filial">
-                  <div class="text-caption text-grey-7">Filial Destino</div>
-                  <div class="text-body2 ellipsis">{{ nfe.filial.filial }}</div>
-                </div>
-              </div>
-            </q-card-section>
+            <q-item-label header>Totais</q-item-label>
+            <q-list>
+              <q-item v-if="nfe.valorprodutos">
+                <q-item-section avatar>
+                  <q-icon name="inventory_2" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.valorprodutos) }}</q-item-label>
+                  <q-item-label caption>Produtos</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.valorfrete">
+                <q-item-section avatar>
+                  <q-icon name="local_shipping" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.valorfrete) }}</q-item-label>
+                  <q-item-label caption>Frete</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.valordesconto">
+                <q-item-section avatar>
+                  <q-icon name="remove_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.valordesconto) }}</q-item-label>
+                  <q-item-label caption>Desconto</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.valoroutras + nfe.valorseguro">
+                <q-item-section avatar>
+                  <q-icon name="add_circle_outline" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label
+                    >R$ {{ formataNumero(nfe.valoroutras + nfe.valorseguro) }}</q-item-label
+                  >
+                  <q-item-label caption>Outras / Seguro</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.icmsvalor">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.icmsvalor) }}</q-item-label>
+                  <q-item-label caption>ICMS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.icmsstvalor">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.icmsstvalor) }}</q-item-label>
+                  <q-item-label caption>ICMS ST</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.ipivalor">
+                <q-item-section avatar>
+                  <q-icon name="factory" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>R$ {{ formataNumero(nfe.ipivalor) }}</q-item-label>
+                  <q-item-label caption>IPI</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-card>
         </div>
       </div>
@@ -838,13 +894,23 @@ onMounted(async () => {
                 :bottom-slots="false"
                 style="width: 160px"
               />
-              <q-btn flat dense icon="check" color="primary" @click="handleMarcarTipoProduto">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                icon="check"
+                color="grey-7"
+                @click="handleMarcarTipoProduto"
+              >
                 <q-tooltip>Marcar todos itens</q-tooltip>
               </q-btn>
               <q-separator vertical class="gt-xs" />
               <q-btn
                 flat
                 dense
+                round
+                size="sm"
                 :icon="todosConferidos ? 'task_alt' : 'radio_button_unchecked'"
                 :color="todosConferidos ? 'green' : 'grey-7'"
                 @click="handleConferirTodos"
@@ -900,14 +966,14 @@ onMounted(async () => {
                   </q-item-label>
                 </q-item-section>
                 <q-item-section side top>
-                  <q-btn-group flat>
+                  <div class="row items-center no-wrap">
                     <q-btn
                       flat
                       dense
                       round
                       size="sm"
                       :icon="item.conferencia ? 'check_circle' : 'radio_button_unchecked'"
-                      :color="item.conferencia ? 'green' : 'grey'"
+                      :color="item.conferencia ? 'green' : 'grey-7'"
                       @click.stop.prevent="handleConferenciaItem(item)"
                     >
                       <q-tooltip>
@@ -920,12 +986,12 @@ onMounted(async () => {
                       round
                       size="sm"
                       icon="call_split"
-                      color="primary"
+                      color="grey-7"
                       @click.stop.prevent="handleDividirItem(item)"
                     >
                       <q-tooltip>Dividir item</q-tooltip>
                     </q-btn>
-                  </q-btn-group>
+                  </div>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -1054,8 +1120,10 @@ onMounted(async () => {
                       <q-btn
                         flat
                         dense
+                        round
+                        size="sm"
                         icon="picture_as_pdf"
-                        color="red"
+                        color="grey-7"
                         @click="handleOpenGuiaStPdf(guia.codtitulonfeterceiro)"
                       >
                         <q-tooltip>Ver PDF</q-tooltip>
@@ -1081,100 +1149,101 @@ onMounted(async () => {
           </q-tab-panel>
 
           <!-- Detalhes -->
-          <q-tab-panel name="detalhes">
-            <div class="row q-col-gutter-md">
-              <div class="col-12 col-md-6">
-                <q-list dense>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Codigo</q-item-label>
-                      <q-item-label>#{{ nfe.codnfeterceiro }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Situacao</q-item-label>
-                      <q-item-label>{{ situacaoLabel(nfe.indsituacao) }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Autorizacao</q-item-label>
-                      <q-item-label>
-                        {{
-                          nfe.nfedataautorizacao
-                            ? formataTimestamp(nfe.nfedataautorizacao, 4, true)
-                            : '-'
-                        }}
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>NSU</q-item-label>
-                      <q-item-label>{{ nfe.nsu || '-' }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Ignorada</q-item-label>
-                      <q-item-label>{{ nfe.ignorada ? 'Sim' : 'Nao' }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item v-if="nfe.justificativa">
-                    <q-item-section>
-                      <q-item-label caption>Justificativa</q-item-label>
-                      <q-item-label>{{ nfe.justificativa }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </div>
-              <div class="col-12 col-md-6">
-                <q-list dense>
-                  <q-item v-if="nfe.informacoes">
-                    <q-item-section>
-                      <q-item-label caption>Informacoes Complementares</q-item-label>
-                      <q-item-label>{{ nfe.informacoes }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item v-if="nfe.observacoes">
-                    <q-item-section>
-                      <q-item-label caption>Observacoes</q-item-label>
-                      <q-item-label>{{ nfe.observacoes }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Nota Fiscal</q-item-label>
-                      <q-item-label>{{ nfe.codnotafiscal || 'Vazio' }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item>
-                    <q-item-section>
-                      <q-item-label caption>Negocio</q-item-label>
-                      <q-item-label>{{ nfe.codnegocio || 'Vazio' }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item v-if="nfe.criacao">
-                    <q-item-section>
-                      <q-item-label caption>Criacao</q-item-label>
-                      <q-item-label>{{ formataTimestamp(nfe.criacao, 4, true) }}</q-item-label>
-                    </q-item-section>
-                  </q-item>
-                  <q-item v-if="nfe.alteracao">
-                    <q-item-section>
-                      <q-item-label caption>Ultima Alteracao</q-item-label>
-                      <q-item-label>
-                        {{ formataTimestamp(nfe.alteracao, 4, true) }}
-                        <span v-if="nfe.usuarioAlteracao" class="text-grey-7">
-                          por {{ nfe.usuarioAlteracao.usuario }}
-                        </span>
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </div>
-            </div>
+          <q-tab-panel name="detalhes" class="q-pa-none">
+            <q-list class="row">
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>#{{ nfe.codnfeterceiro }}</q-item-label>
+                  <q-item-label caption>Codigo</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="flag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ situacaoLabel(nfe.indsituacao) }}</q-item-label>
+                  <q-item-label caption>Situacao</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.nfedataautorizacao" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="verified" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    formataTimestamp(nfe.nfedataautorizacao, 4, true)
+                  }}</q-item-label>
+                  <q-item-label caption>Autorizacao</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.nsu" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="numbers" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.nsu }}</q-item-label>
+                  <q-item-label caption>NSU</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="visibility_off" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.ignorada ? 'Sim' : 'Nao' }}</q-item-label>
+                  <q-item-label caption>Ignorada</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.codnotafiscal" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="description" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.codnotafiscal }}</q-item-label>
+                  <q-item-label caption>Nota Fiscal</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.codnegocio" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="point_of_sale" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.codnegocio }}</q-item-label>
+                  <q-item-label caption>Negocio</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.justificativa" class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ nfe.justificativa }}</q-item-label>
+                  <q-item-label caption>Justificativa</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.informacoes" class="col-12">
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="white-space: pre-line">{{ nfe.informacoes }}</q-item-label>
+                  <q-item-label caption>Informacoes Complementares</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="nfe.observacoes" class="col-12">
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="white-space: pre-line">{{ nfe.observacoes }}</q-item-label>
+                  <q-item-label caption>Observacoes</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </q-tab-panel>
         </q-tab-panels>
       </q-card>
@@ -1182,12 +1251,9 @@ onMounted(async () => {
       <!-- Dialog: Informar Entrada -->
       <q-dialog v-model="showEntradaDialog">
         <q-card style="min-width: 360px">
-          <q-card-section class="bg-primary text-white">
-            <div class="text-body2">
-              <q-icon name="edit_calendar" size="1.5em" class="q-mr-sm" />
-              Data/Hora de Recebimento
-            </div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Data/Hora de Recebimento</q-item-label>
+
+          <q-separator inset />
 
           <q-card-section>
             <MgInputData
@@ -1209,10 +1275,10 @@ onMounted(async () => {
             </div>
           </q-card-section>
 
-          <q-separator />
+          <q-separator inset />
 
           <q-card-actions align="right">
-            <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+            <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn
               flat
               color="primary"
@@ -1223,6 +1289,6 @@ onMounted(async () => {
           </q-card-actions>
         </q-card>
       </q-dialog>
-    </template>
+    </div>
   </q-page>
 </template>

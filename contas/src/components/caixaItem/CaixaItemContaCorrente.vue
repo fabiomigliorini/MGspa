@@ -114,21 +114,38 @@ function cancelar(l) {
 
 <template>
   <q-card flat bordered>
-    <q-card-section class="row items-center q-pb-sm">
-      <div class="col text-subtitle1 text-weight-medium">Conta corrente</div>
-      <q-toggle
-        v-model="mostrarCancelados"
+    <q-item-label header class="row items-center no-wrap">
+      Conta corrente
+      <q-space />
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
         :disable="!cancelados"
-        :label="`Mostrar cancelados (${cancelados})`"
-        color="primary"
-      />
-      <q-btn flat round size="sm" color="grey-7" icon="tune" @click="store.abrirAjuste()">
+        :color="mostrarCancelados ? 'primary' : 'grey-7'"
+        :icon="mostrarCancelados ? 'visibility' : 'visibility_off'"
+        @click="mostrarCancelados = !mostrarCancelados"
+      >
+        <q-tooltip>
+          {{ mostrarCancelados ? 'Esconder os cancelados' : `Mostrar cancelados (${cancelados})` }}
+        </q-tooltip>
+      </q-btn>
+      <q-btn flat dense round size="sm" color="grey-7" icon="tune" @click="store.abrirAjuste()">
         <q-tooltip>Ajuste (comissão, saldo inicial)</q-tooltip>
       </q-btn>
-      <q-btn flat round size="sm" color="primary" icon="request_quote" @click="store.abrirTitulo()">
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="grey-7"
+        icon="request_quote"
+        @click="store.abrirTitulo()"
+      >
         <q-tooltip>Gerar título a pagar</q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
     <!-- o período: setas andam uma semana (domingo a sábado) ou um mês; o ícone escolhe semana,
          mês ou personalizado (De/Até) -->
@@ -136,6 +153,7 @@ function cancelar(l) {
       <q-btn
         v-if="contaModo !== 'P'"
         flat
+        dense
         round
         color="grey-7"
         icon="chevron_left"
@@ -144,12 +162,13 @@ function cancelar(l) {
         <q-tooltip>{{ contaModo === 'M' ? 'Mês anterior' : 'Semana anterior' }}</q-tooltip>
       </q-btn>
       <div class="text-subtitle1 text-grey-9 q-px-sm">{{ tituloPeriodo }}</div>
-      <q-btn flat round size="sm" color="grey-7" icon="date_range" @click="abrirPeriodo">
+      <q-btn flat dense round size="sm" color="grey-7" icon="date_range" @click="abrirPeriodo">
         <q-tooltip>Semana, mês ou personalizado</q-tooltip>
       </q-btn>
       <q-btn
         v-if="contaModo !== 'P'"
         flat
+        dense
         round
         color="grey-7"
         icon="chevron_right"
@@ -229,6 +248,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.fotos.length"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -240,6 +260,7 @@ function cancelar(l) {
                 <q-btn
                   v-if="l.podeCancelar"
                   flat
+                  dense
                   round
                   size="sm"
                   color="grey-7"
@@ -286,7 +307,7 @@ function cancelar(l) {
 
     <q-dialog v-model="dialogPeriodo">
       <q-card flat style="width: 400px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">PERÍODO</q-card-section>
+        <q-item-label header class="text-h6">Período</q-item-label>
         <q-form @submit.prevent="aplicarPeriodo">
           <q-separator inset />
           <q-card-section>

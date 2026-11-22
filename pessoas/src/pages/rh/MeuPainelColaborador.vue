@@ -73,7 +73,7 @@ onMounted(() => carregar())
           </div>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat round icon="arrow_back" color="grey-7" @click="router.back()">
+          <q-btn flat dense round icon="arrow_back" color="grey-7" @click="router.back()">
             <q-tooltip>Voltar</q-tooltip>
           </q-btn>
         </q-item-section>

@@ -189,9 +189,9 @@ onMounted(() => store.fetchItems(true))
 
     <q-dialog v-model="dialog">
       <q-card bordered flat style="width: 400px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ isNovo ? 'NOVO MOTIVO DE DEVOLUÇÃO' : 'EDITAR MOTIVO DE DEVOLUÇÃO' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ isNovo ? 'Novo motivo de devolução' : 'Editar motivo de devolução' }}
+        </q-item-label>
         <q-form @submit.prevent="submit">
           <q-separator inset />
           <q-card-section>

@@ -30,6 +30,7 @@ onMounted(async () => {
           <q-btn
             flat
             round
+            dense
             size="sm"
             color="grey-7"
             icon="arrow_back"
@@ -43,6 +44,7 @@ onMounted(async () => {
           <q-btn
             flat
             round
+            dense
             size="sm"
             color="primary"
             icon="add"
@@ -112,12 +114,13 @@ onMounted(async () => {
       <q-dialog v-model="dialogVariedade">
         <q-card flat style="width: 440px; max-width: 95vw">
           <q-form @submit.prevent="store.salvarVariedade()">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-h6">
-                {{ formVariedade.codvariedade ? 'Editar Variedade' : 'Nova Variedade' }}
-              </div>
-              <div class="text-caption">{{ cultura?.cultura }}</div>
-            </q-card-section>
+            <q-item-label header class="text-h6">{{
+              formVariedade.codvariedade ? 'Editar Variedade' : 'Nova Variedade'
+            }}</q-item-label>
+            <q-separator inset />
+            <q-card-section class="text-caption text-grey-7 q-pb-none">{{
+              cultura?.cultura
+            }}</q-card-section>
             <q-card-section class="q-pt-md">
               <div class="row q-col-gutter-md">
                 <div class="col-12">
@@ -132,6 +135,7 @@ onMounted(async () => {
                 </div>
               </div>
             </q-card-section>
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
               <q-btn

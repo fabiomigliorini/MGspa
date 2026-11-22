@@ -200,6 +200,7 @@ const excluirAcumulador = (ac) => {
                 <q-item-section side>
                   <div class="row no-wrap">
                     <q-btn
+                      dense
                       v-for="(btn, i) in botoesExport(filial.codfilial)"
                       :key="i"
                       flat
@@ -278,6 +279,7 @@ const excluirAcumulador = (ac) => {
                       <q-item-section side>
                         <div class="row no-wrap">
                           <q-btn
+                            dense
                             flat
                             round
                             size="sm"
@@ -286,6 +288,7 @@ const excluirAcumulador = (ac) => {
                             @click="editarAcumulador(ac)"
                           />
                           <q-btn
+                            dense
                             flat
                             round
                             size="sm"

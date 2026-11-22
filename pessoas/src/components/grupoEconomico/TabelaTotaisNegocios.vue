@@ -139,7 +139,7 @@ onMounted(() => {
       @row-click="linkMgLara"
     >
       <template v-slot:top-left>
-        <div class="text-grey-9 text-overline">PRODUTOS</div>
+        <q-item-label header class="q-pa-none">Produtos</q-item-label>
       </template>
       <template v-slot:top-right>
         <select-pessoas

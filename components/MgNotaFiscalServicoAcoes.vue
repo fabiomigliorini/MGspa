@@ -347,6 +347,7 @@ defineExpose({ enviar, podeEnviar })
 <template>
   <div class="row no-wrap q-gutter-xs items-center">
     <q-btn
+      dense
       v-if="podeEnviar"
       flat
       round
@@ -361,6 +362,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="podeConsultar"
       flat
       round
@@ -375,6 +377,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="podeAbrirDanfse"
       flat
       round
@@ -389,6 +392,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="showExtras && podeAbrirXml"
       flat
       round
@@ -403,6 +407,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="showExtras && podeEnviarEmail"
       flat
       round
@@ -417,6 +422,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="showExtras"
       flat
       round
@@ -431,6 +437,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="showExtras && podeSubstituir"
       flat
       round
@@ -445,6 +452,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="podeCancelar"
       flat
       round
@@ -459,6 +467,7 @@ defineExpose({ enviar, podeEnviar })
     </q-btn>
 
     <q-btn
+      dense
       v-if="mostrarExcluir && podeExcluir"
       flat
       round
@@ -475,15 +484,15 @@ defineExpose({ enviar, podeEnviar })
     <q-dialog v-model="substituirDialog">
       <q-card flat style="width: 600px; max-width: 90vw">
         <q-form @submit.prevent="substituir">
-          <q-card-section>
-            <div class="text-h6">Substituir NFS-e {{ nota.nfsenumero }}</div>
-            <div class="text-caption text-grey-7">
-              Cria uma cópia em digitação para você corrigir. Quando ela for autorizada, o Sistema
-              Nacional cancela esta.
-            </div>
+          <q-item-label header class="text-h6">Substituir NFS-e {{ nota.nfsenumero }}</q-item-label>
+          <q-separator inset />
+
+          <q-card-section class="text-caption text-grey-7 q-pb-none">
+            Cria uma cópia em digitação para você corrigir. Quando ela for autorizada, o Sistema
+            Nacional cancela esta.
           </q-card-section>
 
-          <q-card-section class="q-pt-none">
+          <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <MgSelect
@@ -507,6 +516,7 @@ defineExpose({ enviar, podeEnviar })
             </div>
           </q-card-section>
 
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Voltar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn
@@ -524,11 +534,10 @@ defineExpose({ enviar, podeEnviar })
     <q-dialog v-model="cancelarDialog">
       <q-card flat style="width: 600px; max-width: 90vw">
         <q-form @submit.prevent="cancelar">
-          <q-card-section>
-            <div class="text-h6">Cancelar NFS-e</div>
-          </q-card-section>
+          <q-item-label header class="text-h6">Cancelar NFS-e</q-item-label>
+          <q-separator inset />
 
-          <q-card-section class="q-pt-none">
+          <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <div class="text-caption text-grey-7">Motivo</div>
@@ -552,6 +561,7 @@ defineExpose({ enviar, podeEnviar })
             </div>
           </q-card-section>
 
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Voltar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn

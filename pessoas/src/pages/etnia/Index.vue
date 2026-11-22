@@ -257,11 +257,13 @@ onMounted(() => {
 
       <q-dialog v-model="dialog">
         <q-card style="min-width: 350px">
-          <q-card-section>
-            <div class="text-h6">{{ editando ? 'Editar' : 'Nova' }} Etnia</div>
-          </q-card-section>
+          <q-item-label header class="text-h6"
+            >{{ editando ? 'Editar' : 'Nova' }} Etnia</q-item-label
+          >
 
-          <q-card-section class="q-pt-none">
+          <q-separator inset />
+
+          <q-card-section>
             <MgInput
               outlined
               v-model="model.etnia"
@@ -271,8 +273,10 @@ onMounted(() => {
             />
           </q-card-section>
 
+          <q-separator inset />
+
           <q-card-actions align="right">
-            <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+            <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
             <q-btn flat label="Salvar" color="primary" @click="salvar" :loading="loading" />
           </q-card-actions>
         </q-card>
@@ -289,7 +293,7 @@ onMounted(() => {
           <q-list>
             <q-item-label header>
               Filtros
-              <q-btn icon="replay" @click="buscar()" flat round no-caps />
+              <q-btn icon="replay" @click="buscar()" flat dense round color="grey-7" no-caps />
             </q-item-label>
           </q-list>
         </q-card>

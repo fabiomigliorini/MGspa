@@ -199,14 +199,14 @@ const submit = async () => {
 <template>
   <q-dialog v-model="dialog" :maximized="$q.screen.lt.md">
     <q-card flat style="width: 900px; max-width: 95vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        NOVA RECARGA
+      <q-item-label header class="text-h6 row items-center">
+        Nova Recarga
         <span v-if="empresa.empresa" class="text-grey-6 q-ml-xs">— {{ empresa.empresa }}</span>
         <q-space />
         <span class="text-caption text-grey-7">
           {{ selecionadas.length }} marcado(s) · {{ comSaldo }} com saldo a receber
         </span>
-      </q-card-section>
+      </q-item-label>
 
       <q-separator inset />
 
@@ -336,7 +336,7 @@ const submit = async () => {
         </div>
       </div>
 
-      <q-separator />
+      <q-separator inset />
 
       <q-card-actions align="right" class="text-primary">
         <div class="text-caption text-orange-9 q-mr-md" v-if="semValor.length">

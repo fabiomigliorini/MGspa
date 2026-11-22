@@ -296,10 +296,10 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
   <!-- DIALOG NOVO EMAIL/EDITAR EMAIL -->
   <q-dialog v-model="dialogEmail">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="emailNovo">NOVO EMAIL</template>
-        <template v-else>EDITAR EMAIL</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="emailNovo">Novo E-mail</template>
+        <template v-else>Editar E-mail</template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -310,7 +310,10 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
             v-model="modelEmail.email"
             autofocus
             label="Email"
-            :rules="[(val) => (val && val.length > 0) || 'Email obrigatório']"
+            :rules="[
+              (val) => (val && val.length > 0) || 'E-mail obrigatório',
+              (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) || 'E-mail inválido',
+            ]"
           />
           <MgInputFormatado outlined v-model="modelEmail.apelido" label="Apelido" />
           <q-toggle v-model="modelEmail.cobranca" label="Cobrança" />
@@ -328,24 +331,22 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      EMAILS
+    <q-item-label header class="row items-center no-wrap">
+      E-mails
       <q-space />
-      <q-btn-toggle
-        v-model="filtroEmail"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="filtroEmail === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroEmail === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroEmail = filtroEmail === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>{{
+          filtroEmail === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -356,15 +357,14 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
         v-if="user.temPermissao('Publico')"
         @click="modalNovoEmail()"
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="emailsFiltrados.length > 0">
+    <q-list separator v-if="emailsFiltrados.length > 0">
       <template v-for="(element, i) in emailsFiltrados" v-bind:key="element.codpessoaemail">
-        <q-separator inset />
         <q-item>
           <!-- BOTAO EMAIL -->
           <q-item-section avatar>
-            <q-btn round icon="email" color="primary" flat :href="linkEmail(element.email)" />
+            <q-btn dense round icon="email" color="primary" flat :href="linkEmail(element.email)" />
           </q-item-section>
 
           <q-item-section>

@@ -69,7 +69,7 @@ const getIcone = (item) => {
       <q-separator inset v-if="index > 0" />
       <q-item>
         <q-item-section avatar>
-          <q-btn round flat :icon="getIcone(item)" color="primary" />
+          <q-btn dense round flat :icon="getIcone(item)" color="primary" />
         </q-item-section>
 
         <q-item-section>

@@ -300,9 +300,7 @@ const buscarListagem = async () => {
   <!-- Dialog Upload -->
   <q-dialog v-model="dialogUpload">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        NOVO ANEXO
-      </q-card-section>
+      <q-item-label header class="text-h6"> Novo Anexo </q-item-label>
 
       <q-separator inset />
 
@@ -360,9 +358,7 @@ const buscarListagem = async () => {
   <q-dialog v-model="dialogEditar">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
       <q-form @submit="salvar">
-        <q-card-section class="text-grey-9 text-overline row items-center">
-          DETALHES DO ARQUIVO
-        </q-card-section>
+        <q-item-label header class="text-h6"> Detalhes do Arquivo </q-item-label>
 
         <q-separator inset />
 
@@ -389,24 +385,22 @@ const buscarListagem = async () => {
 
   <!-- Card Principal -->
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      ANEXOS
+    <q-item-label header class="row items-center no-wrap">
+      Anexos
       <q-space />
-      <q-btn-toggle
-        v-model="filtro"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Lixeira', value: 'inativos' },
-        ]"
-      />
+        :color="filtro === 'inativos' ? 'primary' : 'grey-7'"
+        :icon="filtro === 'inativos' ? 'visibility' : 'visibility_off'"
+        @click="filtro = filtro === 'inativos' ? 'ativos' : 'inativos'"
+      >
+        <q-tooltip>{{
+          filtro === 'inativos' ? 'Mostrar os ativos' : 'Mostrar a lixeira'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -419,16 +413,22 @@ const buscarListagem = async () => {
       >
         <q-tooltip>Novo anexo</q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
     <!-- ATIVOS -->
     <template v-if="filtro === 'ativos'">
-      <q-list v-if="arquivos.ativos.length > 0">
+      <q-list separator v-if="arquivos.ativos.length > 0">
         <template v-for="arquivo in arquivos.ativos" :key="arquivo.nome">
-          <q-separator inset />
           <q-item>
             <q-item-section avatar>
-              <q-btn round flat :icon="icone(arquivo)" color="primary" @click="abrir(arquivo)" />
+              <q-btn
+                dense
+                round
+                flat
+                :icon="icone(arquivo)"
+                color="primary"
+                @click="abrir(arquivo)"
+              />
             </q-item-section>
 
             <q-item-section class="cursor-pointer" @click="abrir(arquivo)">
@@ -476,12 +476,18 @@ const buscarListagem = async () => {
 
     <!-- INATIVOS -->
     <template v-if="filtro === 'inativos'">
-      <q-list v-if="arquivos.inativos.length > 0">
+      <q-list separator v-if="arquivos.inativos.length > 0">
         <template v-for="arquivo in arquivos.inativos" :key="arquivo.nome">
-          <q-separator inset />
           <q-item>
             <q-item-section avatar>
-              <q-btn round flat :icon="icone(arquivo)" color="primary" @click="abrir(arquivo)" />
+              <q-btn
+                dense
+                round
+                flat
+                :icon="icone(arquivo)"
+                color="primary"
+                @click="abrir(arquivo)"
+              />
             </q-item-section>
 
             <q-item-section class="cursor-pointer" @click="abrir(arquivo)">

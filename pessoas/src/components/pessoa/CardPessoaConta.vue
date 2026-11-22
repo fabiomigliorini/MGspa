@@ -210,10 +210,10 @@ const submit = () => {
   <!-- Dialog nova conta -->
   <q-dialog v-model="dialogNovaConta">
     <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="editarConta === false">NOVA CONTA BANCÁRIA</template>
-        <template v-else>EDITAR CONTA BANCÁRIA</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="editarConta === false">Nova Conta Bancária</template>
+        <template v-else>Editar Conta Bancária</template>
+      </q-item-label>
 
       <q-form @submit="submit()">
         <q-separator inset />
@@ -447,24 +447,22 @@ const submit = () => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      CONTAS BANCÁRIAS
+    <q-item-label header class="row items-center no-wrap">
+      Contas Bancárias
       <q-space />
-      <q-btn-toggle
-        v-model="filtroConta"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
+      <q-btn
+        flat
         dense
-        no-caps
+        round
         size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
+        :color="filtroConta === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroConta === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroConta = filtroConta === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>{{
+          filtroConta === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+        }}</q-tooltip>
+      </q-btn>
       <q-btn
         flat
         round
@@ -475,14 +473,14 @@ const submit = () => {
         v-if="user.temAlgumaPermissao(['Financeiro', 'Recursos Humanos'])"
         @click=";((dialogNovaConta = true), (editarConta = false), (modelContaBancaria = {}))"
       />
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="contasFiltradas.length > 0">
+    <q-list separator v-if="contasFiltradas.length > 0">
       <template v-for="contas in contasFiltradas" v-bind:key="contas.codpessoaconta">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
             <q-btn
+              dense
               round
               flat
               :icon="contas.agencia !== null ? 'account_balance' : 'pix'"

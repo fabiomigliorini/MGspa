@@ -89,62 +89,43 @@ onMounted(() => store.carregarCultura(codcultura))
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
-      <!-- Cabeçalho -->
-      <q-card bordered flat class="q-mb-md">
-        <q-card-section class="row items-center">
-          <div class="col-12 col-sm row items-center no-wrap">
-            <q-btn
-              flat
-              round
-              size="sm"
-              color="grey-7"
-              icon="arrow_back"
-              :to="{ name: 'culturas' }"
-            />
-            <q-avatar v-if="cultura?.icone" color="light-green-1" class="q-ml-sm">
-              <span style="font-size: 26px">{{ cultura.icone }}</span>
-            </q-avatar>
-            <q-avatar
-              v-else
-              color="light-green-7"
-              text-color="white"
-              icon="grain"
-              class="q-ml-sm"
-            />
-            <div class="col q-ml-md">
-              <div class="text-h6">{{ cultura?.cultura || 'Cultura' }}</div>
-              <div class="text-caption text-grey-7">
-                {{ Number(cultura?.pesosaca) || 60 }} kg por saca
-              </div>
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: cultura e peso da saca; ações da cultura à direita -->
+      <div class="row items-center q-mb-md">
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar v-if="cultura?.icone" color="light-green-1">
+            <span class="text-h5">{{ cultura.icone }}</span>
+          </q-avatar>
+          <q-avatar v-else color="light-green-7" text-color="white" icon="grain" />
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ cultura?.cultura || 'Cultura' }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ Number(cultura?.pesosaca) || 60 }} kg por saca
             </div>
           </div>
-          <div
-            class="col-12 col-sm-auto row items-center justify-end no-wrap"
-            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="cultura" />
+          <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarCultura">
+            <q-tooltip>Editar cultura</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="cultura?.inativo ? 'play_arrow' : 'pause'"
+            @click="alternarInativoCultura"
           >
-            <MgInfoCriacao :registro="cultura" />
-            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarCultura">
-              <q-tooltip>Editar cultura</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              :icon="cultura?.inativo ? 'play_arrow' : 'pause'"
-              @click="alternarInativoCultura"
-            >
-              <q-tooltip>{{ cultura?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirCultura">
-              <q-tooltip>Excluir</q-tooltip>
-            </q-btn>
-          </div>
-        </q-card-section>
-      </q-card>
+            <q-tooltip>{{ cultura?.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirCultura">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
       <!-- KPIs -->
       <div class="row q-col-gutter-md q-mb-md">
@@ -162,29 +143,22 @@ onMounted(() => store.carregarCultura(codcultura))
       </div>
 
       <!-- Variedades (desempenho) -->
-      <q-card bordered flat class="q-mb-md">
-        <q-item>
-          <q-item-section avatar>
-            <q-avatar color="teal-1" text-color="teal-8" icon="spa" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Variedades</q-item-label>
-            <q-item-label caption>Desempenho por variedade (todas as safras)</q-item-label>
-          </q-item-section>
-          <q-item-section side>
-            <q-btn
-              flat
-              round
-              size="sm"
-              color="grey-7"
-              icon="settings"
-              :to="{ name: 'cultura-variedades', params: { codcultura } }"
-            >
-              <q-tooltip>Gerenciar variedades</q-tooltip>
-            </q-btn>
-          </q-item-section>
-        </q-item>
-        <q-separator />
+      <q-card flat bordered class="q-mb-md">
+        <q-item-label header class="row items-center no-wrap">
+          Variedades
+          <q-space />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            icon="settings"
+            :to="{ name: 'cultura-variedades', params: { codcultura } }"
+          >
+            <q-tooltip>Gerenciar variedades</q-tooltip>
+          </q-btn>
+        </q-item-label>
         <q-list separator>
           <q-item v-for="v in resumo.variedades" :key="v.codvariedade ?? 'sem'">
             <q-item-section avatar>
@@ -216,17 +190,8 @@ onMounted(() => store.carregarCultura(codcultura))
       </q-card>
 
       <!-- Safras desta cultura -->
-      <q-card bordered flat class="q-mb-md overflow-hidden">
-        <q-item>
-          <q-item-section avatar>
-            <q-avatar color="light-green-1" text-color="light-green-9" icon="eco" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Safras</q-item-label>
-            <q-item-label caption>Todas as safras desta cultura</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-separator />
+      <q-card flat bordered class="q-mb-md overflow-hidden">
+        <q-item-label header>Safras</q-item-label>
         <q-list separator>
           <q-item
             v-for="s in safras"
@@ -255,30 +220,30 @@ onMounted(() => store.carregarCultura(codcultura))
       <CulturaTributosCard :codcultura="codcultura" class="q-mb-md" />
 
       <!-- Classificação: os parâmetros que calculam o desconto do recebimento -->
-      <q-card bordered flat class="overflow-hidden">
-        <q-item clickable v-ripple :to="{ name: 'cultura-desconto', params: { codcultura } }">
-          <q-item-section avatar>
-            <q-avatar color="deep-orange-1" text-color="deep-orange-8" icon="rule" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-subtitle1">Classificação</q-item-label>
-            <q-item-label caption
-              >Umidade, impureza, avariados — tolerâncias e fórmula</q-item-label
-            >
-          </q-item-section>
-          <q-item-section side>
-            <q-icon name="settings" color="grey-7" />
-          </q-item-section>
-        </q-item>
+      <q-card flat bordered class="overflow-hidden">
+        <q-item-label header class="row items-center no-wrap">
+          Classificação
+          <q-space />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            icon="settings"
+            :to="{ name: 'cultura-desconto', params: { codcultura } }"
+          >
+            <q-tooltip>Umidade, impureza, avariados — tolerâncias e fórmula</q-tooltip>
+          </q-btn>
+        </q-item-label>
       </q-card>
 
       <!-- Dialog Cultura -->
       <q-dialog v-model="dialogCultura">
         <q-card flat style="width: 440px; max-width: 95vw">
           <q-form @submit.prevent="salvarCultura">
-            <q-card-section class="bg-primary text-white">
-              <div class="text-h6">Editar Cultura</div>
-            </q-card-section>
+            <q-item-label header class="text-h6">Editar Cultura</q-item-label>
+            <q-separator inset />
             <q-card-section class="q-pt-md">
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-8">
@@ -327,6 +292,7 @@ onMounted(() => store.carregarCultura(codcultura))
                 </div>
               </div>
             </q-card-section>
+            <q-separator inset />
             <q-card-actions align="right">
               <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
               <q-btn type="submit" flat label="Salvar" color="primary" :loading="salvandoCultura" />

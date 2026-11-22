@@ -56,11 +56,9 @@ const submit = async () => {
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
     <q-card style="width: 600px; max-width: 95vw">
-      <q-card-section class="bg-primary text-white">
-        <div class="text-h6">Novo MDFe pela Chave da NFe</div>
-      </q-card-section>
+      <q-item-label header class="text-h6">Novo MDFe pela Chave da NFe</q-item-label>
 
-      <q-separator />
+      <q-separator inset />
 
       <q-form @submit.prevent="submit">
         <q-card-section>
@@ -81,7 +79,7 @@ const submit = async () => {
           />
         </q-card-section>
 
-        <q-separator />
+        <q-separator inset />
 
         <q-card-actions align="right" class="q-pa-md">
           <q-btn flat label="Cancelar" color="grey-8" @click="close" tabindex="-1" />

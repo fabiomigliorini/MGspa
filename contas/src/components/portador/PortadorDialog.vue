@@ -17,9 +17,9 @@ const { form, dialog, salvando, isNovo } = storeToRefs(store)
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 90vw">
       <q-form @submit.prevent="store.salvar()">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ isNovo ? 'NOVO PORTADOR' : 'EDITAR PORTADOR' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ isNovo ? 'Novo portador' : 'Editar portador' }}
+        </q-item-label>
         <q-separator inset />
         <q-card-section>
           <div class="row q-col-gutter-md">

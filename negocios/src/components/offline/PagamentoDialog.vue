@@ -189,6 +189,7 @@ const excluir = () => {
         </q-item>
       </q-list>
 
+      <q-separator inset />
       <q-card-actions align="right">
         <q-btn v-if="podeExcluir" flat label="Excluir" color="negative" @click="excluir()" />
         <q-btn v-if="podeCancelar" flat label="Cancelar" color="negative" @click="cancelar()" />

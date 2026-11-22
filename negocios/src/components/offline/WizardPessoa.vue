@@ -1078,7 +1078,7 @@ watch(
             label="VOLTAR"
             class="q-ml-sm"
           />
-          <q-btn flat color="grey-8" label="CANCELAR" @click="dialog = false" />
+          <q-btn flat color="grey-8" label="CANCELAR" tabindex="-1" @click="dialog = false" />
         </q-card-actions>
       </q-form>
     </q-card>

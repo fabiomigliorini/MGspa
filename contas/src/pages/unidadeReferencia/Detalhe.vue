@@ -180,113 +180,121 @@ onMounted(carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 900px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="unidade">
-        <!-- Cabeçalho: voltar + identificação + ações da unidade -->
-        <q-item class="q-pb-md q-px-none">
-          <q-item-section avatar>
+        <!-- Cabeçalho: inicial, código, descrição e ente; ações da unidade à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar color="grey-8" text-color="grey-4">{{ unidade.codigo.slice(0, 1) }}</q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ unidade.codigo }}</div>
+              <div class="text-caption text-grey-7 ellipsis">
+                {{ unidade.descricao }} · {{ enteLabel[unidade.ente] || unidade.ente }}
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+            <q-btn
+              v-if="ehUpf"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="cloud_download"
+              :loading="importando"
+              @click="importarUpf"
+            >
+              <q-tooltip>Importar da SEFAZ-MT</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editarUnidade">
+              <q-tooltip>Editar unidade</q-tooltip>
+            </q-btn>
             <q-btn
               flat
               dense
               round
-              icon="arrow_back"
-              :to="{ name: 'unidade-referencia' }"
-              aria-label="Voltar"
-            />
-          </q-item-section>
-          <q-item-section>
-            <div class="text-h5 text-grey-9">
-              {{ unidade.codigo }}
-              <q-badge v-if="unidade.inativo" color="orange-7" class="q-ml-sm">Inativo</q-badge>
-            </div>
-            <div class="text-subtitle2 text-grey-7">{{ unidade.descricao }}</div>
-            <div class="text-caption text-grey-6">
-              {{ enteLabel[unidade.ente] || unidade.ente }}
-            </div>
-          </q-item-section>
-          <q-item-section side>
-            <div class="row items-center no-wrap">
-              <q-btn
-                v-if="ehUpf"
-                flat
-                round
-                color="primary"
-                icon="cloud_download"
-                :loading="importando"
-                @click="importarUpf"
-              >
-                <q-tooltip>Importar da SEFAZ-MT</q-tooltip>
-              </q-btn>
-              <q-btn flat round color="grey-7" icon="edit" @click="editarUnidade">
-                <q-tooltip>Editar unidade</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                color="grey-7"
-                :icon="unidade.inativo ? 'play_arrow' : 'pause'"
-                @click="toggleInativo"
-              >
-                <q-tooltip>{{ unidade.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
-              </q-btn>
-              <q-btn flat round color="grey-7" icon="delete" @click="excluirUnidade">
-                <q-tooltip>Excluir unidade</q-tooltip>
-              </q-btn>
-            </div>
-          </q-item-section>
-        </q-item>
+              size="sm"
+              color="grey-7"
+              :icon="unidade.inativo ? 'play_arrow' : 'pause'"
+              @click="toggleInativo"
+            >
+              <q-tooltip>{{ unidade.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluirUnidade">
+              <q-tooltip>Excluir unidade</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
 
-        <!-- Valor atual (destaque) -->
-        <q-card bordered flat class="q-mb-md">
-          <q-card-section class="row items-center">
-            <div>
-              <div class="text-caption text-grey-7">Valor atual</div>
-              <div class="text-h4 text-blue-9 text-weight-bold">
+        <!-- Resumo -->
+        <div class="row q-col-gutter-md q-mb-md">
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Situação</div>
+              <div class="q-my-xs">
+                <q-badge
+                  :color="unidade.inativo ? 'orange-7' : 'green-6'"
+                  :label="unidade.inativo ? 'Inativo' : 'Ativo'"
+                  class="text-subtitle2"
+                />
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Valor Atual</div>
+              <div class="text-h6 text-primary text-weight-bold">
                 {{ valorAtual ? formataNumero(valorAtual.valor, 2) : '—' }}
               </div>
-            </div>
-            <q-space />
-            <div v-if="valorAtual" class="text-right text-grey-7">
-              <div class="text-caption">Competência</div>
-              <div class="text-subtitle1">{{ formataMesAno(valorAtual.competencia) }}</div>
-            </div>
-          </q-card-section>
-        </q-card>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Competência</div>
+              <div class="text-h6 text-grey-8">
+                {{ valorAtual ? formataMesAno(valorAtual.competencia) : '—' }}
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Competências Cadastradas</div>
+              <div class="text-h6 text-grey-8">{{ valores.length }}</div>
+            </q-card>
+          </div>
+        </div>
 
         <!-- Histórico + CRUD de valores -->
-        <q-card bordered flat>
-          <q-item>
-            <q-item-section>
-              <q-item-label class="text-subtitle1">Valores por competência</q-item-label>
-              <q-item-label caption>Histórico mensal (mais recente primeiro)</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <q-btn flat round color="primary" icon="add" @click="novo">
-                <q-tooltip>Novo valor</q-tooltip>
-              </q-btn>
-            </q-item-section>
-          </q-item>
-          <q-separator />
-          <q-list separator>
+        <q-card flat bordered>
+          <q-item-label header class="row items-center no-wrap">
+            Valores por competência
+            <q-space />
+            <q-btn flat dense round size="sm" color="primary" icon="add" @click="novo">
+              <q-tooltip>Novo valor</q-tooltip>
+            </q-btn>
+          </q-item-label>
+          <q-card-section class="text-caption text-grey-7 q-pt-none">
+            Histórico mensal (mais recente primeiro)
+          </q-card-section>
+          <q-list v-if="valores.length" separator>
             <q-item v-for="v in valores" :key="v.codunidadereferenciavalor">
               <q-item-section avatar>
-                <q-avatar color="blue-1" text-color="blue-8" icon="event" />
+                <q-icon name="event" color="grey-6" />
               </q-item-section>
               <q-item-section>
-                <q-item-label class="text-weight-medium">
-                  {{ formataMesAno(v.competencia) }}
-                </q-item-label>
+                <q-item-label>{{ formataMesAno(v.competencia) }}</q-item-label>
               </q-item-section>
-              <q-item-section side class="text-right">
-                <q-item-label class="text-weight-bold text-blue-9">
-                  {{ formataNumero(v.valor, 2) }}
-                </q-item-label>
+              <q-item-section side>
+                <q-item-label>{{ formataNumero(v.valor, 2) }}</q-item-label>
               </q-item-section>
               <q-item-section side>
                 <div class="row items-center no-wrap">
                   <MgInfoCriacao :registro="v" />
-                  <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editar(v)" />
+                  <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editar(v)">
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     dense
@@ -295,16 +303,14 @@ onMounted(carregar)
                     color="grey-7"
                     icon="delete"
                     @click="excluir(v)"
-                  />
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
                 </div>
               </q-item-section>
             </q-item>
-            <q-item v-if="!valores.length">
-              <q-item-section class="text-grey-6 text-center q-py-lg">
-                Nenhum valor lançado ainda.
-              </q-item-section>
-            </q-item>
           </q-list>
+          <q-card-section v-else class="text-grey-7">Nenhum valor lançado ainda.</q-card-section>
         </q-card>
       </template>
 
@@ -316,7 +322,7 @@ onMounted(carregar)
     <!-- Dialog editar unidade -->
     <q-dialog v-model="dialogUnidade">
       <q-card bordered flat style="width: 440px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">EDITAR UNIDADE</q-card-section>
+        <q-item-label header class="text-h6">Editar unidade</q-item-label>
         <q-form @submit.prevent="salvarUnidade">
           <q-separator inset />
           <q-card-section>
@@ -366,9 +372,9 @@ onMounted(carregar)
     <!-- Dialog novo/editar valor -->
     <q-dialog v-model="dialog" @show="onDialogShow">
       <q-card bordered flat style="width: 400px; max-width: 90vw">
-        <q-card-section class="text-grey-9 text-overline">
-          {{ isNovo ? 'NOVO VALOR' : 'EDITAR VALOR' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">
+          {{ isNovo ? 'Novo valor' : 'Editar valor' }}
+        </q-item-label>
         <q-form ref="formRef" @submit.prevent="salvar">
           <q-separator inset />
           <q-card-section>

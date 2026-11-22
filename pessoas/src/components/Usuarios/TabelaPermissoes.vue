@@ -43,8 +43,8 @@
 
         <template v-slot:body-cell-Action="props">
           <q-td :props="props">
-            <q-btn icon="edit" size="sm" flat round />
-            <q-btn icon="delete" size="sm" class="q-ml-sm" flat round />
+            <q-btn icon="edit" size="sm" flat dense round color="grey-7" />
+            <q-btn icon="delete" size="sm" class="q-ml-sm" flat dense round color="grey-7" />
           </q-td>
         </template>
       </q-table>

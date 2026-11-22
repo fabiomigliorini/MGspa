@@ -149,10 +149,10 @@ const ativar = async (cod) => {
   <!-- Dialog novo/editar cartão -->
   <q-dialog v-model="dialogCartao">
     <q-card flat style="width: 460px; max-width: 90vw">
-      <q-card-section class="text-grey-9 text-overline row items-center">
-        <template v-if="isNovo">NOVO CARTÃO</template>
-        <template v-else>EDITAR CARTÃO</template>
-      </q-card-section>
+      <q-item-label header class="text-h6">
+        <template v-if="isNovo">Novo Cartão</template>
+        <template v-else>Editar Cartão</template>
+      </q-item-label>
 
       <q-form @submit.prevent="submit">
         <q-separator inset />
@@ -251,24 +251,24 @@ const ativar = async (cod) => {
   </q-dialog>
 
   <q-card bordered flat>
-    <q-card-section class="text-grey-9 text-overline row items-center">
-      CARTÕES
+    <q-item-label header class="row items-center no-wrap">
+      Cartões
       <q-space />
-      <q-btn-toggle
-        v-model="filtroCartao"
-        color="grey-3"
-        toggle-color="primary"
-        text-color="grey-7"
-        toggle-text-color="grey-3"
-        unelevated
-        no-caps
-        size="sm"
-        :options="[
-          { label: 'Ativos', value: 'ativos' },
-          { label: 'Todos', value: 'todos' },
-        ]"
-      />
       <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        :color="filtroCartao === 'todos' ? 'primary' : 'grey-7'"
+        :icon="filtroCartao === 'todos' ? 'visibility' : 'visibility_off'"
+        @click="filtroCartao = filtroCartao === 'todos' ? 'ativos' : 'todos'"
+      >
+        <q-tooltip>{{
+          filtroCartao === 'todos' ? 'Mostrar só os ativos' : 'Mostrar inativos'
+        }}</q-tooltip>
+      </q-btn>
+      <q-btn
+        dense
         flat
         round
         icon="add"
@@ -282,14 +282,13 @@ const ativar = async (cod) => {
           Cartão só para colaborador ou filial — cadastre o vínculo primeiro
         </q-tooltip>
       </q-btn>
-    </q-card-section>
+    </q-item-label>
 
-    <q-list v-if="cartoesFiltrados.length > 0">
+    <q-list separator v-if="cartoesFiltrados.length > 0">
       <template v-for="element in cartoesFiltrados" v-bind:key="element.codpessoacartao">
-        <q-separator inset />
         <q-item>
           <q-item-section avatar>
-            <q-btn round flat icon="credit_card" color="primary" />
+            <q-btn dense round flat icon="credit_card" color="primary" />
           </q-item-section>
 
           <q-item-section>
@@ -324,12 +323,21 @@ const ativar = async (cod) => {
           <q-item-section side v-if="user.temPermissao('Recursos Humanos')">
             <q-item-label caption>
               <!-- EDITAR -->
-              <q-btn flat round size="sm" color="grey-7" icon="edit" @click="abrirEditar(element)">
+              <q-btn
+                dense
+                flat
+                round
+                size="sm"
+                color="grey-7"
+                icon="edit"
+                @click="abrirEditar(element)"
+              >
                 <q-tooltip>Editar</q-tooltip>
               </q-btn>
 
               <!-- INATIVAR -->
               <q-btn
+                dense
                 v-if="!element.inativo"
                 flat
                 round
@@ -343,6 +351,7 @@ const ativar = async (cod) => {
 
               <!-- ATIVAR -->
               <q-btn
+                dense
                 v-if="element.inativo"
                 flat
                 round

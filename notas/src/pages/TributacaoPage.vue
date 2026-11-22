@@ -491,11 +491,12 @@ const confirmarExclusaoTributo = () => {
                 </div>
               </div>
               <q-btn
+                dense
                 flat
                 round
                 size="sm"
                 icon="edit"
-                color="primary"
+                color="grey-7"
                 @click="editarTributo(store.currentTributo)"
               >
                 <q-tooltip>Editar tributo</q-tooltip>
@@ -668,30 +669,33 @@ const confirmarExclusaoTributo = () => {
                 <q-td :props="props">
                   <div class="row no-wrap q-gutter-xs">
                     <q-btn
+                      dense
                       flat
                       round
                       icon="edit"
-                      color="primary"
+                      color="grey-7"
                       size="sm"
                       @click="editarRegra(props.row)"
                     >
                       <q-tooltip>Editar</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       icon="content_copy"
-                      color="blue-grey"
+                      color="grey-7"
                       size="sm"
                       @click="duplicarRegra(props.row)"
                     >
                       <q-tooltip>Duplicar</q-tooltip>
                     </q-btn>
                     <q-btn
+                      dense
                       flat
                       round
                       icon="delete"
-                      color="negative"
+                      color="grey-7"
                       size="sm"
                       @click="confirmarExclusao(props.row)"
                     >
@@ -750,9 +754,11 @@ const confirmarExclusaoTributo = () => {
     <!-- Dialog para Tributo (Novo/Editar) -->
     <q-dialog v-model="tributoDialog">
       <q-card style="width: 400px">
-        <q-card-section class="text-h6 text-white bg-primary">
-          {{ tributoDialogMode === 'create' ? 'Novo Tributo' : 'Editar Tributo' }}
-        </q-card-section>
+        <q-item-label header class="text-h6">{{
+          tributoDialogMode === 'create' ? 'Novo Tributo' : 'Editar Tributo'
+        }}</q-item-label>
+
+        <q-separator inset />
 
         <q-card-section>
           <MgInput
@@ -801,6 +807,8 @@ const confirmarExclusaoTributo = () => {
           </q-select>
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right">
           <q-btn
             v-if="tributoDialogMode === 'edit'"
@@ -810,7 +818,7 @@ const confirmarExclusaoTributo = () => {
             @click="confirmarExclusaoTributo"
           />
           <q-space />
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
             icon="save"
@@ -825,17 +833,18 @@ const confirmarExclusaoTributo = () => {
 
     <!-- Dialog para Regra (Nova/Editar) -->
     <q-dialog v-model="regraDialog">
-      <q-card style="min-width: 800px">
-        <q-card-section class="bg-primary text-white">
-          <div class="text-h6">
-            {{ regraDialogMode === 'create' ? 'Nova Regra' : 'Editar Regra' }}
-          </div>
-          <div class="text-caption">
-            {{ store.currentTributo?.descricao || '' }}
-          </div>
-        </q-card-section>
+      <q-card flat style="width: 800px; max-width: 95vw">
+        <q-item-label header class="text-h6">{{
+          regraDialogMode === 'create' ? 'Nova Regra' : 'Editar Regra'
+        }}</q-item-label>
 
-        <q-separator />
+        <q-separator inset />
+
+        <q-card-section
+          v-if="store.currentTributo?.descricao"
+          class="text-caption text-grey-7 q-pb-none"
+          >{{ store.currentTributo.descricao }}</q-card-section
+        >
 
         <q-card-section class="q-pt-md q-pb-md">
           <!-- Chave de busca da regra - ORDEM DO MOTOR -->
@@ -1013,8 +1022,10 @@ const confirmarExclusaoTributo = () => {
           </div>
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right" class="q-pa-md">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
             label="Salvar"

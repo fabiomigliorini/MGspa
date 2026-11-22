@@ -1,5 +1,6 @@
 <script setup>
-import { formataTimestamp, formataCodigo } from '@components/formatters'
+import { formataCodigo } from '@components/formatters'
+import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -131,85 +132,125 @@ onMounted(loadData)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
+  <q-page>
     <!-- Loading -->
     <div v-if="loading" class="row justify-center q-py-xl">
       <q-spinner color="primary" size="3em" />
     </div>
 
-    <template v-else-if="naturezaOperacao">
-      <!-- Header -->
+    <div v-else-if="naturezaOperacao" class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: inicial, título e resumo; ações à direita -->
       <div class="row items-center q-mb-md">
-        <q-btn flat dense round icon="arrow_back" :to="{ name: 'natureza-operacao' }" />
-        <div class="text-h5 q-ml-sm">{{ naturezaOperacao.naturezaoperacao }}</div>
-        <q-space />
-        <q-btn
-          flat
-          round
-          icon="edit"
-          color="primary"
-          :to="{
-            name: 'natureza-operacao-edit',
-            params: { codnaturezaoperacao: codnaturezaoperacao },
-          }"
-        >
-          <q-tooltip>Editar</q-tooltip>
-        </q-btn>
-        <q-btn flat round icon="delete" color="negative" @click="handleDelete">
-          <q-tooltip>Excluir</q-tooltip>
-        </q-btn>
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar color="primary" text-color="white">
+            {{ naturezaOperacao.naturezaoperacao?.charAt(0) }}
+          </q-avatar>
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ naturezaOperacao.naturezaoperacao }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ formataCodigo(naturezaOperacao.codnaturezaoperacao) }} ·
+              {{ getOperacaoLabel(naturezaOperacao.codoperacao) }} ·
+              {{ getFinnfeLabel(naturezaOperacao.finnfe) }}
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="naturezaOperacao" />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            icon="edit"
+            color="grey-7"
+            :to="{
+              name: 'natureza-operacao-edit',
+              params: { codnaturezaoperacao: codnaturezaoperacao },
+            }"
+          >
+            <q-tooltip>Editar</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="handleDelete">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
       <!-- Detalhes em 2 colunas -->
-      <div class="row q-col-gutter-md q-mb-lg">
+      <div class="row q-col-gutter-md q-mb-md">
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center text-body2 text-weight-bold">Detalhes</div>
-            </q-card-section>
-            <q-list separator>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Detalhes</q-item-label>
+            <q-list>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Código</q-item-label>
-                  {{ formataCodigo(naturezaOperacao.codnaturezaoperacao) }}
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    formataCodigo(naturezaOperacao.codnaturezaoperacao)
+                  }}</q-item-label>
+                  <q-item-label caption>Código</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Operação</q-item-label>
-                  {{ getOperacaoLabel(naturezaOperacao.codoperacao) }}
+                <q-item-section avatar>
+                  <q-icon name="swap_horiz" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ getOperacaoLabel(naturezaOperacao.codoperacao) }}</q-item-label>
+                  <q-item-label caption>Operação</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Nossa Emissão</q-item-label>
-                  {{ naturezaOperacao.emitida ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="send" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ naturezaOperacao.emitida ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Nossa Emissão</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Finalidade NFe</q-item-label>
-                  {{ getFinnfeLabel(naturezaOperacao.finnfe) }}
+                <q-item-section avatar>
+                  <q-icon name="flag" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ getFinnfeLabel(naturezaOperacao.finnfe) }}</q-item-label>
+                  <q-item-label caption>Finalidade NFe</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.observacoesnf">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Observações NF</q-item-label>
-                  {{ naturezaOperacao.observacoesnf }}
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="white-space: pre-line">{{
+                    naturezaOperacao.observacoesnf
+                  }}</q-item-label>
+                  <q-item-label caption>Observações NF</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.mensagemprocom">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Mensagem Procom</q-item-label>
-                  {{ naturezaOperacao.mensagemprocom }}
+                <q-item-section avatar>
+                  <q-icon name="campaign" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label style="white-space: pre-line">{{
+                    naturezaOperacao.mensagemprocom
+                  }}</q-item-label>
+                  <q-item-label caption>Mensagem Procom</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.vendadevolucao">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">
-                    Contabiliza como devolução de Venda
-                  </q-item-label>
-                  {{ naturezaOperacao.vendadevolucao === true ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="assignment_return" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    naturezaOperacao.vendadevolucao === true ? 'Sim' : 'Não'
+                  }}</q-item-label>
+                  <q-item-label caption>Contabiliza como devolução de Venda</q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -217,14 +258,24 @@ onMounted(loadData)
         </div>
 
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <q-card-section class="bg-primary text-white">
-              <div class="row items-center text-body2 text-weight-bold">Contabilidade</div>
-            </q-card-section>
-            <q-list separator>
-              <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Configurações</q-item-label>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Contabilidade</q-item-label>
+            <q-list>
+              <q-item
+                v-if="
+                  naturezaOperacao.ibpt ||
+                  naturezaOperacao.estoque ||
+                  naturezaOperacao.financeiro ||
+                  naturezaOperacao.venda ||
+                  naturezaOperacao.compra ||
+                  naturezaOperacao.transferencia ||
+                  naturezaOperacao.vendadevolucao
+                "
+              >
+                <q-item-section avatar>
+                  <q-icon name="tune" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
                   <q-item-label>
                     <q-badge v-if="naturezaOperacao.ibpt" color="grey" class="q-mr-xs">
                       IBPT
@@ -247,71 +298,77 @@ onMounted(loadData)
                     <q-badge v-if="naturezaOperacao.vendadevolucao" color="red" class="q-mr-xs">
                       Dev. Venda
                     </q-badge>
-                    <span
-                      v-if="
-                        !naturezaOperacao.ibpt &&
-                        !naturezaOperacao.estoque &&
-                        !naturezaOperacao.financeiro &&
-                        !naturezaOperacao.venda &&
-                        !naturezaOperacao.compra &&
-                        !naturezaOperacao.transferencia &&
-                        !naturezaOperacao.vendadevolucao
-                      "
-                      class="text-grey"
-                    >
-                      -
-                    </span>
                   </q-item-label>
+                  <q-item-label caption>Configurações</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.naturezaOperacaoDevolucao">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">
-                    Natureza de Devolução
-                  </q-item-label>
-                  {{ naturezaOperacao.naturezaOperacaoDevolucao.naturezaoperacao }}
+                <q-item-section avatar>
+                  <q-icon name="assignment_return" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    naturezaOperacao.naturezaOperacaoDevolucao.naturezaoperacao
+                  }}</q-item-label>
+                  <q-item-label caption>Natureza de Devolução</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.tipoTitulo">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Tipo Título</q-item-label>
-                  {{ naturezaOperacao.tipoTitulo.tipotitulo }}
+                <q-item-section avatar>
+                  <q-icon name="receipt_long" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ naturezaOperacao.tipoTitulo.tipotitulo }}</q-item-label>
+                  <q-item-label caption>Tipo Título</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.contaContabil">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Conta Contábil</q-item-label>
-                  {{ naturezaOperacao.contaContabil.contacontabil }}
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ naturezaOperacao.contaContabil.contacontabil }}</q-item-label>
+                  <q-item-label caption>Conta Contábil</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">
-                    Calcular Tributos com base IBPT
-                  </q-item-label>
-                  {{ naturezaOperacao.ibpt === true ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="pie_chart" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ naturezaOperacao.ibpt === true ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Calcular Tributos com base IBPT</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">Movimenta Estoque</q-item-label>
-                  {{ naturezaOperacao.estoque === true ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="inventory_2" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    naturezaOperacao.estoque === true ? 'Sim' : 'Não'
+                  }}</q-item-label>
+                  <q-item-label caption>Movimenta Estoque</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-if="naturezaOperacao.compra">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">
-                    Contabiliza como Compra
-                  </q-item-label>
-                  {{ naturezaOperacao.compra === true ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="shopping_cart" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{
+                    naturezaOperacao.compra === true ? 'Sim' : 'Não'
+                  }}</q-item-label>
+                  <q-item-label caption>Contabiliza como Compra</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-else-if="naturezaOperacao.venda">
-                <q-item-section class="text-caption">
-                  <q-item-label class="text-subtitle2 text-grey-7">
-                    Contabiliza como venda
-                  </q-item-label>
-                  {{ naturezaOperacao.venda === true ? 'Sim' : 'Não' }}
+                <q-item-section avatar>
+                  <q-icon name="point_of_sale" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ naturezaOperacao.venda === true ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Contabiliza como venda</q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -320,36 +377,26 @@ onMounted(loadData)
       </div>
 
       <!-- Tributações -->
-      <q-card flat bordered class="full-height">
-        <q-card-section class="bg-primary text-white">
-          <div class="row items-center justify-between">
-            <div class="text-h6">
-              <q-icon name="receipt_long" size="1.5em" class="q-mr-sm" />
-              Tributações
-              <q-badge
-                color="white"
-                text-color="primary"
-                class="q-ml-sm text-weight-bold text-body1"
-              >
-                {{ tributacoes.length }}
-              </q-badge>
-              <q-btn
-                flat
-                dense
-                color="white"
-                icon="add"
-                size="md"
-                :to="{
-                  name: 'tributacao-natureza-operacao-create',
-                  params: { codnaturezaoperacao: codnaturezaoperacao },
-                }"
-                class="q-ml-sm"
-              >
-                <q-tooltip>Adicionar Tributação</q-tooltip>
-              </q-btn>
-            </div>
-          </div>
-        </q-card-section>
+      <q-card flat bordered>
+        <q-item-label header class="row items-center no-wrap">
+          Tributações
+          <q-badge rounded color="grey-6" :label="tributacoes.length" class="q-ml-xs" />
+          <q-space />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="primary"
+            icon="add"
+            :to="{
+              name: 'tributacao-natureza-operacao-create',
+              params: { codnaturezaoperacao: codnaturezaoperacao },
+            }"
+          >
+            <q-tooltip>Adicionar Tributação</q-tooltip>
+          </q-btn>
+        </q-item-label>
         <q-card-section>
           <!-- Loading tributações -->
           <div
@@ -480,9 +527,10 @@ onMounted(loadData)
                     <q-card-actions align="right">
                       <q-btn
                         flat
+                        dense
                         round
                         icon="edit"
-                        color="primary"
+                        color="grey-7"
                         size="sm"
                         :to="{
                           name: 'tributacao-natureza-operacao-edit',
@@ -496,9 +544,10 @@ onMounted(loadData)
                       </q-btn>
                       <q-btn
                         flat
+                        dense
                         round
                         icon="delete"
-                        color="negative"
+                        color="grey-7"
                         size="sm"
                         @click="handleDeleteTributacao(trib)"
                       >
@@ -518,14 +567,6 @@ onMounted(loadData)
           </q-infinite-scroll>
         </q-card-section>
       </q-card>
-
-      <!-- Empty state -->
-
-      <!-- Auditoria -->
-      <div v-if="naturezaOperacao.usuarioAlteracao" class="text-caption text-grey q-mt-lg">
-        Alterado em {{ formataTimestamp(naturezaOperacao.alteracao, 4, true) }} por
-        {{ naturezaOperacao.usuarioAlteracao.usuario }}
-      </div>
-    </template>
+    </div>
   </q-page>
 </template>

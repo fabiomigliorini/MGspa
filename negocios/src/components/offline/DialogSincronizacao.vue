@@ -88,8 +88,9 @@ const progressoEtapa = (etapa) => {
     @hide="sSinc.abortarSincronizacao()"
   >
     <q-card flat style="width: 400px; max-width: 95vw">
+      <q-item-label header class="text-h6">Sincronizar</q-item-label>
+      <q-separator inset />
       <q-card-section class="q-pb-sm">
-        <div class="text-h6">Sincronizar</div>
         <div class="text-caption text-grey-7">
           <template v-if="sSinc.ultimaSincronizacao.completa">
             Última sincronização
@@ -135,6 +136,7 @@ const progressoEtapa = (etapa) => {
         </q-item>
       </q-list>
 
+      <q-separator inset />
       <q-card-actions align="right">
         <q-btn
           flat

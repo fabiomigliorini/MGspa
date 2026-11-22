@@ -1,6 +1,6 @@
 <script setup>
+import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import {
-  formataTimestamp,
   formataCfop,
   formataPercentual,
   formataNumero,
@@ -89,53 +89,68 @@ onMounted(loadData)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
+  <q-page>
     <!-- Loading -->
     <div v-if="loading" class="row justify-center q-py-xl">
       <q-spinner color="primary" size="3em" />
     </div>
 
-    <template v-else-if="tributacao">
-      <!-- Header -->
+    <div v-else-if="tributacao" class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <!-- Cabeçalho: inicial, título e resumo; ações à direita -->
       <div class="row items-center q-mb-md">
-        <q-btn flat dense round icon="arrow_back" :to="backRoute" />
-        <div class="text-h6 q-ml-sm ellipsis" style="max-width: 80%">{{ titulo }}</div>
-        <q-space />
-        <q-btn
-          flat
-          round
-          icon="edit"
-          color="primary"
-          :to="{
-            name: 'tributacao-natureza-operacao-edit',
-            params: {
-              codnaturezaoperacao: codnaturezaoperacao,
-              codtributacaonaturezaoperacao: codtributacaonaturezaoperacao,
-            },
-          }"
-        >
-          <q-tooltip>Editar</q-tooltip>
-        </q-btn>
-        <q-btn flat round icon="delete" color="negative" @click="handleDelete">
-          <q-tooltip>Excluir</q-tooltip>
-        </q-btn>
+        <div class="col-12 col-sm row items-center no-wrap">
+          <q-avatar color="primary" text-color="white">{{ titulo.charAt(0) }}</q-avatar>
+          <div class="col q-ml-md overflow-hidden">
+            <div class="text-h5 ellipsis">{{ titulo }}</div>
+            <div class="text-caption text-grey-7 ellipsis">
+              {{ formataCodigo(tributacao.codtributacaonaturezaoperacao) }}
+              <template v-if="tributacao.codcfop">
+                · CFOP {{ formataCfop(tributacao.cfop?.codcfop) }}
+                {{ tributacao.cfop?.cfop || '' }}</template
+              >
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+          <MgInfoCriacao :registro="tributacao" />
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            icon="edit"
+            color="grey-7"
+            :to="{
+              name: 'tributacao-natureza-operacao-edit',
+              params: {
+                codnaturezaoperacao: codnaturezaoperacao,
+                codtributacaonaturezaoperacao: codtributacaonaturezaoperacao,
+              },
+            }"
+          >
+            <q-tooltip>Editar</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="handleDelete">
+            <q-tooltip>Excluir</q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
       <div class="row q-col-gutter-md">
-        <!-- Coluna 1: Chave -->
+        <!-- Chave -->
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-              <q-icon name="vpn_key" class="q-mr-sm" />
-              Chave
-            </div>
-            <q-list dense separator>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Chave</q-item-label>
+            <q-list>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="tag" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Código</q-item-label>
                   <q-item-label>
                     {{ formataCodigo(tributacao.codtributacaonaturezaoperacao) }}
                   </q-item-label>
+                  <q-item-label caption>Código</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item
@@ -147,38 +162,44 @@ onMounted(loadData)
                 }"
                 target="_blank"
               >
+                <q-item-section avatar>
+                  <q-icon name="receipt_long" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Tributação</q-item-label>
                   <q-item-label class="text-primary">
                     {{ tributacao.tributacao?.tributacao || '-' }}
                   </q-item-label>
+                  <q-item-label caption>Tributação</q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon name="chevron_right" color="grey" />
                 </q-item-section>
               </q-item>
-              <q-item v-else>
-                <q-item-section>
-                  <q-item-label caption>Tributação</q-item-label>
-                  <q-item-label>-</q-item-label>
-                </q-item-section>
-              </q-item>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="category" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Tipo de Produto</q-item-label>
                   <q-item-label>{{ getTipoProdutoLabel(tributacao.codtipoproduto) }}</q-item-label>
+                  <q-item-label caption>Tipo de Produto</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="toggle_on" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>BIT</q-item-label>
                   <q-item-label>{{ tributacao.bit ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>BIT</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.ncm">
+                <q-item-section avatar>
+                  <q-icon name="qr_code" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ tributacao.ncm }}</q-item-label>
                   <q-item-label caption>NCM</q-item-label>
-                  <q-item-label>{{ tributacao.ncm || '-' }}</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item
@@ -187,20 +208,17 @@ onMounted(loadData)
                 :to="{ name: 'cidade' }"
                 target="_blank"
               >
+                <q-item-section avatar>
+                  <q-icon name="place" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Estado</q-item-label>
                   <q-item-label class="text-primary">
                     {{ tributacao.estado?.estado || '-' }}
                   </q-item-label>
+                  <q-item-label caption>Estado</q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon name="chevron_right" color="grey" />
-                </q-item-section>
-              </q-item>
-              <q-item v-else>
-                <q-item-section>
-                  <q-item-label caption>Estado</q-item-label>
-                  <q-item-label>-</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item
@@ -212,164 +230,166 @@ onMounted(loadData)
                 }"
                 target="_blank"
               >
+                <q-item-section avatar>
+                  <q-icon name="compare_arrows" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>CFOP</q-item-label>
                   <q-item-label class="text-primary">
                     {{ formataCfop(tributacao.cfop?.codcfop) }} - {{ tributacao.cfop?.cfop || '' }}
                   </q-item-label>
+                  <q-item-label caption>CFOP</q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon name="chevron_right" color="grey" />
                 </q-item-section>
               </q-item>
-              <q-item v-else>
-                <q-item-section>
-                  <q-item-label caption>CFOP</q-item-label>
-                  <q-item-label>-</q-item-label>
-                </q-item-section>
-              </q-item>
             </q-list>
           </q-card>
         </div>
 
-        <!-- Coluna 2: Contábil -->
+        <!-- Contábil -->
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-              <q-icon name="account_balance" class="q-mr-sm" />
-              Contábil
-            </div>
-            <q-list dense separator>
-              <q-item>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Contábil</q-item-label>
+            <q-list>
+              <q-item v-if="tributacao.acumuladordominiovista">
+                <q-item-section avatar>
+                  <q-icon name="payments" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ tributacao.acumuladordominiovista }}</q-item-label>
                   <q-item-label caption>Acumulador Vista</q-item-label>
-                  <q-item-label>{{ tributacao.acumuladordominiovista || '-' }}</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.acumuladordominioprazo">
+                <q-item-section avatar>
+                  <q-icon name="event" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ tributacao.acumuladordominioprazo }}</q-item-label>
                   <q-item-label caption>Acumulador Prazo</q-item-label>
-                  <q-item-label>{{ tributacao.acumuladordominioprazo || '-' }}</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.historicodominio">
+                <q-item-section avatar>
+                  <q-icon name="notes" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ tributacao.historicodominio }}</q-item-label>
                   <q-item-label caption>Histórico Domínio</q-item-label>
-                  <q-item-label class="text-caption">
-                    {{ tributacao.historicodominio || '-' }}
-                  </q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="inventory_2" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Movimentação Física</q-item-label>
                   <q-item-label>{{ tributacao.movimentacaofisica ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Movimentação Física</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Movimentação Contábil</q-item-label>
                   <q-item-label>{{ tributacao.movimentacaocontabil ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Movimentação Contábil</q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
           </q-card>
         </div>
-      </div>
 
-      <!-- Lucro Presumido -->
-      <q-card flat bordered class="q-mt-md">
-        <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-          <q-icon name="business" class="q-mr-sm" />
-          Lucro Presumido
+        <!-- Lucro Presumido -->
+        <div class="col-12">
+          <q-card flat bordered>
+            <q-item-label header>Lucro Presumido</q-item-label>
+            <q-list class="row">
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    CST {{ tributacao.icmscst ?? '-' }} · Base
+                    {{ formataPercentual(tributacao.icmslpbase) }} · Alíquota
+                    {{ formataPercentual(tributacao.icmslppercentual) }}
+                  </q-item-label>
+                  <q-item-label caption>ICMS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    CST {{ tributacao.piscst ?? '-' }} · Alíquota
+                    {{ formataPercentual(tributacao.pispercentual) }}
+                  </q-item-label>
+                  <q-item-label caption>PIS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="receipt" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    CST {{ tributacao.cofinscst ?? '-' }} · Alíquota
+                    {{ formataPercentual(tributacao.cofinspercentual) }}
+                  </q-item-label>
+                  <q-item-label caption>COFINS</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item class="col-12 col-sm-6">
+                <q-item-section avatar>
+                  <q-icon name="factory" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    IPI CST {{ tributacao.ipicst ?? '-' }} · CSLL
+                    {{ formataPercentual(tributacao.csllpercentual) }} · IRPJ
+                    {{ formataPercentual(tributacao.irpjpercentual) }}
+                  </q-item-label>
+                  <q-item-label caption>IPI / CSLL / IRPJ</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card>
         </div>
-        <q-card-section>
-          <div class="row q-col-gutter-md">
-            <!-- ICMS -->
-            <div class="col-6 col-sm-3">
-              <div class="text-caption text-grey-7 q-mb-xs">ICMS</div>
-              <div class="text-caption">
-                <b>CST:</b>
-                {{ tributacao.icmscst ?? '-' }}
-              </div>
-              <div class="text-caption">
-                <b>Base:</b>
-                {{ formataPercentual(tributacao.icmslpbase) }}
-              </div>
-              <div class="text-caption">
-                <b>Alíquota:</b>
-                {{ formataPercentual(tributacao.icmslppercentual) }}
-              </div>
-            </div>
-            <!-- PIS -->
-            <div class="col-6 col-sm-3">
-              <div class="text-caption text-grey-7 q-mb-xs">PIS</div>
-              <div class="text-caption">
-                <b>CST:</b>
-                {{ tributacao.piscst ?? '-' }}
-              </div>
-              <div class="text-caption">
-                <b>Alíquota:</b>
-                {{ formataPercentual(tributacao.pispercentual) }}
-              </div>
-            </div>
-            <!-- COFINS -->
-            <div class="col-6 col-sm-3">
-              <div class="text-caption text-grey-7 q-mb-xs">COFINS</div>
-              <div class="text-caption">
-                <b>CST:</b>
-                {{ tributacao.cofinscst ?? '-' }}
-              </div>
-              <div class="text-caption">
-                <b>Alíquota:</b>
-                {{ formataPercentual(tributacao.cofinspercentual) }}
-              </div>
-            </div>
-            <!-- IPI/CSLL/IRPJ -->
-            <div class="col-6 col-sm-3">
-              <div class="text-caption text-grey-7 q-mb-xs">IPI / CSLL / IRPJ</div>
-              <div class="text-caption">
-                <b>IPI CST:</b>
-                {{ tributacao.ipicst ?? '-' }}
-              </div>
-              <div class="text-caption">
-                <b>CSLL:</b>
-                {{ formataPercentual(tributacao.csllpercentual) }}
-              </div>
-              <div class="text-caption">
-                <b>IRPJ:</b>
-                {{ formataPercentual(tributacao.irpjpercentual) }}
-              </div>
-            </div>
-          </div>
-        </q-card-section>
-      </q-card>
 
-      <div class="row q-col-gutter-md q-mt-xs">
         <!-- Simples Nacional -->
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-              <q-icon name="store" class="q-mr-sm" />
-              Simples Nacional
-            </div>
-            <q-list dense separator>
-              <q-item>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Simples Nacional</q-item-label>
+            <q-list>
+              <q-item v-if="tributacao.csosn != null">
+                <q-item-section avatar>
+                  <q-icon name="gavel" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ tributacao.csosn }}</q-item-label>
                   <q-item-label caption>CSOSN</q-item-label>
-                  <q-item-label>{{ tributacao.csosn ?? '-' }}</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.icmsbase != null">
+                <q-item-section avatar>
+                  <q-icon name="account_balance" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>ICMS Base</q-item-label>
                   <q-item-label>{{ formataPercentual(tributacao.icmsbase) }}</q-item-label>
+                  <q-item-label caption>ICMS Base</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.icmspercentual != null">
+                <q-item-section avatar>
+                  <q-icon name="percent" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>ICMS %</q-item-label>
                   <q-item-label>{{ formataPercentual(tributacao.icmspercentual) }}</q-item-label>
+                  <q-item-label caption>ICMS %</q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -378,79 +398,70 @@ onMounted(loadData)
 
         <!-- Produtor Rural -->
         <div class="col-12 col-md-6">
-          <q-card flat bordered>
-            <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-              <q-icon name="agriculture" class="q-mr-sm" />
-              Produtor Rural
-            </div>
-            <q-list dense separator>
+          <q-card flat bordered class="full-height">
+            <q-item-label header>Produtor Rural</q-item-label>
+            <q-list>
               <q-item>
+                <q-item-section avatar>
+                  <q-icon name="verified" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label caption>Certidão SEFAZ MT</q-item-label>
                   <q-item-label>{{ tributacao.certidaosefazmt ? 'Sim' : 'Não' }}</q-item-label>
+                  <q-item-label caption>Certidão SEFAZ MT</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.fethabkg">
+                <q-item-section avatar>
+                  <q-icon name="scale" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ formataNumero(tributacao.fethabkg) }}</q-item-label>
                   <q-item-label caption>FETHAB por KG</q-item-label>
-                  <q-item-label>
-                    {{ tributacao.fethabkg ? formataNumero(tributacao.fethabkg) : '-' }}
-                  </q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.iagrokg">
+                <q-item-section avatar>
+                  <q-icon name="scale" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ formataNumero(tributacao.iagrokg) }}</q-item-label>
                   <q-item-label caption>IAGRO por KG</q-item-label>
-                  <q-item-label>
-                    {{ tributacao.iagrokg ? formataNumero(tributacao.iagrokg) : '-' }}
-                  </q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.funruralpercentual">
+                <q-item-section avatar>
+                  <q-icon name="agriculture" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{
+                    formataPercentual(tributacao.funruralpercentual)
+                  }}</q-item-label>
                   <q-item-label caption>FUNRURAL %</q-item-label>
-                  <q-item-label>
-                    {{
-                      tributacao.funruralpercentual
-                        ? formataPercentual(tributacao.funruralpercentual)
-                        : '-'
-                    }}
-                  </q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item>
+              <q-item v-if="tributacao.senarpercentual">
+                <q-item-section avatar>
+                  <q-icon name="agriculture" color="grey-6" />
+                </q-item-section>
                 <q-item-section>
+                  <q-item-label>{{ formataPercentual(tributacao.senarpercentual) }}</q-item-label>
                   <q-item-label caption>SENAR %</q-item-label>
-                  <q-item-label>
-                    {{
-                      tributacao.senarpercentual
-                        ? formataPercentual(tributacao.senarpercentual)
-                        : '-'
-                    }}
-                  </q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>
           </q-card>
         </div>
-      </div>
 
-      <!-- Observações -->
-      <q-card v-if="tributacao.observacoesnf" flat bordered class="q-mt-md">
-        <div class="text-subtitle1 text-white bg-primary q-pa-sm">
-          <q-icon name="notes" class="q-mr-sm" />
-          Observações NF
+        <!-- Observações -->
+        <div v-if="tributacao.observacoesnf" class="col-12">
+          <q-card flat bordered>
+            <q-item-label header>Observações NF</q-item-label>
+            <q-card-section class="q-pt-none" style="white-space: pre-line">{{
+              tributacao.observacoesnf
+            }}</q-card-section>
+          </q-card>
         </div>
-        <q-card-section>
-          <div class="text-body2">{{ tributacao.observacoesnf }}</div>
-        </q-card-section>
-      </q-card>
-
-      <!-- Auditoria -->
-      <div v-if="tributacao.usuarioAlteracao" class="text-caption text-grey q-mt-lg">
-        Alterado em {{ formataTimestamp(tributacao.alteracao, 4, true) }} por
-        {{ tributacao.usuarioAlteracao.usuario }}
       </div>
-    </template>
+    </div>
   </q-page>
 </template>

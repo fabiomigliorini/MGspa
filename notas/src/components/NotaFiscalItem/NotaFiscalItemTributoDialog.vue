@@ -116,12 +116,12 @@ watch(
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card style="min-width: 700px; max-width: 800px">
-      <q-card-section class="bg-primary text-white">
-        <div class="text-h6">{{ isEditMode ? 'Editar' : 'Adicionar' }} Tributo</div>
-      </q-card-section>
+    <q-card flat style="width: 800px; max-width: 95vw">
+      <q-item-label header class="text-h6"
+        >{{ isEditMode ? 'Editar' : 'Adicionar' }} Tributo</q-item-label
+      >
 
-      <q-separator />
+      <q-separator inset />
 
       <q-form @submit.prevent="handleSave">
         <q-card-section class="q-pt-md q-pb-md" style="max-height: 70vh; overflow-y: auto">
@@ -292,6 +292,8 @@ watch(
           </div>
         </q-card-section>
 
+        <q-separator inset />
+
         <q-card-actions align="right" class="q-pa-md">
           <q-btn
             v-if="isEditMode && !notaBloqueada"
@@ -301,7 +303,7 @@ watch(
             @click="handleDelete"
           />
           <q-space />
-          <q-btn flat label="Cancelar" color="grey-8" @click="close" />
+          <q-btn flat label="Cancelar" color="grey-8" @click="close" tabindex="-1" />
           <q-btn
             flat
             label="Salvar"

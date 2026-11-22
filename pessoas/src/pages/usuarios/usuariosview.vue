@@ -42,25 +42,29 @@ watch(
     </template>
 
     <template #content v-if="user.temPermissao('Administrador')">
-      <div style="max-width: 1280px; margin: auto; min-height: 100vh">
-        <div v-if="sUsuario.detalheUsuarios">
-          <q-item class="q-pt-lg q-pb-sm">
-            <q-item-section avatar>
-              <q-avatar color="grey-8" text-color="grey-4" size="80px">
-                {{ sUsuario.detalheUsuarios.usuario?.slice(0, 1)?.toUpperCase() }}
-              </q-avatar>
-            </q-item-section>
-            <q-item-section>
-              <div class="text-h5 text-grey-9">
-                {{ sUsuario.detalheUsuarios.usuario }}
-                <q-badge v-if="sUsuario.detalheUsuarios.inativo" color="red" class="q-ml-sm">
-                  Inativo
-                </q-badge>
+      <q-page>
+        <div
+          v-if="sUsuario.detalheUsuarios"
+          class="q-pa-md"
+          style="max-width: 1086px; margin: auto"
+        >
+          <!-- Cabeçalho: inicial, usuário e situação -->
+          <div class="row items-center no-wrap q-mb-md">
+            <q-avatar color="grey-8" text-color="grey-4">
+              {{ sUsuario.detalheUsuarios.usuario?.slice(0, 1)?.toUpperCase() }}
+            </q-avatar>
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">{{ sUsuario.detalheUsuarios.usuario }}</div>
+              <div
+                v-if="sUsuario.detalheUsuarios.inativo"
+                class="text-caption text-grey-7 ellipsis"
+              >
+                <q-badge color="orange-7" label="Inativo" />
               </div>
-            </q-item-section>
-          </q-item>
+            </div>
+          </div>
 
-          <div class="row q-col-gutter-md q-pa-md q-pt-none">
+          <div class="row q-col-gutter-md">
             <div class="col-xs-12 col-md-8">
               <card-detalhes-usuario />
             </div>
@@ -70,7 +74,7 @@ watch(
             </div>
           </div>
         </div>
-      </div>
+      </q-page>
     </template>
 
     <template #content v-else>

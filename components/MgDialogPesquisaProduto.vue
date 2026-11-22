@@ -208,20 +208,38 @@ watch(
             <template #append>
               <q-btn
                 v-if="celular"
-                round
                 flat
+                dense
+                round
+                color="grey-7"
                 icon="tune"
                 tabindex="-1"
                 @click="dialogOpcoes = true"
               />
               <template v-else>
-                <q-btn round flat icon="close" tabindex="-1" @click="busca = ''">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  color="grey-7"
+                  icon="close"
+                  tabindex="-1"
+                  @click="busca = ''"
+                >
                   <q-tooltip>Limpar</q-tooltip>
                 </q-btn>
-                <q-btn round flat icon="search" tabindex="-1" @click="pesquisar()">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  color="grey-7"
+                  icon="search"
+                  tabindex="-1"
+                  @click="pesquisar()"
+                >
                   <q-tooltip>Pesquisar</q-tooltip>
                 </q-btn>
-                <q-btn round flat icon="logout" tabindex="-1" @click="fechar">
+                <q-btn flat dense round color="grey-7" icon="logout" tabindex="-1" @click="fechar">
                   <q-tooltip>Fechar</q-tooltip>
                 </q-btn>
               </template>
@@ -277,8 +295,9 @@ watch(
       <!-- celular: o que no desktop fica no cabeçalho -->
       <q-dialog v-model="dialogOpcoes" @hide="focarPesquisa">
         <q-card flat style="width: 400px; max-width: 90vw">
-          <q-card-section class="text-h6">Opções da pesquisa</q-card-section>
-          <q-card-section class="q-pt-none">
+          <q-item-label header class="text-h6">Opções da pesquisa</q-item-label>
+          <q-separator inset />
+          <q-card-section>
             <div class="row q-col-gutter-md">
               <MgSelect
                 v-model="ordem"
@@ -297,6 +316,7 @@ watch(
               />
             </div>
           </q-card-section>
+          <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat color="grey-7" label="Limpar" @click="limparDasOpcoes" />
             <q-btn flat color="grey-7" label="Fechar pesquisa" @click="fecharDasOpcoes" />

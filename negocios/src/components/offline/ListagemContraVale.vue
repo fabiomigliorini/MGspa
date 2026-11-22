@@ -76,7 +76,7 @@ const abrir = () =>
       <template v-if="saldo > 0">
         <q-separator inset />
         <q-card-actions align="right">
-          <q-btn flat dense round size="sm" color="primary" icon="print" @click="abrir()">
+          <q-btn flat dense round size="sm" color="grey-7" icon="print" @click="abrir()">
             <q-tooltip>Imprimir Contra Vale</q-tooltip>
           </q-btn>
         </q-card-actions>

@@ -113,11 +113,11 @@ const cancelarPagamentoGerado = async () => {
 <template>
   <q-dialog v-model="sSaurus.dialog.detalhesPedido" @show="onShow" @hide="onHide">
     <q-card flat style="width: 600px">
-      <q-card-section>
-        <div class="text-h6">
-          Cobrança Safrapay/Saurus de R$
-          {{ formataNumero(sSaurus.pedido.valor) }}
-        </div>
+      <q-item-label header class="text-h6">
+        Cobrança Safrapay/Saurus de R$
+        {{ formataNumero(sSaurus.pedido.valor) }}
+      </q-item-label>
+      <q-card-section class="q-pt-none">
         <div class="text-subtitle2 text-grey text-uppercase">
           {{ sSaurus.pedido.statusdescricao }}
           <span v-if="pendente()" class="text-lowercase"> · consultando automaticamente</span>
@@ -276,6 +276,7 @@ const cancelarPagamentoGerado = async () => {
           </template>
         </q-list>
       </q-card-section>
+      <q-separator inset />
       <q-card-actions align="right">
         <q-btn
           flat

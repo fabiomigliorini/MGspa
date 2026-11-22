@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { formataHora } from '@components/formatters'
 import MgUserMenu from '@components/MgUserMenu.vue'
 import MgAppFooter from '@components/MgAppFooter.vue'
@@ -25,6 +26,13 @@ const scrollAreaFit = {
 }
 
 const auth = useAuth()
+const route = useRoute()
+
+// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+const voltar = computed(() => {
+  const v = route.meta.voltar
+  return typeof v === 'function' ? v(route) : v
+})
 
 // Sincronização do pátio: roda sozinha (a cada minuto e quando a rede volta) e o
 // estado fica sempre à vista aqui no header. Clique = sincronizar agora,
@@ -101,6 +109,8 @@ const menuGroups = [
           icon="menu"
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
+
+        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
 
         <MgPageTitle app-name="Agro" :home-route="{ name: 'home' }" />
 

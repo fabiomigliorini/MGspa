@@ -1,5 +1,6 @@
 import { markRaw, defineAsyncComponent } from 'vue'
 import { PERMISSOES } from 'src/constants/permissoes'
+import { useContratoDetalheStore } from 'src/stores/contratoDetalhe'
 
 // Drawers do pátio: o MainLayout renderiza `meta.leftDrawer`/`meta.rightDrawer`
 // como componente. markRaw evita o Vue tornar o componente reativo via $route.
@@ -12,6 +13,12 @@ const CargaResumo = markRaw(defineAsyncComponent(() => import('components/carga/
 const CargasFiltrosDrawer = markRaw(
   defineAsyncComponent(() => import('components/cargas/CargasFiltrosDrawer.vue')),
 )
+
+// O contrato volta para a safra dele, que não está no endereço: lê do contrato aberto.
+function voltarContrato() {
+  const codsafra = useContratoDetalheStore().contrato?.codsafra
+  return codsafra ? `/safra/${codsafra}` : '/'
+}
 
 const routes = [
   {
@@ -62,6 +69,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Romaneio',
+          voltar: '/cargas',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },
@@ -103,6 +111,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Safra',
+          voltar: '/safras',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },
@@ -113,6 +122,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Plantio',
+          voltar: (r) => `/safra/${r.params.codsafra}`,
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },
@@ -133,6 +143,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Fazenda',
+          voltar: '/fazendas',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },
@@ -153,6 +164,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Cultura',
+          voltar: '/culturas',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },
@@ -187,6 +199,7 @@ const routes = [
         meta: {
           auth: true,
           title: 'Contrato',
+          voltar: voltarContrato,
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.GERENTE],
         },
       },

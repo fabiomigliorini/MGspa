@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { cargoStore } from 'src/stores/cargo'
 import { pessoaStore } from 'src/stores/pessoa'
-import { formataNumero, formataData, formataTimestamp } from '@components/formatters'
+import { formataNumero, formataData } from '@components/formatters'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import DialogCargo from 'components/cargo/DialogCargo.vue'
@@ -161,18 +161,18 @@ onMounted(async () => {
 
     <template #content>
       <q-page>
-        <div style="max-width: 1000px; margin: auto" class="q-pa-md">
-          <!-- CARD DO CARGO -->
-          <q-card bordered flat>
-            <q-card-section class="text-grey-9 text-overline row items-center">
-              <span :class="cargo.inativo ? 'text-strike' : ''">
-                {{ cargo.cargo }}
-              </span>
-              <q-space />
-              <span class="text-caption text-grey-5 q-mr-sm">
-                {{ formataNumero(cargo.salario) }}
-                <span v-if="cargo.adicional"> — {{ cargo.adicional }}% adicional </span>
-              </span>
+        <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+          <!-- Cabeçalho: inicial, cargo, situação e salário; ações do cargo à direita -->
+          <div class="row items-center q-mb-md">
+            <div class="col-12 col-sm row items-center no-wrap">
+              <q-avatar v-if="cargo.cargo" color="grey-8" text-color="grey-4">
+                {{ cargo.cargo.slice(0, 1) }}
+              </q-avatar>
+              <div class="col q-ml-md overflow-hidden">
+                <div class="text-h5 ellipsis">{{ cargo.cargo }}</div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
               <MgInfoCriacao :registro="cargo" />
               <q-btn
                 flat
@@ -212,88 +212,130 @@ onMounted(async () => {
               <q-btn flat dense round icon="delete" size="sm" color="grey-7" @click="excluir()">
                 <q-tooltip>Excluir</q-tooltip>
               </q-btn>
-            </q-card-section>
+            </div>
+          </div>
 
-            <q-item-label caption class="text-red-14 q-px-md q-pb-sm" v-if="cargo.inativo">
-              Inativo desde: {{ formataTimestamp(cargo.inativo) }}
-            </q-item-label>
-          </q-card>
+          <!-- Resumo -->
+          <div class="row q-col-gutter-md q-mb-md">
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Situação</div>
+                <div class="q-my-xs">
+                  <q-badge
+                    :color="cargo.inativo ? 'orange-7' : 'green-6'"
+                    :label="cargo.inativo ? 'Inativo' : 'Ativo'"
+                    class="text-subtitle2"
+                  />
+                </div>
+                <div v-if="cargo.inativo" class="text-caption text-grey-7">
+                  desde {{ formataData(cargo.inativo) }}
+                </div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Salário</div>
+                <div class="text-h6 text-primary text-weight-bold">
+                  R$ {{ formataNumero(cargo.salario || 0) }}
+                </div>
+                <div class="text-caption text-grey-7">{{ cargo.adicional || 0 }}% de adicional</div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Colaboradores Atuais</div>
+                <div class="text-h6 text-grey-8">{{ atuais.length }}</div>
+              </q-card>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+              <q-card bordered flat class="q-py-sm text-center full-height">
+                <div class="text-caption text-grey-7">Anteriores</div>
+                <div class="text-h6 text-grey-8">{{ anteriores.length }}</div>
+              </q-card>
+            </div>
+          </div>
 
           <!-- CARD COLABORADORES ATUAIS -->
-          <q-card bordered flat class="q-mt-md q-pb-md">
-            <q-card-section class="text-grey-9 text-overline row items-center">
-              COLABORADORES ATUAIS ({{ atuais.length }})
-            </q-card-section>
+          <q-card bordered flat class="q-mb-md">
+            <q-item-label header class="row items-center no-wrap">
+              Colaboradores Atuais
+              <q-badge rounded color="grey-6" :label="atuais.length" class="q-ml-xs" />
+            </q-item-label>
 
-            <q-list v-if="atuais.length > 0">
-              <template v-for="pessoa in atuais" :key="pessoa.codcolaboradorcargo">
-                <q-separator inset />
-                <q-item clickable :to="'/pessoa/' + pessoa.codpessoa">
-                  <q-item-section avatar>
-                    <q-avatar color="primary" text-color="white" size="35px">
-                      {{ pessoa.fantasia?.charAt(0) }}
-                    </q-avatar>
-                  </q-item-section>
+            <q-list separator v-if="atuais.length > 0">
+              <q-item
+                v-for="pessoa in atuais"
+                :key="pessoa.codcolaboradorcargo"
+                clickable
+                :to="'/pessoa/' + pessoa.codpessoa"
+              >
+                <q-item-section avatar>
+                  <q-avatar color="primary" text-color="white" size="35px">
+                    {{ pessoa.fantasia?.charAt(0) }}
+                  </q-avatar>
+                </q-item-section>
 
-                  <q-item-section>
-                    <q-item-label>
-                      {{ pessoa.fantasia }}
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ pessoa.filial }}
-                    </q-item-label>
-                  </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    {{ pessoa.fantasia }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ pessoa.filial }}
+                  </q-item-label>
+                </q-item-section>
 
-                  <q-item-section side>
-                    <q-item-label caption v-if="pessoa.salario">
-                      {{ formataNumero(pessoa.salario) }}
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ formataData(pessoa.inicio) }}
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-              </template>
+                <q-item-section side>
+                  <q-item-label caption v-if="pessoa.salario">
+                    {{ formataNumero(pessoa.salario) }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ formataData(pessoa.inicio) }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
             </q-list>
             <div v-else class="q-pa-md text-center text-grey">Nenhum colaborador neste cargo</div>
           </q-card>
 
           <!-- CARD COLABORADORES ANTERIORES -->
-          <q-card v-if="anteriores.length > 0" bordered flat class="q-mt-md q-pb-md">
-            <q-card-section class="text-grey-9 text-overline row items-center">
-              ANTERIORES ({{ anteriores.length }})
-            </q-card-section>
+          <q-card v-if="anteriores.length > 0" bordered flat class="q-mb-md">
+            <q-item-label header class="row items-center no-wrap">
+              Anteriores
+              <q-badge rounded color="grey-6" :label="anteriores.length" class="q-ml-xs" />
+            </q-item-label>
 
-            <q-list>
-              <template v-for="pessoa in anteriores" :key="pessoa.codcolaboradorcargo">
-                <q-separator inset />
-                <q-item clickable :to="'/pessoa/' + pessoa.codpessoa">
-                  <q-item-section avatar>
-                    <q-avatar color="grey-4" text-color="white" size="35px">
-                      {{ pessoa.fantasia?.charAt(0) }}
-                    </q-avatar>
-                  </q-item-section>
+            <q-list separator>
+              <q-item
+                v-for="pessoa in anteriores"
+                :key="pessoa.codcolaboradorcargo"
+                clickable
+                :to="'/pessoa/' + pessoa.codpessoa"
+              >
+                <q-item-section avatar>
+                  <q-avatar color="grey-4" text-color="white" size="35px">
+                    {{ pessoa.fantasia?.charAt(0) }}
+                  </q-avatar>
+                </q-item-section>
 
-                  <q-item-section>
-                    <q-item-label class="text-grey">
-                      {{ pessoa.fantasia }}
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ pessoa.filial }}
-                    </q-item-label>
-                  </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-grey">
+                    {{ pessoa.fantasia }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ pessoa.filial }}
+                  </q-item-label>
+                </q-item-section>
 
-                  <q-item-section side>
-                    <q-item-label caption v-if="pessoa.salario">
-                      {{ formataNumero(pessoa.salario) }}
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ formataData(pessoa.inicio) }}
-                      a {{ formataData(pessoa.fim) }}
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-              </template>
+                <q-item-section side>
+                  <q-item-label caption v-if="pessoa.salario">
+                    {{ formataNumero(pessoa.salario) }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ formataData(pessoa.inicio) }}
+                    a {{ formataData(pessoa.fim) }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
             </q-list>
           </q-card>
         </div>

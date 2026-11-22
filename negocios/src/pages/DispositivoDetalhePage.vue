@@ -42,8 +42,6 @@ const status = computed(() => statusDispositivo(d.value))
 
 const dialogEditar = ref(false)
 
-const vazio = (valor) => valor ?? '—'
-
 const mapa = (l) =>
   l.latitude ? `https://maps.google.com/maps?q=${l.latitude},${l.longitude}` : undefined
 
@@ -59,82 +57,6 @@ const periodo = (l) => {
     formataData(l.alteracao) === formataData(l.criacao) ? formataHora(l.alteracao) : ultima
   return `${inicio} → ${fim}`
 }
-
-// os mesmos grupos, a mesma ordem e os mesmos nomes do formulário (DialogDispositivo); no
-// dispositivo, depois do que se edita, o que o navegador informou na última sincronização
-const grupos = computed(() => [
-  {
-    titulo: 'Dispositivo',
-    legenda: 'E o navegador, da última sincronização',
-    cor: 'blue-grey',
-    icone: 'devices',
-    campos: [
-      { label: 'Apelido', valor: vazio(d.value.apelido), icone: 'badge' },
-      { label: 'Observações', valor: vazio(d.value.observacoes), icone: 'notes', classe: '' },
-      {
-        label: 'Navegador',
-        valor: `${d.value.plataforma} ${d.value.navegador} ${d.value.versaonavegador}`,
-        icone: d.value.desktop ? 'desktop_windows' : 'smartphone',
-      },
-      {
-        label: 'Última sincronização completa',
-        valor: d.value.sincronizacaocompleta
-          ? `${formataTimestamp(d.value.sincronizacaocompleta)} · ${tempoRelativo(d.value.sincronizacaocompleta)}`
-          : '—',
-        icone: 'sync',
-      },
-    ],
-  },
-  {
-    titulo: 'Negócios',
-    legenda: 'Padrões dos negócios deste PDV',
-    cor: 'blue',
-    icone: 'storefront',
-    campos: [
-      { label: 'Local de Estoque', valor: vazio(d.value.estoquelocal), icone: 'inventory_2' },
-      { label: 'Setor', valor: vazio(d.value.setor), icone: 'groups' },
-      {
-        label: 'Natureza da Operação',
-        valor: vazio(d.value.naturezaoperacao),
-        icone: 'swap_horiz',
-      },
-      { label: 'Impressora', valor: vazio(d.value.impressora), icone: 'print' },
-    ],
-  },
-  {
-    titulo: 'Pagamento',
-    legenda: 'Pré-selecionados no recebimento',
-    cor: 'green',
-    icone: 'payments',
-    campos: [
-      {
-        label: 'Portador da gaveta de dinheiro',
-        valor: vazio(d.value.portador),
-        icone: 'mdi-cash',
-      },
-      { label: 'Maquineta padrão', valor: vazio(d.value.maquineta), icone: 'point_of_sale' },
-      { label: 'PIX padrão', valor: vazio(d.value.portadorpix), icone: 'pix' },
-    ],
-  },
-  {
-    titulo: 'Monitoramento',
-    legenda: 'Livro de ocorrências',
-    cor: 'orange',
-    icone: 'policy',
-    campos: [
-      {
-        label: 'Monitorar a partir de',
-        valor: d.value.monitoramento ? formataData(d.value.monitoramento) : 'Não monitora',
-        icone: 'event',
-      },
-      {
-        label: 'Minutos até o negócio esquecido',
-        valor: vazio(d.value.minutosesquecido),
-        icone: 'timer',
-      },
-    ],
-  },
-])
 
 const linkPagamento = (pag) => `${process.env.CONTAS_URL}/pagamento/${pag.codpagamento}`
 
@@ -200,8 +122,8 @@ onMounted(carregar)
 </script>
 
 <template>
-  <q-page class="q-pa-md">
-    <div style="max-width: 1086px; margin: auto">
+  <q-page>
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <MgEmptyState v-if="!codpdv && !sSinc.pdv.codpdv" icon="devices">
         Este navegador ainda não está cadastrado como dispositivo.
         <div class="q-mt-md">
@@ -219,53 +141,53 @@ onMounted(carregar)
       <MgEmptyState v-else-if="codpdv && erro" icon="block">{{ erro }}</MgEmptyState>
 
       <template v-else-if="codpdv && d">
-        <!-- CABEÇALHO -->
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="row items-center">
-            <div class="col-12 col-sm row items-center no-wrap">
-              <q-avatar :icon="status.icone" :color="status.cor" text-color="white" />
-              <div class="col q-ml-md" style="min-width: 0">
-                <div class="text-h6 ellipsis" :class="{ 'text-strike text-grey-6': d.inativo }">
-                  {{ d.apelido || 'Sem apelido' }}
-                </div>
-                <div class="text-caption text-grey-7">
-                  <q-badge :color="status.cor" :label="status.label" class="q-mr-xs" />
-                  {{ formataCodigo(d.codpdv) }} · {{ d.filial }} · {{ d.setor }}
-                  <template v-if="sDispositivo.proprio"> · este dispositivo</template>
-                </div>
+        <!-- Cabeçalho: situação, apelido e resumo; ações do dispositivo à direita -->
+        <div class="row items-center q-mb-md">
+          <div class="col-12 col-sm row items-center no-wrap">
+            <q-avatar :icon="status.icone" :color="status.cor" text-color="white" />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis" :class="{ 'text-strike text-grey-6': d.inativo }">
+                {{ d.apelido || 'Sem apelido' }}
+              </div>
+              <div class="text-caption text-grey-7 ellipsis">
+                <q-badge :color="status.cor" :label="status.label" />
+                · {{ formataCodigo(d.codpdv) }} · {{ d.filial }} · {{ d.setor }}
+                <template v-if="sDispositivo.proprio"> · este dispositivo</template>
               </div>
             </div>
-            <div
-              class="col-12 col-sm-auto row items-center justify-end no-wrap"
-              :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+          </div>
+          <div
+            class="col-12 col-sm-auto row items-center justify-end no-wrap"
+            :class="{ 'q-mt-sm': $q.screen.lt.sm }"
+          >
+            <MgInfoCriacao v-if="estaAutenticado" :registro="d" />
+            <q-btn
+              v-if="pode.editar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit"
+              @click="dialogEditar = true"
             >
-              <MgInfoCriacao v-if="estaAutenticado" :registro="d" />
-              <q-btn
-                v-if="pode.editar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="edit"
-                @click="dialogEditar = true"
-              >
-                <q-tooltip>Editar</q-tooltip>
-              </q-btn>
-              <q-btn
-                v-if="pode.ativar"
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                :icon="d.inativo ? 'play_arrow' : 'pause'"
-                :disable="sDispositivo.salvando"
-                @click="d.inativo ? ativar() : inativar()"
-              >
-                <q-tooltip>{{ d.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-              </q-btn>
-            </div>
-          </q-card-section>
-        </q-card>
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="pode.ativar"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              :icon="d.inativo ? 'play_arrow' : 'pause'"
+              :disable="sDispositivo.salvando"
+              @click="d.inativo ? ativar() : inativar()"
+            >
+              <q-tooltip>{{ d.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+          </div>
+        </div>
 
         <q-banner
           v-if="sDispositivo.proprio && d.inativo"
@@ -280,30 +202,170 @@ onMounted(carregar)
           {{ formataCodigo(d.codpdv) }}.
         </q-banner>
 
-        <!-- os mesmos grupos e a mesma ordem do formulário -->
+        <!-- os mesmos grupos e a mesma ordem do formulário (DialogDispositivo); no dispositivo,
+        depois do que se edita, o que o navegador informou na última sincronização -->
         <div class="row q-col-gutter-md q-mb-md">
-          <div v-for="g in grupos" :key="g.titulo" class="col-12 col-md-6">
+          <!-- Dispositivo -->
+          <div class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
-              <q-item>
-                <q-item-section avatar>
-                  <q-avatar :color="`${g.cor}-1`" :text-color="`${g.cor}-8`" :icon="g.icone" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">{{
-                    g.titulo
-                  }}</q-item-label>
-                  <q-item-label caption>{{ g.legenda }}</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Dispositivo</q-item-label>
               <q-list>
-                <q-item v-for="c in g.campos" :key="c.label">
+                <q-item v-if="d.apelido">
                   <q-item-section avatar>
-                    <q-icon :name="c.icone" color="grey-6" />
+                    <q-icon name="badge" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label caption>{{ c.label }}</q-item-label>
-                    <q-item-label :class="c.classe ?? 'ellipsis'">{{ c.valor }}</q-item-label>
+                    <q-item-label class="ellipsis">{{ d.apelido }}</q-item-label>
+                    <q-item-label caption>Apelido</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.observacoes">
+                  <q-item-section avatar>
+                    <q-icon name="notes" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ d.observacoes }}</q-item-label>
+                    <q-item-label caption>Observações</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.navegador">
+                  <q-item-section avatar>
+                    <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      {{ d.plataforma }} {{ d.navegador }} {{ d.versaonavegador }}
+                    </q-item-label>
+                    <q-item-label caption>Navegador</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.sincronizacaocompleta">
+                  <q-item-section avatar>
+                    <q-icon name="sync" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      {{ formataTimestamp(d.sincronizacaocompleta) }} ·
+                      {{ tempoRelativo(d.sincronizacaocompleta) }}
+                    </q-item-label>
+                    <q-item-label caption>Última sincronização completa</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </div>
+
+          <!-- Negócios: padrões dos negócios deste PDV -->
+          <div class="col-12 col-md-6">
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Negócios</q-item-label>
+              <q-list>
+                <q-item v-if="d.estoquelocal">
+                  <q-item-section avatar>
+                    <q-icon name="inventory_2" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.estoquelocal }}</q-item-label>
+                    <q-item-label caption>Local de Estoque</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.setor">
+                  <q-item-section avatar>
+                    <q-icon name="groups" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.setor }}</q-item-label>
+                    <q-item-label caption>Setor</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.naturezaoperacao">
+                  <q-item-section avatar>
+                    <q-icon name="swap_horiz" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.naturezaoperacao }}</q-item-label>
+                    <q-item-label caption>Natureza da Operação</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.impressora">
+                  <q-item-section avatar>
+                    <q-icon name="print" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.impressora }}</q-item-label>
+                    <q-item-label caption>Impressora</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </div>
+
+          <!-- Pagamento: pré-selecionados no recebimento -->
+          <div class="col-12 col-md-6">
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Pagamento</q-item-label>
+              <q-card-section
+                v-if="!d.portador && !d.maquineta && !d.portadorpix"
+                class="text-grey-7"
+              >
+                Nenhum padrão de pagamento
+              </q-card-section>
+              <q-list v-else>
+                <q-item v-if="d.portador">
+                  <q-item-section avatar>
+                    <q-icon name="mdi-cash" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.portador }}</q-item-label>
+                    <q-item-label caption>Portador da gaveta de dinheiro</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.maquineta">
+                  <q-item-section avatar>
+                    <q-icon name="point_of_sale" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.maquineta }}</q-item-label>
+                    <q-item-label caption>Maquineta padrão</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.portadorpix">
+                  <q-item-section avatar>
+                    <q-icon name="pix" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.portadorpix }}</q-item-label>
+                    <q-item-label caption>PIX padrão</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </div>
+
+          <!-- Monitoramento: livro de ocorrências -->
+          <div class="col-12 col-md-6">
+            <q-card flat bordered class="full-height">
+              <q-item-label header>Monitoramento</q-item-label>
+              <q-list>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="event" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      <template v-if="d.monitoramento">{{ formataData(d.monitoramento) }}</template>
+                      <template v-else>Não monitora</template>
+                    </q-item-label>
+                    <q-item-label caption>Monitorar a partir de</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.minutosesquecido">
+                  <q-item-section avatar>
+                    <q-icon name="timer" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.minutosesquecido }}</q-item-label>
+                    <q-item-label caption>Minutos até o negócio esquecido</q-item-label>
                   </q-item-section>
                 </q-item>
               </q-list>
@@ -314,21 +376,11 @@ onMounted(carregar)
         <!-- últimos registros, dois por linha: localizações e ocorrências; pagamentos e negócios -->
         <div class="row q-col-gutter-md">
           <div class="col-12 col-md-6">
-            <!-- LOCALIZAÇÕES: o que o navegador informou em cada sincronização. Desktop sem GPS é
-            localizado pelo IP público (cidade, não a loja): a precisão diz o quanto confiar -->
+            <!-- LOCALIZAÇÕES: o que o navegador informou em cada sincronização, uma linha nova
+            quando muda o IP ou a posição. Desktop sem GPS é localizado pelo IP público (cidade,
+            não a loja): a precisão diz o quanto confiar -->
             <q-card flat bordered class="full-height">
-              <q-item>
-                <q-item-section avatar>
-                  <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="place" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium"
-                    >Localizações</q-item-label
-                  >
-                  <q-item-label caption>Linha nova quando muda o IP ou a posição</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Localizações</q-item-label>
               <MgEmptyState v-if="!registros.localizacoes.length" plain icon="place">
                 Nenhuma sincronização registrada.
               </MgEmptyState>
@@ -362,17 +414,7 @@ onMounted(carregar)
           <div class="col-12 col-md-6">
             <!-- ÚLTIMAS OCORRÊNCIAS -->
             <q-card flat bordered class="full-height">
-              <q-item>
-                <q-item-section avatar>
-                  <q-avatar color="orange-1" text-color="orange-8" icon="report" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">
-                    Últimas ocorrências
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Últimas ocorrências</q-item-label>
               <MgEmptyState v-if="!registros.ocorrencias.length" plain icon="report">
                 Nenhuma ocorrência neste dispositivo.
               </MgEmptyState>
@@ -388,17 +430,7 @@ onMounted(carregar)
           <div class="col-12 col-md-6">
             <!-- ÚLTIMOS PAGAMENTOS -->
             <q-card flat bordered class="full-height">
-              <q-item>
-                <q-item-section avatar>
-                  <q-avatar color="green-1" text-color="green-8" icon="payments" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium">
-                    Últimos pagamentos
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Últimos pagamentos</q-item-label>
               <MgEmptyState v-if="!registros.pagamentos.length" plain icon="payments">
                 Nenhum pagamento neste dispositivo.
               </MgEmptyState>
@@ -435,17 +467,7 @@ onMounted(carregar)
           <div class="col-12 col-md-6">
             <!-- ÚLTIMOS NEGÓCIOS -->
             <q-card flat bordered class="full-height">
-              <q-item>
-                <q-item-section avatar>
-                  <q-avatar color="indigo-1" text-color="indigo-8" icon="receipt_long" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-subtitle1 text-weight-medium"
-                    >Últimos negócios</q-item-label
-                  >
-                </q-item-section>
-              </q-item>
-              <q-separator />
+              <q-item-label header>Últimos negócios</q-item-label>
               <MgEmptyState v-if="!registros.negocios.length" plain icon="receipt_long">
                 Nenhum negócio neste dispositivo.
               </MgEmptyState>

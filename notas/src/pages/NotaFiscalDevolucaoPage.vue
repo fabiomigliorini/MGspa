@@ -165,28 +165,11 @@ const submitDevolucao = async () => {
 
 <template>
   <q-page padding>
-    <div class="row items-center q-mb-md">
-      <q-btn
-        flat
-        dense
-        round
-        icon="arrow_back"
-        :to="{ name: 'nota-fiscal-view', params: { codnotafiscal } }"
-        class="q-mr-sm"
-      />
-      <div class="text-h5">Devolução</div>
-    </div>
     <div style="max-width: 700px; margin: 0 auto">
+      <div class="text-h5 q-mb-md">Devolução</div>
       <q-form @submit.prevent="confirmarDevolucao">
         <q-card flat bordered class="full-height">
-          <q-card-section class="bg-primary text-white q-mb-md">
-            <div class="row items-center justify-between">
-              <div class="text-h6">
-                <q-icon name="list" size="1.5em" class="q-mr-sm" />
-                Selecione os produtos para Devolução!
-              </div>
-            </div>
-          </q-card-section>
+          <q-item-label header>Selecione os produtos para Devolução!</q-item-label>
 
           <!-- Alerta de pessoa obrigatória (apenas para consumidor genérico) -->
           <div>

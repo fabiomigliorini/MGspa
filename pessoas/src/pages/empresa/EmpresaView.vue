@@ -121,191 +121,200 @@ onMounted(() => {
 
     <template #content>
       <q-page>
-        <div v-if="!loading && sEmpresa.item.codempresa" class="container-detalhes">
-          <!-- HEADER -->
-          <q-item class="q-pt-lg q-pb-sm">
-            <q-item-section avatar>
-              <q-avatar color="grey-8" text-color="grey-4" size="80px" icon="business" />
-            </q-item-section>
-            <q-item-section>
-              <div class="text-h4 text-grey-9">
+        <div
+          v-if="!loading && sEmpresa.item.codempresa"
+          class="q-pa-md"
+          style="max-width: 1086px; margin: auto"
+        >
+          <!-- Cabeçalho: ícone, código e nome da empresa -->
+          <div class="row items-center no-wrap q-mb-md">
+            <q-avatar color="grey-8" text-color="grey-4" icon="business" />
+            <div class="col q-ml-md overflow-hidden">
+              <div class="text-h5 ellipsis">
                 #{{ sEmpresa.item.codempresa }} {{ sEmpresa.item.empresa }}
               </div>
-            </q-item-section>
-          </q-item>
+            </div>
+          </div>
 
-          <!-- CONTEÚDO -->
-          <div class="row q-col-gutter-md q-pa-md">
+          <div class="row q-col-gutter-md">
             <!-- COLUNA PRINCIPAL -->
             <div class="col-xs-12 col-md-8">
-              <div class="row q-col-gutter-md">
-                <!-- CARD DETALHES -->
-                <div class="col-12">
-                  <q-card bordered flat class="q-pa-none">
-                    <q-card-section class="text-grey-9 text-overline row items-center q-pa-md">
-                      DETALHES DA EMPRESA
-                      <q-space />
-                      <q-btn
-                        flat
-                        round
-                        dense
-                        icon="edit"
-                        size="sm"
-                        color="grey-7"
-                        :to="'/empresa/' + sEmpresa.item.codempresa + '/editar'"
-                      >
-                        <q-tooltip>Editar</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        flat
-                        round
-                        dense
-                        icon="delete"
-                        size="sm"
-                        color="grey-7"
-                        @click="confirmarExclusao"
-                      >
-                        <q-tooltip>Excluir</q-tooltip>
-                      </q-btn>
-                      <q-btn flat round dense icon="info" size="sm" color="grey-7">
-                        <q-tooltip>
-                          <div>Criado em: {{ criacaoFormatada }}</div>
-                          <div>Alterado em: {{ alteracaoFormatada }}</div>
-                        </q-tooltip>
-                      </q-btn>
-                    </q-card-section>
+              <!-- CARD DETALHES -->
+              <q-card bordered flat>
+                <q-item-label header class="row items-center no-wrap">
+                  Detalhes da Empresa
+                  <q-space />
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="edit"
+                    size="sm"
+                    color="grey-7"
+                    :to="'/empresa/' + sEmpresa.item.codempresa + '/editar'"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="delete"
+                    size="sm"
+                    color="grey-7"
+                    @click="confirmarExclusao"
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
+                  <q-btn flat round dense icon="info" size="sm" color="grey-7">
+                    <q-tooltip>
+                      <div>Criado em: {{ criacaoFormatada }}</div>
+                      <div>Alterado em: {{ alteracaoFormatada }}</div>
+                    </q-tooltip>
+                  </q-btn>
+                </q-item-label>
 
-                    <!-- Info Grid -->
-                    <div class="row q-col-gutter-sm q-pa-md">
-                      <div class="col-xs-12 col-sm-6">
-                        <div class="text-overline text-grey-7">Codigo</div>
-                        <div class="text-body2">
-                          {{ formataCodigo(sEmpresa.item.codempresa) }}
-                        </div>
-                      </div>
+                <q-list class="row">
+                  <q-item class="col-12 col-sm-6">
+                    <q-item-section avatar>
+                      <q-icon name="tag" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ formataCodigo(sEmpresa.item.codempresa) }}</q-item-label>
+                      <q-item-label caption>Código</q-item-label>
+                    </q-item-section>
+                  </q-item>
 
-                      <div class="col-xs-12 col-sm-6">
-                        <div class="text-overline text-grey-7">Modo Emissão NFCe</div>
-                        <div class="text-body2">
-                          <q-badge
-                            :color="sEmpresa.item.modoemissaonfce === 1 ? 'green' : 'orange'"
-                            :label="modoEmissaoLabel"
-                          />
-                        </div>
-                      </div>
+                  <q-item class="col-12 col-sm-6">
+                    <q-item-section avatar>
+                      <q-icon name="receipt_long" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>
+                        <q-badge
+                          :color="sEmpresa.item.modoemissaonfce === 1 ? 'green' : 'orange'"
+                          :label="modoEmissaoLabel"
+                        />
+                      </q-item-label>
+                      <q-item-label caption>Modo Emissão NFCe</q-item-label>
+                    </q-item-section>
+                  </q-item>
 
-                      <div class="col-xs-12 col-sm-6" v-if="sEmpresa.item.contingenciadata">
-                        <div class="text-overline text-grey-7">Data de Contingência</div>
-                        <div class="text-body2">
-                          {{ contingenciaFormatada }}
-                        </div>
-                      </div>
+                  <q-item class="col-12 col-sm-6" v-if="sEmpresa.item.contingenciadata">
+                    <q-item-section avatar>
+                      <q-icon name="schedule" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ contingenciaFormatada }}</q-item-label>
+                      <q-item-label caption>Data de Contingência</q-item-label>
+                    </q-item-section>
+                  </q-item>
 
-                      <div
-                        class="col-xs-12 col-sm-6"
-                        v-if="sEmpresa.item.contingenciajustificativa"
-                      >
-                        <div class="text-overline text-grey-7">Justificativa de Contingência</div>
-                        <div class="text-body2">
-                          {{ sEmpresa.item.contingenciajustificativa }}
-                        </div>
-                      </div>
+                  <q-item class="col-12 col-sm-6" v-if="sEmpresa.item.contingenciajustificativa">
+                    <q-item-section avatar>
+                      <q-icon name="notes" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ sEmpresa.item.contingenciajustificativa }}</q-item-label>
+                      <q-item-label caption>Justificativa de Contingência</q-item-label>
+                    </q-item-section>
+                  </q-item>
 
-                      <div class="col-xs-12 col-sm-6" v-if="sEmpresa.item.criacao">
-                        <div class="text-overline text-grey-7">Criação</div>
-                        <div class="text-body2">
-                          {{ criacaoFormatada }}
-                        </div>
-                      </div>
+                  <q-item class="col-12 col-sm-6" v-if="sEmpresa.item.criacao">
+                    <q-item-section avatar>
+                      <q-icon name="event" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ criacaoFormatada }}</q-item-label>
+                      <q-item-label caption>Criação</q-item-label>
+                    </q-item-section>
+                  </q-item>
 
-                      <div class="col-xs-12 col-sm-6">
-                        <div class="text-overline text-grey-7">Última Alteração</div>
-                        <div class="text-body2">
-                          {{ alteracaoFormatada }}
-                        </div>
-                      </div>
-                    </div>
-                  </q-card>
-                </div>
-              </div>
+                  <q-item class="col-12 col-sm-6" v-if="sEmpresa.item.alteracao">
+                    <q-item-section avatar>
+                      <q-icon name="update" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ alteracaoFormatada }}</q-item-label>
+                      <q-item-label caption>Última Alteração</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-card>
             </div>
 
             <!-- COLUNA LATERAL -->
             <div class="col-xs-12 col-md-4">
-              <div class="row q-col-gutter-md">
-                <!-- CARD FILIAIS -->
-                <div class="col-12">
-                  <q-card bordered flat>
-                    <q-card-section class="text-grey-9 text-overline row items-center">
-                      FILIAIS
-                      <q-space />
-                      <q-btn
-                        flat
-                        round
-                        dense
-                        icon="add"
-                        size="sm"
-                        color="grey-7"
-                        :to="'/empresa/' + sEmpresa.item.codempresa + '/filial/nova'"
-                      >
-                        <q-tooltip>Nova Filial</q-tooltip>
-                      </q-btn>
-                    </q-card-section>
+              <!-- CARD FILIAIS -->
+              <q-card bordered flat>
+                <q-item-label header class="row items-center no-wrap">
+                  Filiais
+                  <q-space />
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="add"
+                    size="sm"
+                    color="primary"
+                    :to="'/empresa/' + sEmpresa.item.codempresa + '/filial/nova'"
+                  >
+                    <q-tooltip>Nova Filial</q-tooltip>
+                  </q-btn>
+                </q-item-label>
 
-                    <q-card-section class="q-pt-none">
-                      <MgInput
-                        v-model="filtroFilial"
-                        outlined
-                        dense
-                        clearable
-                        label="Buscar filial"
-                        @keyup.enter="buscarFiliais"
-                        @clear="buscarFiliais"
-                      >
-                        <template v-slot:prepend>
-                          <q-icon name="search" />
-                        </template>
-                      </MgInput>
-                    </q-card-section>
+                <q-card-section class="q-pt-none">
+                  <MgInput
+                    v-model="filtroFilial"
+                    outlined
+                    dense
+                    clearable
+                    label="Buscar filial"
+                    @keyup.enter="buscarFiliais"
+                    @clear="buscarFiliais"
+                  >
+                    <template v-slot:prepend>
+                      <q-icon name="search" />
+                    </template>
+                  </MgInput>
+                </q-card-section>
 
-                    <q-inner-loading :showing="sEmpresa.loadingFiliais">
-                      <q-spinner-gears size="30px" color="primary" />
-                    </q-inner-loading>
+                <q-inner-loading :showing="sEmpresa.loadingFiliais">
+                  <q-spinner-gears size="30px" color="primary" />
+                </q-inner-loading>
 
-                    <div
-                      v-if="!sEmpresa.loadingFiliais && sEmpresa.filiais.length === 0"
-                      class="text-grey text-center q-pa-md"
-                    >
-                      Nenhuma filial cadastrada
-                    </div>
-
-                    <q-list v-if="!sEmpresa.loadingFiliais">
-                      <template v-for="(filial, index) in sEmpresa.filiais" :key="filial.codfilial">
-                        <q-separator v-if="index > 0" inset />
-                        <q-item clickable :to="'/filial/' + filial.codfilial">
-                          <q-item-section avatar>
-                            <q-icon color="primary" name="store" size="xs" />
-                          </q-item-section>
-                          <q-item-section>
-                            <q-item-label class="text-caption text-bold">
-                              {{ filial.filial }}
-                            </q-item-label>
-                            <q-item-label caption>
-                              {{ formataCodigo(filial.codfilial) }}
-                            </q-item-label>
-                            <q-item-label caption class="ellipsis">
-                              {{ filial.Pessoa?.fantasia || '-' }}
-                            </q-item-label>
-                          </q-item-section>
-                          <q-item-section side>
-                            <q-icon name="chevron_right" color="grey" />
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-list>
-                  </q-card>
+                <div
+                  v-if="!sEmpresa.loadingFiliais && sEmpresa.filiais.length === 0"
+                  class="text-grey text-center q-pa-md"
+                >
+                  Nenhuma filial cadastrada
                 </div>
-              </div>
+
+                <q-list separator v-if="!sEmpresa.loadingFiliais">
+                  <q-item
+                    v-for="filial in sEmpresa.filiais"
+                    :key="filial.codfilial"
+                    clickable
+                    :to="'/filial/' + filial.codfilial"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="store" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ filial.filial }}</q-item-label>
+                      <q-item-label caption>
+                        {{ formataCodigo(filial.codfilial) }}
+                      </q-item-label>
+                      <q-item-label caption class="ellipsis">
+                        {{ filial.Pessoa?.fantasia || '-' }}
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-icon name="chevron_right" color="grey" />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-card>
             </div>
           </div>
         </div>
@@ -313,10 +322,3 @@ onMounted(() => {
     </template>
   </MGLayout>
 </template>
-
-<style scoped>
-.container-detalhes {
-  max-width: 1280px;
-  margin: auto;
-}
-</style>

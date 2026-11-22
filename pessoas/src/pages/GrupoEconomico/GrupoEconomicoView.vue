@@ -182,46 +182,43 @@ watch(
       <q-page>
         <div
           v-if="grupoEconomico.codgrupoeconomico"
-          style="max-width: 1280px; margin: auto"
           class="q-pa-md"
+          style="max-width: 1086px; margin: auto"
         >
-          <!-- HEADER -->
-          <q-item class="q-pt-lg q-pb-sm">
-            <q-item-section avatar>
-              <q-avatar color="primary" text-color="white" size="80px" icon="groups" />
-            </q-item-section>
-            <q-item-section>
-              <div
-                class="text-h4 text-grey-9"
-                :class="grupoEconomico.inativo ? 'text-strike text-red-14' : ''"
-              >
-                {{ grupoEconomico.grupoeconomico }}
-                <MgInfoCriacao :registro="grupoEconomico" />
+          <!-- Cabeçalho: ícone, nome e situação; ações do grupo à direita -->
+          <div class="row items-center q-mb-md">
+            <div class="col-12 col-sm row items-center no-wrap">
+              <q-avatar color="primary" text-color="white" icon="groups" />
+              <div class="col q-ml-md overflow-hidden">
+                <div class="text-h5 ellipsis">{{ grupoEconomico.grupoeconomico }}</div>
+                <div v-if="grupoEconomico.inativo" class="text-caption text-grey-7 ellipsis">
+                  <q-badge color="orange-7" label="Inativo" />
+                  · inativo desde {{ formataTimestamp(grupoEconomico.inativo) }}
+                </div>
+                <div
+                  v-if="grupoEconomico.observacoes"
+                  class="text-caption text-grey-7"
+                  style="white-space: pre-line"
+                >
+                  {{ grupoEconomico.observacoes }}
+                </div>
               </div>
-              <div
-                v-if="grupoEconomico.observacoes"
-                class="text-body1 text-grey-7"
-                style="white-space: pre"
-              >
-                {{ grupoEconomico.observacoes }}
-              </div>
-              <div v-if="grupoEconomico.inativo" class="text-caption text-red-14">
-                Inativo desde: {{ formataTimestamp(grupoEconomico.inativo) }}
-              </div>
-            </q-item-section>
-            <q-item-section side v-if="user.temPermissao('Publico')">
-              <div class="row">
-                <q-btn flat round dense icon="edit" color="grey-7" @click="editar()">
+            </div>
+            <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+              <MgInfoCriacao :registro="grupoEconomico" />
+              <template v-if="user.temPermissao('Publico')">
+                <q-btn flat dense round size="sm" icon="edit" color="grey-7" @click="editar()">
                   <q-tooltip>Editar</q-tooltip>
                 </q-btn>
-                <q-btn flat round dense icon="delete" color="grey-7" @click="excluir()">
+                <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="excluir()">
                   <q-tooltip>Excluir</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="!grupoEconomico.inativo"
                   flat
-                  round
                   dense
+                  round
+                  size="sm"
                   icon="pause"
                   color="grey-7"
                   @click="inativar()"
@@ -231,26 +228,25 @@ watch(
                 <q-btn
                   v-if="grupoEconomico.inativo"
                   flat
-                  round
                   dense
+                  round
+                  size="sm"
                   icon="play_arrow"
                   color="grey-7"
                   @click="ativar()"
                 >
                   <q-tooltip>Ativar</q-tooltip>
                 </q-btn>
-              </div>
-            </q-item-section>
-          </q-item>
-
-          <!-- GRAFICO NEGOCIOS -->
-          <div class="row q-py-md">
-            <div class="col-12">
-              <grafico-negocios />
+              </template>
             </div>
           </div>
 
-          <div class="row q-col-gutter-md">
+          <!-- GRAFICO NEGOCIOS -->
+          <div class="q-mb-md">
+            <grafico-negocios />
+          </div>
+
+          <div class="row q-col-gutter-md q-mb-md">
             <!-- PESSOAS DO GRUPO -->
             <div
               class="col-md-4 col-sm-6 col-xs-12"
@@ -261,7 +257,7 @@ watch(
             </div>
           </div>
 
-          <div class="row q-col-gutter-md q-py-md">
+          <div class="row q-col-gutter-md">
             <!-- TABELA TOTAIS NEGOCIOS -->
             <div class="col-md-8 col-xs-12">
               <tabela-totais-negocios />
@@ -289,9 +285,7 @@ watch(
       <q-dialog v-model="dialog">
         <q-card bordered flat style="width: 600px; max-width: 90vw">
           <q-form @submit="salvar()">
-            <q-card-section class="text-grey-9 text-overline row items-center">
-              EDITAR GRUPO ECONÔMICO
-            </q-card-section>
+            <q-item-label header class="text-h6">Editar Grupo Econômico</q-item-label>
 
             <q-separator inset />
 
