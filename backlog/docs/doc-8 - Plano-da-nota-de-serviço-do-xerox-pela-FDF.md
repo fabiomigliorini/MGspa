@@ -1,0 +1,178 @@
+---
+id: doc-8
+title: Plano da nota de serviço do xerox pela FDF
+type: specification
+created_date: '2026-11-21 21:22'
+---
+
+# Nota de serviço do xerox pela FDF (TASK-292)
+
+Especificação fechada com o Fábio em 21/11/2026. A implementação roda **quando chegarem as POS
+Safra da FDF**. O histórico das decisões (inclusive as revistas) está nas notas da TASK-292; este
+documento é a versão final.
+
+## Contexto
+
+- Cada filial da Migliorini (empresa 1) tem um departamento de cópias. Cópia, encadernação,
+  plastificação etc. são produtos (tipo Mercadoria) vendidos no PDV e saem em NFC-e.
+- Passam a ser **serviço**, com a nota de serviço (NFS-e, TASK-279) emitida pela **FDF** (filial
+  201, empresa 2, Simples, já emite NFS-e).
+- **Filial = separação fiscal; setor = separação gerencial.** O xerox da Centro vende pela FDF,
+  mas continua sendo o setor "Xerox Centro" nos relatórios e nas comissões.
+- A loja passa a cobrar a cópia no xerox, sem juntar com mercadoria (regra de operação, sem trava
+  no sistema). Cópia no caixa da loja e mercadoria no xerox viram exceção.
+
+Números (banco de dev, jan–jul/2026; o dev não tem ago–set): cópia nos PDVs de xerox R$ 35–52
+mil/mês; nos caixas das lojas R$ 69–92 mil/mês. Mercadoria nos PDVs de xerox: 17 negócios em
+maio–julho.
+
+## 1. Produto
+
+- Os **63 produtos ativos com setor Xerox** (`tblproduto.codtiposetor = 2`) passam a
+  `codtipoproduto = 9` (Servicos). O tipo 9 não movimenta estoque (`tbltipoproduto.estoque =
+  false`; o MGLara só movimenta quando é true) e esses produtos não têm saldo.
+- Produto de serviço guarda **NBS** e **código de tributação nacional**. O NBS não define o código
+  sozinho (380 dos 676 NBS ligam a mais de um; ex.: 1.2101.22.00 = 13.05.01 ou 14.08.01). No
+  cadastro: escolhe o NBS e o código vem filtrado pelos ligados a ele (`tblnbsitem.item =
+  tbltributacaonacional.item`), preenchido quando só há um.
+- A tabela produto → NBS/código dos 63 é **proposta por nós e aprovada pelo Fábio/contabilidade**,
+  e entra por SQL na conversão.
+- O resto da nota não vem do produto: % do Simples da filial (TASK-280), retenção do ISS do
+  cliente (TASK-282).
+
+## 2. Negócio
+
+- `tblnegocio.codsetor`: gravado na criação, do setor do PDV. No deploy, preencher os antigos com o
+  setor atual do PDV deles (aproximação; negócio sem PDV fica sem setor).
+- **Comissões** (`Mg\Rh\ProcessarVendaService`) leem o setor do negócio, não mais o do PDV. A troca
+  por item para o setor do tipo do produto, na mesma unidade, continua.
+- **Permissões** do negócio e do PDV (reabrir, conferir, anexos, gerenciar o PDV) conferidas pela
+  filial da **unidade de negócio do setor** (`tblsetor → tblunidadenegocio.codfilial`), não pela
+  filial fiscal. O cadastro de permissões continua por filial. Xerox Centro → Centro 103: o
+  gerente da Centro segue mandando no xerox da Centro.
+
+## 3. Fechamento do negócio e nota de produto
+
+- NF-e/NFC-e **não levam item de serviço**. A regra fica em
+  `NotaFiscalNegocioService::gerarNotaFiscalDoNegocio`, que cobre todos os caminhos (fechamento do
+  PDV, NFC-e faltantes, agrupamento de títulos, devolução).
+- Negócio **só de serviço**, ao fechar, imprime o **romaneio** (como a venda em dinheiro), mesmo pago
+  no cartão/PIX.
+- A lista **Negócios sem NFC-e** (`ControleController::negociosSemNfce`) ignora item de serviço.
+- Nota de produto em filial que não emite NF-e (`emitenfe = false`, ex.: FDF) **nasce em
+  digitação e é recusada só no envio**, no começo do `NFePHPService::criar`, **antes de numerar**
+  (a numeração está no `NFePHPMakeService::montarXml`). Hoje não há conferência nenhuma. Para o
+  caso raro, o usuário troca a filial na nota.
+
+## 4. Nota de serviço pelo botão do negócio
+
+- Botão **Nova NFS-e (Nota de Serviço)** no negócio fechado, ao lado de Nova NFCe e Nova NFe
+  (`negocios/src/pages/IndexPage.vue`). A nota aparece na lista do negócio com o
+  `MgNotaFiscalServicoAcoes`.
+- Uma nota por par **NBS + código** dos itens de serviço do negócio.
+- **Filial** = a do negócio (a do PDV). Filial sem NFS-e (ex.: 103): a nota nasce em digitação
+  mesmo assim (o `NotaFiscalServicoService::criar` hoje recusa; série cai em 1 porque `serie` é
+  NOT NULL) e a recusa fica no **Enviar** (`NfseService` já chama `verificarFilial`). O usuário
+  abre a nota, troca para a FDF (o `alterar` já confere e põe a série) e emite.
+- **Tomador** = pessoa do negócio. Consumidor, ou só CPF digitado sem cadastro → sem tomador.
+- **Competência = hoje** (emissão e número são sempre do envio; o próximo consolidado compensa).
+- **Descrição** = itens do negócio daquele NBS com quantidade e valor + "Referente ao Negócio
+  #00123456".
+- Liga ao negócio por `tblnotafiscalservico.codnegocio`.
+- **Cancelar o negócio** recusa com nota de serviço ativa e exclui a em digitação, como já faz com
+  NF-e/NFC-e (`PdvNegocioService::cancelar`).
+- Não gera automaticamente no fechamento.
+
+## 5. Consolidado (fechamento do movimento)
+
+Nota sem tomador pelo que faltou emitir; uma nota compensa a outra, sem marcar qual negócio entrou
+em qual nota.
+
+```
+Filial [FDF]   Período [01/11/2026] a [21/11/2026]
+
+NBS           | Negócios | Notas | Diferença | Ação
+Reprografia   |   150,00 | 10,00 |    140,00 | [Gerar NFS-e]
+Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e] (desabilitado)
+```
+
+- Tela no app notas. **Filial** e **período** no cabeçalho; período livre, padrão do início do mês
+  corrente até hoje (ex.: em 02/11 fecha outubro com 01/10 a 31/10).
+- Linha por par NBS + código. Período que cruza meses: uma linha (e uma nota) por mês e NBS.
+- **Negócios** = vendas − devoluções de serviço da filial no período.
+- **Notas** = notas de serviço da filial com competência no período, **menos as canceladas** (DIG,
+  ERR e AUT contam: gerou, a diferença zera e o botão não gera duas vezes).
+- **Gerar NFS-e** cria a nota em digitação, sem tomador, e abre a tela dela (Enviar, DANFSe e
+  comprovante ficam lá). Diferença ≤ 0: botão desabilitado (nota negativa não existe).
+- **Competência** = último dia do período (ou do mês, se cruzar).
+- **Descrição** = serviço + período (ex.: "Serviços de fotocópias prestados a consumidores de
+  01/11/2026 a 21/11/2026").
+- Volume em lote parecido com o "Negócios sem NFC-e" do notas.
+
+## 6. Impressão
+
+- Não existe DANFSe térmico: NT SE/CGNFS-e 008/2026, item 2.2.1, exige A4 retrato, em uma página.
+- Tela da nota de serviço com dois botões: **DANFSe A4** e **comprovante térmico** (documento nosso,
+  não é DANFSe: número, chave e QR Code de consulta no portal nacional).
+- Os PDVs de xerox estão sem impressora no cadastro: configurar a térmica de cada um.
+
+## 7. Operação da FDF
+
+- **Local de estoque**: os PDVs de xerox vão para o **201001 "Fdf"**, que existe e está inativo
+  desde 2016. Antes de reativar, limpar os saldos antigos (TASK-293).
+- **Dinheiro**: gaveta do caixa da loja (Migliorini). O PDV passa a **aceitar gaveta de outra
+  filial, com aviso** no cadastro do PDV (hoje `PdvService` recusa: "não é da filial do PDV", da
+  TASK-188 M2).
+- **Cartão**: POS Safra próprias da FDF, num **portador adquirente SafraPay da FDF** separado. Hoje
+  `PagamentoTituloService::portadorDaMaquineta` acha a adquirente só pela pessoa da maquineta:
+  passa a considerar também a filial. A Saurus registra o PDV com o CNPJ da filial da maquineta
+  (`SaurusService::registrarPdv`): a FDF precisa estar habilitada na Saurus/Safra.
+- **PIX**: cai na conta da FDF. Hoje `PixService::criarPixCobPdv` usa a conta do BB com chave PIX da
+  filial do negócio; a Bb Fdf 12.329-3 (codportador 2) não tem chave nem credenciais da API:
+  cadastro, sem código.
+
+## Tabelas
+
+Nenhuma tabela nova.
+
+| Tabela | Coluna | Para quê |
+|---|---|---|
+| `tblproduto` | `codnbs` (FK `tblnbs`) | NBS do produto de serviço |
+| `tblproduto` | `codtributacaonacional` (FK `tbltributacaonacional`) | Código de tributação nacional |
+| `tblnegocio` | `codsetor` (FK `tblsetor`, índice) | Setor gravado na venda |
+| `tblnotafiscalservico` | `codnegocio` (FK `tblnegocio`, índice, opcional) | Nota do botão do negócio |
+
+## Go-live
+
+**Deploy** (código + DDL): nada muda para o usuário enquanto não houver produto de serviço nem PDV
+na FDF.
+
+1. DDL das 4 colunas e preenchimento do `tblnegocio.codsetor` dos negócios antigos.
+2. Deploy do api, negocios, notas e do app do cadastro de produto.
+3. Conferir: a permissão pela unidade do setor muda quem manda em ~6 PDVs em que a unidade do setor
+   aponta para outra filial que não a do local (Administrativo, Caixa André Maggi, Centro Geral,
+   Renascer, um Vendas Centro com local 101).
+
+**Conversão** (quando chegarem as POS Safra da FDF):
+
+1. Pendências externas resolvidas: contabilidade aprovou o consolidado e a tabela NBS/código dos 63
+   produtos; banco liberou chave PIX + API da Bb Fdf; Saurus/Safra com a FDF habilitada.
+2. TASK-293 (limpar o estoque antigo da FDF) e reativar o 201001.
+3. Portador adquirente SafraPay FDF e as maquinetas novas.
+4. Os 10 PDVs de xerox: local 201001, gaveta da loja, maquineta da FDF, impressora térmica.
+5. SQL dos 63 produtos: tipo 9 + NBS + código.
+
+## Fora do escopo, por ora
+
+- Exportação do Domínio: notas de serviço continuam fora (a contabilidade pega pelo ADN).
+- Nota sem tomador não cancela em Sinop (E0824). Não existe NFS-e de devolução. Se aparecer o caso,
+  testar na homologação a solicitação de análise fiscal (evento e101103) para nota sem tomador.
+- Trava de produto/serviço por filial: não; a trava é o emitenfe/emitenfse da filial, no envio.
+- Cadastro de permissão por setor: não; só a conferência pela unidade do setor.
+
+## Pendências externas
+
+- Contabilidade/prefeitura: confirmar a nota consolidada pelo total do período.
+- Contabilidade: aprovar a tabela produto → NBS/código dos 63 produtos.
+- Banco do Brasil: chave PIX e acesso à API da conta Bb Fdf 12.329-3.
+- Safra/Saurus: POS da FDF e o CNPJ da FDF habilitado.
