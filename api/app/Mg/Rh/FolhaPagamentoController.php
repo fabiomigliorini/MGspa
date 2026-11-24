@@ -110,14 +110,19 @@ class FolhaPagamentoController extends Controller
     {
         Autorizador::autoriza(static::GRUPOS);
 
+        $arquivo = $request->file('arquivo');
         try {
-            $ret = FolhaPagamentoService::importarPdf(
-                (int) $request->input('codfilial'),
-                $request->file('arquivo')->getRealPath()
-            );
+            $ret = FolhaPagamentoService::importarPdf((int) $request->input('codfilial'), $arquivo->getRealPath());
         } catch (\Exception $e) {
             return response()->json(['erro' => $e->getMessage()], 422);
         }
+
+        // Cópia temporária: o lote guarda o PDF quando for gravado.
+        $ret['arquivo'] = [
+            'temporario' => FolhaPagamentoArquivoService::guardarTemporario($arquivo->getRealPath()),
+            'nome' => $arquivo->getClientOriginalName(),
+            'tamanho' => $arquivo->getSize(),
+        ];
 
         return response()->json(['data' => $ret]);
     }
@@ -147,6 +152,64 @@ class FolhaPagamentoController extends Controller
         Autorizador::autoriza(static::GRUPOS);
 
         return response()->json(['data' => FolhaPagamentoService::doColaborador($codcolaborador)]);
+    }
+
+    // --- PDFs guardados no lote ---
+
+    public function pdfs(int $codfolhapagamento)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        FolhaPagamento::findOrFail($codfolhapagamento);
+
+        return response()->json(['data' => FolhaPagamentoArquivoService::listagem($codfolhapagamento)]);
+    }
+
+    public function adicionarPdf(int $codfolhapagamento, FolhaPagamentoPdfRequest $request)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        FolhaPagamento::findOrFail($codfolhapagamento);
+        FolhaPagamentoArquivoService::adicionar($codfolhapagamento, $request->file('arquivo'));
+
+        return response()->json(['data' => FolhaPagamentoArquivoService::listagem($codfolhapagamento)]);
+    }
+
+    public function abrirPdf(int $codfolhapagamento, string $status, string $nome)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        FolhaPagamento::findOrFail($codfolhapagamento);
+
+        return FolhaPagamentoArquivoService::response($codfolhapagamento, $status, $nome);
+    }
+
+    // Manda para a lixeira.
+    public function inativarPdf(int $codfolhapagamento, string $nome)
+    {
+        return static::acaoPdf($codfolhapagamento, fn () => FolhaPagamentoArquivoService::inativar($codfolhapagamento, $nome));
+    }
+
+    // Tira da lixeira.
+    public function ativarPdf(int $codfolhapagamento, string $nome)
+    {
+        return static::acaoPdf($codfolhapagamento, fn () => FolhaPagamentoArquivoService::ativar($codfolhapagamento, $nome));
+    }
+
+    // Exclui de vez (só da lixeira).
+    public function excluirPdf(int $codfolhapagamento, string $nome)
+    {
+        return static::acaoPdf($codfolhapagamento, fn () => FolhaPagamentoArquivoService::excluir($codfolhapagamento, $nome));
+    }
+
+    protected static function acaoPdf(int $codfolhapagamento, callable $acao)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        FolhaPagamento::findOrFail($codfolhapagamento);
+        try {
+            $acao();
+        } catch (\Exception $e) {
+            return response()->json(['erro' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => FolhaPagamentoArquivoService::listagem($codfolhapagamento)]);
     }
 
     protected static function carregar(int $codfolhapagamento): FolhaPagamento

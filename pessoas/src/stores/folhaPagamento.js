@@ -31,6 +31,12 @@ const lerErroBlob = async (error) => {
   return error
 }
 
+// A tela conta com as duas listas sempre presentes.
+const normalizarPdfs = (d) => ({
+  ativos: Array.isArray(d?.ativos) ? d.ativos : [],
+  inativos: Array.isArray(d?.inativos) ? d.inativos : [],
+})
+
 // Lote da folha de pagamento (TASK-291): lista, lote aberto no detalhe e os
 // colaboradores da filial que o formulário usa.
 export const folhaPagamentoStore = defineStore('folhaPagamento', {
@@ -48,6 +54,9 @@ export const folhaPagamentoStore = defineStore('folhaPagamento', {
     salvando: false,
     // Folhas pagas por colaborador (card na tela da pessoa): { [codcolaborador]: [] }
     folhasDoColaborador: {},
+    // PDFs guardados no lote aberto no detalhe; inativos = lixeira
+    pdfs: { ativos: [], inativos: [] },
+    enviandoPdf: false,
   }),
 
   actions: {
@@ -177,6 +186,95 @@ export const folhaPagamentoStore = defineStore('folhaPagamento', {
         this.folhasDoColaborador[codcolaborador] = ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao carregar as folhas do colaborador')
+      }
+    },
+
+    // --- PDFs guardados no lote ---
+
+    async carregarPdfs(codfolhapagamento) {
+      this.pdfs = normalizarPdfs()
+      try {
+        const ret = await api.get('v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf')
+        this.pdfs = normalizarPdfs(ret.data.data)
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar os PDFs do lote')
+      }
+    },
+
+    // Um pedido por PDF: o servidor aceita até 16 MB por arquivo e 20 MB por pedido.
+    async adicionarPdfs(codfolhapagamento, arquivos) {
+      this.enviandoPdf = true
+      let enviados = 0
+      try {
+        for (const arquivo of arquivos) {
+          const dados = new FormData()
+          dados.append('arquivo', arquivo)
+          try {
+            const ret = await api.post(
+              'v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf',
+              dados,
+              {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 60000,
+              },
+            )
+            this.pdfs = normalizarPdfs(ret.data.data)
+            enviados++
+          } catch (error) {
+            notificaErro(error, 'Erro ao guardar ' + arquivo.name)
+          }
+        }
+        if (enviados)
+          notificaOk(enviados === 1 ? 'PDF guardado no lote' : enviados + ' PDFs guardados no lote')
+      } finally {
+        this.enviandoPdf = false
+      }
+    },
+
+    async abrirPdf(codfolhapagamento, status, nome) {
+      try {
+        const ret = await api.get(
+          'v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf/' + status + '/' + nome,
+          { responseType: 'blob', timeout: 60000 },
+        )
+        const url = URL.createObjectURL(new Blob([ret.data], { type: 'application/pdf' }))
+        window.open(url)
+      } catch (error) {
+        notificaErro(await lerErroBlob(error), 'Erro ao abrir o PDF')
+      }
+    },
+
+    async inativarPdf(codfolhapagamento, nome) {
+      try {
+        const ret = await api.post(
+          'v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf/' + nome + '/inativo',
+        )
+        this.pdfs = normalizarPdfs(ret.data.data)
+        notificaOk('PDF na lixeira')
+      } catch (error) {
+        notificaErro(error, 'Erro ao mandar o PDF para a lixeira')
+      }
+    },
+
+    async restaurarPdf(codfolhapagamento, nome) {
+      try {
+        const ret = await api.delete(
+          'v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf/' + nome + '/inativo',
+        )
+        this.pdfs = normalizarPdfs(ret.data.data)
+        notificaOk('PDF restaurado')
+      } catch (error) {
+        notificaErro(error, 'Erro ao restaurar o PDF')
+      }
+    },
+
+    async excluirPdf(codfolhapagamento, nome) {
+      try {
+        const ret = await api.delete('v1/rh/folha-pagamento/' + codfolhapagamento + '/pdf/' + nome)
+        this.pdfs = normalizarPdfs(ret.data.data)
+        notificaOk('PDF excluído de vez')
+      } catch (error) {
+        notificaErro(error, 'Erro ao excluir o PDF')
       }
     },
 

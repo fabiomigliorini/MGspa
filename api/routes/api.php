@@ -1640,6 +1640,13 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             Route::put('/{codfolhapagamento}', '\Mg\Rh\FolhaPagamentoController@update')->where('codfolhapagamento', '[0-9]+');
             Route::get('/{codfolhapagamento}/arquivo-bb', '\Mg\Rh\FolhaPagamentoController@arquivoBb')->where('codfolhapagamento', '[0-9]+');
             Route::post('/{codfolhapagamento}/inativo', '\Mg\Rh\FolhaPagamentoController@inativar')->where('codfolhapagamento', '[0-9]+');
+            // PDFs do escritório guardados no lote; "inativo" = lixeira
+            Route::get('/{codfolhapagamento}/pdf', '\Mg\Rh\FolhaPagamentoController@pdfs')->where('codfolhapagamento', '[0-9]+');
+            Route::post('/{codfolhapagamento}/pdf', '\Mg\Rh\FolhaPagamentoController@adicionarPdf')->where('codfolhapagamento', '[0-9]+');
+            Route::get('/{codfolhapagamento}/pdf/{status}/{nome}', '\Mg\Rh\FolhaPagamentoController@abrirPdf')->where(['codfolhapagamento' => '[0-9]+', 'status' => 'ativos|inativos', 'nome' => '[A-Za-z0-9._-]+']);
+            Route::post('/{codfolhapagamento}/pdf/{nome}/inativo', '\Mg\Rh\FolhaPagamentoController@inativarPdf')->where(['codfolhapagamento' => '[0-9]+', 'nome' => '[A-Za-z0-9._-]+']);
+            Route::delete('/{codfolhapagamento}/pdf/{nome}/inativo', '\Mg\Rh\FolhaPagamentoController@ativarPdf')->where(['codfolhapagamento' => '[0-9]+', 'nome' => '[A-Za-z0-9._-]+']);
+            Route::delete('/{codfolhapagamento}/pdf/{nome}', '\Mg\Rh\FolhaPagamentoController@excluirPdf')->where(['codfolhapagamento' => '[0-9]+', 'nome' => '[A-Za-z0-9._-]+']);
         });
     });
 

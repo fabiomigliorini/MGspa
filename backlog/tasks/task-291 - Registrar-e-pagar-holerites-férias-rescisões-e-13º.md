@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-11-21 17:43'
-updated_date: '2026-11-21 22:56'
+updated_date: '2026-11-24 04:37'
 labels:
   - pessoas
   - api
@@ -30,6 +30,7 @@ Pedido do Fábio em 21/11/2026. O escritório contábil manda os holerites, fér
 - [x] #5 Todo lote gera o arquivo de importação da folha do BB (CPF e valor)
 - [x] #6 Importar o PDF do escritório preenche os valores do lote
 - [x] #7 A tela do colaborador mostra as folhas pagas a ele
+- [x] #8 Os PDFs do escritório ficam guardados no lote (os importados entram ao gravar; no detalhe dá para abrir, acrescentar e mandar para a lixeira)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -42,10 +43,14 @@ Implementação (21/11/2026, na árvore, sem commit; etapas 1 a 4). Backend api/
 Testes (21/11/2026, a pedido): API ponta a ponta numa transação desfeita (62 verificações: validações, finalizar, título em nome da filial/conta 1000/número/observação/vencimento, trava no contas, alterar com ajuste no título, arquivo BB, importar PDF com os 2 exemplos, casamento por código e por nome, CNPJ de outra filial, PDF inválido, corrigir código, histórico, baixa trava, inativar) — tudo OK; o banco de dev ficou sem resto. Telas no Chrome headless com a API simulada (sem login): fluxo novo → importar PDF → escolher colaborador da linha sem cadastro → corrigir código → finalizar → detalhe → arquivo BB → alterar → inativar → lista, em desktop e celular. Bugs corrigidos: upload do PDF ia como JSON (Content-Type padrão da instância; agora multipart), filtro do select da linha sem cadastro não rodava, mensagem crua do parser para arquivo que não é PDF, tabela cortando o líquido no celular.
 
 Segunda rodada de testes (21/11/2026): baixa real pelo contas (POST v1/pagamento, BB 101, meio 18) trava o lote e o cancelamento do pagamento destrava, com o alterar acompanhando o título; usuário Financeiro sem RH leva 403 em todas as rotas do lote e não vê nome nem valor individual no título nem na listagem; bordas (sem CPF no arquivo, 404, filtros, valor zero/arredondado, observação longa, data inválida, código vazio). Telas (API simulada a partir de respostas reais): filtros da lista, validações do formulário, + Colaborador com rescindido, pesquisa por nome e código, erros 422 de salvar/importar/arquivo BB aparecem com a mensagem da API, avisos do PDF, editar com rescindido, seção Folhas pagas na pessoa com link, título no contas travado com link para o lote, Tab pula o Corrigir código, duplo clique grava uma vez. Bug corrigido: mensagens de validação do lote vinham em inglês.
+
+PDFs guardados no lote (24/11/2026, a pedido): disco folha-pagamento (FOLHA_PAGAMENTO_PATH, padrão storage/app/folha-pagamento), uma pasta por lote com ativos/, inativos/ (lixeira) e indice.json, como os anexos da pessoa; FolhaPagamentoArquivoService. O Importar PDF guarda cópia em _temporarios/ e devolve o código; finalizar/alterar movem os importados para o lote (confere todos antes de mover; temporário com mais de 1 dia some na próxima importação). Detalhe: card PDFs do escritório com abrir, acrescentar um ou vários (um pedido por arquivo, limite 16 MB), lixeira, restaurar e excluir de vez (só da lixeira). Só RH. Testado na API com os PDFs de exemplo (temporário, finalizar/alterar guardando, temporário sumido recusa sem gravar, abrir, lixeira, restaurar, excluir, 403 para Financeiro, caminho com ../ barrado) e nas telas com API simulada. Achado sem task: os anexos da pessoa (GET pessoa/{cod}/anexo/{status}/{arquivo}) não conferem grupo; qualquer usuário logado abre.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Lote da folha no RH do pessoas (menu Folha de Pagamento): digita o líquido de cada colaborador da filial ou importa o PDF do holerite do escritório, gera um título anônimo em nome da filial (conta Folha de Pagamento, tipo 200), gera o arquivo de importação da folha do BB (CPF;Valor), altera até o título ter baixa e inativa estornando o título. No contas o título da folha só se baixa e leva ao lote. Histórico na tela da pessoa (Folhas pagas). Go-live: folha_pagamento.sql antes do deploy + composer install.
+
+PDFs do escritório guardados no lote (importados entram ao gravar; detalhe com abrir, acrescentar, lixeira, restaurar e excluir de vez). Formulário e detalhe em lista, com o valor à esquerda do nome e link para a pessoa.
 <!-- SECTION:FINAL_SUMMARY:END -->

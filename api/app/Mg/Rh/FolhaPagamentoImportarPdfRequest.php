@@ -31,4 +31,19 @@ class FolhaPagamentoImportarPdfRequest extends FormRequest
             'codfilial.required' => 'Escolha a filial antes de importar o PDF.',
         ];
     }
+
+    // O tipo pelo nome engana: confere se o conteúdo é mesmo um PDF.
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            $arquivo = $this->file('arquivo');
+            if (!$arquivo || !$arquivo->isValid()) {
+                return;
+            }
+            $inicio = (string) file_get_contents($arquivo->getRealPath(), false, null, 0, 1024);
+            if (strpos($inicio, '%PDF-') === false) {
+                $v->errors()->add('arquivo', 'O arquivo não é um PDF.');
+            }
+        });
+    }
 }

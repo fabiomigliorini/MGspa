@@ -93,6 +93,7 @@ class FolhaPagamentoService
             SELECT
                 i.codfolhapagamentocolaborador,
                 i.codcolaborador,
+                c.codpessoa,
                 p.pessoa AS nome,
                 p.cnpj   AS cpf,
                 p.fisica,
@@ -165,6 +166,9 @@ class FolhaPagamentoService
             ]))->save();
         }
 
+        // Os PDFs importados na tela ficam guardados no lote.
+        FolhaPagamentoArquivoService::salvarTemporarios($codfolhapagamento, $dados['pdfs'] ?? []);
+
         return $folha->refresh();
     }
 
@@ -223,6 +227,8 @@ class FolhaPagamentoService
         if (round(abs((float) $titulo->valor), 2) != $valor) {
             TituloService::ajustarValor($titulo, $valor);
         }
+
+        FolhaPagamentoArquivoService::salvarTemporarios($folha->codfolhapagamento, $dados['pdfs'] ?? []);
 
         return $folha->refresh();
     }

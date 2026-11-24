@@ -33,6 +33,10 @@ const linhas = ref([])
 const busca = ref('')
 const carregando = ref(false)
 
+// Link para a pessoa: abre em outra aba para não perder o que já foi digitado.
+const urlPessoa = (codpessoa) =>
+  codpessoa ? router.resolve({ name: 'pessoaView', params: { id: codpessoa } }).href : null
+
 const rotaVoltar = computed(() =>
   editando.value
     ? { name: 'rhFolhaPagamento', params: { codfolhapagamento: codfolhapagamento.value } }
@@ -124,6 +128,12 @@ const incluirColaborador = () => {
 
 const inputPdf = ref(null)
 const importando = ref(false)
+// PDFs importados: ficam guardados no lote quando ele for gravado.
+const pdfsImportados = ref([])
+
+const removerPdfImportado = (pdf) => {
+  pdfsImportados.value = pdfsImportados.value.filter((p) => p.temporario !== pdf.temporario)
+}
 
 const escolherPdf = () => inputPdf.value?.click()
 
@@ -144,6 +154,14 @@ const importarPdf = async (evento) => {
 // substitui o valor de quem está nele. Quem não foi achado (ou achou mais de
 // um) vira uma linha para escolher o colaborador.
 const aplicarPdf = (ret) => {
+  if (ret.arquivo) {
+    // o mesmo PDF importado de novo não vira dois
+    const i = pdfsImportados.value.findIndex(
+      (p) => p.nome === ret.arquivo.nome && p.tamanho === ret.arquivo.tamanho,
+    )
+    if (i >= 0) pdfsImportados.value.splice(i, 1, ret.arquivo)
+    else pdfsImportados.value.push(ret.arquivo)
+  }
   if (ret.tipo) form.value.tipo = ret.tipo
   if (ret.referencia) form.value.observacao = ret.referencia
   let preenchidos = 0
@@ -276,7 +294,11 @@ const salvar = async () => {
     $q.notify({ type: 'warning', message: 'Nenhum colaborador com valor no lote.' })
     return
   }
-  const payload = { ...form.value, itens }
+  const payload = {
+    ...form.value,
+    itens,
+    pdfs: pdfsImportados.value.map((p) => ({ temporario: p.temporario, nome: p.nome })),
+  }
   const lote = editando.value
     ? await sFolha.alterarLote(codfolhapagamento.value, payload)
     : await sFolha.criarLote(payload)
@@ -381,13 +403,14 @@ onMounted(async () => {
 
             <!-- COLABORADORES -->
             <q-card flat bordered class="q-mb-md">
-              <q-card-section class="text-grey-9 text-overline row items-center">
-                COLABORADORES
-                <q-space />
-                <span class="text-caption text-grey-7 q-mr-md">
-                  {{ comValor.length }} com valor · Total R$ {{ formataNumero(total) }}
-                </span>
-                <template v-if="form.codfilial">
+              <q-card-section class="row items-center no-wrap">
+                <div class="col">
+                  <div class="text-grey-9 text-overline">COLABORADORES</div>
+                  <div class="text-caption text-grey-7">
+                    {{ comValor.length }} com valor · Total R$ {{ formataNumero(total) }}
+                  </div>
+                </div>
+                <div v-if="form.codfilial" class="col-auto">
                   <input
                     ref="inputPdf"
                     type="file"
@@ -416,7 +439,23 @@ onMounted(async () => {
                   >
                     <q-tooltip>Acrescentar colaborador da filial (ex.: rescindido)</q-tooltip>
                   </q-btn>
-                </template>
+                </div>
+              </q-card-section>
+
+              <q-card-section v-if="pdfsImportados.length" class="q-pt-none">
+                <div class="text-caption text-grey-7">
+                  PDFs que ficam guardados no lote ao gravar
+                </div>
+                <q-chip
+                  v-for="p in pdfsImportados"
+                  :key="p.temporario"
+                  removable
+                  icon="picture_as_pdf"
+                  @remove="removerPdfImportado(p)"
+                >
+                  {{ p.nome }}
+                  <q-tooltip>Tirar: o PDF não fica guardado (os valores continuam)</q-tooltip>
+                </q-chip>
               </q-card-section>
 
               <template v-if="linhas.length">
@@ -426,69 +465,77 @@ onMounted(async () => {
                   </MgInput>
                 </q-card-section>
 
-                <q-markup-table flat separator="horizontal" wrap-cells>
-                  <thead>
-                    <tr class="text-left">
-                      <th class="gt-xs">Código</th>
-                      <th>Colaborador</th>
-                      <th class="gt-xs">CPF</th>
-                      <th class="text-right" style="width: 170px">Líquido</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="l in linhasVisiveis" :key="l.codcolaborador || l.chave">
-                      <td class="text-grey-7 gt-xs">{{ l.numerocontabilidade || '—' }}</td>
-                      <td v-if="l.codcolaborador" style="width: 100%; max-width: 0">
-                        {{ l.nome }}
-                        <q-badge v-if="!l.ativo" color="grey" label="Rescindido" class="q-ml-xs" />
-                        <div
-                          v-if="codigoDivergente(l)"
-                          class="row items-center text-caption text-orange-9"
+                <!-- Lista e não tabela: o valor com largura fixa, e nome, código e
+                     CPF quebram embaixo do nome. -->
+                <q-list separator class="q-mb-sm">
+                  <q-separator />
+                  <q-item v-for="l in linhasVisiveis" :key="l.codcolaborador || l.chave">
+                    <!-- Valor à esquerda, colado no nome: fica fácil ver de quem é. -->
+                    <q-item-section
+                      side
+                      class="q-pr-md"
+                      :style="{ width: $q.screen.xs ? '125px' : '150px' }"
+                    >
+                      <MgInputValor v-model="l.valor" :min="0" class="full-width" />
+                    </q-item-section>
+                    <q-item-section v-if="l.codcolaborador">
+                      <q-item-label>
+                        <a
+                          :href="urlPessoa(l.codpessoa)"
+                          target="_blank"
+                          tabindex="-1"
+                          class="text-primary"
+                          style="text-decoration: none"
                         >
-                          <q-icon name="warning" class="q-mr-xs" />
-                          <span v-if="l.numerocontabilidade">
-                            Código do PDF {{ l.pdf.codigo }} diferente do cadastro
-                          </span>
-                          <span v-else>Sem código do escritório no cadastro</span>
-                          <q-btn
-                            flat
-                            no-caps
-                            size="sm"
-                            color="orange-9"
-                            label="Corrigir código"
-                            tabindex="-1"
-                            class="q-ml-sm"
-                            @click="abrirCodigo(l)"
-                          />
-                        </div>
-                      </td>
-                      <td v-else style="width: 100%; max-width: 0">
-                        <MgSelect
-                          :model-value="null"
-                          :options="opcoesPendente(l)"
-                          label="Colaborador"
-                          emit-value
-                          map-options
-                          use-input
-                          hide-selected
-                          fill-input
-                          input-debounce="0"
-                          @filter="(val, update) => filtrarPendente(l, val, update)"
-                          @update:model-value="(v) => escolherColaborador(l, v)"
+                          {{ l.nome }}
+                          <q-tooltip>Abrir a pessoa em outra aba</q-tooltip>
+                        </a>
+                        <q-badge v-if="!l.ativo" color="grey" label="Rescindido" class="q-ml-xs" />
+                      </q-item-label>
+                      <q-item-label caption>
+                        <span v-if="l.numerocontabilidade" class="text-no-wrap q-mr-sm">
+                          Código {{ l.numerocontabilidade }}
+                        </span>
+                        <span class="text-no-wrap">CPF {{ formataCnpjCpf(l.cpf, l.fisica) }}</span>
+                      </q-item-label>
+                      <q-item-label v-if="codigoDivergente(l)" caption class="text-orange-9">
+                        <q-icon name="warning" />
+                        <template v-if="l.numerocontabilidade">
+                          Código do PDF {{ l.pdf.codigo }} diferente do cadastro
+                        </template>
+                        <template v-else>Sem código do escritório no cadastro</template>
+                        <q-btn
+                          flat
+                          no-caps
+                          size="sm"
+                          padding="0 xs"
+                          color="orange-9"
+                          label="Corrigir código"
+                          tabindex="-1"
+                          @click="abrirCodigo(l)"
                         />
-                        <div class="text-caption text-grey-7 q-mt-xs">
-                          PDF: {{ l.pdf.codigo }} {{ l.pdf.nome }}
-                        </div>
-                      </td>
-                      <td class="text-grey-7 gt-xs">
-                        {{ l.codcolaborador ? formataCnpjCpf(l.cpf, l.fisica) : '' }}
-                      </td>
-                      <td style="min-width: 120px">
-                        <MgInputValor v-model="l.valor" :min="0" />
-                      </td>
-                    </tr>
-                  </tbody>
-                </q-markup-table>
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section v-else>
+                      <MgSelect
+                        :model-value="null"
+                        :options="opcoesPendente(l)"
+                        label="Colaborador"
+                        emit-value
+                        map-options
+                        use-input
+                        hide-selected
+                        fill-input
+                        input-debounce="0"
+                        @filter="(val, update) => filtrarPendente(l, val, update)"
+                        @update:model-value="(v) => escolherColaborador(l, v)"
+                      />
+                      <q-item-label caption class="q-mt-xs">
+                        PDF: {{ l.pdf.codigo }} {{ l.pdf.nome }}
+                      </q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
               </template>
 
               <MgEmptyState v-else icon="groups">

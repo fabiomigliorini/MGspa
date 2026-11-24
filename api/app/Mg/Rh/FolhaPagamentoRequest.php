@@ -28,6 +28,10 @@ class FolhaPagamentoRequest extends FormRequest
             'itens' => 'required|array|min:1',
             'itens.*.codcolaborador' => 'required|integer|exists:tblcolaborador,codcolaborador',
             'itens.*.valor' => 'required|numeric|min:0.01',
+            // PDFs importados na tela, guardados no lote ao gravar
+            'pdfs' => 'nullable|array',
+            'pdfs.*.temporario' => ['required', 'string', 'regex:' . FolhaPagamentoArquivoService::REGEX_TEMPORARIO],
+            'pdfs.*.nome' => 'required|string|max:200',
         ];
     }
 
@@ -48,6 +52,7 @@ class FolhaPagamentoRequest extends FormRequest
             'itens.*.valor.required' => 'Valor não informado numa das linhas.',
             'itens.*.valor.numeric' => 'Valor inválido numa das linhas.',
             'itens.*.valor.min' => 'Valor tem que ser maior que zero.',
+            'pdfs.*.temporario.regex' => 'PDF importado inválido. Importe de novo.',
         ];
     }
 
