@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
 import CardDetalhesPessoa from 'components/pessoa/CardDetalhesPessoa.vue'
@@ -21,6 +21,14 @@ import { verificaPassadoFuturo } from '@components/utils/datas'
 
 const route = useRoute()
 const sPessoa = pessoaStore()
+
+// Quanto do limite de crédito o em aberto já usa, em %. Sem limite, não tem o que medir.
+const usoCredito = computed(() => {
+  const credito = Number(sPessoa.item?.credito)
+  if (!(credito > 0)) return null
+  return Math.round(((Number(sPessoa.item.aberto?.saldo) || 0) / credito) * 100)
+})
+
 function carregarPessoa(id) {
   sPessoa.get(id)
 }
@@ -119,8 +127,22 @@ watch(
             <div class="col-xs-6 col-sm-3">
               <q-card bordered flat class="q-py-sm text-center full-height">
                 <div class="text-caption text-grey-7">Limite de Crédito</div>
-                <div class="text-h6 text-grey-8">
-                  R$ {{ formataNumero(sPessoa.item.credito || 0) }}
+                <div class="row items-center justify-center no-wrap">
+                  <q-circular-progress
+                    v-if="usoCredito !== null"
+                    :value="usoCredito"
+                    size="40px"
+                    :thickness="0.2"
+                    :color="usoCredito > 100 ? 'red' : 'primary'"
+                    track-color="grey-3"
+                    show-value
+                    class="text-grey-8 q-mr-sm"
+                  >
+                    {{ usoCredito }}%
+                  </q-circular-progress>
+                  <div class="text-h6 text-grey-8">
+                    R$ {{ formataNumero(sPessoa.item.credito || 0) }}
+                  </div>
                 </div>
                 <div v-if="sPessoa.item.creditobloqueado" class="text-caption text-red">
                   Crédito bloqueado

@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-10 20:17'
-updated_date: '2026-11-12 18:48'
+updated_date: '2026-11-24 04:29'
 labels:
   - contas
 dependencies: []
@@ -35,4 +35,5 @@ A decidir: autorização cai se o valor a prazo da venda mudar depois de autoriz
 - [ ] #4 Na tela do cliente, as vendas pendentes dele; o financeiro marca a venda como autorizada (registrando quem e quando), sem fechar a venda
 - [ ] #5 O F3 do caixa aceita a venda autorizada mesmo com crédito bloqueado ou estourado; a autorização vale só para aquela venda
 - [ ] #6 A regra de crédito fica num lugar só no backend
+- [x] #7 No resumo da pessoa, o card do limite de crédito mostra num círculo quanto % do limite o em aberto já usa (vermelho acima de 100%)
 <!-- AC:END -->
