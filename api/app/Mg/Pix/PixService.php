@@ -12,6 +12,7 @@ use Mg\Negocio\Negocio;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
 use Mg\Portador\Portador;
+use Mg\Pix\Safra\PixSafraService;
 use Mg\Pix\Sicredi\PixSicrediService;
 use Illuminate\Support\Facades\DB;
 use Mg\Pdv\Pdv;
@@ -197,6 +198,10 @@ class PixService
                 return PixSicrediService::transmitirPixCob($cob);
                 break;
 
+            case 422:
+                return PixSafraService::transmitirPixCob($cob);
+                break;
+
             default:
                 throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
                 break;
@@ -215,6 +220,10 @@ class PixService
 
             case 748:
                 $cob = PixSicrediService::consultarPixCob($cob);
+                break;
+
+            case 422:
+                $cob = PixSafraService::consultarPixCob($cob);
                 break;
 
             default:
@@ -362,6 +371,15 @@ class PixService
                 );
                 break;
 
+            case 422:
+                $pixRecebidos = PixSafraService::consultarPix(
+                    $portador,
+                    $inicio,
+                    $fim,
+                    $pagina
+                );
+                break;
+
             default:
                 throw new \Exception("Sem integração definida para o Banco {$portador->Banco->numerobanco}!", 1);
                 break;
@@ -381,6 +399,7 @@ class PixService
                 break;
 
             case 748:
+            case 422:
                 if (empty($cob->qrcode)) {
                     throw new \Exception('Sem QRcode registrado!', 1);
                 }
