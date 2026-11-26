@@ -40,8 +40,10 @@ class NfseSefinService
     }
 
     /**
-     * Leiaute da reforma tributaria (finNFSe, xDescServ no fim do cServ)? A homologacao
-     * ja roda esse; a producao, so quando ligado no .env (NFSE_LEIAUTE_RTC).
+     * Versao da NT 009 (reforma tributaria) no Sistema Nacional? Muda o leiaute da DPS
+     * (finNFSe, xDescServ no fim do cServ, indDest) e o id da consulta da DPS. A
+     * homologacao ja roda essa; a producao, so quando ligado no .env (NFSE_LEIAUTE_RTC),
+     * no dia em que o portal subir a versao (TASK-297, que depois apaga a antiga).
      */
     public static function leiauteRtc(): bool
     {
@@ -116,11 +118,15 @@ class NfseSefinService
     }
 
     /**
-     * GET /dps/{id}: se a DPS ja virou NFS-e, devolve a chave.
+     * GET /dps/{id}: se a DPS ja virou NFS-e, devolve a chave. Na versao da NT 009
+     * (release 2) o id e o identificador da DPS, so os 42 numeros: com o "DPS" do Id do
+     * infDPS a Sefin recusa (E2400 "O ID da DPS deve conter 42 numeros"). Antes dela, o
+     * Id inteiro.
      */
     public static function consultarDps(NotaFiscalServico $nfs, string $idDps): array
     {
-        return static::requisicao($nfs, $idDps, 'consultar-dps', 'get', "dps/{$idDps}");
+        $id = static::leiauteRtc() ? NfseXmlService::identificadorDps($nfs) : $idDps;
+        return static::requisicao($nfs, $idDps, 'consultar-dps', 'get', "dps/{$id}");
     }
 
     /**

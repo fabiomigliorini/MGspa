@@ -4,7 +4,7 @@ title: 'Emitir nota de serviço pelo app notas, agora que Sinop usa o emissor na
 status: Done
 assignee: []
 created_date: '2026-11-18 02:01'
-updated_date: '2026-11-26 22:17'
+updated_date: '2026-11-26 23:24'
 labels:
   - notas
 dependencies: []
@@ -54,6 +54,7 @@ Prazo: emitir em 18/11/2026 (testes de manhã, deploy ao meio-dia). Mínimo para
 - [x] #15 As duas telas de DFe (NF-e e NFS-e) com o layout de listagem das Notas de Serviço
 - [x] #16 E-mail ao tomador sai sozinho quando a nota é autorizada, como na NF-e, num layout simples
 - [ ] #17 DPS no leiaute da produção restrita de 24/11/2026: indDest obrigatório no infDPS
+- [x] #18 Consultar no Sistema Nacional volta a funcionar na produção restrita de 24/11/2026 (id da DPS sem o "DPS")
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -210,4 +211,6 @@ E-mail da NFS-e (critérios #7 e #16), pedido do Fábio em 21/11/2026 ('copia a 
 Fechada em 21/11/2026 a pedido do Fábio com #5 (substituição) e #16 (e-mail automático) sem o teste de envio na homologação, que estava fora do ar: o teste será em produção. Em aberto para esse teste: se Sinop aceita substituir NFS-e sem tomador. Go-live: nfse_emitida.sql e nfse_substituicao.sql antes do deploy do api.
 
 26/11/2026 (achado no teste da TASK-292): a homologação passou a recusar toda DPS com E1235 ('infDPS has invalid child element serv ... expected: toma, indDest'). A produção restrita publicou esquemas novos em 24/11/2026 (esquemas-xsd-producao-restrita-20261124.zip): indDest (e o grupo dest) saiu do IBSCBS e virou obrigatório no infDPS, logo depois do toma. NfseXmlService::dps passa a mandar indDest=0 (destinatário = o próprio tomador, sem dest; E0908 proíbe dest com 0) no leiaute RTC. resources/nfse/schemes/restrita trocado pelos esquemas de 24/11 (só tiposComplexos e tiposSimples mudaram; o portal corrigiu o padrão do TSSerieDPS nessa versão). DPS da nota 51 validada no XSD novo localmente. A produção (leiaute 1.01, sem NFSE_LEIAUTE_RTC) não muda.
+
+26/11/2026 (achado no teste da TASK-292, NFS-e 39 da nota 63): o Consultar passou a falhar com 'A DPS não consta como NFS-e no Sistema Nacional. E2400 - Identificador mal formado. O ID da DPS deve conter 42 números.' Nas conversas gravadas, o mesmo GET /dps/DPS5107...048 dava 200/404 até 24/11 e 400 desde 26/11: a Sefin da produção restrita de 24/11 (SefinNacional_1.6.0) só aceita o id com os 42 números, sem o literal 'DPS' do Id do infDPS (o swagger não diz o formato). Conferido na homologação: GET /dps/510790920965245000013300001000000000000048 devolve 200 com a chave 51079092209652450000133000000000003926118129316920. Não há pacote para atualizar: a conversa com a Sefin é nossa (NfseSefinService; do NFePHP só o sped-common e o DANFSe do sped-da), e as bibliotecas da comunidade (nfse-nacional/nfse-php, hadder/nfse-nacional) só concatenam o id que recebem. NfseXmlService::identificadorDps devolve os 42 números e idDps é 'DPS' + identificador (Id do infDPS, TSIdDPS do XSD de 24/11, e nome dos arquivos da nota, que não mudam). A produção ainda aceita o Id com 'DPS' (Consultar da NFS-e 7, nota 11, em produção em 26/11, com o código antigo). Pelo comunicado do CGNFS-e de 25/11/2026 (gov.br/nfse, Release 2 da NT 009), os releases 1 e 2 da NT 009 entram em produção em 07/12/2026; o release 2 é o que chegou à produção restrita em 24/11, junto com a recusa do 'DPS'. O comunicado não fala da consulta da DPS: a ligação é pela data. Como o leiaute novo (release 1) e o id novo (release 2) chegam juntos, consultarDps usa a mesma chave do leiaute: leiauteRtc() manda o identificador, senão o Id inteiro. A troca em produção (NFSE_LEIAUTE_RTC=true no .env, em 07/12/2026) e a limpeza do leiaute antigo depois dela ficam na TASK-297.
 <!-- SECTION:NOTES:END -->

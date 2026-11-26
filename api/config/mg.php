@@ -32,12 +32,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Leiaute da DPS da NFS-e Nacional em producao (TASK-279)
+    | Versao da NT 009 da NFS-e Nacional em producao (TASK-279)
     |--------------------------------------------------------------------------
-    | A homologacao (producao restrita) ja roda o leiaute da reforma tributaria
-    | (finNFSe obrigatorio, xDescServ no fim do cServ); a producao ainda roda o
-    | "atual" do portal. Quando o portal publicar a troca em producao, ligar aqui
-    | (NFSE_LEIAUTE_RTC=true) sem mexer no codigo. Na homologacao vale sempre o novo.
+    | A homologacao (producao restrita) ja roda a versao da NT 009 da reforma
+    | tributaria: leiaute novo da DPS (finNFSe, indDest...) e consulta da DPS pelos
+    | 42 numeros do identificador; a producao ainda roda o "atual" do portal. No dia
+    | da troca em producao (TASK-297), ligar aqui (NFSE_LEIAUTE_RTC=true) sem mexer
+    | no codigo. Na homologacao vale sempre o novo.
     */
     'nfse_leiaute_rtc' => filter_var(env('NFSE_LEIAUTE_RTC', false), FILTER_VALIDATE_BOOLEAN),
 

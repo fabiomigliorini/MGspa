@@ -72,20 +72,29 @@ class NfseXmlService
     }
 
     /**
-     * "DPS" + municipio (7) + tipo de inscricao (1) + inscricao (14) + serie (5) + numero (15)
+     * Identificador da DPS: municipio (7) + tipo de inscricao (1) + inscricao (14) +
+     * serie (5) + numero (15). E o id da consulta GET /dps/{id} da Sefin.
      */
-    public static function idDps(NotaFiscalServico $nfs): string
+    public static function identificadorDps(NotaFiscalServico $nfs): string
     {
         $filial = $nfs->Filial;
         $cMun = str_pad((string) $filial->Pessoa->Cidade->codigooficial, 7, '0', STR_PAD_LEFT);
         $tipo = $filial->Pessoa->fisica ? static::INSCRICAO_CPF : static::INSCRICAO_CNPJ;
         $inscricao = str_pad(static::documentoFilial($filial), 14, '0', STR_PAD_LEFT);
-        return 'DPS'
-            . $cMun
+        return $cMun
             . $tipo
             . $inscricao
             . str_pad((string) $nfs->serie, 5, '0', STR_PAD_LEFT)
             . str_pad((string) $nfs->numero, 15, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Id do infDPS: o identificador precedido do literal "DPS" (TSIdDPS do XSD). Tambem
+     * nomeia os arquivos da nota (DPS assinada, conversas).
+     */
+    public static function idDps(NotaFiscalServico $nfs): string
+    {
+        return 'DPS' . static::identificadorDps($nfs);
     }
 
     /**
