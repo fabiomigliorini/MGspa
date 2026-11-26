@@ -82,13 +82,19 @@ const ocupado = computed(
 )
 
 const podeEnviar = computed(() => ['DIG', 'ERR'].includes(status.value))
-// A consulta e pelo identificador da DPS, que existe desde o primeiro envio (numero)
-const podeConsultar = computed(() => ['ERR', 'AUT'].includes(status.value) && !!props.nota?.numero)
+// A consulta e pelo identificador da DPS, que existe desde o primeiro envio (numero). Na
+// cancelada tambem: busca de novo a NFS-e e o evento de cancelamento (TASK-292)
+const podeConsultar = computed(
+  () => ['ERR', 'AUT', 'CAN'].includes(status.value) && !!props.nota?.numero,
+)
 const podeCancelar = computed(() => status.value === 'AUT')
 // Substituir (TASK-279 #5): cria a substituta em digitacao, ligada a esta
 const podeSubstituir = computed(() => status.value === 'AUT')
 const podeEnviarEmail = computed(() => status.value === 'AUT')
-const podeAbrirDanfse = computed(() => ['AUT', 'CAN'].includes(status.value))
+// Cancelada: o DANFSe e o comprovante so no detalhe (showExtras); na lista e no negocio, nao
+const podeAbrirDanfse = computed(
+  () => status.value === 'AUT' || (status.value === 'CAN' && props.showExtras),
+)
 const xmlsDisponiveis = computed(() =>
   [
     props.nota?.numero && { label: 'DPS assinada (enviada)', value: 'dps' },

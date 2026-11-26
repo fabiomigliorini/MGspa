@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 22:32'
+updated_date: '2026-11-26 22:39'
 labels:
   - negocios
 dependencies:
@@ -185,4 +185,8 @@ Setor escolhido no PDV (#21, 26/11/2026), sem commit: GET v1/pdv/setor (PdvServi
 Decisão (26/11/2026): a descrição da nota do botão do negócio fica com os itens, como está. No DANFSe, até 3 itens saem um por linha; com mais, o texto fica corrido com ' | ' (limite da caixa 'Descrição do Serviço' do sped-da, regra do NfseService::xmlParaDanfse da TASK-279).
 
 Ajuste (26/11/2026, teste do Fábio): no negócio, enviada e autorizada a nota de serviço, abre sozinha a janela com o DANFSe (A4), para qualquer tomador (abrirDanfseAposEnviar do MgNotaFiscalServicoAcoes). Saiu a regra Consumidor = comprovante térmico automático: o comprovante continua no botão da nota.
+
+Ajuste (26/11/2026, teste do Fábio): nota de serviço cancelada não mostra mais os botões de DANFSe e comprovante na lista do notas nem no card do negócio; só no detalhe da nota (MgNotaFiscalServicoAcoes: CAN só com showExtras).
+
+Ajuste (26/11/2026, pedido do Fábio): o botão Consultar da nota de serviço aparece também na cancelada, em todas as telas (o backend já consultava: busca de novo a NFS-e e o evento de cancelamento).
 <!-- SECTION:NOTES:END -->
