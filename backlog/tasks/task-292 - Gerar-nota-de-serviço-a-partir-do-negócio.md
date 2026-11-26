@@ -4,10 +4,11 @@ title: Gerar nota de serviço a partir do negócio
 status: To Do
 assignee: []
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-21 21:22'
+updated_date: '2026-11-26 15:56'
 labels:
   - negocios
-dependencies: []
+dependencies:
+  - TASK-296
 priority: high
 type: feature
 ordinal: 303000
@@ -33,18 +34,18 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #6 Pinpads novos da FDF vinculados aos PDVs
 - [ ] #7 Negócio guarda o setor (separação gerencial), além da filial (separação fiscal)
 - [ ] #8 Nota de produto em filial que não emite NF-e nasce em digitação e só é recusada ao enviar, antes de numerar
-- [ ] #9 PIX dos PDVs da FDF cai na conta da FDF
-- [ ] #10 Comprovante reduzido da nota de serviço para a impressora térmica (número, chave, QR Code de consulta), com botão na tela da nota de serviço ao lado do DANFSe A4
-- [ ] #11 Botão na tela do negócio para gerar a nota de serviço na hora, quando o usuário precisar, ao lado dos de Nova NFC-e e Nova NF-e
-- [ ] #12 Tela no notas para fechar o movimento: total dos negócios de serviço menos as notas de serviço já emitidas no período, por NBS, e botão que gera a nota consolidada sem tomador da diferença
-- [ ] #13 Cálculo das comissões lê o setor do negócio, não mais o do PDV
-- [ ] #14 PDV aceita gaveta de outra filial, com aviso no cadastro do PDV de que a gaveta é da filial X
-- [ ] #15 Cartão das maquinetas da FDF vai para um portador adquirente SafraPay da FDF, separado do da Migliorini
-- [ ] #16 Tabela produto → NBS/código de tributação dos 63 produtos de xerox, proposta por nós e aprovada pelo Fábio/contabilidade, aplicada por SQL no go-live
-- [ ] #17 Lista de Negócios sem NFC-e ignora os itens de serviço (negócio só de serviço pago no cartão/PIX não fica pendente para sempre)
-- [ ] #18 Cancelar o negócio recusa quando há nota de serviço ativa e exclui a que está em digitação, como já faz com NF-e/NFC-e
-- [ ] #19 Negócio só de serviço, ao fechar, imprime o romaneio (como a venda em dinheiro), mesmo pago no cartão/PIX
-- [ ] #20 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
+- [ ] #9 Comprovante reduzido da nota de serviço para a impressora térmica (número, chave, QR Code de consulta), com botão na tela da nota de serviço ao lado do DANFSe A4
+- [ ] #10 Botão na tela do negócio para gerar a nota de serviço na hora, quando o usuário precisar, ao lado dos de Nova NFC-e e Nova NF-e
+- [ ] #11 Tela no notas para fechar o movimento: total dos negócios de serviço menos as notas de serviço já emitidas no período, por NBS, e botão que gera a nota consolidada sem tomador da diferença
+- [ ] #12 Cálculo das comissões lê o setor do negócio, não mais o do PDV
+- [ ] #13 PDV aceita gaveta de outra filial, com aviso no cadastro do PDV de que a gaveta é da filial X
+- [ ] #14 Cartão das maquinetas da FDF vai para um portador adquirente SafraPay da FDF, separado do da Migliorini
+- [ ] #15 Tabela produto → NBS/código de tributação dos 63 produtos de xerox, proposta por nós e aprovada pelo Fábio/contabilidade, aplicada por SQL no go-live
+- [ ] #16 Lista de Negócios sem NFC-e ignora os itens de serviço (negócio só de serviço pago no cartão/PIX não fica pendente para sempre)
+- [ ] #17 Cancelar o negócio recusa quando há nota de serviço ativa e exclui a que está em digitação, como já faz com NF-e/NFC-e
+- [ ] #18 Negócio só de serviço, ao fechar, imprime o romaneio (como a venda em dinheiro), mesmo pago no cartão/PIX
+- [ ] #19 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
+- [ ] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -144,4 +145,12 @@ Decisão (21/11/2026): a permissão continua cadastrada por filial (tblgrupousua
 Decisão (21/11/2026): notas de serviço continuam fora da exportação do Domínio por ora; a contabilidade pega as NFS-e pelo Sistema Nacional (ADN). Entra só se ela pedir.
 
 Decisão (21/11/2026): especificação salva no doc-8; a implementação roda quando chegarem as POS Safra da FDF. O go-live tem duas etapas: deploy (código + DDL, sem efeito para o usuário) e conversão (PDVs para a FDF e produtos para serviço), esta só com as maquinetas.
+
+Decisão (26/11/2026): a conta da FDF para receber PIX e cartões vai ser no Safra (não mais a Bb Fdf 12.329-3). Precisa implementar a integração do PIX pelo Safra.
+- Hoje o PixService escolhe a integração pelo banco do portador (numerobanco 1 = PixBbService, 748 = PixSicrediService) em transmitirPixCob, consultarPixCob e consultarPix; outro banco dá 'Sem integração definida para o Banco'. O Safra (422) entra no mesmo switch, seguindo o padrão do Sicredi (Mg\Pix\Sicredi: token, transmitirPixCob, consultarPixCob, consultarPix). Webhook em POST pix/webhook (PixController@webhook).
+- criarPixCobPdv, sem codportador, só procura conta do BB (codbanco 1) da filial: os PDVs da FDF levam o portador PIX do Safra no tblpdv.codportadorpix (ou o fallback passa a aceitar o Safra).
+- Cartão: o SafraPay FDF (adquirente) repassa para a conta Safra da FDF (portador novo, banco 422).
+- Pendente de fora: conta Safra da FDF, chave PIX, credenciais e documentação da API Pix do Safra.
+
+Decisão (26/11/2026): a integração do PIX pelo Safra virou task à parte, TASK-296 (o Fábio vai implementar em outra conversa). Aqui fica só o critério de o PIX dos PDVs da FDF cair na conta Safra da FDF, que depende dela.
 <!-- SECTION:NOTES:END -->

@@ -127,9 +127,11 @@ Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e] (desabilitado)
   `PagamentoTituloService::portadorDaMaquineta` acha a adquirente só pela pessoa da maquineta:
   passa a considerar também a filial. A Saurus registra o PDV com o CNPJ da filial da maquineta
   (`SaurusService::registrarPdv`): a FDF precisa estar habilitada na Saurus/Safra.
-- **PIX**: cai na conta da FDF. Hoje `PixService::criarPixCobPdv` usa a conta do BB com chave PIX da
-  filial do negócio; a Bb Fdf 12.329-3 (codportador 2) não tem chave nem credenciais da API:
-  cadastro, sem código.
+- **Conta da FDF no Safra** (decisão de 26/11/2026): recebe os PIX e o repasse dos cartões do
+  SafraPay FDF. Portador novo, banco 422.
+- **PIX**: cai na conta Safra da FDF. A integração do PIX pelo Safra é a **TASK-296**, à parte
+  (hoje o `PixService` só fala com BB e Sicredi). Os PDVs da FDF levam o portador PIX do Safra no
+  `tblpdv.codportadorpix`.
 
 ## Tabelas
 
@@ -156,10 +158,13 @@ na FDF.
 **Conversão** (quando chegarem as POS Safra da FDF):
 
 1. Pendências externas resolvidas: contabilidade aprovou o consolidado e a tabela NBS/código dos 63
-   produtos; banco liberou chave PIX + API da Bb Fdf; Saurus/Safra com a FDF habilitada.
+   produtos; conta Safra da FDF aberta, com chave PIX e API; Saurus/Safra com a FDF habilitada.
+   TASK-296 (PIX pelo Safra) no ar.
 2. TASK-293 (limpar o estoque antigo da FDF) e reativar o 201001.
-3. Portador adquirente SafraPay FDF e as maquinetas novas.
-4. Os 10 PDVs de xerox: local 201001, gaveta da loja, maquineta da FDF, impressora térmica.
+3. Portadores da FDF: conta Safra (banco 422, chave PIX) e adquirente SafraPay FDF; as maquinetas
+   novas.
+4. Os 10 PDVs de xerox: local 201001, gaveta da loja, maquineta da FDF, portador PIX do Safra,
+   impressora térmica.
 5. SQL dos 63 produtos: tipo 9 + NBS + código.
 
 ## Fora do escopo, por ora
@@ -174,5 +179,5 @@ na FDF.
 
 - Contabilidade/prefeitura: confirmar a nota consolidada pelo total do período.
 - Contabilidade: aprovar a tabela produto → NBS/código dos 63 produtos.
-- Banco do Brasil: chave PIX e acesso à API da conta Bb Fdf 12.329-3.
+- Safra: conta da FDF, chave PIX, credenciais e documentação da API Pix (para a TASK-296).
 - Safra/Saurus: POS da FDF e o CNPJ da FDF habilitado.
