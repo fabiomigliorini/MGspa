@@ -21,6 +21,7 @@ use Mg\Negocio\NegocioValeProdutoBarra;
 use Mg\NotaFiscal\NotaFiscalService;
 use Mg\NotaFiscal\NotaFiscalStatusService;
 use Mg\NotaFiscal\NotaFiscalNegocioService;
+use Mg\NotaFiscalServico\NotaFiscalServicoNegocioService;
 use Mg\Ocorrencia\OcorrenciaPdvService;
 use Mg\Ocorrencia\OcorrenciaService;
 use Mg\Produto\UnidadeMedidaService;
@@ -698,6 +699,10 @@ class PdvNegocioService
                 NotaFiscalService::excluir($nf);
             }
         }
+
+        // nota de servico gerada pelo botao do negocio (TASK-292): a mesma regra. ERR conta como
+        // ativa: a DPS numerada pode ter sido autorizada sem a resposta chegar
+        NotaFiscalServicoNegocioService::validarCancelamento($negocio);
 
         // todas as parcelas: a inativa da venda reaberta ainda pode ter o
         // titulo vivo (o F3 e' que estornaria)

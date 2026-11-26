@@ -167,7 +167,13 @@ class PagamentoListaService
                     ->orWhereRaw("tblpagamento.codportadordestino is null and tblpagamento.codportadororigem is null
                         and tblpagamento.codmaquineta in (
                             select mq.codmaquineta from tblmaquineta mq
-                            join tblportador a on (a.tipo = 'A' and a.codpessoa = mq.codpessoa)
+                            join tblportador a on (a.tipo = 'A' and a.codpessoa = mq.codpessoa
+                                -- a adquirente da filial da maquineta antes da sem filial (TASK-292)
+                                and (a.codfilial = mq.codfilial or (a.codfilial is null and not exists (
+                                    select 1 from tblportador af
+                                    where af.tipo = 'A' and af.codpessoa = mq.codpessoa
+                                    and af.codfilial = mq.codfilial and af.inativo is null
+                                ))))
                             where a.codportador = ?
                         )", [(int) $filtros['codportador']]);
             });

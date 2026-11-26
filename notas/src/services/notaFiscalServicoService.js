@@ -34,6 +34,17 @@ export default {
     return Array.isArray(response.data) ? response.data : response.data?.data || []
   },
 
+  // Fechamento do movimento (TASK-292): por filial e periodo, negocios de servico x notas
+  async consolidado(params) {
+    const response = await api.get('/v1/nota-fiscal-servico/consolidado', { params })
+    return response.data
+  },
+
+  async gerarConsolidado(data) {
+    const response = await api.post('/v1/nota-fiscal-servico/consolidado', data)
+    return response.data
+  },
+
   // Percentuais do Simples do mes no cadastro da filial (TASK-280); null = mes sem cadastro
   async simples(codfilial, competencia) {
     const response = await api.get(`/v1/filial/${codfilial}/simples/${competencia}`)

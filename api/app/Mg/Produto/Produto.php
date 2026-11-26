@@ -24,6 +24,8 @@ use Mg\Produto\UnidadeMedida;
 use Mg\Usuario\Usuario;
 use Mg\Estoque\EstoqueLocal;
 use Mg\Filial\TipoSetor;
+use Mg\NotaFiscalServico\Nbs;
+use Mg\NotaFiscalServico\TributacaoNacional;
 
 class Produto extends MgModel
 {
@@ -42,6 +44,7 @@ class Produto extends MgModel
         'codcestanterior',
         'codestoquelocal',
         'codmarca',
+        'codnbs',
         'codncm',
         'codopencart',
         'codopencartvariacao',
@@ -52,6 +55,7 @@ class Produto extends MgModel
         'codtipoproduto',
         'codtiposetor',
         'codtributacao',
+        'codtributacaonacional',
         'codunidademedida',
         'conferenciaperiodica',
         'descricaosite',
@@ -84,6 +88,7 @@ class Produto extends MgModel
         'codcestanterior' => 'integer',
         'codestoquelocal' => 'integer',
         'codmarca' => 'integer',
+        'codnbs' => 'integer',
         'codncm' => 'integer',
         'codopencart' => 'integer',
         'codopencartvariacao' => 'integer',
@@ -95,6 +100,7 @@ class Produto extends MgModel
         'codtipoproduto' => 'integer',
         'codtiposetor' => 'integer',
         'codtributacao' => 'integer',
+        'codtributacaonacional' => 'integer',
         'codunidademedida' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
@@ -127,6 +133,11 @@ class Produto extends MgModel
     public function Marca()
     {
         return $this->belongsTo(Marca::class, 'codmarca', 'codmarca');
+    }
+
+    public function Nbs()
+    {
+        return $this->belongsTo(Nbs::class, 'codnbs', 'codnbs');
     }
 
     public function Ncm()
@@ -167,6 +178,11 @@ class Produto extends MgModel
     public function Tributacao()
     {
         return $this->belongsTo(Tributacao::class, 'codtributacao', 'codtributacao');
+    }
+
+    public function TributacaoNacional()
+    {
+        return $this->belongsTo(TributacaoNacional::class, 'codtributacaonacional', 'codtributacaonacional');
     }
 
     public function UnidadeMedida()

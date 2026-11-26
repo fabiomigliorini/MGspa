@@ -1026,6 +1026,24 @@ onMounted(async () => {
                     <q-item-label caption>Tributação</q-item-label>
                   </q-item-section>
                 </q-item>
+                <q-item v-if="produto.nbs">
+                  <q-item-section avatar>
+                    <q-icon name="design_services" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ produto.nbs }}</q-item-label>
+                    <q-item-label caption>NBS</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="produto.tributacaonacional">
+                  <q-item-section avatar>
+                    <q-icon name="design_services" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ produto.tributacaonacional }}</q-item-label>
+                    <q-item-label caption>Código de Tributação Nacional</q-item-label>
+                  </q-item-section>
+                </q-item>
               </q-list>
             </q-card>
           </q-tab-panel>

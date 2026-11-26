@@ -139,3 +139,6 @@ db.version(10).stores({
 // v11: as impressoras saem do IndexedDB (TASK-255): o cadastro e' online (MgSelectImpressora,
 // pelo codimpressora) e imprimir ja' exige estar online
 db.version(11).stores({ impressora: null })
+
+// v12: setores (TASK-292), para o select de setor do negocio funcionar offline como o de local
+db.version(12).stores({ setor: 'codsetor, setor, inativo, sincronizado' })

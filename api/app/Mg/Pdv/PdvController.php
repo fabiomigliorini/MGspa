@@ -13,6 +13,8 @@ use Mg\Negocio\NegocioComandaService;
 use Mg\Negocio\Negocio;
 use Mg\NotaFiscal\NotaFiscalService;
 use Mg\NotaFiscal\NotaFiscalNegocioService;
+use Mg\NotaFiscalServico\NotaFiscalServicoNegocioService;
+use Mg\Filial\SetorService;
 use Mg\Pagamento\CobrancaService;
 use Mg\PagarMe\PagarMePedidoResource;
 use Mg\Pix\PixCobResource;
@@ -35,14 +37,15 @@ class PdvController
 
     public function getDispositivo(Request $request)
     {
-        // Administrador ve todos; Gerente, os da filial dele (a do local de estoque, TASK-257)
+        // Administrador ve todos; Gerente, os da filial dele: a da unidade de negocio do setor
+        // (TASK-292), nao a fiscal do local de estoque. O xerox da Centro na FDF e' da Centro
         $filiais = PdvAutorizador::filiais();
         if ($filiais === []) {
             abort(403, 'Só Administrador ou Gerente!');
         }
         $query = Pdv::with(['EstoqueLocal.Filial', 'Setor', 'Portador', 'UltimaLocalizacao'])->orderBy('criacao', 'desc');
         if ($filiais !== null) {
-            $query->whereHas('EstoqueLocal', fn ($q) => $q->whereIn('codfilial', $filiais));
+            $query->whereHas('Setor.UnidadeNegocio', fn ($q) => $q->whereIn('codfilial', $filiais));
         }
         if ($request->apelido) {
             $query->where('apelido', 'ilike', "%{$request->apelido}%");
@@ -76,12 +79,12 @@ class PdvController
         // o proprio dispositivo se ve mesmo inativo (mostra o codigo para pedir a ativacao)
         $uuid = PdvService::uuid($request);
         if (empty($uuid) || $uuid !== $pdv->uuid) {
-            PdvAutorizador::autorizar($pdv->EstoqueLocal?->codfilial);
+            PdvAutorizador::autorizar(PdvService::filialGerencial($pdv));
         }
         // a tela so' mostra os botoes; quem garante e' cada rota. Sem login (quiosque) a
         // pagina so' mostra: toda acao exige usuario
         $logado = !empty(Auth::user() ?? Auth::guard('api')->user());
-        $gestor = $logado && PdvAutorizador::pode($pdv->EstoqueLocal?->codfilial);
+        $gestor = $logado && PdvAutorizador::pode(PdvService::filialGerencial($pdv));
         return (new PdvResource($pdv))->additional(['pode' => [
             'editar' => $gestor || ($logado && PdvAutorizador::proprio($pdv, $uuid)),
             'cadastro' => $gestor,
@@ -94,7 +97,7 @@ class PdvController
         $pdv = Pdv::findOrFail($codpdv);
         $uuid = PdvService::uuid($request);
         if (empty($uuid) || $uuid !== $pdv->uuid) {
-            PdvAutorizador::autorizar($pdv->EstoqueLocal?->codfilial);
+            PdvAutorizador::autorizar(PdvService::filialGerencial($pdv));
         }
         return response()->json(PdvService::registros($pdv->codpdv));
     }
@@ -233,6 +236,11 @@ class PdvController
     public function estoqueLocal(Request $request)
     {
         return PdvService::estoqueLocal();
+    }
+
+    public function setor(Request $request)
+    {
+        return PdvService::setor();
     }
 
     public function formaPagamento(Request $request)
@@ -534,20 +542,32 @@ class PdvController
         return new NegocioResource($negocio);
     }
 
+    // Nota de servico do negocio (TASK-292): uma por NBS + codigo dos itens de servico
+    public function notaServico(Request $request, $codnegocio)
+    {
+        $negocio = Negocio::findOrFail($codnegocio);
+        DB::transaction(fn () => NotaFiscalServicoNegocioService::gerar($negocio));
+        return new NegocioResource($negocio->fresh());
+    }
+
     // Editar o dispositivo (TASK-46): Administrador ou Gerente da filial alteram tudo; o
     // proprio PDV, so' a configuracao (os padroes dos negocios dele)
     public function update(PdvUpdateRequest $request, $codpdv)
     {
         $pdv = Pdv::findOrFail($codpdv);
         $dados = $request->validated();
-        // a filial do dispositivo e' a do local de estoque (TASK-257): trocar o local pode trocar a
-        // filial. Sem carregar a relacao, que ficaria com o local antigo na resposta
+        // a filial fiscal do dispositivo e' a do local de estoque (TASK-257): trocar o local pode
+        // trocar a filial. Sem carregar a relacao, que ficaria com o local antigo na resposta
         $atual = EstoqueLocal::find($pdv->codestoquelocal)?->codfilial;
         $codfilial = EstoqueLocal::findOrFail($dados['codestoquelocal'])->codfilial;
-        if (PdvAutorizador::pode($atual)) {
+        // quem manda e' o gerente da filial da unidade do setor (TASK-292): o xerox da Centro vai
+        // para a FDF (local) e continua com o gerente da Centro
+        $gerencialAtual = PdvService::filialGerencial($pdv);
+        $gerencialNova = SetorService::filial($dados['codsetor'] ?? $pdv->codsetor) ?? $codfilial;
+        if (PdvAutorizador::pode($gerencialAtual)) {
             // Gerente nao manda o dispositivo para filial onde nao e' gerente
-            if ($codfilial != $atual) {
-                PdvAutorizador::autorizar($codfilial);
+            if ($gerencialNova != $gerencialAtual) {
+                PdvAutorizador::autorizar($gerencialNova);
             }
         } elseif (PdvAutorizador::proprio($pdv, PdvService::uuid($request))) {
             if ($request->hasAny(PdvService::CAMPOS_CADASTRO)) {

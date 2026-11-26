@@ -25,6 +25,29 @@ const props = defineProps({
 
 const cad = computed(() => props.cad)
 
+// Nota gerada pelo botao do negocio numa filial que nao emite NFS-e (TASK-292): a filial dela
+// aparece na lista, marcada, ate o usuario trocar para a que emite
+const opcoesFilial = computed(() => {
+  const lista = cad.value.filiais || []
+  const atual = cad.value.nota?.filial
+  if (
+    atual &&
+    cad.value.form?.codfilial === atual.codfilial &&
+    !lista.find((f) => f.codfilial === atual.codfilial)
+  ) {
+    return [
+      ...lista,
+      {
+        codfilial: atual.codfilial,
+        filial: atual.filial,
+        value: atual.codfilial,
+        label: `${atual.filial} (não emite NFS-e)`,
+      },
+    ]
+  }
+  return lista
+})
+
 const obrigatorio = (v) => (v !== null && v !== undefined && v !== '') || 'Obrigatório'
 
 // O Sistema Nacional recusa competencia depois da emissao (E0015). O MgInputData entrega
@@ -143,7 +166,7 @@ const avisoAliquota = computed(() =>
           <div class="col-6">
             <MgSelect
               v-model="cad.form.codfilial"
-              :options="cad.filiais"
+              :options="opcoesFilial"
               label="Filial *"
               emit-value
               map-options

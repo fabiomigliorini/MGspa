@@ -23,6 +23,8 @@ const props = defineProps({
   mostrarExcluir: { type: Boolean, default: false },
   // Abrir o DANFSe ao fim do Enviar autorizado. Quando null, segue o padrao !compact
   abrirDanfseAposEnviar: { type: Boolean, default: null },
+  // codimpressora da termica do PDV: o comprovante reduzido sai direto nela (TASK-292)
+  impressora: { type: [Number, String], default: null },
 })
 
 const emit = defineEmits(['action-completed'])
@@ -34,6 +36,7 @@ const loadingConsultar = ref(false)
 const loadingCancelar = ref(false)
 const loadingEmail = ref(false)
 const loadingDanfse = ref(false)
+const loadingComprovante = ref(false)
 const loadingXml = ref(false)
 const loadingDuplicar = ref(false)
 const loadingSubstituir = ref(false)
@@ -71,6 +74,7 @@ const ocupado = computed(
     loadingCancelar.value ||
     loadingEmail.value ||
     loadingDanfse.value ||
+    loadingComprovante.value ||
     loadingXml.value ||
     loadingDuplicar.value ||
     loadingSubstituir.value ||
@@ -232,6 +236,50 @@ async function abrirDanfse(event, nota = null) {
   }
 }
 
+// Comprovante reduzido para a termica (TASK-292): nao e' o DANFSe, que so' existe em A4
+async function imprimirComprovante(nota = null) {
+  const codigo = nota?.codnotafiscalservico ?? cod.value
+  if (!props.impressora) {
+    $q.notify({ color: 'red-5', icon: 'error', message: 'Nenhuma impressora térmica selecionada!' })
+    return
+  }
+  try {
+    const { data } = await props.api.post(
+      `/v1/nota-fiscal-servico/${codigo}/comprovante/imprimir`,
+      {
+        impressora: props.impressora,
+      },
+    )
+    $q.notify({
+      color: 'green-5',
+      icon: 'done',
+      message: data?.mensagem || 'Enviado para a impressora!',
+    })
+  } catch (error) {
+    notificarErro(error, 'Erro ao imprimir o comprovante')
+  }
+}
+
+async function abrirComprovante(event, nota = null) {
+  stop(event)
+  const codigo = nota?.codnotafiscalservico ?? cod.value
+  loadingComprovante.value = true
+  try {
+    await abrirPdf(
+      props.api,
+      `/v1/nota-fiscal-servico/${codigo}/comprovante`,
+      {},
+      {
+        title: 'Comprovante da NFS-e',
+        size: 'cupom',
+        onImprimir: props.impressora ? () => imprimirComprovante(nota) : null,
+      },
+    )
+  } finally {
+    loadingComprovante.value = false
+  }
+}
+
 function abrirXmlDoTipo(tipo) {
   return abrirXml(
     props.api,
@@ -341,7 +389,7 @@ function excluir(event) {
   })
 }
 
-defineExpose({ enviar, podeEnviar })
+defineExpose({ enviar, podeEnviar, abrirDanfse, abrirComprovante, imprimirComprovante })
 </script>
 
 <template>
@@ -389,6 +437,21 @@ defineExpose({ enviar, podeEnviar })
       @click="abrirDanfse"
     >
       <q-tooltip>Abrir DANFSe</q-tooltip>
+    </q-btn>
+
+    <q-btn
+      dense
+      v-if="podeAbrirDanfse"
+      flat
+      round
+      :size="btnSize"
+      color="grey-7"
+      icon="receipt"
+      :loading="loadingComprovante"
+      :disable="ocupado && !loadingComprovante"
+      @click="abrirComprovante"
+    >
+      <q-tooltip>Comprovante para a impressora térmica</q-tooltip>
     </q-btn>
 
     <q-btn

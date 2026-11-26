@@ -297,7 +297,8 @@ class PdvCatalogoService
             	pe.quantidade,
             	pri.codimagem,
             	coalesce(pe.preco, p.preco * coalesce(pe.quantidade, 1)) as preco,
-            	coalesce(pv.inativo, p.inativo) as inativo
+            	coalesce(pv.inativo, p.inativo) as inativo,
+            	p.codtipoproduto = 9 as servico
             from tblproduto p
             inner join tblunidademedida um on (um.codunidademedida = p.codunidademedida)
             inner join tblprodutovariacao pv  on (pv.codproduto = p.codproduto)
@@ -329,6 +330,11 @@ class PdvCatalogoService
             }
             $item->preco = floatval($item->preco);
             $item->decimais = intval($item->decimais);
+            // servico (TASK-292): nao vai na NFC-e. So' quem e' leva a marca, para o catalogo dos
+            // outros produtos nao mudar (e nao virar um diff do catalogo inteiro)
+            if (!$item->servico) {
+                unset($item->servico);
+            }
             // nome base para agrupar por produto na pesquisa (TASK-173); produto é a descrição
             // completa, com variação e embalagem
             $item->nome = $item->produto;

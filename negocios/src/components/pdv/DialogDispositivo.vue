@@ -29,6 +29,8 @@ const sDispositivo = dispositivoStore()
 const model = ref({})
 // a filial do local de estoque: filtra a gaveta e as maquinetas
 const codfilial = ref(null)
+// filial da gaveta escolhida: de outra filial, avisa (TASK-292)
+const gavetaFilial = ref(null)
 
 const cadastro = computed(() => !!sDispositivo.pode.cadastro)
 const obrigatorio = (val) => !!val || 'Obrigatório'
@@ -38,6 +40,9 @@ watch(
   (aberto) => {
     if (!aberto) return
     codfilial.value = props.pdv.codfilial
+    gavetaFilial.value = props.pdv.codportador
+      ? { codfilial: props.pdv.portadorcodfilial, filial: props.pdv.portadorfilial }
+      : null
     model.value = {
       codpdv: props.pdv.codpdv,
       apelido: props.pdv.apelido,
@@ -55,13 +60,23 @@ watch(
   },
 )
 
-// local de estoque de outra filial muda a filial: a gaveta e a maquineta de antes deixam de valer
+// local de estoque de outra filial muda a filial: a maquineta de antes deixa de valer. A gaveta
+// fica: pode ser de outra filial (TASK-292, o xerox na FDF usa a gaveta do caixa da loja)
 function trocarEstoque(estoque) {
   if (!estoque || Number(estoque.codfilial) === Number(codfilial.value)) return
   codfilial.value = estoque.codfilial
-  model.value.codportador = null
   model.value.codmaquineta = null
 }
+
+// gaveta de outra filial e' permitida, com aviso (TASK-292)
+function escolherGaveta(op) {
+  gavetaFilial.value = op ? { codfilial: op.codfilial, filial: op.filial } : null
+}
+const avisoGaveta = computed(() => {
+  if (!model.value.codportador || !gavetaFilial.value || !codfilial.value) return null
+  if (Number(gavetaFilial.value.codfilial) === Number(codfilial.value)) return null
+  return `A gaveta é da filial ${gavetaFilial.value.filial}: o dinheiro deste PDV entra no caixa de outra filial.`
+})
 
 async function salvar() {
   if (await sDispositivo.salvar(model.value)) {
@@ -134,9 +149,12 @@ async function salvar() {
                 v-model="model.codportador"
                 label="Portador da gaveta de dinheiro"
                 :tipos="['E']"
-                :filiais="codfilial ? [codfilial] : null"
+                agrupar
+                :codfilial="codfilial"
                 clearable
                 :disable="!cadastro"
+                :hint="avisoGaveta"
+                @select="escolherGaveta"
               >
                 <template #prepend><q-icon name="mdi-cash" color="green-8" /></template>
               </MgSelectPortador>

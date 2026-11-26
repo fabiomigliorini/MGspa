@@ -33,6 +33,12 @@ const menuGroups = [
     label: 'Serviços',
     items: [
       { label: 'Notas de Serviço', icon: 'description', color: 'green', to: '/nota-servico' },
+      {
+        label: 'Fechamento do Movimento',
+        icon: 'note_add',
+        color: 'green',
+        to: '/nota-servico/consolidado',
+      },
       { label: 'DFe NFS-e', icon: 'sync', color: 'green', to: '/nfse-dfe' },
     ],
   },

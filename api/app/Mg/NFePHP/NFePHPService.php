@@ -290,6 +290,12 @@ class NFePHPService extends MgService
             throw new \Exception("Não é possível criar o XML de uma nota fiscal {$label}!");
         }
 
+        // Filial que nao emite NF-e (ex.: a FDF, que so' emite NFS-e): a nota nasce em digitacao
+        // e a recusa e' aqui, antes de numerar (o numero sai no montarXml). TASK-292
+        if ($nf->emitida && !$nf->Filial->emitenfe) {
+            throw new \Exception("A filial {$nf->Filial->filial} não está configurada para emitir NF-e/NFC-e!");
+        }
+
         // Instancia Tools para a configuracao e certificado
         $tools = NFePHPConfigService::instanciaTools($nf->Filial, '4.00', 'PL_010_V4');
         $tools->model($nf->modelo);

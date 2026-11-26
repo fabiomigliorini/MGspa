@@ -196,6 +196,8 @@ class ProdutoController extends MgController
             'codtributacao' => ['required', 'numeric'],
             'codtipoproduto' => ['required', 'numeric', 'exists:tbltipoproduto,codtipoproduto'],
             'codncm' => ['required', 'numeric', 'exists:tblncm,codncm'],
+            'codnbs' => ['nullable', 'numeric', 'exists:tblnbs,codnbs'],
+            'codtributacaonacional' => ['nullable', 'numeric', 'exists:tbltributacaonacional,codtributacaonacional'],
             'codcest' => ['nullable', 'numeric'],
             'codestoquelocal' => ['nullable', 'numeric'],
             'abc' => ['required', 'in:A,B,C,D'],
@@ -223,6 +225,8 @@ class ProdutoController extends MgController
             'codtipoproduto.required' => 'O campo Tipo não pode ser vazio',
             'codncm.required' => 'O campo NCM não pode ser vazio',
             'codncm.exists' => 'NCM inválido',
+            'codnbs.exists' => 'NBS inválido',
+            'codtributacaonacional.exists' => 'Código de tributação nacional inválido',
             'abc.required' => 'O campo ABC não pode ser vazio',
             'estoque.accepted' => 'Produto com conferência periódica deve controlar o Estoque!',
         ];

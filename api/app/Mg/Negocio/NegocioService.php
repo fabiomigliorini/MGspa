@@ -8,7 +8,9 @@ use Exception;
 
 use Mg\Auditoria\AuditoriaService;
 use Mg\Pagamento\PagamentoService;
+use Mg\Pdv\Pdv;
 use Mg\Pdv\PdvNegocioService;
+use Mg\Filial\SetorService;
 use Mg\Rh\ProcessarVendaJob;
 
 class NegocioService
@@ -130,11 +132,37 @@ class NegocioService
     // ou reaberta pelo gerente) grava quem e quando (TASK-29). Com a venda
     // aberta, esses sao o atendimento: nao grava. Chamado pelo
     // Negocio::booted, depois do save.
+    // Setor do negocio (TASK-292): a separacao gerencial, enquanto a filial e' a fiscal. O do PDV
+    // so' quando o negocio chega sem setor
+    public static function preencherSetor(Negocio $negocio): void
+    {
+        if (!empty($negocio->codsetor) || empty($negocio->codpdv)) {
+            return;
+        }
+        $codsetor = Pdv::whereKey($negocio->codpdv)->value('codsetor');
+        if (!empty($codsetor)) {
+            $negocio->codsetor = $codsetor;
+        }
+    }
+
+    // Filial gerencial do negocio (TASK-292): a da unidade de negocio do setor (Xerox Centro ->
+    // Centro), que e' por onde se confere a permissao. Sem setor, a filial fiscal.
+    public static function filialGerencial(Negocio $negocio): ?int
+    {
+        if (!empty($negocio->codsetor)) {
+            $codfilial = SetorService::filial($negocio->codsetor);
+            if (!empty($codfilial)) {
+                return $codfilial;
+            }
+        }
+        return $negocio->codfilial;
+    }
+
     public static function auditarTroca(Negocio $negocio)
     {
         $campos = ['codpdv', 'codusuario'];
         if ($negocio->getOriginal('codnegociostatus') != static::STATUS_ABERTO || !empty($negocio->getOriginal('reabertura'))) {
-            $campos = array_merge($campos, ['codpessoavendedor', 'codfilial', 'codestoquelocal', 'codestoquelocaldestino', 'codnaturezaoperacao', 'codpessoa']);
+            $campos = array_merge($campos, ['codpessoavendedor', 'codfilial', 'codestoquelocal', 'codestoquelocaldestino', 'codsetor', 'codnaturezaoperacao', 'codpessoa']);
         }
         $campos = array_intersect($campos, array_keys($negocio->getChanges()));
         if (empty($campos)) {

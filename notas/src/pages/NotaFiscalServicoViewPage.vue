@@ -17,6 +17,7 @@ import {
   formataNumero,
   formataNumeroNota,
   formataChave,
+  formataCodigo,
 } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgNotaFiscalServicoAcoes from '@components/MgNotaFiscalServicoAcoes.vue'
@@ -31,6 +32,7 @@ const nota = computed(() => store.nota)
 const editavel = computed(() => nota.value && ['DIG', 'ERR'].includes(nota.value.status))
 const acoesRef = ref(null)
 const pessoasUrl = process.env.PESSOAS_URL
+const negociosUrl = process.env.NEGOCIOS_URL
 
 async function carregar(force = false) {
   try {
@@ -161,6 +163,7 @@ watch(
               :api="api"
               show-extras
               mostrar-excluir
+              abrir-danfse-apos-enviar
               @action-completed="onAcaoConcluida"
             />
           </div>
@@ -263,6 +266,21 @@ watch(
                       <template v-else>Recebe no envio</template>
                     </q-item-label>
                     <q-item-label caption>DPS</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <!-- gerada pelo botao do negocio (TASK-292) -->
+                <q-item
+                  v-if="nota.codnegocio"
+                  clickable
+                  :href="`${negociosUrl}/negocio/${nota.codnegocio}`"
+                  target="_blank"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="shopping_cart" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ formataCodigo(nota.codnegocio) }}</q-item-label>
+                    <q-item-label caption>Negócio</q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item v-if="nota.justificativa">

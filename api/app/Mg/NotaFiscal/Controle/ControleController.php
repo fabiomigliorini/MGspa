@@ -32,6 +32,9 @@ class ControleController extends Controller
             INNER JOIN tblfilial f ON (f.codfilial = n.codfilial)
             INNER JOIN tblpessoa p ON (p.codpessoa = n.codpessoa)
             INNER JOIN tblnegocioprodutobarra npb ON (npb.codnegocio = n.codnegocio)
+            -- servico nao vai na NFC-e: sai na nota de servico (TASK-292)
+            INNER JOIN tblprodutobarra pb ON (pb.codprodutobarra = npb.codprodutobarra)
+            INNER JOIN tblproduto pr ON (pr.codproduto = pb.codproduto AND pr.codtipoproduto <> 9)
             INNER JOIN tblpagamento pag ON (pag.codnegocio = n.codnegocio AND pag.estado <> 'C')
             LEFT JOIN tblnegocioprodutobarra dev ON (dev.codnegocioprodutobarradevolucao = npb.codnegocioprodutobarra)
             LEFT JOIN (

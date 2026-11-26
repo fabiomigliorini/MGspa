@@ -28,6 +28,7 @@ use Mg\NaturezaOperacao\Operacao;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Usuario;
 use Mg\Pdv\Pdv;
+use Mg\Filial\Setor;
 
 class Negocio extends MgModel
 {
@@ -42,6 +43,17 @@ class Negocio extends MgModel
         static::updated(function (Negocio $negocio) {
             NegocioService::auditarTroca($negocio);
         });
+
+        // setor do negocio (TASK-292): o PDV manda o escolhido no dialogo, como o local de estoque;
+        // sem ele (aparelho com o front antigo, negocio de fora do PDV), o do PDV. Nao segue o PDV
+        // no Apropriar. No updating tambem: negocio que ficar sem setor volta a ter o do PDV.
+        // creating/updating: o saving do MgModel corta os ouvintes
+        static::creating(function (Negocio $negocio) {
+            NegocioService::preencherSetor($negocio);
+        });
+        static::updating(function (Negocio $negocio) {
+            NegocioService::preencherSetor($negocio);
+        });
     }
 
     protected $fillable = [
@@ -55,6 +67,7 @@ class Negocio extends MgModel
         'codpessoa',
         'codpessoatransportador',
         'codpessoavendedor',
+        'codsetor',
         'codusuario',
         'codusuarioconfissao',
         'codusuariorecebimento',
@@ -92,6 +105,7 @@ class Negocio extends MgModel
         'codpessoa' => 'integer',
         'codpessoatransportador' => 'integer',
         'codpessoavendedor' => 'integer',
+        'codsetor' => 'integer',
         'codusuario' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuarioconfissao' => 'integer',
@@ -157,6 +171,11 @@ class Negocio extends MgModel
     public function Pessoa()
     {
         return $this->belongsTo(Pessoa::class, 'codpessoa', 'codpessoa');
+    }
+
+    public function Setor()
+    {
+        return $this->belongsTo(Setor::class, 'codsetor', 'codsetor');
     }
 
     public function PessoaTransportador()

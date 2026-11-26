@@ -13,6 +13,8 @@ use Mg\Saurus\SaurusPedidoResource;
 use Mg\Woo\WooPedidoResource;
 use Mg\NotaFiscal\NotaFiscal;
 use Mg\NotaFiscal\Resources\NotaFiscalResource;
+use Mg\NotaFiscalServico\NotaFiscalServicoNegocioService;
+use Mg\NotaFiscalServico\Resources\NotaFiscalServicoResource;
 
 class NegocioResource extends Resource
 {
@@ -94,6 +96,11 @@ class NegocioResource extends Resource
                 ->orderBy('codnotafiscal')
                 ->get()
         );
+        // notas de servico geradas pelo botao do negocio (TASK-292)
+        $ret['notasServico'] = NotaFiscalServicoResource::collection(
+            NotaFiscalServicoNegocioService::doNegocio($this->codnegocio)
+        );
+        $ret['setor'] = $this->Setor->setor ?? null;
         $ret['anexos'] = NegocioAnexoService::listagem($this->codnegocio);
         $ret['MercosPedidoS'] = [];
         foreach ($this->MercosPedidoS as $mp) {

@@ -8,7 +8,6 @@ use Mg\Filial\Setor;
 use Mg\NaturezaOperacao\Operacao;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioService;
-use Mg\Pdv\Pdv;
 use Mg\Produto\ProdutoBarra;
 
 class ProcessarVendaService
@@ -45,13 +44,13 @@ class ProcessarVendaService
         // Sinal base: saída (venda) = positivo, entrada (devolução/outros) = negativo
         $sinalBase = $natureza->codoperacao === Operacao::SAIDA ? 1 : -1;
 
-        // Resolve PDV e setor do PDV
-        $pdv = Pdv::find($negocio->codpdv);
-        if (!$pdv || !$pdv->codsetor) {
+        // Setor do negocio, gravado do PDV na hora da venda (TASK-292). O nome $setorPdv ficou:
+        // e' o setor de onde a venda saiu, contra o setor destino de cada item
+        if (empty($negocio->codsetor)) {
             return;
         }
 
-        $setorPdv = Setor::find($pdv->codsetor);
+        $setorPdv = Setor::find($negocio->codsetor);
         if (!$setorPdv) {
             return;
         }

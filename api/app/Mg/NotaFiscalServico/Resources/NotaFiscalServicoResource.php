@@ -54,6 +54,8 @@ class NotaFiscalServicoResource extends JsonResource
                 'uf' => $this->CidadePrestacao->Estado?->sigla,
             ] : null,
             'observacoes' => $this->observacoes,
+            // nota gerada pelo botao do negocio (TASK-292)
+            'codnegocio' => $this->codnegocio,
             'status' => $this->status,
             'statusdescricao' => NotaFiscalServico::STATUS[$this->status] ?? null,
             'nfsechave' => $this->nfsechave,

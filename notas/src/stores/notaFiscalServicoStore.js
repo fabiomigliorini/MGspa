@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import notaFiscalServicoService from '../services/notaFiscalServicoService'
-import { hoje } from '@components/utils/datas'
+import { hoje, inicioMes } from '@components/utils/datas'
 
 // Nota fiscal de servico (NFS-e Nacional, TASK-279). Uma store para o dominio inteiro:
 // a lista, a nota aberta no detalhe e o formulario de criar/editar.
@@ -58,6 +58,15 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
     // houve resposta para a filial e o mes do form
     simplesMes: null,
     simplesConsultado: false,
+
+    // Fechamento do movimento (TASK-292): linhas por mes e NBS + codigo
+    consolidado: {
+      filtros: { codfilial: null, inicio: inicioMes(hoje()), fim: hoje() },
+      linhas: [],
+      loading: false,
+      // chave da linha que esta gerando a nota (mes|codnbs|codtributacaonacional)
+      gerando: null,
+    },
   }),
 
   getters: {
@@ -173,6 +182,60 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
           caption: mensagemErro(error),
         })
         throw error
+      }
+    },
+
+    // ==================== CONSOLIDADO (TASK-292) ====================
+
+    async fetchConsolidado() {
+      const f = this.consolidado.filtros
+      if (!f.codfilial || !f.inicio || !f.fim) {
+        this.consolidado.linhas = []
+        return
+      }
+      this.consolidado.loading = true
+      try {
+        this.consolidado.linhas = await notaFiscalServicoService.consolidado({ ...f })
+      } catch (error) {
+        this.consolidado.linhas = []
+        Notify.create({
+          color: 'red-5',
+          icon: 'error',
+          message: 'Erro ao carregar o consolidado',
+          caption: mensagemErro(error),
+        })
+      } finally {
+        this.consolidado.loading = false
+      }
+    },
+
+    // Gera a nota consolidada da linha (a diferenca e' refeita no servidor) e devolve a nota
+    async gerarConsolidado(linha) {
+      if (this.consolidado.gerando) return null
+      const chave = `${linha.mes}|${linha.codnbs}|${linha.codtributacaonacional}`
+      this.consolidado.gerando = chave
+      try {
+        const response = await notaFiscalServicoService.gerarConsolidado({
+          ...this.consolidado.filtros,
+          mes: linha.mes,
+          codnbs: linha.codnbs,
+          codtributacaonacional: linha.codtributacaonacional,
+        })
+        this.setNota(response.data)
+        Notify.create({ color: 'green-5', icon: 'done', message: 'Nota consolidada criada' })
+        return response.data
+      } catch (error) {
+        Notify.create({
+          color: 'red-5',
+          icon: 'error',
+          message: 'Erro ao gerar a nota consolidada',
+          caption: mensagemErro(error),
+          multiLine: true,
+          timeout: 5000,
+        })
+        return null
+      } finally {
+        this.consolidado.gerando = null
       }
     },
 

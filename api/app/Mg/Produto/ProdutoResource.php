@@ -28,6 +28,8 @@ class ProdutoResource extends Resource
         $ret['tipoproduto'] = $this->TipoProduto->tipoproduto??null;
         $ret['cest'] = $this->Cest->cest??null;
         $ret['ncm'] = $this->Ncm->ncm??null;
+        $ret['nbs'] = $this->Nbs ? \Mg\NotaFiscalServico\Nbs::formataCodigo($this->Nbs->codigo) . ' - ' . $this->Nbs->descricao : null;
+        $ret['tributacaonacional'] = $this->TributacaoNacional ? \Mg\NotaFiscalServico\TributacaoNacional::formataCodigo($this->TributacaoNacional->codigo) . ' - ' . $this->TributacaoNacional->descricao : null;
 
         $ret['unidademedida'] = $this->UnidadeMedida->sigla??null;
         $ret['tipoproduto'] = $this->TipoProduto->tipoproduto??null;

@@ -163,6 +163,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
     ultimaSincronizacao: {
       formaPagamento: null,
       estoqueLocal: null,
+      setor: null,
       naturezaOperacao: null,
       valeModelo: null,
       pessoa: null,
@@ -521,6 +522,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       u.completa = [
         u.formaPagamento,
         u.estoqueLocal,
+        u.setor,
         u.naturezaOperacao,
         u.valeModelo,
         u.pessoa,
@@ -577,14 +579,15 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       return registros
     },
 
-    // as quatro de configuracao, em sequencia, numa linha so' do dialog
+    // as de configuracao, em sequencia, numa linha so' do dialog
     async sincronizarConfig() {
       const etapa = this.importacao.etapas.config
-      etapa.total = 3
+      etapa.total = 4
       let ok = true
       for (const fn of [
         this.sincronizarFormaPagamento,
         this.sincronizarEstoqueLocal,
+        this.sincronizarSetor,
         this.sincronizarNaturezaOperacao,
       ]) {
         if ((await fn.call(this)) === false) {
@@ -831,6 +834,50 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       } catch (error) {
         console.log(error)
         console.log('Impossível sincronizar Locais de Estoque')
+        return false
+      }
+    },
+
+    // setores do select do negocio (TASK-292), como os locais de estoque
+    async sincronizarSetor() {
+      if (!this.importacao.rodando) {
+        return
+      }
+      try {
+        await this.silentSincronizarSetor(true)
+      } catch (error) {
+        console.log(error)
+        console.log('Impossível sincronizar Setores')
+        this.importacao.erro = true
+        Notify.create({
+          type: 'negative',
+          message: error?.response?.data?.message ?? error.message,
+          timeout: 0,
+          actions: [{ icon: 'close', color: 'white' }],
+        })
+        return false
+      }
+    },
+
+    // lancar = o erro sobe para quem chamou avisar; sem ele, so' devolve false (o select chama
+    // quando a tabela ainda esta' vazia, no aparelho que nao sincronizou depois da atualizacao)
+    async silentSincronizarSetor(lancar = false) {
+      try {
+        const { data } = await api.get('/v1/pdv/setor')
+        if (!data.length) {
+          return true
+        }
+        await db.setor.bulkPut(data)
+        const sincronizado = data[0].sincronizado
+        await db.setor.where('sincronizado').below(sincronizado).delete()
+        this.ultimaSincronizacao.setor = sincronizado
+        return true
+      } catch (error) {
+        if (lancar) {
+          throw error
+        }
+        console.log(error)
+        console.log('Impossível sincronizar Setores')
         return false
       }
     },

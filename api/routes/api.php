@@ -573,6 +573,12 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         ->name('requisicao.pdf')
         ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
 
+    // Comprovante termico da nota de servico (TASK-292): assinado (MGprint) ou logado
+    Route::get('nota-fiscal-servico/{codnotafiscalservico}/comprovante', '\Mg\NotaFiscalServico\NotaFiscalServicoController@comprovante')
+        ->whereNumber('codnotafiscalservico')
+        ->name('nota-servico.comprovante')
+        ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
+
     // Entregas do negocio (TASK-55, doc-6)
     Route::get('negocio/entrega/{lado}', [\Mg\Negocio\NegocioEntregaController::class, 'pendentes'])->whereIn('lado', ['a-fazer', 'a-receber']);
     Route::get('negocio/{codnegocio}/entrega', [\Mg\Negocio\NegocioEntregaController::class, 'index'])->whereNumber('codnegocio');
@@ -819,6 +825,9 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // NOTA FISCAL DE SERVICO (NFS-e Nacional, TASK-279)
     Route::prefix('nota-fiscal-servico')->group(function () {
         Route::get('filiais', '\Mg\NotaFiscalServico\NotaFiscalServicoController@filiais');
+        // fechamento do movimento: notas consolidadas dos negocios de servico (TASK-292)
+        Route::get('consolidado', '\Mg\NotaFiscalServico\NotaFiscalServicoController@consolidado');
+        Route::post('consolidado', '\Mg\NotaFiscalServico\NotaFiscalServicoController@gerarConsolidado');
         Route::get('/', '\Mg\NotaFiscalServico\NotaFiscalServicoController@index');
         Route::post('/', '\Mg\NotaFiscalServico\NotaFiscalServicoController@store');
         Route::get('{codnotafiscalservico}', '\Mg\NotaFiscalServico\NotaFiscalServicoController@show')->whereNumber('codnotafiscalservico');
@@ -831,6 +840,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('{codnotafiscalservico}/cancelar', '\Mg\NotaFiscalServico\NotaFiscalServicoController@cancelar');
         Route::post('{codnotafiscalservico}/mail', '\Mg\NotaFiscalServico\NotaFiscalServicoController@mail');
         Route::get('{codnotafiscalservico}/danfse', '\Mg\NotaFiscalServico\NotaFiscalServicoController@danfse');
+        Route::post('{codnotafiscalservico}/comprovante/imprimir', '\Mg\NotaFiscalServico\NotaFiscalServicoController@imprimirComprovante');
         Route::get('{codnotafiscalservico}/xml/{tipo}', '\Mg\NotaFiscalServico\NotaFiscalServicoController@xml');
     });
 
@@ -965,6 +975,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 Route::get('produto/{barras}/detalhe', '\Mg\Pdv\PdvController@produtoDetalhe');
                 Route::get('natureza-operacao', '\Mg\Pdv\PdvController@naturezaOperacao');
                 Route::get('estoque-local', '\Mg\Pdv\PdvController@estoqueLocal');
+                Route::get('setor', '\Mg\Pdv\PdvController@setor');
                 Route::get('forma-pagamento', '\Mg\Pdv\PdvController@formaPagamento');
                 // catalogo de modelos de vale compras para o cache offline do PDV
                 Route::get('vale-modelo', '\Mg\Pdv\PdvController@valeModelo');
@@ -996,6 +1007,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             Route::post('negocio/{codnegocio}/unificar/{codnegociocomanda}', '\Mg\Pdv\PdvController@unificarComanda');
             Route::post('negocio/{codnegocio}/devolucao', '\Mg\Pdv\PdvController@devolucao');
             Route::post('negocio/{codnegocio}/nota-fiscal', '\Mg\Pdv\PdvController@notaFiscal');
+            Route::post('negocio/{codnegocio}/nota-servico', '\Mg\Pdv\PdvController@notaServico');
             Route::get('orcamento', '\Mg\Pdv\PdvController@getOrcamentos');
             Route::post('pix/cob', '\Mg\Pdv\PdvController@criarPixCob');
             Route::post('pagar-me/pedido', '\Mg\Pdv\PdvController@criarPagarMePedido');

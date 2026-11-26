@@ -2,6 +2,7 @@
 
 namespace Mg\Pdv;
 
+use Mg\Filial\SetorService;
 use Mg\Impressora\Impressora;
 use Mg\Impressora\ImpressoraService;
 use Illuminate\Http\Request;
@@ -18,6 +19,14 @@ use Mg\Pagamento\PagamentoService;
 
 class PdvService
 {
+    // Filial gerencial do dispositivo (TASK-292): a da unidade de negocio do setor, por onde se
+    // confere quem manda nele. Sem setor, a fiscal (a do local de estoque, TASK-257)
+    public static function filialGerencial(Pdv $pdv): ?int
+    {
+        return SetorService::filial($pdv->codsetor)
+            ?? EstoqueLocal::whereKey($pdv->codestoquelocal)->value('codfilial');
+    }
+
     // o que so' Administrador ou Gerente da filial altera (TASK-46). A filial nao vem da tela:
     // e' a do local de estoque
     const CAMPOS_CADASTRO = [
@@ -373,6 +382,28 @@ class PdvService
         return $regs;
     }
 
+    // setores para o select offline do negocio (TASK-292): vem tambem os inativos, para o negocio
+    // antigo mostrar o nome; o select so' oferece os ativos
+    public static function setor()
+    {
+        $sincronizado = date('Y-m-d H:i:s');
+        $sql = '
+            select
+                s.codsetor,
+                s.setor,
+                s.codtiposetor,
+                s.inativo,
+                u.codunidadenegocio,
+                u.descricao as unidadenegocio,
+                :sincronizado as sincronizado
+            from tblsetor s
+            inner join tblunidadenegocio u on (u.codunidadenegocio = s.codunidadenegocio)
+            ';
+        return DB::select($sql, [
+            'sincronizado' => $sincronizado
+        ]);
+    }
+
     public static function formaPagamento()
     {
         $sincronizado = date('Y-m-d H:i:s');
@@ -496,10 +527,8 @@ class PdvService
             if ($portador->tipo !== Portador::TIPO_ESPECIE) {
                 abort(422, "O portador {$portador->portador} não é em espécie!");
             }
-            // a filial do PDV e' a do local de estoque (TASK-257)
-            if ($portador->codfilial != EstoqueLocal::find($pdv->codestoquelocal)?->codfilial) {
-                abort(422, "O portador {$portador->portador} não é da filial do PDV!");
-            }
+            // gaveta de outra filial e' permitida (TASK-292): o xerox da Centro vende pela FDF e o
+            // dinheiro entra no caixa da loja. O cadastro do PDV avisa que a gaveta e' de outra filial
         }
         $pdv->save();
         return $pdv;

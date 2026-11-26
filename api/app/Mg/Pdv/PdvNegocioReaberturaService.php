@@ -69,7 +69,7 @@ class PdvNegocioReaberturaService
                 });
             }
         }
-        ConferenciaAutorizador::autorizar($negocio->codfilial);
+        ConferenciaAutorizador::autorizar(NegocioService::filialGerencial($negocio)); // setor, nao filial fiscal (TASK-292)
 
         $antes = ['codnegociostatus' => $negocio->codnegociostatus];
         $negocio->codnegociostatus = NegocioService::STATUS_ABERTO;

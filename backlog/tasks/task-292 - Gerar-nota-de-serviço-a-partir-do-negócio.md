@@ -1,10 +1,11 @@
 ---
 id: TASK-292
 title: Gerar nota de serviço a partir do negócio
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 15:56'
+updated_date: '2026-11-26 22:32'
 labels:
   - negocios
 dependencies:
@@ -46,6 +47,8 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #18 Negócio só de serviço, ao fechar, imprime o romaneio (como a venda em dinheiro), mesmo pago no cartão/PIX
 - [ ] #19 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
 - [ ] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
+- [ ] #21 Setor do negócio escolhido no PDV como o local de estoque: nasce com o do PDV, muda no diálogo do negócio e não segue o PDV no Apropriar
+- [ ] #22 Nota substituta e nota duplicada continuam ligadas ao negócio da nota de origem
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -153,4 +156,33 @@ Decisão (26/11/2026): a conta da FDF para receber PIX e cartões vai ser no Saf
 - Pendente de fora: conta Safra da FDF, chave PIX, credenciais e documentação da API Pix do Safra.
 
 Decisão (26/11/2026): a integração do PIX pelo Safra virou task à parte, TASK-296 (o Fábio vai implementar em outra conversa). Aqui fica só o critério de o PIX dos PDVs da FDF cair na conta Safra da FDF, que depende dela.
+
+Decisão (26/11/2026): no consolidado, a coluna Notas conta todas as notas de serviço da filial no período (menos as canceladas), inclusive as digitadas no notas.
+
+Implementação, etapa 1 (26/11/2026), sem commit. Banco de dev com o api/database/nfse_negocio.sql rodado.
+- SQL do deploy: api/database/nfse_negocio.sql — tblproduto.codnbs/codtributacaonacional, tblnegocio.codsetor (+ preenchimento dos antigos pelo setor atual do PDV: 1.002.617 no dev, 92 s), tblnotafiscalservico.codnegocio; liga o tblfilial.emitenfe de quem autorizou NF-e no último ano (no dev só a Renascer 402 estava desligada e emite: sem isso pararia de emitir com a trava do #8).
+- SQL da conversão (proposta, NÃO rodado): api/database/nfse_xerox_produtos.sql — os 63 produtos com tipo 9 + NBS + código, pares conferidos na correlação oficial. Acesso à internet (990250, 990500) sem NBS: não há correlação no Anexo VIII. Plastificação, CD/DVD e ajuste de planilha/documento a confirmar.
+- #2 api Produto (fillable, ProdutoService::verificarServico confere o par na tblnbsitem), estoque Form/Detalhe (NBS e código só no tipo Serviços; MgSelectTributacaoNacional ganhou :codnbs, que filtra, limpa e escolhe sozinho quando há um só; SelectTributacaoNacional ?codnbs).
+- #3 NotaFiscalNegocioService pula o tipo 9; pagamento do serviço fica fora da nota pelo mesmo caminho do vale (pagamentosComVale); só serviço = exceção MENSAGEM_SO_SERVICO (com rollBack). TituloAgrupamentoService ignora essa exceção.
+- #4/#10 NotaFiscalServicoNegocioService::gerar + POST v1/pdv/negocio/{cod}/nota-servico; negocios: botão Nova NFS-e, cards das notas de serviço na ListagemNotas, gera e envia. Autorizada pelo botão: Consumidor imprime o comprovante (ou abre, sem impressora), cliente abre o DANFSe A4 (o que o Fábio pediu em 21/11 para a nota gerada no negócio).
+- #7 Negocio::creating/updating preenche o codsetor do PDV; segue o PDV enquanto o negócio está aberto e congela ao fechar. NegocioResource devolve setor e notasServico.
+- #8 NFePHPService::criar recusa filial com emitenfe desligado antes do montarXml (onde numera).
+- #9 NfseComprovanteService + view nfse/comprovante (Dompdf 80 mm, QR da consulta pública), GET nota-fiscal-servico/{id}/comprovante (assinado ou logado) e POST .../comprovante/imprimir; botão no MgNotaFiscalServicoAcoes (vale em todas as telas).
+- #11 NotaFiscalServicoNegocioService::consolidado/gerarConsolidado + GET/POST v1/nota-fiscal-servico/consolidado; notas: página Fechamento do Movimento (/nota-servico/consolidado, menu Serviços). Filiais = as que emitem NFS-e. A diferença é refeita no servidor ao gerar.
+- #12 ProcessarVendaService lê $negocio->codsetor.
+- #13 PdvService não recusa mais gaveta de outra filial; DialogDispositivo agrupa 'Desta filial'/'Mais opções' e avisa; detalhe do dispositivo avisa; PdvResource portadorcodfilial/portadorfilial.
+- #14 portadorDaMaquineta e o filtro de portador da lista de pagamentos: adquirente da filial da maquineta antes da sem filial.
+- #16 negociosSemNfce ignora o tipo 9. #17 PdvNegocioService::cancelar chama NotaFiscalServicoNegocioService::validarCancelamento. #18 IndexPage::soServico (marca 'servico' no catálogo do PDV, só nos produtos de serviço para não virar diff do catálogo inteiro).
+- #19 SetorService::filial, NegocioService::filialGerencial, PdvService::filialGerencial: reabertura, conferência, anexos e PDV (lista, detalhe, registros, editar).
+- Nota de serviço gerada numa filial sem NFS-e: o formulário mostra a filial dela marcada '(não emite NFS-e)' até trocar. Detalhe da nota de serviço mostra o negócio.
+
+Ajuste (26/11/2026, teste do Fábio): o botão Nova NFS-e do negócio só cria a nota em digitação, sem enviar, como os botões Nova NFCe/NFe do cabeçalho (que chamam ListagemNotas.nova sem enviar). O envio é pelo botão da nota; autorizada, Consumidor leva o comprovante e cliente o DANFSe A4.
+
+Ajuste (26/11/2026, teste do Fábio): na nota do botão do negócio, a descrição leva só os itens; o 'Referente ao Negócio #00000000' vai nas observações (xInfComp, informações complementares), como na NF-e.
+
+Setor escolhido no PDV (#21, 26/11/2026), sem commit: GET v1/pdv/setor (PdvService::setor, todos com o inativo, o select só oferece os ativos); negocios: tabela setor no IndexedDB (Dexie v12), passo na etapa Configurações da sincronização e SelectSetor (sincroniza sozinho se a tabela estiver vazia); negócio novo nasce com o sSinc.pdv.codsetor, select Setor no diálogo do local/natureza, nome do setor embaixo do local no painel. API: Negocio::creating/updating só põe o setor do PDV quando o negócio está sem (aparelho com o front antigo); saiu o 'segue o PDV' no Apropriar; codsetor entra na auditoria de troca depois de fechado (TASK-29).
+
+Decisão (26/11/2026): a descrição da nota do botão do negócio fica com os itens, como está. No DANFSe, até 3 itens saem um por linha; com mais, o texto fica corrido com ' | ' (limite da caixa 'Descrição do Serviço' do sped-da, regra do NfseService::xmlParaDanfse da TASK-279).
+
+Ajuste (26/11/2026, teste do Fábio): no negócio, enviada e autorizada a nota de serviço, abre sozinha a janela com o DANFSe (A4), para qualquer tomador (abrirDanfseAposEnviar do MgNotaFiscalServicoAcoes). Saiu a regra Consumidor = comprovante térmico automático: o comprovante continua no botão da nota.
 <!-- SECTION:NOTES:END -->

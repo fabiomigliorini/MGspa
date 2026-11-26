@@ -11,6 +11,7 @@ import {
 } from '@components/formatters'
 import SelectNaturezaOperacao from 'components/selects/SelectNaturezaOperacao.vue'
 import SelectEstoqueLocal from 'components/selects/SelectEstoqueLocal.vue'
+import SelectSetor from 'components/selects/SelectSetor.vue'
 import WizardPessoa from './WizardPessoa.vue'
 import { db } from 'boot/db'
 import { LoadingBar } from 'quasar'
@@ -24,6 +25,7 @@ const sSinc = sincronizacaoStore()
 
 const edicaoNatureza = ref({
   codestoquelocal: null,
+  codsetor: null,
   codnaturezaoperacao: null,
   observacoes: null,
   codestoquelocaldestino: null,
@@ -89,6 +91,8 @@ const dialogVendedor = ref(false)
 
 const editarNatureza = () => {
   edicaoNatureza.value.codestoquelocal = sNegocio.negocio.codestoquelocal
+  // negócio de antes da atualização, sem setor: o do PDV, que é o que o servidor põe
+  edicaoNatureza.value.codsetor = sNegocio.negocio.codsetor ?? sSinc.pdv.codsetor
   edicaoNatureza.value.codnaturezaoperacao = sNegocio.negocio.codnaturezaoperacao
   edicaoNatureza.value.observacoes = sNegocio.negocio.observacoes
   edicaoNatureza.value.codestoquelocaldestino = sNegocio.negocio.codestoquelocaldestino
@@ -149,6 +153,7 @@ const salvarNatureza = async () => {
   }).onOk(() => {
     sNegocio.informarNatureza(
       edicaoNatureza.value.codestoquelocal,
+      edicaoNatureza.value.codsetor,
       edicaoNatureza.value.codnaturezaoperacao,
       edicaoNatureza.value.observacoes,
       edicaoNatureza.value.codestoquelocaldestino,
@@ -252,6 +257,13 @@ const apropriar = () => {
                 outlined
                 v-model="edicaoNatureza.codestoquelocal"
                 label="Local de Estoque"
+                :rules="[(val) => !!val || 'Preenchimento Obrigatório']"
+              />
+            </div>
+            <div class="col-12">
+              <select-setor
+                v-model="edicaoNatureza.codsetor"
+                label="Setor"
                 :rules="[(val) => !!val || 'Preenchimento Obrigatório']"
               />
             </div>
@@ -396,6 +408,9 @@ const apropriar = () => {
           <template v-if="sNegocio.negocio.estoquelocaldestino">
             para {{ sNegocio.negocio.estoquelocaldestino }}
           </template>
+        </q-item-label>
+        <q-item-label caption v-if="sNegocio.negocio.setor">
+          {{ sNegocio.negocio.setor }}
         </q-item-label>
         <q-item-label caption>
           {{ formataTimestampCompleto(sNegocio.negocio.lancamento) }}

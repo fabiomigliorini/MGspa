@@ -386,6 +386,22 @@ const novaNota = async (modelo) => {
   }
 }
 
+// Servico nao vai na NFC-e (TASK-292): negocio so' de servico fecha imprimindo o romaneio,
+// mesmo pago no cartao/PIX. A marca vem do catalogo do PDV
+const soServico = async () => {
+  const ativos = sNegocio.negocio.itens.filter((i) => i.inativo === null)
+  if (ativos.length === 0) {
+    return false
+  }
+  for (const item of ativos) {
+    const produto = await db.produto.get(parseInt(item.codprodutobarra))
+    if (!produto?.servico) {
+      return false
+    }
+  }
+  return true
+}
+
 const romaneioOuNotaVenda = async () => {
   // o cancelado (riscado na fechada) não conta
   const integracao = sNegocio.pagamentosAtivos.filter((p) => p.integracao).length
@@ -412,7 +428,7 @@ const romaneioOuNotaVenda = async () => {
   const boleto = sNegocio.parcelasAtivas.filter((np) => np.condicao == 'B').length
   // se foi pago por integracao ou por meio eletronico, emite; NF-e ou NFC-e
   // quem escolhe e' o backend, pelo cadastro do cliente
-  if (integracao > 0 || emitir > 0 || boleto > 0) {
+  if ((integracao > 0 || emitir > 0 || boleto > 0) && !(await soServico())) {
     novaNota()
     return
   }
@@ -489,6 +505,16 @@ onUnmounted(() => {
           dense
         >
           <q-tooltip class="bg-accent">Nova NFe (Nota Fiscal)</q-tooltip>
+        </q-btn>
+        <q-btn
+          flat
+          color="primary"
+          @click="listagemNotasRef.novaNfse()"
+          icon="mdi-file-certificate-outline"
+          size="md"
+          dense
+        >
+          <q-tooltip class="bg-accent">Nova NFS-e (Nota de Serviço)</q-tooltip>
         </q-btn>
         <q-btn flat color="primary" icon="mdi-paperclip" size="md" dense>
           <q-tooltip class="bg-accent">Anexar</q-tooltip>

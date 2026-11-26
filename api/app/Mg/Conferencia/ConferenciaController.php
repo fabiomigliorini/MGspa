@@ -2,6 +2,7 @@
 
 namespace Mg\Conferencia;
 
+use Mg\Negocio\NegocioService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class ConferenciaController extends Controller
     private function negocio(int $id): Negocio
     {
         $negocio = Negocio::findOrFail($id);
-        ConferenciaAutorizador::autorizar($negocio->codfilial);
+        ConferenciaAutorizador::autorizar(NegocioService::filialGerencial($negocio)); // setor, nao filial fiscal (TASK-292)
         return $negocio;
     }
 

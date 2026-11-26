@@ -24,6 +24,9 @@ class PdvResource extends JsonResource
         $ret['filial'] = $this->EstoqueLocal?->Filial?->filial;
         $ret['setor'] = $this->Setor?->setor ?? null;
         $ret['portador'] = $this->Portador?->portador ?? null;
+        // a gaveta pode ser de outra filial (TASK-292): o cadastro do PDV avisa
+        $ret['portadorcodfilial'] = $this->Portador?->codfilial;
+        $ret['portadorfilial'] = $this->Portador?->Filial?->filial;
 
         // da ultima sincronizacao; o historico vem nos registros da pagina do dispositivo
         $ret['ip'] = $this->UltimaLocalizacao?->ip;

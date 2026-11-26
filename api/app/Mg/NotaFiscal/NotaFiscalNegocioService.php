@@ -16,11 +16,15 @@ use Mg\NaturezaOperacao\NaturezaOperacaoService;
 use Mg\Negocio\NegocioService;
 use Mg\Tributacao\TributacaoService;
 use Mg\Pessoa\Pessoa;
+use Mg\Produto\TipoProduto;
 
 class NotaFiscalNegocioService
 {
     /** tPag 12 = Vale Presente, que é como o vale compras entra na nota. */
     const TPAG_VALE_PRESENTE = 12;
+
+    /** Negócio só de serviço (TASK-292): o PDV reconhece esta mensagem e imprime o romaneio. */
+    const MENSAGEM_SO_SERVICO = 'Este negócio só tem serviço: a nota é a de serviço (NFS-e), não NF-e/NFC-e.';
 
     /**
      * Retorna as notas fiscais vinculadas a um negócio
@@ -165,6 +169,10 @@ class NotaFiscalNegocioService
         $primeiro = true;
         $chavesReferenciadas = [];
 
+        // SERVICO (TASK-292): nao entra na NF-e/NFC-e, sai na nota de servico (NFS-e). Como no
+        // vale, o pagamento do servico fica fora da nota (pagamentosComVale)
+        $temServico = false;
+
         // itens do negocio
         $itens = $negocio
             ->NegocioProdutoBarras()
@@ -175,6 +183,11 @@ class NotaFiscalNegocioService
 
         //percorre os itens do negocio e adiciona na nota
         foreach ($itens as $item) {
+
+            if ($item->ProdutoBarra->Produto->codtipoproduto == TipoProduto::SERVICO) {
+                $temServico = true;
+                continue;
+            }
 
             // ignora devolvidos
             $quantidade = $item->quantidade - NegocioProdutoBarraService::quantidadeDevolvida($item);
@@ -279,6 +292,10 @@ class NotaFiscalNegocioService
         }
 
         if (empty($nota->codnotafiscal)) {
+            DB::rollBack();
+            if ($temServico) {
+                throw new Exception(static::MENSAGEM_SO_SERVICO, 1);
+            }
             throw new Exception('Não existe nenhum produto para gerar Nota neste Negócio', 1);
         }
 
@@ -311,7 +328,7 @@ class NotaFiscalNegocioService
         $agruparVale = $valesConsumidos->count() > 1;
 
         // adiciona as duplicatas
-        if (!$temVale) {
+        if (!$temVale && !$temServico) {
             foreach ($formasNegocio as $forma) {
                 // os tPag 12 saem juntos, numa linha só, depois do laço
                 if ($agruparVale && $forma->tipo == static::TPAG_VALE_PRESENTE) {

@@ -136,6 +136,59 @@ class NotaFiscalServicoController extends Controller
         return response()->file($path, ['Content-Type' => 'application/pdf']);
     }
 
+    // Comprovante reduzido para a termica (TASK-292): nao e' o DANFSe
+    public function comprovante(int $codnotafiscalservico)
+    {
+        $pdf = NfseComprovanteService::pdf($this->nota($codnotafiscalservico));
+        return response()->make($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="ComprovanteNfse' . $codnotafiscalservico . '.pdf"',
+        ]);
+    }
+
+    public function imprimirComprovante(Request $request, int $codnotafiscalservico)
+    {
+        $request->validate(['impressora' => 'required']);
+        $mensagem = NfseComprovanteService::imprimir($this->nota($codnotafiscalservico), $request->impressora);
+        return response()->json(['mensagem' => $mensagem]);
+    }
+
+    // Fechamento do movimento (TASK-292): por filial e periodo, negocios de servico x notas
+    public function consolidado(Request $request)
+    {
+        $dados = $request->validate([
+            'codfilial' => 'required|integer',
+            'inicio' => 'required|date',
+            'fim' => 'required|date|after_or_equal:inicio',
+        ]);
+        return response()->json(
+            NotaFiscalServicoNegocioService::consolidado($dados['codfilial'], $dados['inicio'], $dados['fim'])
+        );
+    }
+
+    public function gerarConsolidado(Request $request)
+    {
+        $dados = $request->validate([
+            'codfilial' => 'required|integer',
+            'inicio' => 'required|date',
+            'fim' => 'required|date|after_or_equal:inicio',
+            'mes' => 'required|date',
+            'codnbs' => 'required|integer',
+            'codtributacaonacional' => 'required|integer',
+        ]);
+        $nfs = DB::transaction(fn () => NotaFiscalServicoNegocioService::gerarConsolidado(
+            $dados['codfilial'],
+            $dados['inicio'],
+            $dados['fim'],
+            $dados['mes'],
+            $dados['codnbs'],
+            $dados['codtributacaonacional']
+        ));
+        return (new NotaFiscalServicoResource($this->nota($nfs->codnotafiscalservico)))
+            ->response()
+            ->setStatusCode(201);
+    }
+
     public function xml(int $codnotafiscalservico, string $tipo)
     {
         $xml = NfseService::xml($this->nota($codnotafiscalservico), $tipo);

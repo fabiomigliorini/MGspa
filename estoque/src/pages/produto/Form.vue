@@ -9,11 +9,16 @@ import MgSelectTributacao from '@components/MgSelectTributacao.vue'
 import MgSelectEstoqueLocal from '@components/MgSelectEstoqueLocal.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgSelectNbs from '@components/MgSelectNbs.vue'
+import MgSelectTributacaoNacional from '@components/MgSelectTributacaoNacional.vue'
 
 const route = useRoute()
 const router = useRouter()
 
 const isEdit = computed(() => route.name === 'produto-editar')
+// tipo Serviços (TASK-292): vai na nota de serviço pelo NBS e pelo código de tributação nacional
+const TIPO_SERVICO = 9
+const servico = computed(() => model.value.codtipoproduto == TIPO_SERVICO)
 const codproduto = computed(() => route.params.id)
 
 const saving = ref(false)
@@ -43,6 +48,8 @@ function novoModelo() {
     codncm: null,
     codtributacao: null,
     codcest: null,
+    codnbs: null,
+    codtributacaonacional: null,
     codestoquelocal: null,
     estoque: true,
     conferenciaperiodica: false,
@@ -84,6 +91,8 @@ function preencher(p) {
     codncm: p.codncm,
     codtributacao: p.codtributacao,
     codcest: p.codcest,
+    codnbs: p.codnbs,
+    codtributacaonacional: p.codtributacaonacional,
     codestoquelocal: p.codestoquelocal,
     estoque: !!p.estoque,
     conferenciaperiodica: !!p.conferenciaperiodica,
@@ -273,6 +282,21 @@ onMounted(async () => {
                 :extra-params="{ codncm: model.codncm }"
               />
             </div>
+
+            <template v-if="servico">
+              <div class="col-12 col-sm-6">
+                <MgSelectNbs v-model="model.codnbs" label="NBS" clearable />
+              </div>
+              <div class="col-12 col-sm-6">
+                <MgSelectTributacaoNacional
+                  v-model="model.codtributacaonacional"
+                  :codnbs="model.codnbs"
+                  label="Código de Tributação Nacional"
+                  clearable
+                  hint="Com o NBS, para a nota de serviço"
+                />
+              </div>
+            </template>
 
             <div class="col-12 col-sm-6">
               <MgSelectEstoqueLocal

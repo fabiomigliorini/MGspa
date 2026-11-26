@@ -17,6 +17,9 @@ class TipoProduto extends MgModel
     protected $table = 'tbltipoproduto';
     protected $primaryKey = 'codtipoproduto';
 
+    // Servico (TASK-292): nao vai na NF-e/NFC-e, sai na nota de servico pelo NBS do produto
+    const SERVICO = 9;
+
 
     protected $fillable = [
         'estoque',

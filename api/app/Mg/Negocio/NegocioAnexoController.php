@@ -22,7 +22,7 @@ class NegocioAnexoController
             return;
         }
         $negocio = Negocio::findOrFail($codnegocio);
-        ConferenciaAutorizador::autorizar($negocio->codfilial);
+        ConferenciaAutorizador::autorizar(NegocioService::filialGerencial($negocio)); // setor, nao filial fiscal (TASK-292)
     }
 
     // leitura e busca sem negocio definido: PDV ou quem confere

@@ -96,6 +96,17 @@ const routes = [
         },
       },
       {
+        // fechamento do movimento: notas consolidadas dos negocios de servico (TASK-292)
+        path: 'nota-servico/consolidado',
+        name: 'nota-servico-consolidado',
+        component: () => import('pages/NotaFiscalServicoConsolidadoPage.vue'),
+        meta: {
+          auth: true,
+          title: 'Fechamento do Movimento',
+          permissions: ['Administrador', 'Financeiro', 'Publico'],
+        },
+      },
+      {
         path: 'nota-servico/criar',
         name: 'nota-servico-create',
         component: () => import('pages/NotaFiscalServicoFormPage.vue'),

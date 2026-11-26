@@ -18,6 +18,17 @@ class SelectTributacaoNacionalController extends Controller
 
     public static function index(Request $request)
     {
+        // Com codnbs, so os codigos ligados ao NBS pela correlacao oficial (TASK-292: no cadastro
+        // do produto escolhe-se o NBS primeiro)
+        $codnbs = (int) $request->get('codnbs');
+        if ($codnbs) {
+            $sql = static::SQL . '
+                where inativo is null
+                and item in (select ni.item from tblnbsitem ni where ni.codnbs = :codnbs)
+                order by codigo
+            ';
+            return response()->json(DB::select($sql, ['codnbs' => $codnbs]), 200);
+        }
         $sql = static::SQL . ' where inativo is null order by codigo';
         return response()->json(DB::select($sql), 200);
     }

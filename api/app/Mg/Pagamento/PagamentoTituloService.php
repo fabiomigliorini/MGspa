@@ -92,15 +92,22 @@ class PagamentoTituloService
         if (empty($codpessoa)) {
             return null;
         }
+        // a adquirente da filial da maquineta antes da sem filial (TASK-292): a POS Safra da FDF
+        // (outro CNPJ, outra conta de repasse) cai no SafraPay da FDF, as da Migliorini no de sempre
+        $codfilial = $maquineta->codfilial
+            ?? Maquineta::whereKey($maquineta->codmaquineta)->value('codfilial');
+        $chave = "{$codpessoa}|{$codfilial}";
         // lembrado no request: a listagem pergunta uma vez por cartao
-        if (!array_key_exists($codpessoa, static::$adquirentes)) {
-            static::$adquirentes[$codpessoa] = Portador::where('tipo', Portador::TIPO_ADQUIRENTE)
+        if (!array_key_exists($chave, static::$adquirentes)) {
+            static::$adquirentes[$chave] = Portador::where('tipo', Portador::TIPO_ADQUIRENTE)
                 ->where('codpessoa', $codpessoa)
+                ->where(fn ($q) => $q->where('codfilial', $codfilial)->orWhereNull('codfilial'))
                 ->whereNull('inativo')
+                ->orderByRaw('codfilial is null')
                 ->orderBy('codportador')
                 ->first();
         }
-        return static::$adquirentes[$codpessoa];
+        return static::$adquirentes[$chave];
     }
 
     // {codpessoa: Portador|null} da adquirente

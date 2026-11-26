@@ -475,6 +475,9 @@ export const negocioStore = defineStore('negocio', {
         codnegocio: null,
         codestoquelocal: this.padrao.codestoquelocal,
         codestoquelocaldestino: null,
+        // setor do PDV (TASK-292): muda no diálogo do negócio, como o local
+        codsetor: sSinc.pdv.codsetor,
+        setor: sSinc.pdv.setor,
         codnaturezaoperacao: this.padrao.codnaturezaoperacao,
         codoperacao: this.padrao.codoperacao,
         venda: this.padrao.venda,
@@ -718,6 +721,10 @@ export const negocioStore = defineStore('negocio', {
             return false
           }
           if (neg.codestoquelocal != this.padrao.codestoquelocal) {
+            return false
+          }
+          // o vazio de antes da atualização, sem setor, ainda serve: o servidor põe o do PDV
+          if (neg.codsetor && neg.codsetor != sSinc.pdv.codsetor) {
             return false
           }
           if (neg.codpessoa != this.padrao.codpessoa) {
@@ -978,6 +985,12 @@ export const negocioStore = defineStore('negocio', {
         }
       }
 
+      // setor (TASK-292); negócio antigo do aparelho, sem setor, fica sem
+      let setor = null
+      if (this.negocio.codsetor) {
+        setor = (await db.setor.get(this.negocio.codsetor))?.setor ?? this.negocio.setor ?? null
+      }
+
       // loja destino
       let estoquelocaldestino = null
       if (this.negocio.codestoquelocaldestino) {
@@ -1013,6 +1026,7 @@ export const negocioStore = defineStore('negocio', {
       this.negocio.operacao = operacao
       this.negocio.negociostatus = negociostatus
       this.negocio.estoquelocal = estoquelocal
+      this.negocio.setor = setor
       this.negocio.estoquelocaldestino = estoquelocaldestino
       this.negocio.fantasia = fantasia
       this.negocio.fantasiavendedor = fantasiavendedor
@@ -1792,6 +1806,7 @@ export const negocioStore = defineStore('negocio', {
     // venda entre empresas do grupo); com ela, a pessoa vira a filial da loja destino
     async informarNatureza(
       codestoquelocal,
+      codsetor,
       codnaturezaoperacao,
       observacoes,
       codestoquelocaldestino,
@@ -1799,6 +1814,7 @@ export const negocioStore = defineStore('negocio', {
     ) {
       await this.recarregar()
       this.negocio.codestoquelocal = codestoquelocal
+      this.negocio.codsetor = codsetor
       this.negocio.codnaturezaoperacao = codnaturezaoperacao
       this.negocio.observacoes = observacoes
       this.negocio.entrega = !!entrega

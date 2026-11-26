@@ -318,6 +318,14 @@ onMounted(carregar)
                   <q-item-section>
                     <q-item-label class="ellipsis">{{ d.portador }}</q-item-label>
                     <q-item-label caption>Portador da gaveta de dinheiro</q-item-label>
+                    <!-- gaveta de outra filial (TASK-292) -->
+                    <q-item-label
+                      caption
+                      class="text-orange-9"
+                      v-if="d.portadorcodfilial && d.portadorcodfilial != d.codfilial"
+                    >
+                      Gaveta da filial {{ d.portadorfilial }}
+                    </q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item v-if="d.maquineta">

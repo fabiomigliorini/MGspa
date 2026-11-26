@@ -115,6 +115,7 @@ class ProdutoService extends MgService
             foreach (['importado', 'estoque', 'conferenciaperiodica', 'site'] as $bool) {
                 $model->$bool = filter_var($dados[$bool] ?? false, FILTER_VALIDATE_BOOLEAN);
             }
+            static::verificarServico($model);
             $model->save();
 
             $pv = new ProdutoVariacao();
@@ -131,6 +132,32 @@ class ProdutoService extends MgService
     }
 
     /**
+     * Produto de servico (TASK-292): o codigo de tributacao nacional tem que ser um dos ligados ao
+     * NBS escolhido (tblnbsitem.item = tbltributacaonacional.item). O NBS sozinho nao define o
+     * codigo: a maioria dos NBS liga a mais de um.
+     */
+    public static function verificarServico(Produto $model): void
+    {
+        if (empty($model->codnbs) || empty($model->codtributacaonacional)) {
+            return;
+        }
+        $ligado = DB::selectOne('
+            select 1 as ok
+            from tblnbsitem ni
+            join tbltributacaonacional t on t.item = ni.item
+            where ni.codnbs = :codnbs
+            and t.codtributacaonacional = :codtributacaonacional
+            limit 1
+        ', [
+            'codnbs' => $model->codnbs,
+            'codtributacaonacional' => $model->codtributacaonacional,
+        ]);
+        if (!$ligado) {
+            abort(422, 'O código de tributação nacional não é um dos ligados a este NBS!');
+        }
+    }
+
+    /**
      * Atualiza produto, registrando histórico se o preço mudar.
      */
     public static function atualizar(Produto $model, array $dados): Produto
@@ -143,6 +170,7 @@ class ProdutoService extends MgService
                     $model->$bool = filter_var($dados[$bool], FILTER_VALIDATE_BOOLEAN);
                 }
             }
+            static::verificarServico($model);
             $model->save();
 
             if ((float) $precoAntigo != (float) $model->preco) {

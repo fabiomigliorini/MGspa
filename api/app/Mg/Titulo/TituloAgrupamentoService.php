@@ -328,7 +328,14 @@ class TituloAgrupamentoService
         $nota = null;
         foreach ($codnegocios as $row) {
             $negocio = Negocio::findOrFail((int)$row->codnegocio);
-            $nota = NotaFiscalNegocioService::gerarNotaFiscalDoNegocio($negocio, $modelo, false, $nota, $todos);
+            try {
+                $nota = NotaFiscalNegocioService::gerarNotaFiscalDoNegocio($negocio, $modelo, false, $nota, $todos);
+            } catch (\Exception $e) {
+                // negocio so' de servico nao entra na NF-e: sai na nota de servico (TASK-292)
+                if ($e->getMessage() !== NotaFiscalNegocioService::MENSAGEM_SO_SERVICO) {
+                    throw $e;
+                }
+            }
         }
 
         if (empty($nota) || empty($nota->codnotafiscal)) {
