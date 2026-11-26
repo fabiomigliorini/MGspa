@@ -4,7 +4,7 @@ title: 'Emitir nota de serviço pelo app notas, agora que Sinop usa o emissor na
 status: Done
 assignee: []
 created_date: '2026-11-18 02:01'
-updated_date: '2026-11-21 19:02'
+updated_date: '2026-11-26 22:17'
 labels:
   - notas
 dependencies: []
@@ -53,6 +53,7 @@ Prazo: emitir em 18/11/2026 (testes de manhã, deploy ao meio-dia). Mínimo para
 - [x] #14 Menu do notas agrupado em Produtos, Serviços, Transporte e Configurações, com o mesmo ícone de nota (azul produtos, verde serviços)
 - [x] #15 As duas telas de DFe (NF-e e NFS-e) com o layout de listagem das Notas de Serviço
 - [x] #16 E-mail ao tomador sai sozinho quando a nota é autorizada, como na NF-e, num layout simples
+- [ ] #17 DPS no leiaute da produção restrita de 24/11/2026: indDest obrigatório no infDPS
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -207,4 +208,6 @@ E-mail da NFS-e (critérios #7 e #16), pedido do Fábio em 21/11/2026 ('copia a 
 - Dev: MAIL_MAILER é o SMTP real (Gmail) e os workers da fila estão parados; com eles de pé, o e-mail vai de verdade para o tomador da nota de homologação.
 
 Fechada em 21/11/2026 a pedido do Fábio com #5 (substituição) e #16 (e-mail automático) sem o teste de envio na homologação, que estava fora do ar: o teste será em produção. Em aberto para esse teste: se Sinop aceita substituir NFS-e sem tomador. Go-live: nfse_emitida.sql e nfse_substituicao.sql antes do deploy do api.
+
+26/11/2026 (achado no teste da TASK-292): a homologação passou a recusar toda DPS com E1235 ('infDPS has invalid child element serv ... expected: toma, indDest'). A produção restrita publicou esquemas novos em 24/11/2026 (esquemas-xsd-producao-restrita-20261124.zip): indDest (e o grupo dest) saiu do IBSCBS e virou obrigatório no infDPS, logo depois do toma. NfseXmlService::dps passa a mandar indDest=0 (destinatário = o próprio tomador, sem dest; E0908 proíbe dest com 0) no leiaute RTC. resources/nfse/schemes/restrita trocado pelos esquemas de 24/11 (só tiposComplexos e tiposSimples mudaram; o portal corrigiu o padrão do TSSerieDPS nessa versão). DPS da nota 51 validada no XSD novo localmente. A produção (leiaute 1.01, sem NFSE_LEIAUTE_RTC) não muda.
 <!-- SECTION:NOTES:END -->

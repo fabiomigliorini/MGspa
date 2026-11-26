@@ -156,6 +156,12 @@ class NfseXmlService
             static::tomador($doc, $inf, $nfs);
         }
 
+        // Destinatario (leiaute da producao restrita de 24/11/2026: saiu do grupo IBSCBS e virou
+        // obrigatorio no infDPS). 0 = o destinatario e' o proprio tomador, sem o grupo dest
+        if ($rtc) {
+            static::el($doc, $inf, 'indDest', '0');
+        }
+
         // Servico
         $serv = static::el($doc, $inf, 'serv');
         $locPrest = static::el($doc, $serv, 'locPrest');

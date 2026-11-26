@@ -14,10 +14,12 @@
 ## Dois leiautes
 
 - `1.01/`: o "atual" do portal (produção).
-- `restrita/`: `esquemas_prod_restrita_20261020.zip` (Documentação técnica → Produção
-  restrita), o leiaute da reforma tributária que a homologação já exige: `finNFSe`
+- `restrita/`: `esquemas-xsd-producao-restrita-20261124.zip` (Documentação técnica →
+  Produção restrita), o leiaute da reforma tributária que a homologação já exige: `finNFSe`
   obrigatório depois do `tpEmit`, `xDescServ` no fim do `cServ`, `vAjusteBC` no lugar
-  do `vDedRed`.
+  do `vDedRed` e, desde 24/11/2026, `indDest` obrigatório no `infDPS` logo depois do
+  `toma` (saiu do grupo `IBSCBS`). Nessa versão o portal corrigiu o padrão do
+  `TSSerieDPS`: a alteração local abaixo só vale para `1.01/`.
 
 A homologação usa sempre `restrita/`. A produção usa `1.01/` até o `.env` ligar
 `NFSE_LEIAUTE_RTC=true` (quando o portal anunciar a troca em produção). Ver
