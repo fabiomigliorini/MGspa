@@ -189,154 +189,169 @@ onMounted(carregar)
             </q-card-section>
           </q-card>
 
-          <!-- PDFs DO ESCRITÓRIO -->
-          <q-card flat bordered class="q-mb-md">
-            <q-card-section class="row items-center no-wrap">
-              <div class="col text-grey-9 text-overline">
-                {{ lixeira ? 'LIXEIRA DOS PDFS' : 'PDFS DO ESCRITÓRIO' }}
-              </div>
-              <div class="col-auto">
-                <input
-                  ref="inputPdfs"
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  multiple
-                  class="hidden"
-                  @change="enviarPdfs"
-                />
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  :color="lixeira ? 'primary' : 'grey-7'"
-                  :icon="lixeira ? 'visibility' : 'delete_outline'"
-                  @click="lixeira = !lixeira"
-                >
-                  <q-tooltip>
-                    {{ lixeira ? 'Mostrar os PDFs guardados' : 'Mostrar a lixeira' }}
-                    ({{ lixeira ? pdfs.ativos.length : pdfs.inativos.length }})
-                  </q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  size="sm"
-                  icon="add"
-                  color="primary"
-                  :loading="enviandoPdf"
-                  @click="escolherPdfs()"
-                >
-                  <q-tooltip>Acrescentar PDFs (um ou vários)</q-tooltip>
-                </q-btn>
-              </div>
-            </q-card-section>
-
-            <q-list v-if="listaPdfs.length" separator>
-              <q-separator />
-              <q-item v-for="p in listaPdfs" :key="p.nome">
-                <q-item-section avatar>
-                  <q-icon name="picture_as_pdf" :color="lixeira ? 'grey-5' : 'red-5'" />
-                </q-item-section>
-                <q-item-section
-                  class="cursor-pointer"
-                  @click="
-                    sFolha.abrirPdf(codfolhapagamento, lixeira ? 'inativos' : 'ativos', p.nome)
-                  "
-                >
-                  <q-item-label class="text-primary ellipsis">{{ p.label }}</q-item-label>
-                  <q-item-label caption>
-                    {{ tamanho(p.tamanho) }} · {{ formataData(p.alteracao) }}
-                    {{ String(p.alteracao || '').slice(11, 16) }}
-                    <template v-if="p.usuario"> · {{ p.usuario }}</template>
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <div class="row no-wrap">
+          <!-- Colaboradores à esquerda, PDFs à direita; no celular um embaixo do outro -->
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-md-7">
+              <!-- COLABORADORES -->
+              <q-card flat bordered>
+                <q-card-section class="text-grey-9 text-overline">COLABORADORES</q-card-section>
+                <q-list v-if="lote.colaboradores.length" separator>
+                  <q-separator />
+                  <q-item
+                    v-for="c in lote.colaboradores"
+                    :key="c.codfolhapagamentocolaborador"
+                    clickable
+                    :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
+                  >
+                    <q-item-section>
+                      <q-item-label class="text-primary">{{ c.nome }}</q-item-label>
+                      <q-item-label caption>
+                        <span v-if="c.numerocontabilidade" class="text-no-wrap q-mr-sm">
+                          Código {{ c.numerocontabilidade }}
+                        </span>
+                        <span class="text-no-wrap">CPF {{ formataCnpjCpf(c.cpf, c.fisica) }}</span>
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-item-label class="text-grey-9"
+                        >R$ {{ formataNumero(c.valor) }}</q-item-label
+                      >
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-icon name="chevron_right" color="grey-7" />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+                <MgEmptyState v-else icon="groups">Nenhum colaborador no lote.</MgEmptyState>
+              </q-card>
+            </div>
+            <div class="col-12 col-md-5">
+              <!-- PDFs DO ESCRITÓRIO -->
+              <q-card flat bordered>
+                <q-card-section class="row items-center no-wrap">
+                  <div class="col text-grey-9 text-overline">
+                    {{ lixeira ? 'LIXEIRA DOS PDFS' : 'PDFS DO ESCRITÓRIO' }}
+                  </div>
+                  <div class="col-auto">
+                    <input
+                      ref="inputPdfs"
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      multiple
+                      class="hidden"
+                      @change="enviarPdfs"
+                    />
                     <q-btn
                       flat
                       round
                       size="sm"
-                      color="grey-7"
-                      icon="open_in_new"
+                      :color="lixeira ? 'primary' : 'grey-7'"
+                      :icon="lixeira ? 'visibility' : 'delete_outline'"
+                      @click="lixeira = !lixeira"
+                    >
+                      <q-tooltip>
+                        {{ lixeira ? 'Mostrar os PDFs guardados' : 'Mostrar a lixeira' }}
+                        ({{ lixeira ? pdfs.ativos.length : pdfs.inativos.length }})
+                      </q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      size="sm"
+                      icon="add"
+                      color="primary"
+                      :loading="enviandoPdf"
+                      @click="escolherPdfs()"
+                    >
+                      <q-tooltip>Acrescentar PDFs (um ou vários)</q-tooltip>
+                    </q-btn>
+                  </div>
+                </q-card-section>
+
+                <q-list v-if="listaPdfs.length" separator>
+                  <q-separator />
+                  <q-item v-for="p in listaPdfs" :key="p.nome">
+                    <q-item-section avatar>
+                      <q-icon name="picture_as_pdf" :color="lixeira ? 'grey-5' : 'red-5'" />
+                    </q-item-section>
+                    <q-item-section
+                      class="cursor-pointer"
                       @click="
                         sFolha.abrirPdf(codfolhapagamento, lixeira ? 'inativos' : 'ativos', p.nome)
                       "
                     >
-                      <q-tooltip>Abrir</q-tooltip>
-                    </q-btn>
-                    <template v-if="!lixeira">
-                      <q-btn
-                        flat
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="delete"
-                        @click="sFolha.inativarPdf(codfolhapagamento, p.nome)"
-                      >
-                        <q-tooltip>Mandar para a lixeira</q-tooltip>
-                      </q-btn>
-                    </template>
-                    <template v-else>
-                      <q-btn
-                        flat
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="restore_from_trash"
-                        @click="sFolha.restaurarPdf(codfolhapagamento, p.nome)"
-                      >
-                        <q-tooltip>Restaurar</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        flat
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="delete_forever"
-                        @click="excluirDeVez(p)"
-                      >
-                        <q-tooltip>Excluir de vez</q-tooltip>
-                      </q-btn>
-                    </template>
-                  </div>
-                </q-item-section>
-              </q-item>
-            </q-list>
-            <MgEmptyState v-else plain icon="picture_as_pdf">
-              {{ lixeira ? 'Lixeira vazia.' : 'Nenhum PDF guardado neste lote.' }}
-            </MgEmptyState>
-          </q-card>
-
-          <!-- COLABORADORES -->
-          <q-card flat bordered>
-            <q-card-section class="text-grey-9 text-overline">COLABORADORES</q-card-section>
-            <q-list v-if="lote.colaboradores.length" separator>
-              <q-separator />
-              <q-item
-                v-for="c in lote.colaboradores"
-                :key="c.codfolhapagamentocolaborador"
-                clickable
-                :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
-              >
-                <q-item-section>
-                  <q-item-label class="text-primary">{{ c.nome }}</q-item-label>
-                  <q-item-label caption>
-                    <span v-if="c.numerocontabilidade" class="text-no-wrap q-mr-sm">
-                      Código {{ c.numerocontabilidade }}
-                    </span>
-                    <span class="text-no-wrap">CPF {{ formataCnpjCpf(c.cpf, c.fisica) }}</span>
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-item-label class="text-grey-9">R$ {{ formataNumero(c.valor) }}</q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-icon name="chevron_right" color="grey-7" />
-                </q-item-section>
-              </q-item>
-            </q-list>
-            <MgEmptyState v-else icon="groups">Nenhum colaborador no lote.</MgEmptyState>
-          </q-card>
+                      <q-item-label class="text-primary ellipsis">
+                        {{ p.label }}
+                        <q-tooltip>{{ p.label }}</q-tooltip>
+                      </q-item-label>
+                      <q-item-label caption>
+                        {{ tamanho(p.tamanho) }} · {{ formataData(p.alteracao) }}
+                        {{ String(p.alteracao || '').slice(11, 16) }}
+                        <template v-if="p.usuario"> · {{ p.usuario }}</template>
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <div class="row no-wrap">
+                        <q-btn
+                          flat
+                          round
+                          size="sm"
+                          color="grey-7"
+                          icon="open_in_new"
+                          @click="
+                            sFolha.abrirPdf(
+                              codfolhapagamento,
+                              lixeira ? 'inativos' : 'ativos',
+                              p.nome,
+                            )
+                          "
+                        >
+                          <q-tooltip>Abrir</q-tooltip>
+                        </q-btn>
+                        <template v-if="!lixeira">
+                          <q-btn
+                            flat
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="delete"
+                            @click="sFolha.inativarPdf(codfolhapagamento, p.nome)"
+                          >
+                            <q-tooltip>Mandar para a lixeira</q-tooltip>
+                          </q-btn>
+                        </template>
+                        <template v-else>
+                          <q-btn
+                            flat
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="restore_from_trash"
+                            @click="sFolha.restaurarPdf(codfolhapagamento, p.nome)"
+                          >
+                            <q-tooltip>Restaurar</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            flat
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="delete_forever"
+                            @click="excluirDeVez(p)"
+                          >
+                            <q-tooltip>Excluir de vez</q-tooltip>
+                          </q-btn>
+                        </template>
+                      </div>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+                <MgEmptyState v-else plain icon="picture_as_pdf">
+                  {{ lixeira ? 'Lixeira vazia.' : 'Nenhum PDF guardado neste lote.' }}
+                </MgEmptyState>
+              </q-card>
+            </div>
+          </div>
         </div>
       </q-page>
     </template>
