@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 21:44'
-updated_date: '2026-11-22 18:42'
+updated_date: '2026-11-26 23:29'
 labels:
   - components
 dependencies: []
@@ -76,6 +76,7 @@ Padrão:
 - [x] #37 agro · Carga (CargaDetailPage.vue)
 - [x] #38 Padrão descrito no CLAUDE.md, para tela nova já nascer nele
 - [x] #39 Cards de resumo do topo devolvidos (título, agrupamento, cheque, repasse, marca) e resumo no topo da NF-e e da NFS-e aprovado
+- [x] #40 Detalhe da NFS-e volta a abrir o DANFSe sozinho quando o Enviar é autorizado (o compact dos botões tinha desligado)
 <!-- AC:END -->
 
 ## Implementation Notes
