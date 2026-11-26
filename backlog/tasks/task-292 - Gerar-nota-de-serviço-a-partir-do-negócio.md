@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 22:39'
+updated_date: '2026-11-26 23:29'
 labels:
   - negocios
 dependencies:
@@ -48,7 +48,7 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #19 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
 - [ ] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
 - [ ] #21 Setor do negócio escolhido no PDV como o local de estoque: nasce com o do PDV, muda no diálogo do negócio e não segue o PDV no Apropriar
-- [ ] #22 Nota substituta e nota duplicada continuam ligadas ao negócio da nota de origem
+- [x] #22 Nota substituta e nota duplicada continuam ligadas ao negócio da nota de origem
 <!-- AC:END -->
 
 ## Implementation Notes
