@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 23:29'
+updated_date: '2026-11-26 23:51'
 labels:
   - negocios
 dependencies:
@@ -189,4 +189,10 @@ Ajuste (26/11/2026, teste do Fábio): no negócio, enviada e autorizada a nota d
 Ajuste (26/11/2026, teste do Fábio): nota de serviço cancelada não mostra mais os botões de DANFSe e comprovante na lista do notas nem no card do negócio; só no detalhe da nota (MgNotaFiscalServicoAcoes: CAN só com showExtras).
 
 Ajuste (26/11/2026, pedido do Fábio): o botão Consultar da nota de serviço aparece também na cancelada, em todas as telas (o backend já consultava: busca de novo a NFS-e e o evento de cancelamento).
+
+Correção (26/11/2026): a tela Fechamento do Movimento dava timeout de 15 s ('Erro ao carregar o consolidado'). Na consulta dos negócios em NotaFiscalServicoNegocioService::consolidado, o banco começava pelos produtos de serviço (codtipoproduto = 9) e varria todos os itens já vendidos do xerox (1,4 milhão de tblnegocioprodutobarra no dev) antes de filtrar a filial e o período: passava de 60 s. Agora os itens saem primeiro dos negócios da filial no período, numa CTE materializada, e só depois se filtra o tipo do produto. FDF em novembro: 5 ms; filial 102 com um ano (303 mil itens): 250 ms.
+
+Decisão (26/11/2026): no Fechamento do Movimento, Gerar NFS-e cria a nota em digitação e fica na tela (não abre mais a nota: perdia a navegação, porque a seta da nota volta para a lista de notas). A lista recarrega e cada linha mostra as notas daquele serviço ainda em digitação, como link para a tela da nota (Ctrl+clique abre em outra aba), porque elas já contam em Notas mas falta enviar. A lista também ganhou a linha Total.
+
+Decisão (26/11/2026): os links na linha do Fechamento do Movimento mostram também as notas Não Autorizadas (status ERR), além das em digitação: as duas já contam em Notas sem ter saído. Cor do link = cor do status (azul em digitação, laranja não autorizada); sem sublinhado (q-link).
 <!-- SECTION:NOTES:END -->

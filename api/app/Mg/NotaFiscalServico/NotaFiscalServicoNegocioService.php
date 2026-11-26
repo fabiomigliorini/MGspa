@@ -206,25 +206,33 @@ class NotaFiscalServicoNegocioService
             'fim' => Carbon::parse($fim)->endOfDay()->toDateTimeString(),
         ];
 
+        // Os itens saem primeiro dos negocios da filial no periodo (CTE materializada). Juntando
+        // tudo numa consulta so, o banco partia dos produtos de servico e varria o historico
+        // inteiro do xerox (1,4 milhao de itens no dev) antes de filtrar filial e periodo.
         $negocios = DB::select("
+            with item as materialized (
+                select
+                    n.lancamento,
+                    nat.codoperacao,
+                    npb.codprodutobarra,
+                    npb.valorprodutos - coalesce(npb.valordesconto, 0) as valor
+                from tblnegocio n
+                join tblnaturezaoperacao nat on nat.codnaturezaoperacao = n.codnaturezaoperacao
+                join tblnegocioprodutobarra npb on npb.codnegocio = n.codnegocio and npb.inativo is null
+                where n.codfilial = :codfilial
+                and n.codnegociostatus = 2
+                and n.lancamento between :inicio and :fim
+                and (nat.venda or nat.vendadevolucao)
+            )
             select
-                date_trunc('month', n.lancamento)::date as mes,
+                date_trunc('month', i.lancamento)::date as mes,
                 p.codnbs,
                 p.codtributacaonacional,
-                sum(
-                    (npb.valorprodutos - coalesce(npb.valordesconto, 0))
-                    * case when nat.codoperacao = 2 then 1 else -1 end
-                ) as valor
-            from tblnegocio n
-            join tblnaturezaoperacao nat on nat.codnaturezaoperacao = n.codnaturezaoperacao
-            join tblnegocioprodutobarra npb on npb.codnegocio = n.codnegocio and npb.inativo is null
-            join tblprodutobarra pb on pb.codprodutobarra = npb.codprodutobarra
+                sum(i.valor * case when i.codoperacao = 2 then 1 else -1 end) as valor
+            from item i
+            join tblprodutobarra pb on pb.codprodutobarra = i.codprodutobarra
             join tblproduto p on p.codproduto = pb.codproduto
-            where n.codfilial = :codfilial
-            and n.codnegociostatus = 2
-            and n.lancamento between :inicio and :fim
-            and (nat.venda or nat.vendadevolucao)
-            and p.codtipoproduto = 9
+            where p.codtipoproduto = 9
             group by 1, 2, 3
         ", $params);
 
@@ -245,6 +253,29 @@ class NotaFiscalServicoNegocioService
             group by 1, 2, 3
         ", $params);
 
+        // notas em digitacao ou nao autorizadas: ja entram no total das notas, mas falta enviar
+        $pendentes = DB::select("
+            select
+                nfs.codnotafiscalservico,
+                nfs.status,
+                nfs.numero,
+                nfs.serie,
+                date_trunc('month', nfs.competencia)::date as mes,
+                nfs.codnbs,
+                nfs.codtributacaonacional,
+                nfs.valorservico
+                    - coalesce(nfs.valordescontoincondicionado, 0)
+                    - coalesce(nfs.valordescontocondicionado, 0) as valor
+            from tblnotafiscalservico nfs
+            where nfs.codfilial = :codfilial
+            and nfs.status in (:digitacao, :erro)
+            and nfs.competencia between :inicio and :fim
+            order by nfs.codnotafiscalservico
+        ", $params + [
+            'digitacao' => NotaFiscalServico::STATUS_DIGITACAO,
+            'erro' => NotaFiscalServico::STATUS_ERRO,
+        ]);
+
         $linhas = [];
         $chave = fn($r) => "{$r->mes}|{$r->codnbs}|{$r->codtributacaonacional}";
         foreach ($negocios as $r) {
@@ -254,6 +285,7 @@ class NotaFiscalServicoNegocioService
                 'codtributacaonacional' => $r->codtributacaonacional ? (int) $r->codtributacaonacional : null,
                 'negocios' => round((float) $r->valor, 2),
                 'notas' => 0.0,
+                'pendentes' => [],
             ];
         }
         foreach ($notas as $r) {
@@ -263,8 +295,21 @@ class NotaFiscalServicoNegocioService
                 'codtributacaonacional' => (int) $r->codtributacaonacional,
                 'negocios' => 0.0,
                 'notas' => 0.0,
+                'pendentes' => [],
             ];
             $linhas[$chave($r)]['notas'] = round((float) $r->valor, 2);
+        }
+        foreach ($pendentes as $r) {
+            if (!isset($linhas[$chave($r)])) {
+                continue;
+            }
+            $linhas[$chave($r)]['pendentes'][] = [
+                'codnotafiscalservico' => (int) $r->codnotafiscalservico,
+                'status' => $r->status,
+                'numero' => $r->numero ? (int) $r->numero : null,
+                'serie' => (int) $r->serie,
+                'valor' => round((float) $r->valor, 2),
+            ];
         }
 
         $nbs = Nbs::whereIn('codnbs', array_filter(array_column($linhas, 'codnbs')))->get()->keyBy('codnbs');
