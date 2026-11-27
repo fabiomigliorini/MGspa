@@ -112,11 +112,10 @@ const routes = [
         component: () => import('pages/feriado/Index.vue'),
       },
 
-      // Unidade de Negócio
+      // Unidade de Negócio: mora na árvore da tela Empresas (TASK-298)
       {
         path: '/unidade-negocio',
-        name: 'unidadeNegocioIndex',
-        component: () => import('pages/unidade-negocio/Index.vue'),
+        redirect: '/empresa',
       },
 
       // Meta
@@ -259,36 +258,10 @@ const routes = [
         name: 'empresa',
         component: () => import('pages/empresa/Index.vue'),
       },
-      {
-        path: '/empresa/nova',
-        name: 'empresanova',
-        component: () => import('pages/empresa/NovaEmpresa.vue'),
-      },
-      {
-        path: '/empresa/:codempresa',
-        name: 'empresaview',
-        component: () => import('pages/empresa/EmpresaView.vue'),
-      },
-      {
-        path: '/empresa/:codempresa/editar',
-        name: 'empresaeditar',
-        component: () => import('pages/empresa/EmpresaEditar.vue'),
-      },
-      {
-        path: '/empresa/:codempresa/filial/nova',
-        name: 'filialNova',
-        component: () => import('pages/empresa/NovaFilial.vue'),
-      },
-      {
-        path: '/filial/:codfilial',
-        name: 'filialview',
-        component: () => import('pages/empresa/FilialView.vue'),
-      },
-      {
-        path: '/filial/:codfilial/editar',
-        name: 'filialeditar',
-        component: () => import('pages/empresa/FilialEditar.vue'),
-      },
+      // Detalhe, editar e nova de empresa e de filial moram na tela Empresas, em janela
+      // (TASK-298): os endereços antigos caem nela
+      { path: '/empresa/:caminho(.*)', redirect: '/empresa' },
+      { path: '/filial/:caminho(.*)', redirect: '/empresa' },
     ],
     meta: {
       auth: true,

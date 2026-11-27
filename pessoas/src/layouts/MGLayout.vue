@@ -48,12 +48,6 @@ const menuGroups = computed(() => {
           color: 'pink-6',
           to: { name: 'aniversariosindex' },
         },
-        {
-          label: 'Unidades & Setores',
-          icon: 'store',
-          color: 'brown-6',
-          to: { name: 'unidadeNegocioIndex' },
-        },
       ],
     },
     {
@@ -86,11 +80,12 @@ const menuGroups = computed(() => {
           hide: !user.temPermissao('Administrador'),
         },
         {
-          label: 'Empresas',
+          label: 'Empresas e Setores',
           icon: 'business',
           color: 'indigo-7',
           to: { name: 'empresa' },
-          hide: !user.temPermissao('Administrador'),
+          // unidades e setores moram na tela Empresas: RH e Meta também cadastram (TASK-298)
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Meta']),
         },
       ],
     },

@@ -125,11 +125,13 @@ class ContingenciaService
 
     /**
      * Entra em contingencia. Usado pela avaliacao automatica e pelo override manual.
+     *
+     * $data e' quando a contingencia comecou: o manual pode informar (TASK-298); sem ela, agora.
      */
-    public static function forcar(Empresa $empresa, string $justificativa): Empresa
+    public static function forcar(Empresa $empresa, string $justificativa, ?string $data = null): Empresa
     {
         $empresa->modoemissaonfce = Empresa::MODOEMISSAONFCE_OFFLINE;
-        $empresa->contingenciadata = Carbon::now();
+        $empresa->contingenciadata = $data ? Carbon::parse($data) : Carbon::now();
         $empresa->contingenciajustificativa = mb_substr($justificativa, 0, 256);
         $empresa->save();
 

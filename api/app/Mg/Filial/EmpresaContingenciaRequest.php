@@ -16,6 +16,8 @@ class EmpresaContingenciaRequest extends FormRequest
         return [
             // A SEFAZ exige no minimo 15 caracteres no xJust
             'justificativa' => 'required|string|min:15|max:256',
+            // Quando começou a contingência; sem ela, agora (TASK-298)
+            'data' => 'nullable|date',
         ];
     }
 

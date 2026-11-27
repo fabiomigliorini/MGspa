@@ -1,22 +1,26 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { empresaStore } from 'src/stores/empresa'
 import { formataMesAno, formataPercentual } from '@components/formatters'
 import { hoje, inicioMes, somaMeses } from '@components/utils/datas'
-import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
 // Percentuais do Simples por mes da filial (TASK-280): informados uma vez por mes, a nota
-// de servico puxa pela filial e pelo mes da competencia.
+// de servico puxa pela filial e pelo mes da competencia. Na tela Empresas (TASK-298) e' uma
+// linha do detalhe da filial com o ultimo mes; os outros ficam na janela do historico.
 const props = defineProps({
   codfilial: { type: Number, required: true },
 })
 
 const $q = useQuasar()
 const sEmpresa = empresaStore()
+const lista = ref([])
+// A lista vem do mes mais recente para o mais antigo
+const ultimo = computed(() => lista.value[0])
+const dialogHistorico = ref(false)
 
 function mensagemErro(error, fallback) {
   const errors = error?.response?.data?.errors
@@ -25,9 +29,8 @@ function mensagemErro(error, fallback) {
 }
 
 const carregar = async () => {
-  sEmpresa.filialSimples = []
   try {
-    await sEmpresa.simplesListar(props.codfilial)
+    lista.value = await sEmpresa.simplesListar(props.codfilial)
   } catch (error) {
     $q.notify({
       color: 'red-5',
@@ -60,7 +63,7 @@ const issAteTributos = (v) =>
 
 // Novo mes: o seguinte ao ultimo cadastrado (a lista vem do mais recente); sem nenhum, o atual
 const abrirNovo = () => {
-  const ultimo = sEmpresa.filialSimples[0]?.competencia
+  const ultimo = lista.value[0]?.competencia
   codfilialsimples.value = null
   model.value = {
     mes: paraMesAno(ultimo ? somaMeses(ultimo, 1) : inicioMes(hoje())),
@@ -95,6 +98,7 @@ const salvar = async () => {
     } else {
       await sEmpresa.simplesAtualizar(props.codfilial, codfilialsimples.value, dados)
     }
+    await carregar()
     $q.notify({
       color: 'green-5',
       textColor: 'white',
@@ -123,6 +127,7 @@ const excluir = (item) => {
   }).onOk(async () => {
     try {
       await sEmpresa.simplesExcluir(props.codfilial, item.codfilialsimples)
+      await carregar()
       $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Excluído!' })
     } catch (error) {
       $q.notify({
@@ -188,41 +193,43 @@ const excluir = (item) => {
 
         <q-separator inset />
 
-        <q-card-actions align="right" class="text-primary">
+        <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
-          <q-btn flat label="Salvar" type="submit" :loading="salvando" :disable="salvando" />
+          <q-btn
+            flat
+            label="Salvar"
+            color="primary"
+            type="submit"
+            :loading="salvando"
+            :disable="salvando"
+          />
         </q-card-actions>
       </q-form>
     </q-card>
   </q-dialog>
 
-  <q-card bordered flat>
-    <q-item-label header class="row items-center no-wrap">
-      Simples Nacional (NFS-e)
-      <q-space />
-      <q-btn flat dense round size="sm" color="primary" icon="add" @click="abrirNovo">
-        <q-tooltip>Novo mês</q-tooltip>
-      </q-btn>
-    </q-item-label>
+  <!-- Historico: todos os meses, com editar e excluir -->
+  <q-dialog v-model="dialogHistorico">
+    <q-card flat style="width: 400px; max-width: 90vw">
+      <q-item-label header class="text-h6">Histórico do Simples</q-item-label>
 
-    <q-list separator>
-      <template v-for="item in sEmpresa.filialSimples" :key="item.codfilialsimples">
-        <q-item>
+      <q-separator inset />
+
+      <q-list v-if="lista.length" separator>
+        <q-item v-for="item in lista" :key="item.codfilialsimples">
           <q-item-section avatar>
             <q-icon name="percent" color="grey-6" />
           </q-item-section>
           <q-item-section>
-            <q-item-label>
-              {{ formataMesAno(item.competencia) }}
-              <MgInfoCriacao :registro="item" />
-            </q-item-label>
+            <q-item-label>{{ formataMesAno(item.competencia) }}</q-item-label>
             <q-item-label caption>
               Tributos {{ formataPercentual(item.tributospercentual) }} · ISS
               {{ formataPercentual(item.issaliquota) }}
             </q-item-label>
           </q-item-section>
           <q-item-section side>
-            <q-item-label caption>
+            <div class="row items-center no-wrap">
+              <MgInfoCriacao :registro="item" />
               <q-btn
                 flat
                 dense
@@ -237,13 +244,58 @@ const excluir = (item) => {
               <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir(item)">
                 <q-tooltip>Excluir</q-tooltip>
               </q-btn>
-            </q-item-label>
+            </div>
           </q-item-section>
         </q-item>
+      </q-list>
+      <q-card-section v-else class="text-grey-7">Nenhum mês cadastrado.</q-card-section>
+
+      <q-separator inset />
+
+      <q-card-actions align="right">
+        <q-btn flat label="Fechar" color="grey-8" v-close-popup />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Linha do detalhe da filial: o ultimo mes -->
+  <q-item>
+    <q-item-section avatar>
+      <q-icon name="percent" color="grey-6" />
+    </q-item-section>
+    <q-item-section>
+      <template v-if="ultimo">
+        <q-item-label>Simples {{ formataMesAno(ultimo.competencia) }}</q-item-label>
+        <q-item-label caption>
+          Tributos {{ formataPercentual(ultimo.tributospercentual) }} · ISS
+          {{ formataPercentual(ultimo.issaliquota) }}
+        </q-item-label>
       </template>
-      <MgEmptyState v-if="!sEmpresa.filialSimples.length" plain icon="percent">
-        Nenhum mês cadastrado: a nota de serviço fica com os percentuais em branco.
-      </MgEmptyState>
-    </q-list>
-  </q-card>
+      <template v-else>
+        <q-item-label>Simples</q-item-label>
+        <q-item-label caption>
+          Nenhum mês cadastrado: a nota de serviço fica com os percentuais em branco.
+        </q-item-label>
+      </template>
+    </q-item-section>
+    <q-item-section side>
+      <div class="row items-center no-wrap">
+        <q-btn
+          v-if="lista.length"
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="history"
+          @click="dialogHistorico = true"
+        >
+          <q-tooltip>Histórico do Simples</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" color="primary" icon="add" @click="abrirNovo">
+          <q-tooltip>Novo mês do Simples</q-tooltip>
+        </q-btn>
+      </div>
+    </q-item-section>
+  </q-item>
 </template>

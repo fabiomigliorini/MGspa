@@ -2,9 +2,11 @@
 
 namespace Mg\Filial;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Mg\MgController;
+use Mg\Usuario\Autorizador;
 
 class FilialController extends MgController
 {
@@ -68,6 +70,29 @@ class FilialController extends MgController
         $model = Filial::findOrFail($id);
         $model->delete();
         return response()->noContent();
+    }
+
+    /**
+     * Inativa e ativa a filial (TASK-298): POST grava a data, DELETE limpa. So o Administrador.
+     */
+    public function inativar($id)
+    {
+        Autorizador::autoriza(['Administrador']);
+        $model = Filial::findOrFail($id);
+        $model->inativo = Carbon::now();
+        $model->update();
+        $model->load(['Pessoa', 'Empresa']);
+        return new FilialResource($model);
+    }
+
+    public function ativar($id)
+    {
+        Autorizador::autoriza(['Administrador']);
+        $model = Filial::findOrFail($id);
+        $model->inativo = null;
+        $model->update();
+        $model->load(['Pessoa', 'Empresa']);
+        return new FilialResource($model);
     }
 
     public function autor(Request $request, $id)

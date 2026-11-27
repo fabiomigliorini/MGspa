@@ -2,62 +2,32 @@ import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 
 export const empresaStore = defineStore('empresa', {
-  persist: {
-    paths: ['empresas', 'filtroPesquisa'],
-  },
-
   state: () => ({
     item: {},
     empresas: [],
-    filtroPesquisa: {
-      empresa: '',
-      codempresa: '',
-      page: 1,
-      per_page: 20,
-    },
-    filiais: [],
-    filial: {},
-    // Percentuais do Simples por mes da filial aberta (TASK-280)
-    filialSimples: [],
-    filtroFilial: {
-      filial: '',
-    },
-    loadingFiliais: false,
+    // Todas as filiais, um card por filial na tela Empresas (TASK-298)
+    todasFiliais: [],
   }),
 
   actions: {
-    async buscarFiliais(codempresa) {
-      this.loadingFiliais = true
-      try {
-        const ret = await api.get('v1/filial', {
-          params: {
-            codempresa,
-            filial: this.filtroFilial.filial || undefined,
-          },
-        })
-        this.filiais = ret.data.data
-        return ret
-      } finally {
-        this.loadingFiliais = false
-      }
-    },
-
-    async getFilial(codfilial) {
-      const ret = await api.get('v1/filial/' + codfilial)
-      this.filial = ret.data.data || {}
-      return ret
-    },
-
     async buscarEmpresas() {
-      const ret = await api.get('v1/empresa', {
-        params: this.filtroPesquisa,
-      })
-      if (this.filtroPesquisa.page === 1) {
-        this.empresas = ret.data.data
-      } else {
-        this.empresas = [...this.empresas, ...ret.data.data]
-      }
+      const ret = await api.get('v1/empresa')
+      this.empresas = ret.data.data
       return ret
+    },
+
+    // O v1/filial e' paginado: busca pagina a pagina ate a ultima (TASK-298)
+    async buscarTodasFiliais() {
+      let lista = []
+      let page = 1
+      let ret
+      do {
+        ret = await api.get('v1/filial', { params: { page } })
+        lista = [...lista, ...ret.data.data]
+        page++
+      } while (page <= (ret.data.meta?.last_page || 1))
+      this.todasFiliais = lista
+      return lista
     },
 
     async get(codempresa) {
@@ -86,8 +56,8 @@ export const empresaStore = defineStore('empresa', {
      * Forca a entrada em contingencia off-line da NFC-e.
      * POST entra / DELETE sai — nunca toggle.
      */
-    async entrarContingencia(codempresa, justificativa) {
-      const ret = await api.post(`v1/empresa/${codempresa}/contingencia`, { justificativa })
+    async entrarContingencia(codempresa, justificativa, data = null) {
+      const ret = await api.post(`v1/empresa/${codempresa}/contingencia`, { justificativa, data })
       this.item = ret.data.data
       return this.item
     },
@@ -100,51 +70,73 @@ export const empresaStore = defineStore('empresa', {
 
     async atualizarFilial(codfilial, model) {
       const ret = await api.put('v1/filial/' + codfilial, model)
-      this.filial = ret.data.data
       return ret
+    },
+
+    // Inativar e ativar empresa e filial (TASK-298): troca o registro na lista
+    async inativarEmpresa(codempresa) {
+      const ret = await api.post('v1/empresa/' + codempresa + '/inativo')
+      this.trocaEmpresa(ret.data.data)
+      return ret
+    },
+
+    async ativarEmpresa(codempresa) {
+      const ret = await api.delete('v1/empresa/' + codempresa + '/inativo')
+      this.trocaEmpresa(ret.data.data)
+      return ret
+    },
+
+    async inativarFilial(codfilial) {
+      const ret = await api.post('v1/filial/' + codfilial + '/inativo')
+      this.trocaFilial(ret.data.data)
+      return ret
+    },
+
+    async ativarFilial(codfilial) {
+      const ret = await api.delete('v1/filial/' + codfilial + '/inativo')
+      this.trocaFilial(ret.data.data)
+      return ret
+    },
+
+    trocaEmpresa(empresa) {
+      const i = this.empresas.findIndex((e) => e.codempresa === empresa.codempresa)
+      if (i !== -1) this.empresas[i] = empresa
+    },
+
+    trocaFilial(filial) {
+      const i = this.todasFiliais.findIndex((f) => f.codfilial === filial.codfilial)
+      if (i !== -1) this.todasFiliais[i] = filial
     },
 
     async removerFilial(codfilial) {
       const ret = await api.delete('v1/filial/' + codfilial)
-      this.filiais = this.filiais.filter((f) => f.codfilial !== codfilial)
+      this.todasFiliais = this.todasFiliais.filter((f) => f.codfilial !== codfilial)
       return ret
     },
 
-    // Percentuais do Simples por mes da filial, para a nota de servico (TASK-280)
+    // Percentuais do Simples por mes da filial, para a nota de servico (TASK-280). Sem estado
+    // no store: cada card de filial guarda a lista dele (TASK-298).
     async simplesListar(codfilial) {
       const ret = await api.get('v1/filial/' + codfilial + '/simples')
-      this.filialSimples = ret.data.data
-      return this.filialSimples
+      return ret.data.data
     },
 
     async simplesCriar(codfilial, model) {
       await api.post('v1/filial/' + codfilial + '/simples', model)
-      return this.simplesListar(codfilial)
     },
 
     async simplesAtualizar(codfilial, codfilialsimples, model) {
       await api.put('v1/filial/' + codfilial + '/simples/' + codfilialsimples, model)
-      return this.simplesListar(codfilial)
     },
 
     async simplesExcluir(codfilial, codfilialsimples) {
       await api.delete('v1/filial/' + codfilial + '/simples/' + codfilialsimples)
-      return this.simplesListar(codfilial)
     },
 
     async removerEmpresa(codempresa) {
       const ret = await api.delete('v1/empresa/' + codempresa)
       this.empresas = this.empresas.filter((e) => e.codempresa !== codempresa)
       return ret
-    },
-
-    limparFiltro() {
-      this.filtroPesquisa = {
-        empresa: '',
-        codempresa: '',
-        page: 1,
-        per_page: 20,
-      }
     },
   },
 })

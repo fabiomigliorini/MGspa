@@ -122,6 +122,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::delete('empresa/{codempresa}', [\Mg\Filial\EmpresaController::class, 'destroy']);
     Route::post('empresa/{codempresa}/contingencia', [\Mg\Filial\EmpresaController::class, 'contingenciaEntrar']);
     Route::delete('empresa/{codempresa}/contingencia', [\Mg\Filial\EmpresaController::class, 'contingenciaSair']);
+    Route::post('empresa/{codempresa}/inativo', [\Mg\Filial\EmpresaController::class, 'inativar']);
+    Route::delete('empresa/{codempresa}/inativo', [\Mg\Filial\EmpresaController::class, 'ativar']);
 
     // CertidaoEmissor (migrado em 23/05/2026)
     Route::get('certidao-emissor/', [\Mg\Certidao\CertidaoEmissorController::class, 'index']);
@@ -651,6 +653,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // Filial (migrado em 23/05/2026)
     Route::get('filial/{id}/autor', [\Mg\Filial\FilialController::class, 'autor']);
+    Route::post('filial/{id}/inativo', [\Mg\Filial\FilialController::class, 'inativar'])->whereNumber('id');
+    Route::delete('filial/{id}/inativo', [\Mg\Filial\FilialController::class, 'ativar'])->whereNumber('id');
     Route::apiResource('filial', \Mg\Filial\FilialController::class)->parameters(['filial' => 'id']);
 
     // Percentuais do Simples por mes da filial, para a nota de servico (TASK-280)

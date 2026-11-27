@@ -2,8 +2,10 @@
 
 namespace Mg\Filial;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Mg\MgController;
+use Mg\Usuario\Autorizador;
 
 class EmpresaController extends MgController
 {
@@ -42,7 +44,7 @@ class EmpresaController extends MgController
     public function contingenciaEntrar(EmpresaContingenciaRequest $request, $codempresa)
     {
         $reg = Empresa::findOrFail($codempresa);
-        $reg = \Mg\NFePHP\ContingenciaService::forcar($reg, $request->justificativa);
+        $reg = \Mg\NFePHP\ContingenciaService::forcar($reg, $request->justificativa, $request->data);
         return new EmpresaResource($reg);
     }
 
@@ -53,6 +55,27 @@ class EmpresaController extends MgController
     {
         $reg = Empresa::findOrFail($codempresa);
         $reg = \Mg\NFePHP\ContingenciaService::normalizar($reg);
+        return new EmpresaResource($reg);
+    }
+
+    /**
+     * Inativa e ativa a empresa (TASK-298): POST grava a data, DELETE limpa. So o Administrador.
+     */
+    public function inativar($codempresa)
+    {
+        Autorizador::autoriza(['Administrador']);
+        $reg = Empresa::findOrFail($codempresa);
+        $reg->inativo = Carbon::now();
+        $reg->update();
+        return new EmpresaResource($reg);
+    }
+
+    public function ativar($codempresa)
+    {
+        Autorizador::autoriza(['Administrador']);
+        $reg = Empresa::findOrFail($codempresa);
+        $reg->inativo = null;
+        $reg->update();
         return new EmpresaResource($reg);
     }
 

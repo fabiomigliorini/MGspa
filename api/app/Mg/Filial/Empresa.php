@@ -26,6 +26,7 @@ class Empresa extends MgModel
         'contingenciajustificativa',
         'empresa',
         'fatorencargos',
+        'inativo',
         'modoemissaonfce'
     ];
 
@@ -39,6 +40,7 @@ class Empresa extends MgModel
         'contingenciadata' => 'datetime',
         'criacao' => 'datetime',
         'fatorencargos' => 'float',
+        'inativo' => 'datetime',
         'modoemissaonfce' => 'integer'
     ];
 
