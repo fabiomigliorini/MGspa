@@ -829,7 +829,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // NOTA FISCAL DE SERVICO (NFS-e Nacional, TASK-279)
     Route::prefix('nota-fiscal-servico')->group(function () {
         Route::get('filiais', '\Mg\NotaFiscalServico\NotaFiscalServicoController@filiais');
-        // fechamento do movimento: notas consolidadas dos negocios de servico (TASK-292)
+        // Nota de Serviços do Período: notas consolidadas dos negocios de servico (TASK-292)
         Route::get('consolidado', '\Mg\NotaFiscalServico\NotaFiscalServicoController@consolidado');
         Route::post('consolidado', '\Mg\NotaFiscalServico\NotaFiscalServicoController@gerarConsolidado');
         Route::get('/', '\Mg\NotaFiscalServico\NotaFiscalServicoController@index');

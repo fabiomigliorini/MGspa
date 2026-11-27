@@ -195,4 +195,10 @@ Correção (26/11/2026): a tela Fechamento do Movimento dava timeout de 15 s ('E
 Decisão (26/11/2026): no Fechamento do Movimento, Gerar NFS-e cria a nota em digitação e fica na tela (não abre mais a nota: perdia a navegação, porque a seta da nota volta para a lista de notas). A lista recarrega e cada linha mostra as notas daquele serviço ainda em digitação, como link para a tela da nota (Ctrl+clique abre em outra aba), porque elas já contam em Notas mas falta enviar. A lista também ganhou a linha Total.
 
 Decisão (26/11/2026): os links na linha do Fechamento do Movimento mostram também as notas Não Autorizadas (status ERR), além das em digitação: as duas já contam em Notas sem ter saído. Cor do link = cor do status (azul em digitação, laranja não autorizada); sem sublinhado (q-link).
+
+Ajuste (27/11/2026, pedido do Fábio): a nota consolidada do Fechamento do Movimento leva nas observações (xInfComp) 'Serviços executados no período entre 01/11/2026 e 27/11/2026', com o período da nota (o do mês, se o período cruzar meses; o fim nunca passa de hoje).
+
+Ajuste (27/11/2026, pedido do Fábio): no Fechamento do Movimento, o Gerar NFS-e abre uma janela com o valor da nota, que nasce com a diferença e o usuário pode trocar. O botão fica sempre habilitado, mesmo com a diferença zerada ou negativa (só a linha sem NBS/código no cadastro continua sem gerar). O servidor não refaz mais a diferença: gera pelo valor informado (POST v1/nota-fiscal-servico/consolidado com valor > 0).
+
+Ajuste (27/11/2026, pedido do Fábio): a tela Fechamento do Movimento passa a se chamar Nota de Serviços do Período (menu, título da barra e cabeçalho). A rota continua /nota-servico/consolidado.
 <!-- SECTION:NOTES:END -->

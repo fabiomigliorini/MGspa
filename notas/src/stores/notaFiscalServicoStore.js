@@ -59,7 +59,7 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
     simplesMes: null,
     simplesConsultado: false,
 
-    // Fechamento do movimento (TASK-292): linhas por mes e NBS + codigo
+    // Nota de Serviços do Período (TASK-292): linhas por mes e NBS + codigo
     consolidado: {
       filtros: { codfilial: null, inicio: inicioMes(hoje()), fim: hoje() },
       linhas: [],
@@ -209,8 +209,8 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
       }
     },
 
-    // Gera a nota consolidada da linha (a diferenca e' refeita no servidor) e devolve a nota
-    async gerarConsolidado(linha) {
+    // Gera a nota consolidada da linha pelo valor confirmado na janela e devolve a nota
+    async gerarConsolidado(linha, valor) {
       if (this.consolidado.gerando) return null
       const chave = `${linha.mes}|${linha.codnbs}|${linha.codtributacaonacional}`
       this.consolidado.gerando = chave
@@ -220,6 +220,7 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
           mes: linha.mes,
           codnbs: linha.codnbs,
           codtributacaonacional: linha.codtributacaonacional,
+          valor,
         })
         this.setNota(response.data)
         Notify.create({ color: 'green-5', icon: 'done', message: 'Nota consolidada criada' })

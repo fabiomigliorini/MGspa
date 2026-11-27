@@ -153,7 +153,7 @@ class NotaFiscalServicoController extends Controller
         return response()->json(['mensagem' => $mensagem]);
     }
 
-    // Fechamento do movimento (TASK-292): por filial e periodo, negocios de servico x notas
+    // Nota de Serviços do Período (TASK-292): por filial e periodo, negocios de servico x notas
     public function consolidado(Request $request)
     {
         $dados = $request->validate([
@@ -175,6 +175,7 @@ class NotaFiscalServicoController extends Controller
             'mes' => 'required|date',
             'codnbs' => 'required|integer',
             'codtributacaonacional' => 'required|integer',
+            'valor' => 'required|numeric|gt:0',
         ]);
         $nfs = DB::transaction(fn () => NotaFiscalServicoNegocioService::gerarConsolidado(
             $dados['codfilial'],
@@ -182,7 +183,8 @@ class NotaFiscalServicoController extends Controller
             $dados['fim'],
             $dados['mes'],
             $dados['codnbs'],
-            $dados['codtributacaonacional']
+            $dados['codtributacaonacional'],
+            (float) $dados['valor']
         ));
         return (new NotaFiscalServicoResource($this->nota($nfs->codnotafiscalservico)))
             ->response()

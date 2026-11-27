@@ -1,13 +1,14 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useNotaFiscalServicoStore } from '../stores/notaFiscalServicoStore'
 import { formataNumero, formataMesAno, formataNumeroNota } from '@components/formatters'
 import { getNfseStatusColor } from '../constants/notaFiscalServico'
 import MgSelect from '@components/MgSelect.vue'
 import MgInputData from '@components/MgInputData.vue'
+import MgInputValor from '@components/MgInputValor.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 
-// Fechamento do movimento (TASK-292, doc-8): por filial e periodo, o total dos negocios de
+// Nota de Serviços do Período (TASK-292, doc-8): por filial e periodo, o total dos negocios de
 // servico menos o total das notas de servico ja emitidas. A diferenca vira uma nota sem
 // tomador; uma nota compensa a outra, sem marcar qual negocio entrou em qual nota.
 const store = useNotaFiscalServicoStore()
@@ -32,10 +33,22 @@ const totais = computed(() =>
 
 const chave = (l) => `${l.mes}|${l.codnbs}|${l.codtributacaonacional}`
 
+// janela do Gerar: nasce com a diferenca, o usuario confirma ou troca o valor
+const dialogGerar = ref(false)
+const linhaGerar = ref(null)
+const valorGerar = ref(null)
+
+function abrirGerar(linha) {
+  linhaGerar.value = linha
+  valorGerar.value = linha.diferenca > 0 ? linha.diferenca : null
+  dialogGerar.value = true
+}
+
 // gera em digitacao e fica na tela: a nota aparece na linha como link, para enviar la
-async function gerar(linha) {
-  const nota = await store.gerarConsolidado(linha)
+async function gerar() {
+  const nota = await store.gerarConsolidado(linhaGerar.value, valorGerar.value)
   if (nota) {
+    dialogGerar.value = false
     store.fetchConsolidado()
   }
 }
@@ -59,7 +72,7 @@ onMounted(async () => {
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <q-card flat bordered class="q-mb-md">
-        <q-item-label header>Fechamento do movimento</q-item-label>
+        <q-item-label header>Nota de Serviços do Período</q-item-label>
         <q-card-section class="q-pt-none">
           <div class="row q-col-gutter-md">
             <div class="col-12 col-sm-4">
@@ -151,11 +164,10 @@ onMounted(async () => {
                 size="sm"
                 color="grey-7"
                 icon="note_add"
-                :disable="l.semcadastro || l.diferenca <= 0 || !!store.consolidado.gerando"
-                :loading="store.consolidado.gerando === chave(l)"
-                @click="gerar(l)"
+                :disable="l.semcadastro"
+                @click="abrirGerar(l)"
               >
-                <q-tooltip>Gerar a NFS-e da diferença</q-tooltip>
+                <q-tooltip>Gerar a NFS-e consolidada</q-tooltip>
               </q-btn>
             </q-item-section>
           </q-item>
@@ -195,5 +207,42 @@ onMounted(async () => {
         </q-list>
       </q-card>
     </div>
+
+    <q-dialog v-model="dialogGerar">
+      <q-card flat style="width: 400px; max-width: 90vw">
+        <q-form @submit.prevent="gerar">
+          <q-item-label header class="text-h6">Gerar NFS-e consolidada</q-item-label>
+          <q-separator inset />
+          <q-card-section v-if="linhaGerar" class="text-caption text-grey-7 q-pb-none">
+            <template v-if="variosMeses">{{ formataMesAno(linhaGerar.mes) }} · </template>
+            {{ linhaGerar.nbscodigo }} {{ linhaGerar.nbs }}
+            <br />
+            Diferença: R$ {{ formataNumero(linhaGerar.diferenca) }}
+          </q-card-section>
+          <q-card-section>
+            <MgInputValor
+              v-model="valorGerar"
+              label="Valor da nota *"
+              prefix="R$"
+              :min="0"
+              :rules="[(v) => Number(v) > 0 || 'Informe o valor']"
+              autofocus
+            />
+          </q-card-section>
+          <q-separator inset />
+          <q-card-actions align="right">
+            <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+            <q-btn
+              flat
+              label="Gerar"
+              color="primary"
+              type="submit"
+              :disable="!(Number(valorGerar) > 0)"
+              :loading="!!store.consolidado.gerando"
+            />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>

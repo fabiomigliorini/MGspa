@@ -34,7 +34,7 @@ export default {
     return Array.isArray(response.data) ? response.data : response.data?.data || []
   },
 
-  // Fechamento do movimento (TASK-292): por filial e periodo, negocios de servico x notas
+  // Nota de Serviços do Período (TASK-292): por filial e periodo, negocios de servico x notas
   async consolidado(params) {
     const response = await api.get('/v1/nota-fiscal-servico/consolidado', { params })
     return response.data

@@ -34,7 +34,7 @@ const menuGroups = [
     items: [
       { label: 'Notas de Serviço', icon: 'description', color: 'green', to: '/nota-servico' },
       {
-        label: 'Fechamento do Movimento',
+        label: 'Nota de Serviços do Período',
         icon: 'note_add',
         color: 'green',
         to: '/nota-servico/consolidado',

@@ -83,7 +83,7 @@ maio–julho.
   NF-e/NFC-e (`PdvNegocioService::cancelar`).
 - Não gera automaticamente no fechamento.
 
-## 5. Consolidado (fechamento do movimento)
+## 5. Consolidado (Nota de Serviços do Período)
 
 Nota sem tomador pelo que faltou emitir; uma nota compensa a outra, sem marcar qual negócio entrou
 em qual nota.
@@ -93,7 +93,7 @@ Filial [FDF]   Período [01/11/2026] a [21/11/2026]
 
 NBS           | Negócios | Notas | Diferença | Ação
 Reprografia   |   150,00 | 10,00 |    140,00 | [Gerar NFS-e]
-Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e] (desabilitado)
+Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e]
 ```
 
 - Tela no app notas. **Filial** e **período** no cabeçalho; período livre, padrão do início do mês
@@ -101,12 +101,17 @@ Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e] (desabilitado)
 - Linha por par NBS + código. Período que cruza meses: uma linha (e uma nota) por mês e NBS.
 - **Negócios** = vendas − devoluções de serviço da filial no período.
 - **Notas** = notas de serviço da filial com competência no período, **menos as canceladas** (DIG,
-  ERR e AUT contam: gerou, a diferença zera e o botão não gera duas vezes).
-- **Gerar NFS-e** cria a nota em digitação, sem tomador, e abre a tela dela (Enviar, DANFSe e
-  comprovante ficam lá). Diferença ≤ 0: botão desabilitado (nota negativa não existe).
+  ERR e AUT contam: gerou, a diferença zera).
+- **Gerar NFS-e** abre uma janela com o **valor** da nota, que nasce com a diferença; o usuário
+  confirma ou troca. Cria a nota em digitação, sem tomador, e fica na tela: a nota aparece na linha
+  como link (Enviar, DANFSe e comprovante ficam na tela dela). O botão fica sempre habilitado, mesmo
+  com a diferença zerada ou negativa; só o valor tem que ser maior que zero. Linha sem NBS ou
+  código no cadastro do produto não gera.
 - **Competência** = último dia do período (ou do mês, se cruzar).
 - **Descrição** = serviço + período (ex.: "Serviços de fotocópias prestados a consumidores de
   01/11/2026 a 21/11/2026").
+- **Observações** (informações complementares) = "Serviços executados no período entre 01/11/2026
+  e 21/11/2026" (o período da nota: o do mês, se cruzar).
 - Volume em lote parecido com o "Negócios sem NFC-e" do notas.
 
 ## 6. Impressão

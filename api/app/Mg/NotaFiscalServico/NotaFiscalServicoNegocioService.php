@@ -19,7 +19,7 @@ use Mg\Produto\TipoProduto;
  * O produto de servico (tipo 9) nao vai na NF-e/NFC-e: sai na nota de servico, pelo NBS e pelo
  * codigo de tributacao nacional do cadastro dele. Dois caminhos:
  *  - o botao do negocio: uma nota por par NBS + codigo dos itens de servico daquele negocio;
- *  - o consolidado (fechamento do movimento): por filial e periodo, o total dos negocios de
+ *  - o consolidado (Nota de Serviços do Período): por filial e periodo, o total dos negocios de
  *    servico menos as notas de servico ja emitidas; a diferenca vira uma nota sem tomador. Uma
  *    nota compensa a outra: nao se marca qual negocio entrou em qual nota.
  */
@@ -334,8 +334,9 @@ class NotaFiscalServicoNegocioService
     }
 
     /**
-     * Gera a nota consolidada de uma linha: sem tomador, em digitacao, pela diferenca refeita
-     * aqui (nunca a da tela). Competencia = ultimo dia do periodo dentro daquele mes.
+     * Gera a nota consolidada de uma linha: sem tomador, em digitacao, pelo valor confirmado na
+     * janela (que nasce com a diferenca, mas o usuario pode trocar; gera mesmo com a diferenca
+     * zerada). Competencia = ultimo dia do periodo dentro daquele mes.
      */
     public static function gerarConsolidado(
         int $codfilial,
@@ -343,7 +344,8 @@ class NotaFiscalServicoNegocioService
         string $fim,
         string $mes,
         int $codnbs,
-        int $codtributacaonacional
+        int $codtributacaonacional,
+        float $valor
     ): NotaFiscalServico {
         $mes = Carbon::parse($mes)->startOfMonth();
         $ini = Carbon::parse($inicio)->startOfDay();
@@ -358,15 +360,13 @@ class NotaFiscalServicoNegocioService
             $fi = Carbon::today();
         }
 
-        $filial = NotaFiscalServicoService::verificarFilial($codfilial);
-
-        $linha = collect(static::consolidado($codfilial, $ini->toDateString(), $fi->toDateString()))
-            ->first(fn($l) => $l['codnbs'] == $codnbs && $l['codtributacaonacional'] == $codtributacaonacional);
-        $diferenca = $linha['diferenca'] ?? 0;
-        if ($diferenca <= 0) {
-            throw new Exception('Não há diferença para gerar a nota consolidada!', 1);
+        $valor = round($valor, 2);
+        if ($valor <= 0) {
+            throw new Exception('Informe o valor da nota consolidada!', 1);
         }
 
+        $filial = NotaFiscalServicoService::verificarFilial($codfilial);
+        Nbs::findOrFail($codnbs);
         $servico = TributacaoNacional::findOrFail($codtributacaonacional)->descricao;
         $descricao = rtrim($servico, '. ')
             . ' prestados a consumidores de ' . $ini->format('d/m/Y') . ' a ' . $fi->format('d/m/Y') . '.';
@@ -379,7 +379,10 @@ class NotaFiscalServicoNegocioService
             'codtributacaonacional' => $codtributacaonacional,
             'codnbs' => $codnbs,
             'descricao' => static::cortar($descricao),
-            'valorservico' => $diferenca,
+            // o periodo vai nas observacoes (informacoes complementares)
+            'observacoes' => 'Serviços executados no período entre ' . $ini->format('d/m/Y')
+                . ' e ' . $fi->format('d/m/Y'),
+            'valorservico' => $valor,
             'issretido' => false,
             'tributospercentual' => $mesSimples?->tributospercentual,
             'codcidadeprestacao' => $filial->Pessoa->codcidade,
