@@ -104,4 +104,9 @@ FROM tblproduto p
 WHERE p.codtiposetor = 2 AND p.inativo IS NULL
 AND NOT EXISTS (SELECT 1 FROM xerox_servico x WHERE x.codproduto = p.codproduto);
 
+-- O local Fdf, dos PDVs do xerox, nao controla estoque: o fechamento do negocio recusa mercadoria
+-- nele (PdvNegocioService::validarMercadoriaSemEstoque); servico passa
+UPDATE tblestoquelocal SET controlaestoque = false
+WHERE codestoquelocal = 201001 AND controlaestoque;
+
 COMMIT;

@@ -42,8 +42,14 @@ maio–julho.
 
 ## 2. Negócio
 
-- `tblnegocio.codsetor`: gravado na criação, do setor do PDV. No deploy, preencher os antigos com o
-  setor atual do PDV deles (aproximação; negócio sem PDV fica sem setor).
+- `tblnegocio.codsetor`: o negócio nasce com o setor do PDV e o setor muda no diálogo do negócio, como
+  o local de estoque. Não segue o PDV no Apropriar (26/11/2026). No deploy, preencher os antigos com
+  o setor atual do PDV deles (aproximação; negócio sem PDV fica sem setor).
+- **Comanda** (26/11/2026): só passa entre negócios da mesma **unidade de negócio** (setor de cada
+  um → `tblsetor.codunidadenegocio`; sem setor, a regra antiga de mesma filial e mesmo local). A
+  comanda vai sempre para a filial e o local de quem lê: o caixa recebe no dinheiro, na maquineta e
+  no PIX dele, então a venda é dele. Isso vale também quando o negócio do caixa está vazio e a
+  comanda vira o negócio; o setor fica o da comanda.
 - **Comissões** (`Mg\Rh\ProcessarVendaService`) leem o setor do negócio, não mais o do PDV. A troca
   por item para o setor do tipo do produto, na mesma unidade, continua.
 - **Permissões** do negócio e do PDV (reabrir, conferir, anexos, gerenciar o PDV) conferidas pela
@@ -59,6 +65,12 @@ maio–julho.
 - Negócio **só de serviço**, ao fechar, imprime o **romaneio** (como a venda em dinheiro), mesmo pago
   no cartão/PIX.
 - A lista **Negócios sem NFC-e** (`ControleController::negociosSemNfce`) ignora item de serviço.
+- **Mercadoria não fecha em local sem controle de estoque** (26/11/2026): item de tipo que movimenta
+  estoque (`tbltipoproduto.estoque`, hoje só o 0 Mercadoria) em negócio de local com
+  `controlaestoque = false` (o Fdf) é recusado no fechamento do PDV, com a mensagem para trocar o
+  local ou levar pela comanda ao caixa. Só no fechamento: o PDV lança e transmite livre, para não
+  perder o que foi feito offline. Serviço entra em qualquer negócio, inclusive junto com produto na
+  loja; a nota de serviço desse negócio não nasce sozinha.
 - Nota de produto em filial que não emite NF-e (`emitenfe = false`, ex.: FDF) **nasce em
   digitação e é recusada só no envio**, no começo do `NFePHPService::criar`, **antes de numerar**
   (a numeração está no `NFePHPMakeService::montarXml`). Hoje não há conferência nenhuma. Para o
@@ -120,14 +132,25 @@ Encadernação  |    50,00 | 50,00 |      0,00 | [Gerar NFS-e]
 - Tela da nota de serviço com dois botões: **DANFSe A4** e **comprovante térmico** (documento nosso,
   não é DANFSe: número, chave e QR Code de consulta no portal nacional).
 - Os PDVs de xerox estão sem impressora no cadastro: configurar a térmica de cada um.
+- **Orçamento** (A4 e térmico, 26/11/2026): mostra a unidade de negócio e o setor (ex.: "Centro ·
+  Xerox Centro"), com o telefone fixo e o celular do setor (`tblsetor.telefone`/`celular`, no
+  cadastro de setores do pessoas), no lugar do local. Saem o nome, a razão social e o CNPJ da
+  filial: orçamento não é documento fiscal, e a empresa só se sabe no pagamento. Negócio sem setor
+  continua como antes.
 
 ## 7. Operação da FDF
 
 - **Local de estoque**: os PDVs de xerox vão para o **201001 "Fdf"**, que existe e está inativo
   desde 2016. Antes de reativar, limpar os saldos antigos (TASK-293).
-- **Dinheiro**: gaveta do caixa da loja (Migliorini). O PDV passa a **aceitar gaveta de outra
-  filial, com aviso** no cadastro do PDV (hoje `PdvService` recusa: "não é da filial do PDV", da
-  TASK-188 M2).
+- **Dinheiro**: o xerox não tem gaveta (26/11/2026). Quem paga em dinheiro leva a comanda ao caixa
+  da loja, paga lá, volta com o comprovante e o atendente libera o serviço; a comanda vira venda da
+  loja (seção 2). O PDV aceita gaveta de outra filial, com aviso no cadastro, para o caso de um
+  xerox ganhar gaveta.
+- **A prazo** (26/11/2026): o título nasce na FDF e o cliente recebe a fatura da FDF separada da
+  fatura da Migliorini. Falta uma conta da FDF que emita boleto (pendência externa).
+- **Fica como está** (26/11/2026): negócio da loja cobrado no xerox (local trocado para um orçamento)
+  cai no PIX e na maquineta da FDF, e vale ou crédito da Migliorini pagando serviço da FDF. Regra de
+  operação: mercadoria, vale e crédito se pagam no caixa, pela comanda.
 - **Cartão**: POS Safra próprias da FDF, num **portador adquirente SafraPay da FDF** separado. Hoje
   `PagamentoTituloService::portadorDaMaquineta` acha a adquirente só pela pessoa da maquineta:
   passa a considerar também a filial. A Saurus registra o PDV com o CNPJ da filial da maquineta
@@ -148,13 +171,15 @@ Nenhuma tabela nova.
 | `tblproduto` | `codtributacaonacional` (FK `tbltributacaonacional`) | Código de tributação nacional |
 | `tblnegocio` | `codsetor` (FK `tblsetor`, índice) | Setor gravado na venda |
 | `tblnotafiscalservico` | `codnegocio` (FK `tblnegocio`, índice, opcional) | Nota do botão do negócio |
+| `tblsetor` | `telefone`, `celular` | Telefones do setor no orçamento |
 
 ## Go-live
 
 **Deploy** (código + DDL): nada muda para o usuário enquanto não houver produto de serviço nem PDV
 na FDF.
 
-1. DDL das 4 colunas e preenchimento do `tblnegocio.codsetor` dos negócios antigos.
+1. DDL das colunas e preenchimento do `tblnegocio.codsetor` dos negócios antigos
+   (`api/database/nfse_negocio.sql`).
 2. Deploy do api, negocios, notas e do app do cadastro de produto.
 3. Conferir: a permissão pela unidade do setor muda quem manda em ~6 PDVs em que a unidade do setor
    aponta para outra filial que não a do local (Administrativo, Caixa André Maggi, Centro Geral,
@@ -168,16 +193,21 @@ na FDF.
 2. TASK-293 (limpar o estoque antigo da FDF) e reativar o 201001.
 3. Portadores da FDF: conta Safra (banco 422, chave PIX) e adquirente SafraPay FDF; as maquinetas
    novas.
-4. Os 10 PDVs de xerox: local 201001, gaveta da loja, maquineta da FDF, portador PIX do Safra,
+4. Os 10 PDVs de xerox: local 201001, sem gaveta, maquineta da FDF, portador PIX do Safra,
    impressora térmica.
-5. SQL dos 63 produtos: tipo 9 + NBS + código.
+5. SQL dos 63 produtos (`api/database/nfse_xerox_produtos.sql`): tipo 9 + NBS + código, e o 201001
+   com `controlaestoque = false`.
+6. Conferir o telefone fixo e o celular dos setores no cadastro de setores do pessoas: o deploy
+   (`nfse_negocio.sql`) preenche os vazios com o primeiro fixo e o primeiro celular da filial da
+   unidade.
 
 ## Fora do escopo, por ora
 
 - Exportação do Domínio: notas de serviço continuam fora (a contabilidade pega pelo ADN).
 - Nota sem tomador não cancela em Sinop (E0824). Não existe NFS-e de devolução. Se aparecer o caso,
   testar na homologação a solicitação de análise fiscal (evento e101103) para nota sem tomador.
-- Trava de produto/serviço por filial: não; a trava é o emitenfe/emitenfse da filial, no envio.
+- Trava de produto/serviço por filial: não. Serviço entra em qualquer negócio; só a mercadoria é
+  recusada, no fechamento, em local sem controle de estoque (seção 3).
 - Cadastro de permissão por setor: não; só a conferência pela unidade do setor.
 
 ## Pendências externas
@@ -186,3 +216,4 @@ na FDF.
 - Contabilidade: aprovar a tabela produto → NBS/código dos 63 produtos.
 - Safra: conta da FDF, chave PIX, credenciais e documentação da API Pix (para a TASK-296).
 - Safra/Saurus: POS da FDF e o CNPJ da FDF habilitado.
+- Conta da FDF que emita boleto (o BB 12.329-3 está sem convênio; o Bradesco 105-8 está abandonado).

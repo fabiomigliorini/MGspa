@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 23:51'
+updated_date: '2026-11-26 23:54'
 labels:
   - negocios
 dependencies:
@@ -49,6 +49,10 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
 - [ ] #21 Setor do negócio escolhido no PDV como o local de estoque: nasce com o do PDV, muda no diálogo do negócio e não segue o PDV no Apropriar
 - [x] #22 Nota substituta e nota duplicada continuam ligadas ao negócio da nota de origem
+- [ ] #23 Mercadoria recusada ao fechar em negócio de local sem controle de estoque (Fdf)
+- [ ] #24 Comanda lida no caixa da mesma unidade de negócio vai para a filial e o local de quem lê
+- [ ] #25 Orçamento mostra a unidade de negócio e o setor com o telefone fixo e o celular do setor, sem o CNPJ da filial
+- [ ] #26 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -195,6 +199,13 @@ Correção (26/11/2026): a tela Fechamento do Movimento dava timeout de 15 s ('E
 Decisão (26/11/2026): no Fechamento do Movimento, Gerar NFS-e cria a nota em digitação e fica na tela (não abre mais a nota: perdia a navegação, porque a seta da nota volta para a lista de notas). A lista recarrega e cada linha mostra as notas daquele serviço ainda em digitação, como link para a tela da nota (Ctrl+clique abre em outra aba), porque elas já contam em Notas mas falta enviar. A lista também ganhou a linha Total.
 
 Decisão (26/11/2026): os links na linha do Fechamento do Movimento mostram também as notas Não Autorizadas (status ERR), além das em digitação: as duas já contam em Notas sem ter saído. Cor do link = cor do status (azul em digitação, laranja não autorizada); sem sublinhado (q-link).
+
+Decisões de 26/11/2026 (mercadoria, comanda, orçamento), implementadas sem commit; detalhes no doc-8:
+- Mercadoria (tbltipoproduto.estoque) em negócio de local sem controlaestoque (o Fdf) é recusada só no fechamento do PDV: PdvNegocioService::validarMercadoriaSemEstoque. Serviço entra em qualquer negócio. O nfse_xerox_produtos.sql (conversão) põe o 201001 com controlaestoque=false; no dev já está.
+- Comanda: NegocioComandaService::unificar recusa unidade de negócio diferente (SetorService::unidade, pelo setor de cada negócio; sem setor, a regra antiga de mesma filial e mesmo local). No negócio vazio, a comanda vira o negócio do caixa e passa para o local e a filial dele; o setor fica o da comanda. Motivo: o xerox não tem gaveta, quem paga em dinheiro leva a comanda ao caixa, e o que o caixa recebe é da Migliorini (em 2026, 28% do volume do xerox passou por comanda).
+- Orçamento A4 e térmico: unidade · setor no lugar do local, telefone fixo e celular do setor (tblsetor.telefone/celular, DDL no nfse_negocio.sql, já no dev; cadastro em pessoas unidade-negocio). Sai o bloco de nome, razão social e CNPJ da filial.
+- Fica como está: PIX e maquineta da FDF cobrando negócio da loja no xerox; vale ou crédito da Migliorini pagando serviço; nota de serviço de negócio da loja (emitida no fim do mês).
+- A prazo no xerox: fatura da FDF separada; falta conta de boleto da FDF (pendência externa).
 
 Ajuste (27/11/2026, pedido do Fábio): a nota consolidada do Fechamento do Movimento leva nas observações (xInfComp) 'Serviços executados no período entre 01/11/2026 e 27/11/2026', com o período da nota (o do mês, se o período cruzar meses; o fim nunca passa de hoje).
 
