@@ -388,7 +388,7 @@ class PdvService
     }
 
     // setores para o select offline do negocio (TASK-292): vem tambem os inativos, para o negocio
-    // antigo mostrar o nome; o select so' oferece os ativos
+    // antigo mostrar o nome; o select so' oferece os ativos. Unidade e telefones vao no orcamento
     public static function setor()
     {
         $sincronizado = date('Y-m-d H:i:s');
@@ -398,6 +398,8 @@ class PdvService
                 s.setor,
                 s.codtiposetor,
                 s.inativo,
+                s.telefone,
+                s.celular,
                 u.codunidadenegocio,
                 u.descricao as unidadenegocio,
                 :sincronizado as sincronizado

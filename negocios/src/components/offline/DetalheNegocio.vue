@@ -409,7 +409,7 @@ const apropriar = () => {
             para {{ sNegocio.negocio.estoquelocaldestino }}
           </template>
         </q-item-label>
-        <q-item-label caption v-if="sNegocio.negocio.setor">
+        <q-item-label lines="1" v-if="sNegocio.negocio.setor">
           {{ sNegocio.negocio.setor }}
         </q-item-label>
         <q-item-label caption>

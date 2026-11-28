@@ -18,10 +18,16 @@ const route = useRoute()
 const sNegocio = negocioStore()
 const sProduto = produtoStore()
 const loc = ref(null)
+// unidade e setor do negócio no lugar do local (TASK-292): o orçamento não diz a empresa, que só se
+// sabe no pagamento (no caixa da loja vira Migliorini). Negócio sem setor fica como antes
+const setor = ref(null)
 
 onMounted(async () => {
   await sNegocio.carregarPeloUuid(route.params.uuid)
   loc.value = await db.estoqueLocal.get(sNegocio.negocio.codestoquelocal)
+  if (sNegocio.negocio.codsetor) {
+    setor.value = (await db.setor.get(sNegocio.negocio.codsetor)) ?? null
+  }
 })
 </script>
 <template>
@@ -29,14 +35,20 @@ onMounted(async () => {
     <div class="cabecalho">
       Orçamento
       <div id="logoOrcamento">
-        <img src="MGPapelaria.jpg" />
+        <img src="/MGPapelaria.jpg" />
       </div>
     </div>
     <div class="conteudo">
       <table class="relatorio">
         <tr>
-          <td class="local text-bold">Local</td>
-          <td>{{ sNegocio.negocio.estoquelocal }}</td>
+          <template v-if="setor">
+            <td class="local text-bold">Setor</td>
+            <td>{{ setor.unidadenegocio }} · {{ setor.setor }}</td>
+          </template>
+          <template v-else>
+            <td class="local text-bold">Local</td>
+            <td>{{ sNegocio.negocio.estoquelocal }}</td>
+          </template>
           <td class="text-bold text-right">Negócio</td>
           <td>{{ formataCodigo(sNegocio.negocio.codnegocio) }}</td>
         </tr>
@@ -217,7 +229,13 @@ onMounted(async () => {
 
     <!-- ASSINATURA -->
     <div>
-      <div class="final text-center" style="margin-top: 2cm" v-if="loc">
+      <div class="final text-center" style="margin-top: 2cm" v-if="setor">
+        <div>{{ setor.unidadenegocio }}</div>
+        <div>{{ setor.setor }}</div>
+        <div v-if="setor.telefone">Fone: {{ setor.telefone }}</div>
+        <div v-if="setor.celular">Celular: {{ setor.celular }}</div>
+      </div>
+      <div class="final text-center" style="margin-top: 2cm" v-else-if="loc">
         <div>
           {{ loc.fantasia }}
         </div>

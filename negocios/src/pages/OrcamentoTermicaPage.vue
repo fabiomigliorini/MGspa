@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { db } from 'boot/db'
 import { negocioStore } from 'src/stores/negocio'
 import {
   formataCnpjCpf,
@@ -13,9 +14,14 @@ import { formasOrcamento } from '@components/cobranca/pagamento.js'
 
 const route = useRoute()
 const sNegocio = negocioStore()
+// unidade e setor do negócio no lugar do local (TASK-292), como no orçamento A4
+const setor = ref(null)
 
-onMounted(() => {
-  sNegocio.carregarPeloUuid(route.params.uuid)
+onMounted(async () => {
+  await sNegocio.carregarPeloUuid(route.params.uuid)
+  if (sNegocio.negocio?.codsetor) {
+    setor.value = (await db.setor.get(sNegocio.negocio.codsetor)) ?? null
+  }
 })
 </script>
 <template>
@@ -23,7 +29,7 @@ onMounted(() => {
     <div class="cabecalho">
       Orçamento
       <div id="logoOrcamento">
-        <img src="MGPapelaria.jpg" />
+        <img src="/MGPapelaria.jpg" />
       </div>
     </div>
     <div class="conteudo">
@@ -38,7 +44,13 @@ onMounted(() => {
                 {{ sNegocio.negocio.uuid }}
               </template>
               -
-              {{ sNegocio.negocio.estoquelocal }}
+              <template v-if="setor">{{ setor.unidadenegocio }} · {{ setor.setor }}</template>
+              <template v-else>{{ sNegocio.negocio.estoquelocal }}</template>
+            </span>
+            <span class="row" v-if="setor?.telefone || setor?.celular">
+              <template v-if="setor.telefone">Fone: {{ setor.telefone }}</template>
+              <template v-if="setor.telefone && setor.celular">&nbsp;|&nbsp;</template>
+              <template v-if="setor.celular">Celular: {{ setor.celular }}</template>
             </span>
             <span class="row" v-if="sNegocio.negocio.fantasiavendedor">
               Vendedor: {{ sNegocio.negocio.fantasiavendedor }}
