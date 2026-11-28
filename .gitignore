@@ -16,3 +16,8 @@
 # `git status` a cada uso. Vale para a raiz e para todos os apps.
 .claude/settings.local.json
 */.claude/settings.json
+
+# Backup do .env antes de mexer nele (no servidor ou em dev): tem senhas, nunca vai para o git.
+# Padrão da casa: .env.backup ou .env.backup.<algo> (ex.: .env.backup.20261128). Vale para a
+# raiz e para todos os apps.
+.env.backup*
