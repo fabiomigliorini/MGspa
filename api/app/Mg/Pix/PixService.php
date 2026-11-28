@@ -444,7 +444,8 @@ class PixService
         float $valorfinal = null,
         Carbon $horarioinicial = null,
         Carbon $horariofinal = null,
-        $uso = 'todos'
+        $uso = 'todos',
+        $codportador = null
     ) {
 
         if (empty($page)) {
@@ -471,6 +472,7 @@ class PixService
                 u.usuario,
                 port.codportador,
                 port.portador,
+                port.codbanco,
                 pix.e2eid,
                 pix.txid,
                 pix.infopagador,
@@ -501,35 +503,6 @@ class PixService
             left join tblpdv pdv on (pdv.codpdv = cob.codpdv)
         ';
 
-        // if ($negocio !== 'com') {
-        //     $inner .= '
-        //         union all
-        //         select
-        //             cob.criacao as horario,
-        //             cob.valororiginal as valor,
-        //             null as codpix,
-        //             null as nome,
-        //             null as cpf,
-        //             null as cnpj,
-        //             cob.codpixcob,
-        //             cob.codnegocio,
-        //             u.codusuario,
-        //             u.usuario,
-        //             port.codportador,
-        //             port.portador,
-        //             null as e2eid,
-        //             null as txid,
-        //             null as infopagador
-        //         from tblpixcob cob
-        //         --inner join tblpixcobstatus st on (st.codpixcobstatus = cob.codpixcobstatus and st.pixcobstatus = \'NOVA\')
-        //         left join tblportador port on (port.codportador = cob.codportador)
-        //         left join tblnegocio n on (n.codnegocio = cob.codnegocio)
-        //         left join tblusuario u on (u.codusuario = n.codusuario)
-        //         where cob.codpixcobstatus = 1
-        //         --where not exists (select 1 from tblpix p where p.codpixcob = cob.codpixcob)
-        //     ';
-        // }
-
         $sql = "select * from ({$inner}) resultado ";
 
         $where = 'where';
@@ -557,6 +530,12 @@ class PixService
                 $sql .= " {$where} utilizacao is not null ";
                 $where = 'and';
                 break;
+        }
+
+        if (!empty($codportador)) {
+            $sql .= " {$where} codportador = :codportador ";
+            $params['codportador'] = $codportador;
+            $where = 'and';
         }
 
         if (!empty($horarioinicial)) {
@@ -622,6 +601,92 @@ class PixService
             'from' => $from,
             'to' => $from + count($data),
         ];
+    }
+
+    // Cobrancas pendentes: ATIVA, sem PIX e ainda no prazo (o cliente ainda pode pagar). Lista
+    // a parte dos PIX recebidos, com os mesmos filtros, para nao ser confundida com dinheiro
+    public static function pendentes(
+        $page = 1,
+        $per_page = 50,
+        $nome = null,
+        $cpf = null,
+        $negocio = 'todos',
+        float $valorinicial = null,
+        float $valorfinal = null,
+        Carbon $horarioinicial = null,
+        Carbon $horariofinal = null,
+        $codportador = null
+    ) {
+        $sql = "
+            select
+                cob.codpixcob,
+                cob.criacao as horario,
+                cob.criacao + cob.expiracao * interval '1 second' as vencimento,
+                cob.valororiginal as valor,
+                cob.nome,
+                cob.cpf,
+                cob.cnpj,
+                cob.txid,
+                cob.codnegocio,
+                port.codportador,
+                port.portador,
+                port.codbanco,
+                uc.usuario as usuariocobranca,
+                pdv.apelido as pdv
+            from tblpixcob cob
+            inner join tblpixcobstatus st on (st.codpixcobstatus = cob.codpixcobstatus)
+            left join tblportador port on (port.codportador = cob.codportador)
+            left join tblusuario uc on (uc.codusuario = cob.codusuariocriacao)
+            left join tblpdv pdv on (pdv.codpdv = cob.codpdv)
+            where st.pixcobstatus = 'ATIVA'
+            and cob.criacao + cob.expiracao * interval '1 second' > now()
+            and not exists (select 1 from tblpix p where p.codpixcob = cob.codpixcob)
+        ";
+        $params = [];
+
+        if (!empty($nome)) {
+            $sql .= ' and cob.nome ilike :nome ';
+            $params['nome'] = '%' . str_replace(' ', '%', $nome) . '%';
+        }
+        if ($negocio == 'sem') {
+            $sql .= ' and cob.codnegocio is null ';
+        }
+        if (!empty($codportador)) {
+            $sql .= ' and cob.codportador = :codportador ';
+            $params['codportador'] = $codportador;
+        }
+        if (!empty($horarioinicial)) {
+            $sql .= ' and cob.criacao >= :horarioinicial ';
+            $params['horarioinicial'] = $horarioinicial->format('Y-m-d H:i:s');
+        }
+        if (!empty($horariofinal)) {
+            $sql .= ' and cob.criacao <= :horariofinal ';
+            $params['horariofinal'] = $horariofinal->format('Y-m-d H:i:s');
+        }
+        if (!empty($valorinicial)) {
+            $sql .= ' and cob.valororiginal >= :valorinicial ';
+            $params['valorinicial'] = $valorinicial;
+        }
+        if (!empty($valorfinal)) {
+            $sql .= ' and cob.valororiginal <= :valorfinal ';
+            $params['valorfinal'] = $valorfinal;
+        }
+        if (!empty($cpf)) {
+            $cpf = documentoLimpo($cpf);
+            if (!empty($cpf)) {
+                $sql .= " and coalesce(to_char(cob.cpf, '00000000000'), cob.cnpj) ilike :cpf ";
+                $params['cpf'] = "%{$cpf}%";
+            }
+        }
+
+        $sql .= ' order by cob.criacao desc limit :limit offset :offset ';
+        $params['limit'] = $per_page;
+        $params['offset'] = $per_page * (max(1, (int) $page) - 1);
+        $data = DB::select($sql, $params);
+        foreach ($data as $reg) {
+            $reg->valor = doubleval($reg->valor);
+        }
+        return $data;
     }
 
     public static function descobreNome($cnpjCpf)

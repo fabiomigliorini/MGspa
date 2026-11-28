@@ -211,9 +211,29 @@ class PixController
             $valorfinal,
             $horarioinicial,
             $horariofinal,
-            $request->uso ?? 'todos'
+            $request->uso ?? 'todos',
+            empty($request->codportador) ? null : (int) $request->codportador
         );
         return response()->json($res, 200);
+    }
+
+    // cobrancas pendentes (ainda nao pagas), com os filtros da listagem
+    public function pendentes(Request $request)
+    {
+        Autorizador::autoriza(['Administrador', 'Financeiro', 'Caixa']);
+        $data = PixService::pendentes(
+            $request->page ?? 1,
+            $request->per_page ?? 50,
+            $request->nome ?? null,
+            $request->cpf ?? null,
+            $request->negocio ?? 'todos',
+            empty($request->valorinicial) ? null : floatval($request->valorinicial),
+            empty($request->valorfinal) ? null : floatval($request->valorfinal),
+            empty($request->horarioinicial) ? null : Carbon::parse($request->horarioinicial),
+            empty($request->horariofinal) ? null : Carbon::parse($request->horariofinal),
+            empty($request->codportador) ? null : (int) $request->codportador
+        );
+        return response()->json(['data' => $data], 200);
     }
 
     // o PIX para usar (Receber Titulos, adiantamento): valor, data, conta, a

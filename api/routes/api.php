@@ -1361,6 +1361,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pix/consultar', '\Mg\Pix\PixController@consultarPixTodos');
     Route::post('pix/{codportador}/consultar', '\Mg\Pix\PixController@consultarPix');
     Route::get('pix/', '\Mg\Pix\PixController@index');
+    Route::get('pix/pendentes', '\Mg\Pix\PixController@pendentes');
     Route::get('pix/descobre-nome', '\Mg\Pix\PixController@descobreNome');
     // PIX usado ou sem uso (TASK-219)
     Route::get('pix/{codpix}', '\Mg\Pix\PixController@pix')->whereNumber('codpix');

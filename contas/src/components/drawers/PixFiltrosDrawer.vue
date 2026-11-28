@@ -7,6 +7,7 @@ import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgSelectPortador from '@components/MgSelectPortador.vue'
 
 const store = usePixStore()
 
@@ -21,12 +22,6 @@ const clear = () => {
 const negocioOptions = [
   { label: 'Com', value: 'com' },
   { label: 'Sem', value: 'sem' },
-  { label: 'Todos', value: 'todos' },
-]
-
-const usoOptions = [
-  { label: 'Sem uso', value: 'sem' },
-  { label: 'Usados', value: 'usado' },
   { label: 'Todos', value: 'todos' },
 ]
 
@@ -60,6 +55,10 @@ const sortOptions = [
       >
         <template #prepend><q-icon name="badge" /></template>
       </MgInput>
+    </FilterGroup>
+
+    <FilterGroup title="Portador">
+      <MgSelectPortador v-model="store.filters.codportador" pix clearable :bottom-slots="false" />
     </FilterGroup>
 
     <FilterGroup title="Valor">
@@ -103,10 +102,6 @@ const sortOptions = [
         :bottom-slots="false"
         label="Até"
       />
-    </FilterGroup>
-
-    <FilterGroup title="Uso">
-      <q-option-group v-model="store.filters.uso" :options="usoOptions" />
     </FilterGroup>
 
     <FilterGroup title="Vínculo com Negócio">

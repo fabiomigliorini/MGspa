@@ -1,7 +1,10 @@
 <script setup>
-// PIX recebidos. Sem uso = PIX que ninguém usou num pagamento nem marcou (TASK-219): daqui se
-// baixa títulos com ele (Receber Títulos), lança adiantamento com o valor dele ou marca como
-// usado (já baixado antes do sistema pegar o PIX). O usado mostra o pagamento que o usou.
+// PIX em três colunas, cada uma com a sua paginação: cobranças ainda não pagas (Aguardando
+// pagamento), PIX novos e PIX utilizados. Novo = PIX que ninguém usou num pagamento nem marcou
+// (o "sem uso" da TASK-219): daqui se baixa títulos com ele (Receber Títulos), lança
+// adiantamento com o valor dele ou marca como utilizado (já baixado antes do sistema pegar o PIX).
+// O utilizado mostra o pagamento que o usou. Cada card recolhe (só o título, sem carregar mais):
+// no celular, recolher os Novos deixa chegar aos Utilizados.
 import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
@@ -10,8 +13,12 @@ import { useAuthStore } from 'src/stores/auth'
 import { notifyError, notifySuccess } from 'src/utils/notify'
 import { contextoCobranca, FORMAS_ADIANTAMENTO } from 'src/utils/cobranca'
 import MgAdiantamentoDialog from '@components/MgAdiantamentoDialog.vue'
+import LogoPagamento from '@components/cobranca/LogoPagamento.vue'
+import MgEmptyState from '@components/MgEmptyState.vue'
+import PixRecebidoItem from 'src/components/pix/PixRecebidoItem.vue'
+import PixDetalheDialog from 'src/components/pix/PixDetalheDialog.vue'
+import { logo } from '@components/cobranca/logos.js'
 import {
-  formataCodigo,
   formataCpf,
   formataCnpj,
   formataNumero,
@@ -22,6 +29,22 @@ import {
 const $q = useQuasar()
 const store = usePixStore()
 const auth = useAuthStore()
+
+// logo do banco do portador; banco sem logo, o do PIX
+const logoBanco = (item) => logo(`/bancos/${item.codbanco}.svg`) ?? logo('/bancos/pix.svg')
+const origemQr = (item) => [item.usuariocobranca, item.pdv].filter(Boolean).join(' · ')
+
+// janela de detalhes: clique na linha. As ações do PIX novo ficam nela
+const dialogDetalhe = ref(false)
+const itemDetalhe = ref(null)
+const abrirDetalhe = (item) => {
+  itemDetalhe.value = item
+  dialogDetalhe.value = true
+}
+const adiantamentoDoDetalhe = (item) => {
+  dialogDetalhe.value = false
+  abrirAdiantamento(item)
+}
 
 const descricaoPix = (pix) =>
   [`PIX de R$ ${formataNumero(pix.valor)}`, pix.nome, pix.portador, formataTimestamp(pix.horario)]
@@ -35,7 +58,7 @@ const abrirAdiantamento = async (item) => {
   try {
     const pix = await store.carregarUso(item.codpix)
     if (pix.utilizacao) {
-      notifyError('Este PIX já foi usado.')
+      notifyError('Este PIX já foi utilizado.')
       return
     }
     pixAdiantamento.value = {
@@ -54,13 +77,14 @@ const adiantamentoLancado = () => store.carregarUso(pixAdiantamento.value.codpix
 
 const marcar = (item) => {
   $q.dialog({
-    title: 'Marcar como usado',
+    title: 'Marcar como utilizado',
     message: `${descricaoPix(item)}: já foi baixado fora daqui?`,
     cancel: true,
   }).onOk(async () => {
     try {
       await store.marcar(item.codpix)
-      notifySuccess('PIX marcado como usado!')
+      dialogDetalhe.value = false
+      notifySuccess('PIX marcado como utilizado!')
     } catch (error) {
       notifyError(error, 'Erro ao marcar o PIX')
     }
@@ -70,7 +94,7 @@ const marcar = (item) => {
 const desmarcar = (item) => {
   $q.dialog({
     title: 'Desmarcar',
-    message: `${descricaoPix(item)} volta a ficar sem uso.`,
+    message: `${descricaoPix(item)} volta para os Novos.`,
     cancel: true,
   }).onOk(async () => {
     try {
@@ -93,13 +117,20 @@ const consultaFinalizada = computed(
     portadoresConsulta.value.every((p) => p.concluido || p.erro),
 )
 
-const abrirNegocio = (codnegocio) => {
-  window.open(process.env.MGSIS_URL + '/index.php?r=negocio/view&id=' + codnegocio, '_blank')
+// totalizador do título: quantos já vieram, com + quando ainda há mais para carregar (sem contar
+// o total no servidor)
+const contador = (chave) => {
+  const lista = store.listas[chave]
+  return lista.items.length + (lista.hasMore ? '+' : '')
 }
 
-const carregarMais = async (index, done) => {
-  await store.fetchItems(false)
-  done(!store.hasMore)
+// o marcador do fim da lista do card apareceu na tela: carrega a próxima página dele. O marcador
+// renasce a cada página (:key), e assim confere de novo se ainda está à vista. Lista vazia é a
+// carga inicial (ou a recarga), que já está buscando
+const carregarMais = (entry, chave) => {
+  if (entry.isIntersecting && store.listas[chave].items.length > 0) {
+    store.fetchLista(chave)
+  }
 }
 
 // Consultar PIX
@@ -182,164 +213,189 @@ onMounted(() => {
 
 <template>
   <q-page>
-    <q-infinite-scroll @load="carregarMais" :offset="250">
-      <div class="q-pa-md" style="max-width: 1086px; margin: auto">
-        <q-list v-if="store.items.length > 0" bordered separator class="bg-white rounded-borders">
-          <q-item v-for="item in store.items" :key="item.e2eid || item.codpix || item.codpixcob">
-            <!-- Avatar status: sem uso ou usado -->
-            <q-item-section avatar>
-              <q-avatar
-                v-if="item.codpix == null"
-                icon="hourglass_empty"
-                color="red"
-                text-color="white"
-                size="40px"
+    <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+      <div class="row q-col-gutter-md">
+        <!-- Cobranças ainda não pagas -->
+        <div class="col-12 col-md-4">
+          <q-card flat bordered>
+            <q-item-label header class="row items-center no-wrap">
+              Aguardando pagamento
+              <q-badge
+                v-if="store.listas.pendentes.items.length > 0 || !store.listas.pendentes.hasMore"
+                rounded
+                color="grey-6"
+                :label="contador('pendentes')"
+                class="q-ml-xs"
               />
-              <q-avatar
-                v-else-if="!item.utilizacao"
-                icon="hourglass_empty"
-                color="orange"
-                text-color="white"
-                size="40px"
-              />
-              <q-avatar v-else icon="done" color="green" text-color="white" size="40px" />
-            </q-item-section>
-
-            <!-- Col 1: Nome, CPF/CNPJ, Portador -->
-            <q-item-section>
-              <q-item-label>
-                <template v-if="item.codpix == null">Aguardando Pagamento</template>
-                <template v-else-if="!item.nome">Sem Identificacao de Nome</template>
-                <template v-else>{{ item.nome }}</template>
-              </q-item-label>
-              <q-item-label caption>
-                {{ formataCpf(item.cpf) }}
-                {{ formataCnpj(item.cnpj) }}
-              </q-item-label>
-              <q-item-label caption>{{ item.portador }}</q-item-label>
-              <q-item-label v-if="!item.utilizacao" caption class="text-orange-9">
-                Sem uso
-              </q-item-label>
-              <q-item-label v-else-if="item.codpagamento" caption>
-                <router-link
-                  :to="{ name: 'pagamento-detalhe', params: { id: item.codpagamento } }"
-                  class="text-primary"
-                  style="text-decoration: none"
-                >
-                  Pagamento {{ formataCodigo(item.codpagamento) }}
-                </router-link>
-              </q-item-label>
-              <q-item-label v-else caption>
-                Marcado como usado
-                <template v-if="item.usuarioutilizacao"> por {{ item.usuarioutilizacao }}</template>
-                em {{ formataTimestamp(item.utilizacao) }}
-              </q-item-label>
-            </q-item-section>
-
-            <!-- Col 2: Negocio, TXID, E2EID (hidden on xs) -->
-            <q-item-section class="gt-xs">
-              <q-item-label
-                v-if="item.codnegocio"
-                caption
-                class="cursor-pointer text-primary"
-                @click="abrirNegocio(item.codnegocio)"
+              <q-space />
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                :icon="store.recolhidos.pendentes ? 'expand_more' : 'expand_less'"
+                @click="store.alternar('pendentes')"
               >
-                Negocio #{{ String(item.codnegocio).padStart(8, '0') }}
-              </q-item-label>
-              <q-item-label v-if="item.codpixcob" caption>
-                QR Code
-                <template v-if="item.usuariocobranca"> de {{ item.usuariocobranca }}</template>
-                <template v-if="item.pdv"> · {{ item.pdv }}</template>
-                <template v-if="item.cobrancacriacao">
-                  · {{ formataTimestamp(item.cobrancacriacao) }}
-                </template>
-              </q-item-label>
-              <q-item-label v-if="item.txid" caption>{{ item.txid }}</q-item-label>
-              <q-item-label v-if="item.e2eid" caption>{{ item.e2eid }}</q-item-label>
-            </q-item-section>
-
-            <!-- Col 3: Valor e tempo -->
-            <q-item-section side>
-              <q-item-label>
-                <span class="text-grey text-caption">R$</span>
-                <span class="text-weight-bold">
-                  {{ formataNumero(item.valor).replace('R$', '').trim() }}
-                </span>
-              </q-item-label>
-              <q-item-label caption>
-                <q-tooltip>
-                  {{ new Date(item.horario).toLocaleString('pt-BR') }}
-                </q-tooltip>
-                {{ tempoRelativo(item.horario) }}
-              </q-item-label>
-            </q-item-section>
-
-            <!-- Usar o PIX: baixar títulos, adiantamento ou marcar; o marcado à mão desmarca -->
-            <q-item-section side>
-              <div class="row no-wrap">
-                <template v-if="!item.utilizacao">
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    icon="receipt_long"
-                    color="grey-7"
-                    :to="{ name: 'pagamento-novo', query: { codpix: item.codpix } }"
-                  >
-                    <q-tooltip>Baixar títulos</q-tooltip>
-                  </q-btn>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    icon="savings"
-                    color="grey-7"
-                    @click="abrirAdiantamento(item)"
-                  >
-                    <q-tooltip>Adiantamento</q-tooltip>
-                  </q-btn>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    icon="done"
-                    color="grey-7"
-                    @click="marcar(item)"
-                  >
-                    <q-tooltip>Marcar como usado</q-tooltip>
-                  </q-btn>
-                </template>
-                <q-btn
-                  v-else-if="!item.codpagamento"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  icon="remove_done"
-                  color="grey-7"
-                  @click="desmarcar(item)"
+                <q-tooltip>{{ store.recolhidos.pendentes ? 'Expandir' : 'Recolher' }}</q-tooltip>
+              </q-btn>
+            </q-item-label>
+            <template v-if="!store.recolhidos.pendentes">
+              <q-list v-if="store.listas.pendentes.items.length > 0" separator>
+                <q-item
+                  v-for="cob in store.listas.pendentes.items"
+                  :key="cob.codpixcob"
+                  clickable
+                  class="bg-red-1"
+                  @click="abrirDetalhe(cob)"
                 >
-                  <q-tooltip>Desmarcar</q-tooltip>
-                </q-btn>
+                  <q-item-section avatar>
+                    <LogoPagamento :logo="logoBanco(cob)" size="40px" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      <q-icon name="qr_code" color="grey-7" />
+                      {{ origemQr(cob) || 'QR Code' }}
+                    </q-item-label>
+                    <q-item-label v-if="cob.nome" caption class="ellipsis">
+                      {{ cob.nome }}
+                    </q-item-label>
+                    <q-item-label v-if="cob.cpf || cob.cnpj" caption>
+                      {{ formataCpf(cob.cpf) }}
+                      {{ formataCnpj(cob.cnpj) }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side top>
+                    <q-item-label class="text-red-9 text-weight-bold">
+                      {{ formataNumero(cob.valor) }}
+                    </q-item-label>
+                    <q-item-label caption>
+                      <q-tooltip>{{ formataTimestamp(cob.horario) }}</q-tooltip>
+                      {{ tempoRelativo(cob.horario) }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+              <MgEmptyState v-else-if="!store.listas.pendentes.loading" plain icon="pix">
+                Nenhuma cobrança pendente
+              </MgEmptyState>
+              <!-- marcador no fim da lista: aparecendo na tela, carrega mais deste card -->
+              <div
+                v-if="store.listas.pendentes.hasMore"
+                :key="store.listas.pendentes.page"
+                v-intersection="(entry) => carregarMais(entry, 'pendentes')"
+                class="row justify-center q-py-md"
+                style="min-height: 64px"
+              >
+                <q-spinner-dots v-if="store.listas.pendentes.loading" color="primary" size="32px" />
               </div>
-            </q-item-section>
-          </q-item>
-        </q-list>
+            </template>
+          </q-card>
+        </div>
 
-        <div v-else-if="!store.loading" class="text-center text-grey-6 q-pa-xl">
-          Nenhum Pix encontrado
+        <!-- Novos: PIX recebidos que ninguém usou -->
+        <div class="col-12 col-md-4">
+          <q-card flat bordered>
+            <q-item-label header class="row items-center no-wrap">
+              Novos
+              <q-badge
+                v-if="store.listas.semUso.items.length > 0 || !store.listas.semUso.hasMore"
+                rounded
+                color="grey-6"
+                :label="contador('semUso')"
+                class="q-ml-xs"
+              />
+              <q-space />
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                :icon="store.recolhidos.semUso ? 'expand_more' : 'expand_less'"
+                @click="store.alternar('semUso')"
+              >
+                <q-tooltip>{{ store.recolhidos.semUso ? 'Expandir' : 'Recolher' }}</q-tooltip>
+              </q-btn>
+            </q-item-label>
+            <template v-if="!store.recolhidos.semUso">
+              <q-list v-if="store.listas.semUso.items.length > 0" separator>
+                <PixRecebidoItem
+                  v-for="item in store.listas.semUso.items"
+                  :key="item.codpix"
+                  :item="item"
+                  @abrir="abrirDetalhe"
+                />
+              </q-list>
+              <MgEmptyState v-else-if="!store.listas.semUso.loading" plain>
+                Nenhum PIX novo
+              </MgEmptyState>
+              <!-- marcador no fim da lista: aparecendo na tela, carrega mais deste card -->
+              <div
+                v-if="store.listas.semUso.hasMore"
+                :key="store.listas.semUso.page"
+                v-intersection="(entry) => carregarMais(entry, 'semUso')"
+                class="row justify-center q-py-md"
+                style="min-height: 64px"
+              >
+                <q-spinner-dots v-if="store.listas.semUso.loading" color="primary" size="32px" />
+              </div>
+            </template>
+          </q-card>
+        </div>
+
+        <!-- Utilizados: PIX recebidos já usados num pagamento ou marcados -->
+        <div class="col-12 col-md-4">
+          <q-card flat bordered>
+            <q-item-label header class="row items-center no-wrap">
+              Utilizados
+              <q-badge
+                v-if="store.listas.usados.items.length > 0 || !store.listas.usados.hasMore"
+                rounded
+                color="grey-6"
+                :label="contador('usados')"
+                class="q-ml-xs"
+              />
+              <q-space />
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                :icon="store.recolhidos.usados ? 'expand_more' : 'expand_less'"
+                @click="store.alternar('usados')"
+              >
+                <q-tooltip>{{ store.recolhidos.usados ? 'Expandir' : 'Recolher' }}</q-tooltip>
+              </q-btn>
+            </q-item-label>
+            <template v-if="!store.recolhidos.usados">
+              <q-list v-if="store.listas.usados.items.length > 0" separator>
+                <PixRecebidoItem
+                  v-for="item in store.listas.usados.items"
+                  :key="item.codpix"
+                  :item="item"
+                  @abrir="abrirDetalhe"
+                />
+              </q-list>
+              <MgEmptyState v-else-if="!store.listas.usados.loading" plain>
+                Nenhum PIX utilizado
+              </MgEmptyState>
+              <!-- marcador no fim da lista: aparecendo na tela, carrega mais deste card -->
+              <div
+                v-if="store.listas.usados.hasMore"
+                :key="store.listas.usados.page"
+                v-intersection="(entry) => carregarMais(entry, 'usados')"
+                class="row justify-center q-py-md"
+                style="min-height: 64px"
+              >
+                <q-spinner-dots v-if="store.listas.usados.loading" color="primary" size="32px" />
+              </div>
+            </template>
+          </q-card>
         </div>
       </div>
-
-      <template #loading>
-        <div class="row justify-center q-my-md">
-          <q-spinner-dots color="primary" size="32px" />
-        </div>
-      </template>
-    </q-infinite-scroll>
+    </div>
 
     <!-- FAB Refresh -->
     <q-page-sticky position="bottom-right" :offset="[18, 18]">
@@ -347,6 +403,14 @@ onMounted(() => {
         <q-tooltip>Consultar Pix nos bancos</q-tooltip>
       </q-btn>
     </q-page-sticky>
+
+    <PixDetalheDialog
+      v-model="dialogDetalhe"
+      :item="itemDetalhe"
+      @adiantamento="adiantamentoDoDetalhe"
+      @marcar="marcar"
+      @desmarcar="desmarcar"
+    />
 
     <MgAdiantamentoDialog
       v-model="dialogAdiantamento"
