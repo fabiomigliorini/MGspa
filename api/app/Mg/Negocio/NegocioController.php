@@ -3,6 +3,7 @@
 namespace Mg\Negocio;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Mg\MgController;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
@@ -64,7 +65,7 @@ class NegocioController extends MgController
     {
         $negocio = Negocio::findOrFail($codnegocio);
         $negocioComanda = Negocio::findOrFail($codnegociocomanda);
-        $negocio = NegocioComandaService::unificar($negocio, $negocioComanda);
+        $negocio = DB::transaction(fn () => NegocioComandaService::unificar($negocio, $negocioComanda));
         return [
             'codnegocio' => $negocio->codnegocio
         ];

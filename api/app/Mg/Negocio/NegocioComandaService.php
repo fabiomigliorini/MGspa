@@ -8,6 +8,7 @@ use Mg\Impressora\ImpressoraService;
 use JasperPHP\core\Instructions;
 use JasperPHP\elements\Report;
 use JasperPHP\processors\PdfProcessor;
+use Mg\Filial\SetorService;
 use Mg\Pdv\Pdv;
 use Mg\Pessoa\Pessoa;
 
@@ -54,18 +55,11 @@ class NegocioComandaService
             throw new \Exception("Negócio não está aberto!", 1);
         }
 
-        // verifica se nao está tentando unificar a comanda nela mesma
-        if ($negocioComanda->codfilial != $negocio->codfilial) {
-            throw new \Exception("Negócio e Comanda são de Filiais diferentes!", 1);
-        }
+        // mesma unidade de negocio (TASK-292): a comanda vai para a filial e o local de quem le
+        static::validarUnidade($negocio, $negocioComanda);
 
-        // verifica se os dois movimentam o mesmo estoque
-        if ($negocioComanda->codestoquelocal != $negocio->codestoquelocal) {
-            throw new \Exception("Negócio e Comanda são de Estoques diferentes!", 1);
-        }
-
-        // verifica se tem item pra "puxar"
-        if ($negocioComanda->NegocioProdutoBarras()->count() == 0) {
+        // verifica se tem item pra "puxar" (o excluido continua na tabela, inativo)
+        if ($negocioComanda->NegocioProdutoBarras()->whereNull('inativo')->count() == 0) {
             throw new \Exception("Comanda não tem nenhum item!", 1);
         }
 
@@ -78,10 +72,13 @@ class NegocioComandaService
         // se o negocio "destino" não tem nenhum item, "inverte" os papeis
         // a "comanda" vira o negocio "destino"
         if ($negocio->NegocioProdutoBarras()->count() == 0) {
-            // puxa pro usuario
+            // puxa pro usuario, e para o local e a filial de quem le (TASK-292): o caixa recebe no
+            // dinheiro, na maquineta e no PIX dele. O setor fica o da comanda
             $negocioComanda->update(array_merge($merge, [
                 'codusuario' => $negocio->codusuario,
                 'codpdv' => $codpdv,
+                'codestoquelocal' => $negocio->codestoquelocal,
+                'codfilial' => $negocio->codfilial,
             ]));
             return $negocioComanda->fresh();
         }
@@ -145,6 +142,29 @@ class NegocioComandaService
         }
 
         return $negocio->fresh();
+    }
+
+    /**
+     * A comanda so' passa entre negocios da mesma unidade de negocio (TASK-292): a do xerox (FDF)
+     * e' lida no caixa da loja (Migliorini) da mesma unidade. Sem setor em algum dos dois (negocio
+     * de fora do PDV), a regra de antes: mesma filial e mesmo local.
+     */
+    private static function validarUnidade(Negocio $negocio, Negocio $negocioComanda)
+    {
+        if (empty($negocio->codsetor) || empty($negocioComanda->codsetor)) {
+            if ($negocioComanda->codfilial != $negocio->codfilial) {
+                throw new \Exception("Negócio e Comanda são de Filiais diferentes!", 1);
+            }
+            if ($negocioComanda->codestoquelocal != $negocio->codestoquelocal) {
+                throw new \Exception("Negócio e Comanda são de Estoques diferentes!", 1);
+            }
+            return;
+        }
+        $unidade = SetorService::unidade($negocio->codsetor);
+        $unidadeComanda = SetorService::unidade($negocioComanda->codsetor);
+        if ($unidade?->codunidadenegocio != $unidadeComanda?->codunidadenegocio) {
+            throw new \Exception("A comanda é da unidade {$unidadeComanda?->descricao} e este negócio é da unidade {$unidade?->descricao}!", 1);
+        }
     }
 
     /**

@@ -134,16 +134,6 @@ const unificarComanda = async (codnegociocomanda) => {
       falhaComanda()
       return
     }
-    if (comanda.codestoquelocal != sNegocio.negocio.codestoquelocal) {
-      Notify.create({
-        type: 'negative',
-        message: 'Negócio e Comanda são de Estoques diferentes!',
-        timeout: 3000, // 3 segundos
-        actions: [{ icon: 'close', color: 'white' }],
-      })
-      falhaComanda()
-      return
-    }
     const conflitos = conflitosComanda(sNegocio.negocio, comanda)
     if (conflitos.pessoa || conflitos.vendedor) {
       escolhas = await perguntarConflito(comanda)

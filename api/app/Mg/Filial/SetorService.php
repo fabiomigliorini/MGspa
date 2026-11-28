@@ -29,4 +29,21 @@ class SetorService
         }
         return static::$filiais[$codsetor];
     }
+
+    /**
+     * Unidade de negocio do setor (TASK-292): a comanda do xerox (FDF) e' lida no caixa da loja
+     * (Migliorini) da mesma unidade.
+     */
+    public static function unidade(?int $codsetor): ?object
+    {
+        if (empty($codsetor)) {
+            return null;
+        }
+        return DB::selectOne('
+            select u.codunidadenegocio, u.descricao
+            from tblsetor s
+            join tblunidadenegocio u on u.codunidadenegocio = s.codunidadenegocio
+            where s.codsetor = :codsetor
+        ', ['codsetor' => $codsetor]);
+    }
 }

@@ -437,7 +437,8 @@ class PdvController
                 $escolhas[$campo] = $request->input($campo);
             }
         }
-        $negocio = NegocioComandaService::unificar($negocio, $negocioComanda, $pdv, $escolhas);
+        // falha no meio da copia dos itens nao pode deixar metade no negocio e a comanda aberta
+        $negocio = DB::transaction(fn () => NegocioComandaService::unificar($negocio, $negocioComanda, $pdv, $escolhas));
         return [
             'negocio' => new NegocioResource($negocio),
             'comanda' => new NegocioResource($negocioComanda->fresh())
