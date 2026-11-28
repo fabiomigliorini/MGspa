@@ -39,7 +39,7 @@ export const caixaStore = defineStore('caixa', {
           skipLoading: true,
         })
         if (!data.data.gaveta) {
-          return 'PDV sem gaveta: peça ao administrador para vincular'
+          return 'PDV não habilitado para receber em dinheiro'
         }
         if (!data.data.sessao) {
           return 'Caixa fechado: abra o caixa (menu Caixa)'
