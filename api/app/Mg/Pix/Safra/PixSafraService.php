@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
+use Mg\Filial\CertificadoService;
 use Mg\Pix\PixCob;
 use Mg\Pix\PixCobStatus;
 use Mg\Pix\PixService;
@@ -48,6 +49,7 @@ class PixSafraService
     {
         $token = static::verificaTokenValido($pixCob->Portador);
         $dadosPix = PixSafraApiService::transmitirPixCob(
+            CertificadoService::filialDoPortador($pixCob->Portador),
             $token,
             $pixCob->Portador->pixdict,
             $pixCob->txid,
@@ -77,6 +79,7 @@ class PixSafraService
     {
         $token = static::verificaTokenValido($pixCob->Portador);
         $dadosPix = PixSafraApiService::consultarPixCob(
+            CertificadoService::filialDoPortador($pixCob->Portador),
             $token,
             $pixCob->txid
         );
@@ -123,6 +126,7 @@ class PixSafraService
             $strFim = $fim->toIso8601String();
         }
         $ret = PixSafraApiService::consultarPix(
+            CertificadoService::filialDoPortador($portador),
             $token,
             $strInicio,
             $strFim,

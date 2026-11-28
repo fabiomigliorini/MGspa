@@ -2,36 +2,17 @@
 
 namespace Mg\Pix\Safra;
 
+use Mg\Filial\CertificadoService;
+use Mg\Filial\Filial;
 use Mg\Portador\Portador;
 
 // API Pix do Safra: o padrao do Banco Central (cob, pix), com token OAuth2
-// client_credentials e certificado do cliente (mTLS) em toda chamada
+// client_credentials e o e-CNPJ da filial do portador (mTLS) em toda chamada,
+// o mesmo certificado das notas
 class PixSafraApiService
 {
 
-    private static function opcoesCurlMTls(): array
-    {
-        $cert = config('services.safra.certificado');
-        if (empty($cert) || !file_exists($cert)) {
-            throw new \Exception('Certificado do Safra não configurado ou não encontrado!');
-        }
-        $opt = [
-            CURLOPT_SSLCERT => $cert,
-            CURLOPT_SSLCERTTYPE => 'PEM',
-        ];
-        $key = config('services.safra.certificado_key');
-        if (!empty($key)) {
-            $opt[CURLOPT_SSLKEY] = $key;
-            $opt[CURLOPT_SSLKEYTYPE] = 'PEM';
-        }
-        $senha = config('services.safra.certificado_senha');
-        if (!empty($senha)) {
-            $opt[CURLOPT_SSLCERTPASSWD] = $senha;
-        }
-        return $opt;
-    }
-
-    private static function requisicao(string $metodo, string $url, array $headers, string $body = null): array
+    private static function requisicao(Filial $filial, string $metodo, string $url, array $headers, string $body = null): array
     {
         $curl = curl_init();
         $opt = [
@@ -45,7 +26,7 @@ class PixSafraApiService
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => $metodo,
             CURLOPT_HTTPHEADER => $headers,
-        ] + static::opcoesCurlMTls();
+        ] + CertificadoService::opcoesCurlMTls($filial);
         if ($body !== null) {
             $opt[CURLOPT_POSTFIELDS] = $body;
         }
@@ -69,6 +50,7 @@ class PixSafraApiService
     {
         $authorization = base64_encode("{$portador->bbclientid}:{$portador->bbclientsecret}");
         $ret = static::requisicao(
+            CertificadoService::filialDoPortador($portador),
             'POST',
             config('services.safra.url_oauth'),
             [
@@ -84,6 +66,7 @@ class PixSafraApiService
     }
 
     public static function transmitirPixCob(
+        Filial $filial,
         string $token,
         string $chave,
         string $txid,
@@ -114,6 +97,7 @@ class PixSafraApiService
             $arr['devedor']['cnpj'] = cnpjLimpo($cnpj);
         }
         return static::requisicao(
+            $filial,
             'PUT',
             config('services.safra.url_pix') . '/cob/' . $txid,
             [
@@ -125,10 +109,12 @@ class PixSafraApiService
     }
 
     public static function consultarPixCob(
+        Filial $filial,
         string $token,
         string $txid
     ): array {
         return static::requisicao(
+            $filial,
             'GET',
             config('services.safra.url_pix') . '/cob/' . $txid,
             [
@@ -139,6 +125,7 @@ class PixSafraApiService
     }
 
     public static function consultarPix(
+        Filial $filial,
         string $token,
         string $inicio = null,
         string $fim = null,
@@ -159,6 +146,7 @@ class PixSafraApiService
             $url .= '?' . http_build_query($data);
         }
         return static::requisicao(
+            $filial,
             'GET',
             $url,
             [

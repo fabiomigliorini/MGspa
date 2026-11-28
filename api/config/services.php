@@ -69,9 +69,6 @@ return [
     'safra' => [
         'url_oauth' => env('SAFRA_URL_OAUTH'),
         'url_pix' => env('SAFRA_URL_PIX'),
-        'certificado' => env('SAFRA_CERTIFICADO'),
-        'certificado_key' => env('SAFRA_CERTIFICADO_KEY'),
-        'certificado_senha' => env('SAFRA_CERTIFICADO_SENHA'),
     ],
 
     'pagarme' => [
