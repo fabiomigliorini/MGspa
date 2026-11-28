@@ -406,6 +406,31 @@ class PdvNegocioService
         return true;
     }
 
+    // Mercadoria nao sai de local sem estoque (TASK-292): o Fdf, do xerox na FDF, so' vende servico.
+    // Mercadoria = item de tipo que movimenta estoque (tbltipoproduto.estoque). So' no fechamento: o
+    // PDV lanca e transmite livre, para nao perder o que foi feito offline
+    public static function validarMercadoriaSemEstoque(Negocio $negocio): void
+    {
+        $item = DB::selectOne('
+            select p.produto, el.estoquelocal
+            from tblnegocio n
+            inner join tblestoquelocal el on (el.codestoquelocal = n.codestoquelocal)
+            inner join tblnegocioprodutobarra npb on (npb.codnegocio = n.codnegocio)
+            inner join tblprodutobarra pb on (pb.codprodutobarra = npb.codprodutobarra)
+            inner join tblproduto p on (p.codproduto = pb.codproduto)
+            inner join tbltipoproduto tp on (tp.codtipoproduto = p.codtipoproduto)
+            where n.codnegocio = :codnegocio
+            and npb.inativo is null
+            and tp.estoque
+            and not el.controlaestoque
+            order by npb.codnegocioprodutobarra
+            limit 1
+        ', ['codnegocio' => $negocio->codnegocio]);
+        if ($item) {
+            throw new Exception("O local {$item->estoquelocal} não controla estoque: {$item->produto} não pode ser vendido aqui. Troque o local do negócio para a loja ou leve pela comanda ao caixa.", 1);
+        }
+    }
+
     public static function fechar(Negocio $negocio, Pdv $pdv)
     {
         // inicia transacao no Banco
@@ -445,6 +470,8 @@ class PdvNegocioService
         if (!$reaberta && $itens > static::LIMITE_ITENS) {
             throw new Exception("Este negócio tem {$itens} itens e o limite é " . static::LIMITE_ITENS . '! Divida em mais de um negócio.', 1);
         }
+
+        static::validarMercadoriaSemEstoque($negocio);
 
         if (!static::confereTotais($negocio)) {
             throw new Exception('Total do Negócio não bate com o Total dos Itens! Tente transmitir novamente para o servidor (Botão Roxo)!', 1);
