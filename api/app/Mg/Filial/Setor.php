@@ -20,13 +20,15 @@ class Setor extends MgModel
 
 
     protected $fillable = [
+        'celular',
         'codtiposetor',
         'codunidadenegocio',
         'inativo',
         'indicadorcaixa',
         'indicadorcoletivo',
         'indicadorvendedor',
-        'setor'
+        'setor',
+        'telefone'
     ];
 
     protected $casts = [

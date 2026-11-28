@@ -20,6 +20,9 @@ class SetorStoreRequest extends FormRequest
             'indicadorvendedor' => 'boolean',
             'indicadorcaixa' => 'boolean',
             'indicadorcoletivo' => 'boolean',
+            // telefones do setor, no orcamento do PDV (TASK-292)
+            'telefone' => 'nullable|string|max:50',
+            'celular' => 'nullable|string|max:50',
         ];
     }
 }
