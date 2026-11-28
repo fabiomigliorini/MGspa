@@ -285,3 +285,11 @@ template, que aparecer num diff é regressão.
 `$pdv->EstoqueLocal->codfilial` (em SQL, o `join tblestoquelocal` pelo `codestoquelocal`); o
 `PdvResource` e o `select/pdv` continuam devolvendo `codfilial`/`filial`, calculados do local.
 `$pdv->codfilial`, `Pdv->Filial` ou filial lida do `tblpdv` que aparecer num diff é regressão.
+
+## `.env` — backup sempre como `.env.backup.<algo>`
+
+**Antes de mexer num `.env` (no servidor ou em dev), o backup se chama `.env.backup` ou
+`.env.backup.<algo>`**: `cp .env .env.backup.20261128`. O `.gitignore` da raiz ignora
+`.env.backup*` em todos os apps; qualquer outro nome (`.env.bak`, `.env.old`, `.env-copia`)
+aparece no `git status` e sobe com as senhas num `git add -A`. Se já existir um `.env.backup` que
+precisa ficar, use o sufixo com a data. É assim desde 28/11/2026 (TASK-296).
