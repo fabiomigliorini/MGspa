@@ -541,6 +541,16 @@ class PdvNegocioService
                 $valorTotalFormatado = formataNumero($negocio->valortotal, 2);
                 throw new Exception("O valor à prazo ({$valorPagamentosPrazoFormatado}) é superior ao Total ({$valorTotalFormatado})!", 1);
             }
+                // Boleto em filial sem conta de boleto (TASK-300): o PDV mostra a
+                // condicao desabilitada; aqui segura a lancada antes de trocar o
+                // local e a do PDV que ainda nao sincronizou
+                if (
+                    !$tituloVivo
+                    && $np->condicao == NegocioParcelaService::CONDICAO_BOLETO
+                    && BoletoBbService::portadorDaFilial($negocio->codfilial) === null
+                ) {
+                    throw new Exception("A filial {$negocio->Filial->filial} não tem conta de boleto! Troque a condição do prazo.", 1);
+                }
 
             // 5. Validação de limite de crédito
             if (!PdvNegocioPrazoService::avaliaLimiteCredito($negocio->Pessoa, $valorLimiteCredito)) {

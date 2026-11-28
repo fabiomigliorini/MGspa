@@ -31,6 +31,21 @@ use Mg\Negocio\NegocioParcelaService;
 
 class BoletoBbService
 {
+    /**
+     * Conta que emite o boleto da filial (TASK-300): portador do BB ativo,
+     * marcado Emite Boleto e com convenio; da filial, senao um sem filial.
+     * Null = a filial nao emite boleto (o PDV mostra a condicao desabilitada).
+     */
+    public static function portadorDaFilial(?int $codfilial): ?Portador
+    {
+        $query = fn() => Portador::whereNull('inativo')
+            ->where('emiteboleto', true)
+            ->where('codbanco', 1)
+            ->whereNotNull('convenio')
+            ->orderBy('codportador');
+        return $query()->where('codfilial', $codfilial)->first()
+            ?? $query()->whereNull('codfilial')->first();
+    }
 
     /**
      * Monta Nosso Numero de Acordo com Documentacao do BB:
@@ -86,23 +101,7 @@ class BoletoBbService
                 throw new \Exception('Já existe boleto registrado em outro banco!');
             }
 
-            //procura portador do BB pra filial com convenio
-            $portador = Portador::where('codfilial', $titulo->codfilial)
-                ->whereNull('inativo')
-                ->where('codbanco', 1)
-                ->whereNotNull('convenio')
-                ->orderBy('codportador')
-                ->first();
-
-            //procura portador do BB sem filial com convenio
-            if ($portador === null) {
-                $portador = Portador::whereNull('codfilial')
-                    ->whereNull('inativo')
-                    ->where('codbanco', 1)
-                    ->whereNotNull('convenio')
-                    ->orderBy('codportador')
-                    ->first();
-            }
+            $portador = static::portadorDaFilial($titulo->codfilial);
 
             // se nao localizou nenhum portador
             if ($portador === null) {

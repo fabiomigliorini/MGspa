@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Mg\Filial\Setor;
 use Mg\Portador\Portador;
 use Mg\Maquineta\MaquinetaService;
+use Mg\Titulo\BoletoBb\BoletoBbService;
 use Mg\Estoque\EstoqueLocal;
 use Mg\NaturezaOperacao\NaturezaOperacao;
 use Mg\Ocorrencia\OcorrenciaService;
@@ -375,9 +376,13 @@ class PdvService
         $regs = DB::select($sql, [
             'sincronizado' => $sincronizado
         ]);
+        $boleto = [];
         foreach ($regs as $reg) {
             // maquinetas ativas da filial + compartilhadas (cartão integrado e manual no Receber)
             $reg->MaquinetaS = MaquinetaService::paraPdv($reg->codfilial);
+            // filial sem conta que emita boleto: o PDV mostra a condicao desabilitada (TASK-300)
+            $boleto[$reg->codfilial] ??= BoletoBbService::portadorDaFilial($reg->codfilial) !== null;
+            $reg->boleto = $boleto[$reg->codfilial];
         }
         return $regs;
     }

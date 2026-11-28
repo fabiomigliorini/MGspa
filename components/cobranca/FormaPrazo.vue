@@ -72,6 +72,10 @@ const opcoesForma = computed(() =>
     if (sCobranca.consumidor) {
       return { ...f, desabilitado: true, motivo: 'Informe o cliente (F10)' }
     }
+    // filial sem conta que emita boleto: a condição aparece desabilitada (TASK-300)
+    if (f.valor === CONDICAO.BOLETO && sCobranca.contexto?.boleto === false) {
+      return { ...f, desabilitado: true, motivo: 'Filial sem conta de boleto' }
+    }
     if (valor.value < f.valorMinimo) {
       return { ...f, desabilitado: true, motivo: `Mínimo R$ ${formataNumero(f.valorMinimo)}` }
     }

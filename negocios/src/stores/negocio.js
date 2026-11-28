@@ -2094,9 +2094,12 @@ export const negocioStore = defineStore('negocio', {
     // (o servidor decide e o F3 confere a sessão); a gaveta deste PDV não importa (TASK-30)
     async contextoCobranca(codestoquelocal, reaberto = false) {
       const local = async () => (await db.estoqueLocal.get(codestoquelocal)) ?? {}
+      const doLocal = await local()
       const contexto = {
         pdv: sSinc.pdv.uuid,
-        codfilial: (await local()).codfilial ?? null,
+        codfilial: doLocal.codfilial ?? null,
+        // filial sem conta que emita boleto (TASK-300); o local sincronizado antes dela não diz
+        boleto: doLocal.boleto !== false,
         carregarMaquinetas: async (aoAtualizar) => {
           const antes = (await local()).MaquinetaS ?? []
           sSinc.silentSincronizarEstoqueLocal().then(async (ok) => {

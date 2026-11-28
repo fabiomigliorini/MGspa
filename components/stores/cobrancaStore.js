@@ -15,6 +15,7 @@
 // contexto = onde acontece (o app injeta o que é dele):
 //   { pdv: uuid do PDV (null no contas): escolhe as rotas v1/pdv, que o cabeçalho X-Pdv autoriza,
 //     codfilial,
+//     boleto: false = a filial não emite boleto: o Prazo mostra a condição desabilitada (TASK-300),
 //     carregarMaquinetas: async (aoAtualizar) => maquinetas da filial (cadastro único, formato
 //       paraPdv); aoAtualizar(lista) quando uma lista mais nova chega depois,
 //     portadores: portadores que o contas pode usar (dinheiro, banco, cartão da empresa),
