@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 16:28'
+updated_date: '2026-11-28 20:20'
 labels:
   - contas
 dependencies: []
@@ -32,3 +33,9 @@ Relacionada, mas outra coisa: a TASK-195 lança o cartão no razão da adquirent
 - [ ] #2 Conferência do borderô, lista de Maquinetas, painel e alterar data leem o movimento do período em vez do pagamento direto
 - [ ] #3 Períodos que já existem ganham os movimentos dos pagamentos que apontam para eles
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Consolidada na TASK-195 em 28/11/2026: os três critérios e o contexto foram para lá.
+<!-- SECTION:NOTES:END -->

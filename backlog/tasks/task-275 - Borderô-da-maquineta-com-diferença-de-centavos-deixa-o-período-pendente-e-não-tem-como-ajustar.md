@@ -21,7 +21,7 @@ Pedido de 16/11/2026: pensar em como fazer um ajuste na maquineta e/ou ter uma t
 
 Hoje a conferência do borderô só fecha se a quantidade e o total baterem no centavo (MaquinetaLoteService::conferir, api/app/Mg/Maquineta/MaquinetaLoteService.php:278). Qualquer diferença deixa o período pendente, e o único caminho é corrigir os lançamentos ou o digitado.
 
-O caixa em espécie já tem as duas coisas: tolerância por portador (tblportador.tolerancia, padrão R$ 2,00: fecha e registra a diferença) e ajuste como movimento do período (tblportadormovimento tipo A). Relacionada: TASK-223 (movimento do período da maquineta), onde um ajuste moraria.
+O caixa em espécie já tem as duas coisas: tolerância por portador (tblportador.tolerancia, padrão R$ 2,00: fecha e registra a diferença) e ajuste como movimento do período (tblportadormovimento tipo A). Relacionada: TASK-195 (movimento do período da maquineta), onde um ajuste moraria.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
