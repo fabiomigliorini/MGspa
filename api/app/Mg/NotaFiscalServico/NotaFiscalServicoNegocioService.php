@@ -126,6 +126,11 @@ class NotaFiscalServicoNegocioService
         if (empty($grupos)) {
             throw new Exception('Este negócio não tem serviço para a nota de serviço!', 1);
         }
+        // 100% de desconto: o formulario da nota tambem recusa
+        $grupos = array_filter($grupos, fn($g) => round($g['valorservico'] - $g['valordesconto'], 2) > 0);
+        if (empty($grupos)) {
+            throw new Exception('O serviço deste negócio está com 100% de desconto: não há valor para a nota de serviço!', 1);
+        }
 
         $vivas = static::doNegocio($negocio->codnegocio)
             ->where('status', '!=', NotaFiscalServico::STATUS_CANCELADA)

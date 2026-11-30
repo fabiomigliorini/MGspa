@@ -35,8 +35,9 @@ maio–julho.
   sozinho (380 dos 676 NBS ligam a mais de um; ex.: 1.2101.22.00 = 13.05.01 ou 14.08.01). No
   cadastro: escolhe o NBS e o código vem filtrado pelos ligados a ele (`tblnbsitem.item =
   tbltributacaonacional.item`), preenchido quando só há um.
-- A tabela produto → NBS/código dos 63 é **proposta por nós e aprovada pelo Fábio/contabilidade**,
-  e entra por SQL na conversão.
+- Os 63 levam **o mesmo par: NBS 1.1806.51.00 + código 13.04.01** (reprografia; decisão do Fábio,
+  30/11/2026), para o negócio e o consolidado saírem numa nota só. Entra por SQL na conversão. O
+  motivo e os números estão nas notas da TASK-292.
 - O resto da nota não vem do produto: % do Simples da filial (TASK-280), retenção do ISS do
   cliente (TASK-282).
 
@@ -187,9 +188,8 @@ na FDF.
 
 **Conversão** (quando chegarem as POS Safra da FDF):
 
-1. Pendências externas resolvidas: contabilidade aprovou o consolidado e a tabela NBS/código dos 63
-   produtos; conta Safra da FDF aberta, com chave PIX e API; Saurus/Safra com a FDF habilitada.
-   TASK-296 (PIX pelo Safra) no ar.
+1. Pendências externas resolvidas: contabilidade aprovou o consolidado; conta Safra da FDF aberta,
+   com chave PIX e API; Saurus/Safra com a FDF habilitada. TASK-296 (PIX pelo Safra) no ar.
 2. TASK-293 (limpar o estoque antigo da FDF) e reativar o 201001.
 3. Portadores da FDF: conta Safra (banco 422, chave PIX) e adquirente SafraPay FDF; as maquinetas
    novas.
@@ -213,7 +213,6 @@ na FDF.
 ## Pendências externas
 
 - Contabilidade/prefeitura: confirmar a nota consolidada pelo total do período.
-- Contabilidade: aprovar a tabela produto → NBS/código dos 63 produtos.
 - Safra: conta da FDF, chave PIX, credenciais e documentação da API Pix (para a TASK-296).
 - Safra/Saurus: POS da FDF e o CNPJ da FDF habilitado.
 - Conta da FDF que emita boleto (o BB 12.329-3 está sem convênio; o Bradesco 105-8 está abandonado).

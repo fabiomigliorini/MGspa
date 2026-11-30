@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-26 23:54'
+updated_date: '2026-11-30 15:39'
 labels:
   - negocios
 dependencies:
@@ -53,6 +53,7 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #24 Comanda lida no caixa da mesma unidade de negócio vai para a filial e o local de quem lê
 - [ ] #25 Orçamento mostra a unidade de negócio e o setor com o telefone fixo e o celular do setor, sem o CNPJ da filial
 - [ ] #26 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
+- [ ] #27 NBS e código de tributação nacional também no cadastro de produto do MGLara
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -212,4 +213,10 @@ Ajuste (27/11/2026, pedido do Fábio): a nota consolidada do Fechamento do Movim
 Ajuste (27/11/2026, pedido do Fábio): no Fechamento do Movimento, o Gerar NFS-e abre uma janela com o valor da nota, que nasce com a diferença e o usuário pode trocar. O botão fica sempre habilitado, mesmo com a diferença zerada ou negativa (só a linha sem NBS/código no cadastro continua sem gerar). O servidor não refaz mais a diferença: gera pelo valor informado (POST v1/nota-fiscal-servico/consolidado com valor > 0).
 
 Ajuste (27/11/2026, pedido do Fábio): a tela Fechamento do Movimento passa a se chamar Nota de Serviços do Período (menu, título da barra e cabeçalho). A rota continua /nota-servico/consolidado.
+
+Pedido do Fábio (28/11/2026): o cadastro de produto do MGLara (produto/form) ganhou NBS e Tributação Nacional, com a mesma regra do estoque: só no tipo Serviços, código filtrado pelo NBS (limpa se não vale mais, escolhe sozinho quando há um só) e par fora da tblnbsitem recusado ao salvar. Aparecem também na aba fiscal do produto (show-ncm). Código no repositório MGLara, sem commit.
+
+Decisão (30/11/2026): os 63 produtos do xerox levam o mesmo par, NBS 1.1806.51.00 + código 13.04.01 (reprografia), para o negócio e o consolidado saírem numa nota só e evitar confusão na operação. Não vai para a contabilidade aprovar. Antes eram 6 pares, mais o acesso à internet sem par (o Nova NFS-e recusava o negócio inteiro). Pesou: 83% da venda já é 13.04; em jul/2026, 14,9% dos negócios com xerox gerariam 2 ou 3 notas; encadernação (14.08) e plastificação (14.05) têm item próprio na lista, mas sem cópia junto e com nota modelo 55 são 158 de 66.783 negócios em jan–jul/2026 (0,24%, R$ 7.119 de R$ 854 mil). Descartados: 13.05.01 (gráfica; a regra geral da Cosit 68/2013 é Anexo II) e 17.02.02 (pode se misturar com as notas administrativas da FDF no consolidado). Referência: consulta SP RC 31972/2025 (papelaria do Simples: cópia + encadernação só no 13.04, sujeito só ao ISS). api/database/nfse_xerox_produtos.sql e doc-8 atualizados; rodado no dev. Nenhum código mudou: o sistema já agrupa pelo par.
+
+Teste e correção (30/11/2026, pedido do Fábio), com o par único: API em transação com rollback (38 verificações: 63 produtos num negócio = uma nota, acesso à internet, mercadoria junto, desconto, devolução, filial sem NFS-e, cancelamento, consolidado, XML da DPS nos dois leiautes com o par certo, cadastro do produto), nfse_xerox_produtos.sql partindo do produto ainda mercadoria e rodado duas vezes, e a tela Nota de Serviços do Período no Chrome sem tela. Corrigido: negócio com 100% de desconto no serviço gerava nota de valor líquido zero, que o formulário recusa e o Enviar numeraria; agora o Nova NFS-e recusa com mensagem (NotaFiscalServicoNegocioService::gerar). Em julho/2026 não houve nenhum caso. Não testado: envio à Sefin (o 13.04.01 já foi autorizado em homologação) e o botão na tela do negocios.
 <!-- SECTION:NOTES:END -->
