@@ -3,6 +3,7 @@
 namespace Mg\Pagamento;
 
 use Mg\Conferencia\ConferenciaAutorizador;
+use Mg\Pix\Pix;
 use Mg\Portador\LancamentoDataService;
 use Mg\Portador\Portador;
 use Mg\Portador\PortadorAutorizador;
@@ -14,6 +15,7 @@ use Mg\Usuario\UsuarioService;
 // Fabio, 09/10/2026; doc-4): o dinheiro entra num portador = depositante;
 // sai, cancela ou corrige = operador; alterar data e data de antes do
 // go-live = gestor. O PDV so' pre-seleciona o portador dele, nao da' permissao.
+// O PIX QR Code e o cartao da maquininha integrada nao pedem papel, como na venda.
 // Ver a listagem continua pela filial (Admin/Financeiro/Cobranca em tudo;
 // Gerente e Caixa nas filiais deles).
 class PagamentoTituloAutorizador
@@ -76,12 +78,31 @@ class PagamentoTituloAutorizador
             . ' do portador.';
     }
 
+    // O dinheiro que o banco ou a adquirente ja' confirmou: o PIX que pagou um
+    // QR Code nosso e o cartao da maquininha integrada (Stone, SafraPay).
+    // Recusar aqui deixa o cliente pago e o titulo aberto. Nao pede papel,
+    // como na venda (Fabio, 30/11 e 03/12/2026). O PIX que caiu pela chave
+    // pede. Pago, sem uso e no valor certo quem confere e' o pagar() de cada um.
+    private static function dinheiroConfirmado(array $forma): bool
+    {
+        if (!empty($forma['codpagarmepedido']) || !empty($forma['codsauruspedido'])) {
+            return true;
+        }
+        if (empty($forma['codpix'])) {
+            return false;
+        }
+        return Pix::where('codpix', (int) $forma['codpix'])->whereNotNull('codpixcob')->exists();
+    }
+
     // A forma da baixa/vale: entra dinheiro no portador = depositante; sai =
     // operador; encontro de contas e compensacao = operador no Encontro de
     // Contas; pagamento que ja' existe = pelo sentido dele. Com data de antes
     // do go-live, fora da conferencia: so' o gestor (Fabio, 15/10/2026)
     public static function motivoBloqueioForma(int $codusuario, array $forma, bool $entrada, ?\Mg\Pdv\Pdv $pdv = null, bool $antesDoRazao = false): ?string
     {
+        if (!$antesDoRazao && static::dinheiroConfirmado($forma)) {
+            return null;
+        }
         $portador = PagamentoTituloService::portadorPrevisto($forma, $entrada, $pdv);
         $papel = $entrada ? PortadorUsuario::PAPEL_DEPOSITANTE : PortadorUsuario::PAPEL_OPERADOR;
         if ((int) ($forma['meio'] ?? 0) == PagamentoService::MEIO_COMPENSACAO) {

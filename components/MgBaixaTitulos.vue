@@ -153,14 +153,16 @@ const aplicarPix = () => {
 
 // títulos escolhidos: a pessoa é a deles quando é uma só (várias ou nenhuma: vazia), refeita só
 // quando mudam as pessoas dos títulos (editar juros ou total não apaga a escolhida à mão);
-// mudar a seleção ou os valores recomeça a forma
+// mudar a seleção ou os valores recomeça a forma (menos o dinheiro já confirmado)
 const pessoasDe = (lista) => [...new Set(lista.map((t) => t.codpessoa).filter(Boolean))].sort()
 // o duplicado já vem com a pessoa dele: só muda se mudarem as pessoas dos títulos
 let pessoasDosTitulos = pessoasDe(titulos.value).join(',')
 watch(
   titulos,
   (lista) => {
-    if (sBaixa.forma && !props.pix) {
+    // o dinheiro já confirmado que não gravou continua sendo a forma, como o PIX da tela PIX
+    const confirmada = !props.pix && sBaixa.formaConfirmada ? sBaixa.forma : null
+    if (sBaixa.forma && !props.pix && !confirmada) {
       Notify.create({
         message: 'Seleção mudou: escolha a forma de novo.',
         color: 'grey-8',
@@ -177,6 +179,7 @@ watch(
       pessoa: { codpessoa: codpessoa.value },
       titulos: lista.map((t) => ({ ...t })),
     })
+    if (confirmada) sBaixa.forma = confirmada
     aplicarPix()
   },
   { deep: true },
@@ -301,8 +304,9 @@ onUnmounted(() => sBaixa.iniciar({ pessoa: null, titulos: [] }))
         </template>
         <template #acoes>
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+          <!-- dinheiro já confirmado (PIX, maquininha) que não gravou: não cobra de novo, só o Gravar -->
           <q-btn
-            v-if="temWizard"
+            v-if="temWizard && !sBaixa.formaConfirmada"
             flat
             :label="descricao"
             color="primary"
