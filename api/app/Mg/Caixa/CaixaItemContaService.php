@@ -246,7 +246,7 @@ class CaixaItemContaService
                 'usuariocancelamento' => $r->usuariocancelamento,
                 // o bordero se cancela e muda de data na tela do caixa
                 'podeCancelar' => !$bordero && !$cancelado,
-                'podeAlterarData' => !$bordero && !$cancelado,
+                'podeEditar' => !$bordero && !$cancelado,
             ];
         }, $regs);
         return [
@@ -501,6 +501,27 @@ class CaixaItemContaService
             $justificativa
         );
         CaixaItemService::recalcularSaldo($acerto->CaixaItem);
+        return $acerto;
+    }
+
+    // corrige o motivo do ajuste (no Editar da linha, junto da data): o ajuste continua com
+    // motivo, e o cancelado não muda
+    public static function alterarMotivo(CaixaItemAcerto $acerto, string $observacoes): CaixaItemAcerto
+    {
+        static::travar($acerto->CaixaItem);
+        $acerto->refresh();
+        if ($acerto->tipo != CaixaItemAcerto::TIPO_AJUSTE) {
+            abort(422, 'Só o ajuste tem motivo para corrigir.');
+        }
+        if ($acerto->cancelamento) {
+            abort(422, 'Lançamento cancelado não muda.');
+        }
+        $observacoes = trim($observacoes);
+        if (mb_strlen($observacoes) < 3) {
+            abort(422, 'Diga o motivo do ajuste (mínimo 3 letras).');
+        }
+        $acerto->observacoes = mb_substr($observacoes, 0, 300);
+        $acerto->save();
         return $acerto;
     }
 }

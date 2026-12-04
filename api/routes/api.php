@@ -1479,7 +1479,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('caixa-item/{id}/conta/titulo', '\Mg\Caixa\CaixaItemController@gerarTitulo')->whereNumber('id');
     Route::post('caixa-item/{id}/conta/ajuste', '\Mg\Caixa\CaixaItemController@ajustarConta')->whereNumber('id');
     Route::post('caixa-item-acerto/{id}/cancelar', '\Mg\Caixa\CaixaItemController@cancelarAcerto')->whereNumber('id');
-    Route::post('caixa-item-acerto/{id}/data', '\Mg\Caixa\CaixaItemController@alterarDataAcerto')->whereNumber('id');
+    Route::put('caixa-item-acerto/{id}', '\Mg\Caixa\CaixaItemController@editarAcerto')->whereNumber('id');
     Route::post('caixa-item/{id}/conta/corte', '\Mg\Caixa\CaixaItemController@dividirConta')->whereNumber('id');
     Route::delete('caixa-item-corte/{id}', '\Mg\Caixa\CaixaItemController@juntarConta')->whereNumber('id');
     Route::get('portador/{codportador}', '\Mg\Portador\PortadorController@show');

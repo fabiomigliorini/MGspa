@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-04 01:13'
-updated_date: '2026-12-04 03:00'
+updated_date: '2026-12-04 15:01'
 labels:
   - contas
 dependencies: []
@@ -71,4 +71,8 @@ Implementado em 03/12/2026 (sem commit):
 - Backend: CaixaItemContaService (periodos, extrato por corte, dividir, juntar, recalcularCortes chamado pelo CaixaItemService::recalcularSaldo, gerarTitulo com comissão/outros e sem recusar vencimento passado, alterarData com auditoria e número do título junto); rotas POST caixa-item/{id}/conta/corte, DELETE caixa-item-corte/{id}, POST caixa-item-acerto/{id}/data; a conta recebe ?corte=.
 - Front (contas): CaixaItemContaCorrente com abas Ano→Mês→Período e rota caixa-item/:id/:corte?, Dividir (régua), Juntar, data na linha (AlterarDataDialog), encerrar antes do título; Gerar título e Ajuste na ordem nova; cadastro com comissão e prazo. doc-4 atualizado.
 - Testado: API ponta a ponta em transação revertida e a tela no Chrome headless do dev (fabio). Achados e corrigidos no teste: aba do período em aberto não ficava ativa (rota com parâmetro opcional vazio: aba usa o caminho); o diálogo do título fechava sozinho depois de encerrar o período (troca de rota fecha diálogo: navega antes de abrir).
+
+04/12/2026, depois do primeiro commit: o Gerar título com os valores na coluna da direita, como uma conta (valor − comissão ± outros = título); lápis na linha do ajuste para corrigir o motivo (POST caixa-item-acerto/{id}/motivo).
+
+04/12/2026: data e motivo num Editar só (lápis na linha, o AlterarDataDialog do portador com com-observacoes no ajuste; PUT caixa-item-acerto/{id}, como o PUT portador-movimento/{id} da TASK-248). Timeline sem o "De … a …": o Saldo inicial e o Saldo final são itens da timeline, com a hora, no dia deles (o inicial no corte anterior, o final no corte; no em aberto, agora).
 <!-- SECTION:NOTES:END -->

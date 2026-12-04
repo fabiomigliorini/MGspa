@@ -191,20 +191,29 @@ class CaixaItemController extends Controller
         return $this->extrato($request, $acerto->CaixaItem);
     }
 
-    // a data do ajuste ou do titulo (o titulo a pagar muda junto)
-    public function alterarDataAcerto(Request $request, int $id)
+    // o Editar da linha (como o do portador, TASK-248): a data, com a justificativa, no ajuste e
+    // no titulo (o titulo a pagar muda junto); o motivo, so' no ajuste. Vem so' o que mudou
+    public function editarAcerto(Request $request, int $id)
     {
         Autorizador::autoriza(self::GRUPOS);
         $dados = $request->validate([
-            'transacao' => 'required|date',
-            'justificativa' => 'required|string|min:5|max:300',
+            'transacao' => 'nullable|date',
+            'justificativa' => 'required_with:transacao|nullable|string|min:5|max:300',
+            'observacoes' => 'nullable|string|max:300',
         ]);
         $acerto = CaixaItemAcerto::findOrFail($id);
-        DB::transaction(fn () => CaixaItemContaService::alterarData(
-            $acerto,
-            Carbon::parse($dados['transacao']),
-            $dados['justificativa']
-        ));
+        DB::transaction(function () use ($acerto, $dados) {
+            if (array_key_exists('observacoes', $dados)) {
+                CaixaItemContaService::alterarMotivo($acerto, $dados['observacoes'] ?? '');
+            }
+            if (!empty($dados['transacao'])) {
+                CaixaItemContaService::alterarData(
+                    $acerto,
+                    Carbon::parse($dados['transacao']),
+                    $dados['justificativa']
+                );
+            }
+        });
         return $this->extrato($request, $acerto->CaixaItem);
     }
 

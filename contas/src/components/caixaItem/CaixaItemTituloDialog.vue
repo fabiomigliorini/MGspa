@@ -67,12 +67,14 @@ const tituloPositivo = () => valorTitulo.value > 0 || 'A comissão e os outros p
           R$ {{ formataNumero(conta?.saldofinal ?? 0) }}.
         </q-card-section>
         <q-card-section>
+          <!-- os valores na coluna da direita, como uma conta: valor − comissão ± outros = título -->
           <div class="row q-col-gutter-md">
-            <div class="col-12">
+            <div class="col-6 offset-6">
               <MgInputValor
                 :model-value="tituloModel.valor"
                 label="Valor"
                 autofocus
+                hide-bottom-space
                 :rules="[(v) => v > 0 || 'Informe o valor']"
                 lazy-rules
                 @update:model-value="mudouValor"
@@ -91,40 +93,44 @@ const tituloPositivo = () => valorTitulo.value > 0 || 'A comissão e os outros p
             <div class="col-6">
               <MgInputValor
                 :model-value="tituloModel.comissao"
-                label="Comissão"
+                label="(−) Comissão"
                 prefix="R$"
                 :min="0"
                 @update:model-value="mudouComissao"
               />
             </div>
             <div class="col-6">
-              <MgInputValor v-model="tituloModel.outros" label="Outros" prefix="R$" />
-            </div>
-            <div class="col-6">
               <MgInput
                 v-model="tituloModel.outrosdescricao"
                 label="O que é"
                 maxlength="100"
-                :disable="!tituloModel.outros"
+                hide-bottom-space
                 :rules="[(v) => !tituloModel.outros || !!(v || '').trim() || 'Diga o que é']"
               />
             </div>
-            <div class="col-12">
+            <div class="col-6">
+              <MgInputValor v-model="tituloModel.outros" label="(±) Outros" prefix="R$" />
+            </div>
+            <div class="col-6 offset-6">
+              <q-separator />
               <q-field
                 :model-value="valorTitulo"
-                label="Valor do título"
+                label="(=) Valor do título"
                 stack-label
                 borderless
+                hide-bottom-space
                 :rules="[tituloPositivo]"
               >
                 <template #control>
-                  <div class="text-h6 text-primary">R$ {{ formataNumero(valorTitulo) }}</div>
-                </template>
-                <template v-if="tituloModel.outros" #hint>
-                  {{ tituloModel.outros > 0 ? 'Outros somam ao título' : 'Outros descontam' }}
+                  <div class="full-width text-right text-h6 text-primary">
+                    R$ {{ formataNumero(valorTitulo) }}
+                  </div>
                 </template>
               </q-field>
             </div>
+          </div>
+          <q-separator class="q-my-md" />
+          <div class="row q-col-gutter-md">
             <div class="col-12 col-sm-6">
               <MgInputData
                 v-model="tituloModel.vencimento"

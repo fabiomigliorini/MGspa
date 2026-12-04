@@ -20,6 +20,8 @@ const props = defineProps({
   // editar também a observação (a atual em `observacoes`)
   comObservacoes: { type: Boolean, default: false },
   observacoes: { type: String, default: null },
+  // o nome da observação onde ela tem outro ("Motivo do ajuste" na maquineta de parceiro)
+  rotuloObservacoes: { type: String, default: 'Observação' },
   salvando: { type: Boolean, default: false },
 })
 const emit = defineEmits(['salvar'])
@@ -96,13 +98,13 @@ function salvar() {
               Muda de mês: pode afetar a DIMP e relatórios já apurados.
             </div>
             <div v-if="comObservacoes" class="col-12">
-              <MgInput v-model="form.observacoes" label="Observação" maxlength="300" />
+              <MgInput v-model="form.observacoes" :label="rotuloObservacoes" maxlength="300" />
             </div>
             <div class="col-12">
               <MgInput
                 ref="refJustificativa"
                 v-model="form.justificativa"
-                label="Justificativa"
+                label="Justificativa da alteração"
                 type="textarea"
                 autogrow
                 maxlength="300"

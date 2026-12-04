@@ -255,10 +255,11 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
   }
 
   // a data de um ajuste ou título (o título a pagar muda junto)
-  function alterarDataAcerto(codcaixaitemacerto, dados) {
+  // o Editar da linha: a data (com a justificativa) e, no ajuste, o motivo; só o que mudou
+  function editarAcerto(codcaixaitemacerto, dados) {
     return executarConta(
-      (corte) => api.post(`v1/caixa-item-acerto/${codcaixaitemacerto}/data`, { ...dados, corte }),
-      'Data alterada',
+      (corte) => api.put(`v1/caixa-item-acerto/${codcaixaitemacerto}`, { ...dados, corte }),
+      'Lançamento alterado',
     )
   }
 
@@ -411,7 +412,7 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
     gerarTitulo,
     abrirAjuste,
     ajustarConta,
-    alterarDataAcerto,
+    editarAcerto,
     cancelarAcerto,
     carregar,
     abrirFechamentos,

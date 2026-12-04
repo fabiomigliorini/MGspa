@@ -85,6 +85,12 @@ watch(conta, () => {
           <div class="col q-ml-md overflow-hidden">
             <div class="text-h5 ellipsis">{{ item.item }}</div>
             <div v-if="maquineta" class="text-caption text-grey-7 ellipsis">
+              <q-badge
+                v-if="item.inativo"
+                color="orange-7"
+                :label="`Inativa desde ${formataTimestamp(item.inativo)}`"
+                class="q-mr-xs"
+              />
               Maquineta de {{ item.pessoa }} · {{ item.filial }} · {{ item.contacontabil }}
             </div>
           </div>
@@ -134,22 +140,31 @@ watch(conta, () => {
 
       <!-- Resumo -->
       <div class="row q-col-gutter-md q-mb-md">
-        <div class="col-xs-6 col-sm-3">
-          <q-card bordered flat class="q-py-sm text-center full-height">
-            <div class="text-caption text-grey-7">Situação</div>
-            <div class="q-my-xs">
-              <q-badge
-                :color="item.inativo ? 'orange-7' : 'green-6'"
-                :label="item.inativo ? 'Inativo' : 'Ativo'"
-                class="text-subtitle2"
-              />
-            </div>
-            <div v-if="item.inativo" class="text-caption text-grey-7">
-              desde {{ formataTimestamp(item.inativo) }}
-            </div>
-          </q-card>
-        </div>
         <template v-if="maquineta">
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Filial</div>
+              <div class="text-h6 text-grey-8 ellipsis q-px-sm">{{ item.filial }}</div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Comissão</div>
+              <div class="text-h6 text-grey-8">
+                {{ item.comissao !== null ? `${formataNumero(item.comissao)} %` : '—' }}
+              </div>
+            </q-card>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Prazo de Vencimento</div>
+              <div class="text-h6 text-grey-8">
+                {{
+                  item.prazo !== null ? `${item.prazo} ${item.prazo === 1 ? 'dia' : 'dias'}` : '—'
+                }}
+              </div>
+            </q-card>
+          </div>
           <div class="col-xs-6 col-sm-3">
             <q-card bordered flat class="q-py-sm text-center full-height">
               <div class="text-caption text-grey-7">Saldo a Pagar ao Parceiro</div>
@@ -163,6 +178,21 @@ watch(conta, () => {
           </div>
         </template>
         <template v-else>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Situação</div>
+              <div class="q-my-xs">
+                <q-badge
+                  :color="item.inativo ? 'orange-7' : 'green-6'"
+                  :label="item.inativo ? 'Inativo' : 'Ativo'"
+                  class="text-subtitle2"
+                />
+              </div>
+              <div v-if="item.inativo" class="text-caption text-grey-7">
+                desde {{ formataTimestamp(item.inativo) }}
+              </div>
+            </q-card>
+          </div>
           <div class="col-xs-6 col-sm-3">
             <q-card bordered flat class="q-py-sm text-center full-height">
               <div class="text-caption text-grey-7">Quantidade</div>

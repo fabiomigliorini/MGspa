@@ -15,7 +15,6 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
-import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInputData from '@components/MgInputData.vue'
 import BorderoFotosDialog from '@components/caixa/BorderoFotosDialog.vue'
 import AlterarDataDialog from '@components/portador/AlterarDataDialog.vue'
@@ -28,7 +27,7 @@ import {
   formataTimestamp,
   formataTimestampIso,
 } from '@components/formatters'
-import { hoje } from '@components/utils/datas'
+import { agora, hoje } from '@components/utils/datas'
 import { useCaixaItemStore } from 'src/stores/caixaItemStore'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -72,15 +71,6 @@ const doMes = computed(() =>
   periodo.value ? doAno.value.filter((p) => mes(p) === mes(periodo.value)).reverse() : [],
 )
 const rotulo = (p) => (p.fim ? formataDataAbreviada(p.fim, 4) : 'aberto')
-
-// "De 26/11 a 29/11/2026", "Até 07/10/2026", "Em aberto desde 30/11/2026"
-const tituloPeriodo = computed(() => {
-  const p = periodo.value
-  if (!p) return ''
-  if (!p.fim) return p.inicio ? `Em aberto desde ${formataTimestamp(p.inicio)}` : 'Em aberto'
-  if (!p.inicio) return `Até ${formataTimestamp(p.fim)}`
-  return `De ${formataTimestamp(p.inicio)} a ${formataTimestamp(p.fim)}`
-})
 
 // ---- dividir: o corte escolhido na régua do período (do início ao fim; em aberto, até agora),
 // com os lançamentos marcados. O campo de data e a régua andam juntos. `depois`: o Gerar título
@@ -171,10 +161,28 @@ const mostrarCancelados = ref(false)
 const cancelados = computed(() => (conta.value?.linhas ?? []).filter((l) => l.cancelado).length)
 
 // as linhas (já em ordem de transação) agrupadas por dia
+// os lançamentos por dia, com o saldo do início (o corte anterior; no primeiro período, junto do
+// primeiro lançamento) e o do fim (o corte; no em aberto, agora) como itens da timeline
 const dias = computed(() => {
+  if (!conta.value) return []
+  const linhas = conta.value.linhas.filter((l) => !l.cancelado || mostrarCancelados.value)
+  const p = periodo.value
+  const inicio = {
+    origem: 'S',
+    codigo: 'inicio',
+    texto: 'Saldo inicial',
+    transacao: p?.inicio ?? linhas[0]?.transacao ?? p?.fim ?? agora(),
+    saldo: conta.value.saldoanterior,
+  }
+  const fim = {
+    origem: 'S',
+    codigo: 'fim',
+    texto: 'Saldo final',
+    transacao: p?.fim ?? agora(),
+    saldo: conta.value.saldofinal,
+  }
   const ret = []
-  for (const l of conta.value?.linhas ?? []) {
-    if (l.cancelado && !mostrarCancelados.value) continue
+  for (const l of [inicio, ...linhas, fim]) {
     const data = formataData(l.transacao)
     if (ret.at(-1)?.data !== data) {
       const extenso = formataDataCompleta(l.transacao)
@@ -185,8 +193,7 @@ const dias = computed(() => {
   return ret
 })
 
-// B borderô, T título, A ajuste
-const ICONE = { B: 'point_of_sale', T: 'request_quote', A: 'tune' }
+const ICONE = { B: 'point_of_sale', T: 'request_quote', A: 'tune', S: 'account_balance_wallet' }
 
 const temSaldoColuna = computed(() => $q.screen.gt.xs)
 
@@ -200,8 +207,10 @@ const link = (l) => {
   if (l.origem === 'T') return { name: 'titulo-detalhe', params: { codtitulo: l.codtitulo } }
   return null
 }
-const corAvatar = (l) => (l.cancelado ? 'grey-2' : l.valor < 0 ? 'red-1' : 'green-1')
-const corIcone = (l) => (l.cancelado ? 'grey-5' : l.valor < 0 ? 'red-8' : 'green-8')
+const corAvatar = (l) =>
+  l.origem === 'S' ? 'grey-3' : l.cancelado ? 'grey-2' : l.valor < 0 ? 'red-1' : 'green-1'
+const corIcone = (l) =>
+  l.origem === 'S' ? 'grey-8' : l.cancelado ? 'grey-5' : l.valor < 0 ? 'red-8' : 'green-8'
 const corValor = (l) =>
   l.cancelado ? 'text-strike text-grey-5' : l.valor < 0 ? 'text-red-8' : 'text-green-8'
 const valor = (l) => (l.valor > 0 ? '+' : '') + formataNumero(l.valor)
@@ -214,19 +223,20 @@ function abrirFotos(l) {
   dialogFotos.value = true
 }
 
-// ---- alterar a data do ajuste ou do título (o título a pagar muda junto) ----
-const dataDe = ref(null)
-const dialogData = ref(false)
-function abrirData(l) {
-  dataDe.value = l
-  dialogData.value = true
+// ---- editar a linha: a data do ajuste ou do título (o título a pagar muda junto) e o motivo do
+// ajuste, no mesmo diálogo do portador ----
+const editarDe = ref(null)
+const dialogEditar = ref(false)
+function abrirEditar(l) {
+  editarDe.value = l
+  dialogEditar.value = true
 }
-async function salvarData(dados) {
-  if (!dados.transacao) {
-    dialogData.value = false
+async function salvarEditar(dados) {
+  if (!Object.keys(dados).length) {
+    dialogEditar.value = false
     return
   }
-  if (await store.alterarDataAcerto(dataDe.value.codigo, dados)) dialogData.value = false
+  if (await store.editarAcerto(editarDe.value.codigo, dados)) dialogEditar.value = false
 }
 
 function cancelar(l) {
@@ -340,7 +350,6 @@ function cancelar(l) {
         </q-route-tab>
       </q-tabs>
       <q-separator />
-      <div class="text-subtitle1 text-grey-9 text-center q-pt-md">{{ tituloPeriodo }}</div>
     </template>
 
     <q-card-section v-if="conta">
@@ -353,11 +362,6 @@ function cancelar(l) {
           <div class="text-right q-pl-md" style="width: 112px">Saldo</div>
         </div>
       </div>
-      <div class="row no-wrap text-caption text-grey-7 q-py-xs">
-        <div class="col">Saldo anterior</div>
-        <div class="text-right q-px-sm">{{ formataNumero(conta.saldoanterior) }}</div>
-      </div>
-
       <div v-for="dia in dias" :key="dia.data" class="q-mt-sm">
         <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ dia.titulo }}</div>
 
@@ -395,7 +399,15 @@ function cancelar(l) {
             style="min-height: 56px"
           >
             <q-item-section>
-              <q-item-label :class="l.cancelado ? 'text-strike text-grey-6' : ''">
+              <q-item-label
+                :class="
+                  l.origem === 'S'
+                    ? 'text-weight-bold'
+                    : l.cancelado
+                      ? 'text-strike text-grey-6'
+                      : ''
+                "
+              >
                 {{ l.texto }}
               </q-item-label>
               <q-item-label
@@ -409,7 +421,7 @@ function cancelar(l) {
                   · {{ l.outrosdescricao }} {{ comSinal(l.outros) }}
                 </template>
               </q-item-label>
-              <q-item-label caption class="row items-center q-gutter-x-xs">
+              <q-item-label v-if="l.origem !== 'S'" caption class="row items-center q-gutter-x-xs">
                 <span v-if="l.observacoes">{{ l.observacoes }}</span>
                 <span v-if="l.usuariocriacao" class="text-grey-6">{{ l.usuariocriacao }}</span>
                 <q-badge v-if="l.semBordero" color="orange-8" label="sem borderô" />
@@ -433,16 +445,16 @@ function cancelar(l) {
                   <q-tooltip>Ver a foto do borderô</q-tooltip>
                 </q-btn>
                 <q-btn
-                  v-if="l.podeAlterarData"
+                  v-if="l.podeEditar"
                   flat
                   dense
                   round
                   size="sm"
                   color="grey-7"
-                  icon="event"
-                  @click.stop.prevent="abrirData(l)"
+                  icon="edit"
+                  @click.stop.prevent="abrirEditar(l)"
                 >
-                  <q-tooltip>Alterar a data</q-tooltip>
+                  <q-tooltip>Editar</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="l.podeCancelar"
@@ -463,34 +475,30 @@ function cancelar(l) {
               </q-item-label>
             </q-item-section>
 
-            <q-item-section side top style="width: 112px">
-              <q-item-label class="text-weight-bold" :class="corValor(l)">
+            <q-item-section side :top="l.origem !== 'S'" style="width: 112px">
+              <q-item-label v-if="l.origem === 'S'" class="text-weight-bold">
+                {{ temSaldoColuna ? '' : formataNumero(l.saldo) }}
+              </q-item-label>
+              <q-item-label v-else class="text-weight-bold" :class="corValor(l)">
                 {{ valor(l) }}
               </q-item-label>
-              <q-item-label v-if="!temSaldoColuna && l.saldo !== null" caption>
+              <q-item-label v-if="!temSaldoColuna && l.saldo !== null && l.origem !== 'S'" caption>
                 saldo {{ formataNumero(l.saldo) }}
               </q-item-label>
             </q-item-section>
 
-            <q-item-section v-if="temSaldoColuna" side top style="width: 112px">
-              <q-item-label :class="l.saldo < 0 ? 'text-red-8' : 'text-grey-8'">
+            <q-item-section v-if="temSaldoColuna" side :top="l.origem !== 'S'" style="width: 112px">
+              <q-item-label
+                :class="[
+                  l.saldo < 0 ? 'text-red-8' : 'text-grey-8',
+                  l.origem === 'S' ? 'text-weight-bold' : '',
+                ]"
+              >
                 {{ l.saldo !== null ? formataNumero(l.saldo) : '' }}
               </q-item-label>
             </q-item-section>
           </q-item>
         </div>
-      </div>
-
-      <MgEmptyState v-if="!dias.length" plain icon="receipt_long">
-        Nenhum lançamento no período.
-      </MgEmptyState>
-
-      <q-separator class="q-mt-sm" />
-      <div class="row no-wrap items-center text-weight-bold q-pt-sm">
-        <div class="col q-pr-sm">
-          {{ periodo?.fim ? `Saldo em ${formataTimestamp(periodo.fim)}` : 'Saldo hoje' }}
-        </div>
-        <div class="text-right q-pr-sm">{{ formataNumero(conta.saldofinal) }}</div>
       </div>
     </q-card-section>
 
@@ -569,11 +577,14 @@ function cancelar(l) {
     </q-dialog>
 
     <AlterarDataDialog
-      v-model="dialogData"
-      :data="dataDe?.transacao ?? null"
-      :rotulo="dataDe?.origem === 'T' ? 'a data do título' : 'a data do ajuste'"
+      v-model="dialogEditar"
+      :data="editarDe?.transacao ?? null"
+      :rotulo="editarDe?.origem === 'T' ? 'a data do título' : 'a data do ajuste'"
+      :com-observacoes="editarDe?.origem === 'A'"
+      :observacoes="editarDe?.observacoes ?? null"
+      rotulo-observacoes="Motivo do ajuste"
       :salvando="salvando"
-      @salvar="salvarData"
+      @salvar="salvarEditar"
     />
 
     <BorderoFotosDialog
