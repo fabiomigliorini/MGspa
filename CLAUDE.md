@@ -21,6 +21,15 @@ Só faça o commit se for escrito explicitamente para fazer.
 Se a validação apontar problema, corrija e volte ao passo 2: a correção também não vai
 commitada sozinha.
 
+## Go-live — é sempre do Fábio
+
+**Produção não é assunto de quem desenvolve.** Rodar `.sql`, DDL, deploy e mexer no `.env` de
+produção é do Fábio, no go-live dele. O trabalho termina quando funciona no dev: o `.sql` fica em
+`api/database/` e já rodou no dev, e pronto.
+
+Não listar "rodar em produção" ou "go-live" como pendência, passo que falta ou lembrete ao fechar
+um trabalho. Não perguntar se já rodou nem sugerir a ordem. Ele já sabe.
+
 ## Gestão de tarefas — Backlog.md
 
 As tarefas do projeto vivem em `backlog/` como arquivos markdown, versionadas junto com o
