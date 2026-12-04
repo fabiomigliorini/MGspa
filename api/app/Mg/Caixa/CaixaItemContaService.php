@@ -5,6 +5,7 @@ namespace Mg\Caixa;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Auditoria\AuditoriaService;
 use Mg\Portador\PortadorLancamentoService;
 use Mg\Titulo\TituloService;
 
@@ -18,6 +19,11 @@ use Mg\Titulo\TituloService;
  * Gerar titulo cria o titulo (em aberto, pago pelo caminho normal do contas)
  * e o debito ligado a ele; o titulo e' desta tela: cancelar o debito estorna o
  * titulo (pedido do Fabio, 07/10/2026) e a tela de titulos nao o estorna.
+ *
+ * Periodos (TASK-305): de acerto a acerto, pelos cortes (CaixaItemCorte), sem
+ * status. O periodo vai do corte anterior (exclusive) ate' o corte
+ * (inclusive); depois do ultimo, o periodo em aberto. Cada lancamento cai no
+ * periodo pela data dele. Dividir cria um corte, Juntar apaga.
  */
 class CaixaItemContaService
 {
@@ -42,66 +48,101 @@ class CaixaItemContaService
         CaixaItem::whereKey($item->codcaixaitem)->lockForUpdate()->first();
     }
 
-    // o que devemos ao parceiro (antes de $antes; sem ele, tudo): borderos que
-    // valem + acertos nao cancelados
-    public static function saldo(CaixaItem $item, ?Carbon $antes = null): float
+    // o que devemos ao parceiro ate' $ate, inclusive (sem ele, tudo):
+    // borderos que valem + acertos nao cancelados
+    public static function saldo(CaixaItem $item, ?Carbon $ate = null): float
     {
-        $antes = $antes ?? Carbon::create(9999);
+        $ate = $ate ?? Carbon::create(9999);
         $r = DB::selectOne("
             select
                 coalesce((
                     select sum(m.valor) from tblportadormovimento m
                     where m.codcaixaitem = :item1 and m.tipo = 'M' and m.estado <> 'C'
-                    and m.transacao < :antes1
+                    and m.transacao <= :ate1
                 ), 0)
                 + coalesce((
                     select sum(a.valor) from tblcaixaitemacerto a
                     where a.codcaixaitem = :item2 and a.cancelamento is null
-                    and a.transacao < :antes2
+                    and a.transacao <= :ate2
                 ), 0) as saldo
         ", [
             'item1' => $item->codcaixaitem,
             'item2' => $item->codcaixaitem,
-            'antes1' => $antes,
-            'antes2' => $antes,
+            'ate1' => $ate,
+            'ate2' => $ate,
         ]);
         return round((float) $r->saldo, 2);
     }
 
-    // modo do periodo do extrato: semana (domingo a sabado: a Redeflex fecha no
-    // sabado), mes ou personalizado (de/ate)
-    const PERIODO_SEMANA = 'S';
-    const PERIODO_MES = 'M';
-    const PERIODO_PERSONALIZADO = 'P';
+    // ==== periodos: de corte a corte (TASK-305) ====
 
-    // [de, ate] do periodo: na semana e no mes, o que contem $data (sem ela ou
-    // no futuro, hoje) andando $passo semanas ou meses; no personalizado, de/ate
-    // (sem eles, os ultimos 60 dias)
-    public static function periodo(string $modo, ?Carbon $data = null, int $passo = 0, ?Carbon $de = null, ?Carbon $ate = null): array
+    // o saldo gravado de cada corte da maquineta (CaixaItemService::recalcularSaldo
+    // chama, a cada lancamento)
+    public static function recalcularCortes(CaixaItem $item): void
     {
-        if ($modo == static::PERIODO_PERSONALIZADO) {
-            $ate = ($ate ?? Carbon::today())->copy()->endOfDay();
-            $de = ($de ?? $ate->copy()->subDays(60))->copy()->startOfDay();
-            if ($de->gt($ate)) {
-                abort(422, 'O início do período é depois do fim.');
-            }
-            return [$de, $ate];
-        }
-        $data = ($data && $data->lte(Carbon::today()) ? $data : Carbon::today())->copy()->startOfDay();
-        if ($modo == static::PERIODO_MES) {
-            $de = $data->startOfMonth()->addMonthsNoOverflow($passo);
-            return [$de, $de->copy()->endOfMonth()];
-        }
-        $de = $data->startOfWeek(Carbon::SUNDAY)->addWeeks($passo);
-        return [$de, $de->copy()->addDays(6)->endOfDay()];
+        DB::update("
+            update tblcaixaitemcorte c set saldo =
+                coalesce((
+                    select sum(m.valor) from tblportadormovimento m
+                    where m.codcaixaitem = c.codcaixaitem and m.tipo = 'M' and m.estado <> 'C'
+                    and m.transacao <= c.corte
+                ), 0)
+                + coalesce((
+                    select sum(a.valor) from tblcaixaitemacerto a
+                    where a.codcaixaitem = c.codcaixaitem and a.cancelamento is null
+                    and a.transacao <= c.corte
+                ), 0)
+            where c.codcaixaitem = :item
+        ", ['item' => $item->codcaixaitem]);
     }
 
-    // o extrato do periodo (CaixaItemContaService::periodo): saldo anterior, as
-    // linhas (canceladas tambem, sem saldo) com o saldo corrente, o saldo no
-    // fim e o de hoje; `ultimo` = o periodo chega em hoje (nao ha seguinte)
-    public static function extrato(CaixaItem $item, string $modo = self::PERIODO_SEMANA, ?Carbon $data = null, int $passo = 0, ?Carbon $de = null, ?Carbon $ate = null): array
+    // os periodos da maquineta, do mais antigo para o mais novo: um por corte
+    // (fim = o corte) e o em aberto (fim nulo, saldo de hoje); o primeiro nao
+    // tem inicio
+    public static function periodos(CaixaItem $item): array
     {
-        [$de, $ate] = static::periodo($modo, $data, $passo, $de, $ate);
+        $cortes = CaixaItemCorte::where('codcaixaitem', $item->codcaixaitem)
+            ->orderBy('corte')
+            ->get(['codcaixaitemcorte', 'corte', 'saldo']);
+        $ret = [];
+        $inicio = null;
+        foreach ($cortes as $c) {
+            $ret[] = [
+                'codcaixaitemcorte' => $c->codcaixaitemcorte,
+                'inicio' => $inicio,
+                'fim' => $c->corte->format('Y-m-d H:i:s'),
+                'saldo' => (float) $c->saldo,
+            ];
+            $inicio = $c->corte->format('Y-m-d H:i:s');
+        }
+        $ret[] = [
+            'codcaixaitemcorte' => null,
+            'inicio' => $inicio,
+            'fim' => null,
+            'saldo' => static::saldo($item),
+        ];
+        return $ret;
+    }
+
+    // o corte da maquineta, ou 404
+    public static function corte(CaixaItem $item, int $codcaixaitemcorte): CaixaItemCorte
+    {
+        return CaixaItemCorte::where('codcaixaitem', $item->codcaixaitem)
+            ->findOrFail($codcaixaitemcorte);
+    }
+
+    // o extrato do periodo que termina no corte (sem ele, o em aberto): a
+    // lista dos periodos (as abas), o saldo anterior, as linhas (canceladas
+    // tambem, sem saldo) com o saldo corrente, o saldo no fim e o de hoje
+    public static function extrato(CaixaItem $item, ?int $codcaixaitemcorte = null): array
+    {
+        $periodos = static::periodos($item);
+        $periodo = collect($periodos)->firstWhere('codcaixaitemcorte', $codcaixaitemcorte);
+        if (!$periodo) {
+            abort(404, 'Período não encontrado nesta maquineta.');
+        }
+        $de = $periodo['inicio'] ? Carbon::parse($periodo['inicio']) : null;
+        $ate = $periodo['fim'] ? Carbon::parse($periodo['fim']) : null;
         $regs = DB::select("
             select * from (
                 select
@@ -117,8 +158,12 @@ class CaixaItemContaService
                     m.codportadorperiodo,
                     null::bigint as codtitulo,
                     null::varchar as numero,
+                    null::numeric as titulovalor,
                     null::numeric as titulosaldo,
                     null::timestamp as tituloestornado,
+                    null::numeric as comissao,
+                    null::numeric as outros,
+                    null::varchar as outrosdescricao,
                     uc.usuario as usuariocriacao,
                     ucan.usuario as usuariocancelamento
                 from tblportadormovimento m
@@ -126,7 +171,8 @@ class CaixaItemContaService
                 left join tblusuario uc on uc.codusuario = m.codusuariocriacao
                 left join tblusuario ucan on ucan.codusuario = m.codusuariocancelamento
                 where m.codcaixaitem = :item1 and m.tipo = 'M'
-                and m.transacao between :de1 and :ate1
+                and (cast(:de1 as timestamp) is null or m.transacao > cast(:de1b as timestamp))
+                and (cast(:ate1 as timestamp) is null or m.transacao <= cast(:ate1b as timestamp))
                 union all
                 select
                     a.tipo,
@@ -139,8 +185,12 @@ class CaixaItemContaService
                     null, null, null,
                     a.codtitulo,
                     t.numero,
+                    abs(t.valor),
                     t.saldo,
                     t.estornado,
+                    a.comissao,
+                    a.outros,
+                    a.outrosdescricao,
                     uc.usuario,
                     ucan.usuario
                 from tblcaixaitemacerto a
@@ -148,18 +198,19 @@ class CaixaItemContaService
                 left join tblusuario uc on uc.codusuario = a.codusuariocriacao
                 left join tblusuario ucan on ucan.codusuario = a.codusuariocancelamento
                 where a.codcaixaitem = :item2
-                and a.transacao between :de2 and :ate2
+                and (cast(:de2 as timestamp) is null or a.transacao > cast(:de2b as timestamp))
+                and (cast(:ate2 as timestamp) is null or a.transacao <= cast(:ate2b as timestamp))
             ) x
             order by transacao, origem, codigo
         ", [
             'item1' => $item->codcaixaitem,
             'item2' => $item->codcaixaitem,
-            'de1' => $de,
-            'ate1' => $ate,
-            'de2' => $de,
-            'ate2' => $ate,
+            'de1' => $de, 'de1b' => $de,
+            'ate1' => $ate, 'ate1b' => $ate,
+            'de2' => $de, 'de2b' => $de,
+            'ate2' => $ate, 'ate2b' => $ate,
         ]);
-        $anterior = static::saldo($item, $de);
+        $anterior = $de ? static::saldo($item, $de) : 0.0;
         $saldo = $anterior;
         $linhas = array_map(function ($r) use (&$saldo) {
             $cancelado = (bool) $r->cancelado;
@@ -185,24 +236,64 @@ class CaixaItemContaService
                 'semBordero' => $bordero && !$cancelado && empty($fotos),
                 'codtitulo' => $r->codtitulo,
                 'numero' => $r->numero,
+                'titulovalor' => $r->titulovalor === null ? null : (float) $r->titulovalor,
                 'titulosaldo' => $r->titulosaldo === null ? null : (float) $r->titulosaldo,
                 'tituloestornado' => $r->tituloestornado ? Carbon::parse($r->tituloestornado)->toIso8601String() : null,
+                'comissao' => $r->comissao === null ? null : (float) $r->comissao,
+                'outros' => $r->outros === null ? null : (float) $r->outros,
+                'outrosdescricao' => $r->outrosdescricao,
                 'usuariocriacao' => $r->usuariocriacao,
                 'usuariocancelamento' => $r->usuariocancelamento,
-                // o bordero se cancela na tela do caixa
+                // o bordero se cancela e muda de data na tela do caixa
                 'podeCancelar' => !$bordero && !$cancelado,
+                'podeAlterarData' => !$bordero && !$cancelado,
             ];
         }, $regs);
         return [
-            'modo' => $modo,
-            'de' => $de->toDateString(),
-            'ate' => $ate->toDateString(),
-            'ultimo' => $ate->gte(Carbon::today()),
+            'periodos' => $periodos,
+            'periodo' => $periodo,
             'saldoanterior' => $anterior,
             'linhas' => $linhas,
             'saldofinal' => $saldo,
             'saldo' => static::saldo($item),
         ];
+    }
+
+    // Dividir (Fechar periodo): um corte na data; o periodo que a contem vira
+    // dois. Nao no futuro, nem em cima de outro corte
+    public static function dividir(CaixaItem $item, Carbon $corte): CaixaItemCorte
+    {
+        static::exigirMaquineta($item);
+        static::travar($item);
+        $corte = $corte->copy()->startOfSecond();
+        if ($corte->gt(Carbon::now())) {
+            abort(422, 'O corte não pode ser no futuro.');
+        }
+        if (CaixaItemCorte::where('codcaixaitem', $item->codcaixaitem)->where('corte', $corte)->exists()) {
+            abort(422, 'Já existe um corte em ' . $corte->format('d/m/Y H:i:s') . '.');
+        }
+        $novo = CaixaItemCorte::create([
+            'codcaixaitem' => $item->codcaixaitem,
+            'corte' => $corte,
+        ]);
+        CaixaItemService::recalcularSaldo($item);
+        return $novo->fresh();
+    }
+
+    // Juntar ao anterior: apaga o corte, o periodo que termina nele e o
+    // seguinte viram um so'. Devolve o corte do periodo que ficou (nulo: o
+    // em aberto)
+    public static function juntar(CaixaItemCorte $corte): ?int
+    {
+        $item = $corte->CaixaItem;
+        static::travar($item);
+        $seguinte = CaixaItemCorte::where('codcaixaitem', $item->codcaixaitem)
+            ->where('corte', '>', $corte->corte)
+            ->orderBy('corte')
+            ->value('codcaixaitemcorte');
+        $corte->delete();
+        CaixaItemService::recalcularSaldo($item);
+        return $seguinte;
     }
 
     // "Borderô: Caixa 1", "Devolução: Caixa 1", "Título 2026-10-06", "Ajuste"
@@ -218,21 +309,43 @@ class CaixaItemContaService
     }
 
     // o titulo a pagar ao parceiro (pessoa, filial e conta do item), em aberto
-    // e sem portador, e o debito ligado a ele. $transacao = quando o parceiro
-    // fechou (a Redeflex fecha no sabado e o titulo e' gerado na segunda): a
-    // data do debito no extrato, a transacao e o numero do titulo; emissao e' hoje
-    public static function gerarTitulo(CaixaItem $item, float $valor, Carbon $vencimento, ?string $observacoes = null, ?Carbon $transacao = null): CaixaItemAcerto
-    {
+    // e sem portador, e o debito ligado a ele. $valor = o debito na conta
+    // (sugere o saldo do periodo); o titulo sai por valor - comissao + outros
+    // (TASK-305: a comissao que o parceiro desconta e a taxa de fechamento,
+    // gravadas no proprio debito, sem ajuste). $transacao = quando o parceiro
+    // fechou (sugere o fim do periodo da tela): a data do debito no extrato, a
+    // transacao e o numero do titulo; emissao e' hoje. Vencimento no passado
+    // vale: e' o boleto que o parceiro mandou
+    public static function gerarTitulo(
+        CaixaItem $item,
+        float $valor,
+        Carbon $vencimento,
+        ?string $observacoes = null,
+        ?Carbon $transacao = null,
+        float $comissao = 0,
+        float $outros = 0,
+        ?string $outrosdescricao = null
+    ): CaixaItemAcerto {
         static::exigirMaquineta($item);
         static::travar($item);
         $valor = round($valor, 2);
+        $comissao = round($comissao, 2);
+        $outros = round($outros, 2);
         if ($valor <= 0) {
-            abort(422, 'O valor do título precisa ser maior que zero.');
+            abort(422, 'O valor precisa ser maior que zero.');
+        }
+        if ($comissao < 0) {
+            abort(422, 'A comissão não pode ser negativa.');
+        }
+        $outrosdescricao = trim($outrosdescricao ?? '');
+        if ($outros != 0 && $outrosdescricao === '') {
+            abort(422, 'Diga o que é o valor em Outros.');
+        }
+        $valorTitulo = round($valor - $comissao + $outros, 2);
+        if ($valorTitulo <= 0) {
+            abort(422, 'O título ficaria sem valor: a comissão e os outros passam do valor.');
         }
         $agora = Carbon::now()->startOfSecond();
-        if ($vencimento->copy()->startOfDay()->lt($agora->copy()->startOfDay())) {
-            abort(422, 'O vencimento não pode ser no passado.');
-        }
         $transacao = $transacao ?? $agora;
         if ($transacao->gt($agora)) {
             abort(422, 'A data do fechamento não pode ser no futuro.');
@@ -244,25 +357,45 @@ class CaixaItemContaService
             'codportador' => null,
             'codpessoa' => $item->codpessoa,
             'codcontacontabil' => $item->codcontacontabil,
-            'valor' => $valor,
+            'valor' => $valorTitulo,
             // o numero e' a data do fechamento, como no extrato ("2026-10-03 (1)" se repetir)
             'numero' => $transacao->toDateString(),
             'sufixo' => true,
             'transacao' => $transacao->toDateString(),
             'emissao' => $agora->toDateString(),
             'vencimento' => $vencimento->toDateString(),
-            'observacao' => mb_substr("Repasse da maquineta {$item->item}" . ($observacoes ? " - {$observacoes}" : ''), 0, 255),
+            'observacao' => mb_substr(static::observacaoTitulo($item, $valor, $comissao, $outros, $outrosdescricao, $observacoes), 0, 255),
         ]);
         $acerto = CaixaItemAcerto::create([
             'codcaixaitem' => $item->codcaixaitem,
             'tipo' => CaixaItemAcerto::TIPO_TITULO,
             'valor' => -$valor,
+            'comissao' => $comissao == 0 ? null : $comissao,
+            'outros' => $outros == 0 ? null : $outros,
+            'outrosdescricao' => $outros == 0 ? null : mb_substr($outrosdescricao, 0, 100),
             'codtitulo' => $titulo->codtitulo,
             'transacao' => $transacao,
             'observacoes' => $observacoes === '' ? null : mb_substr($observacoes, 0, 300),
         ]);
         CaixaItemService::recalcularSaldo($item);
         return $acerto;
+    }
+
+    // "Repasse da maquineta X: 160,00 - comissão 4,64 + taxa de fechamento 2,00 - obs"
+    private static function observacaoTitulo(CaixaItem $item, float $valor, float $comissao, float $outros, string $outrosdescricao, string $observacoes): string
+    {
+        $num = fn ($v) => number_format(abs($v), 2, ',', '.');
+        $texto = "Repasse da maquineta {$item->item}";
+        if ($comissao != 0 || $outros != 0) {
+            $texto .= ': ' . $num($valor);
+            if ($comissao != 0) {
+                $texto .= ' - comissão ' . $num($comissao);
+            }
+            if ($outros != 0) {
+                $texto .= ($outros > 0 ? ' + ' : ' - ') . "{$outrosdescricao} " . $num($outros);
+            }
+        }
+        return $texto . ($observacoes !== '' ? " - {$observacoes}" : '');
     }
 
     // valor com sinal: positivo aumenta o que devemos
@@ -322,6 +455,51 @@ class CaixaItemContaService
         if ($titulo && empty($titulo->estornado)) {
             TituloService::estornar($titulo, "Débito cancelado na maquineta {$acerto->CaixaItem->item}: {$acerto->justificativa}");
         }
+        CaixaItemService::recalcularSaldo($acerto->CaixaItem);
+        return $acerto;
+    }
+
+    // a data de um ajuste ou titulo (TASK-305): o lancamento vai para o
+    // periodo da data nova; no titulo, a transacao e o numero do titulo a
+    // pagar mudam junto (o numero e' a data), mesmo pago. Justificativa
+    // obrigatoria, com o antes/depois na auditoria
+    public static function alterarData(CaixaItemAcerto $acerto, Carbon $transacao, string $justificativa): CaixaItemAcerto
+    {
+        static::travar($acerto->CaixaItem);
+        $acerto->refresh();
+        if ($acerto->cancelamento) {
+            abort(422, 'Lançamento cancelado não muda de data.');
+        }
+        $justificativa = trim($justificativa);
+        if (mb_strlen($justificativa) < 5) {
+            abort(422, 'Diga por que está mudando a data.');
+        }
+        $transacao = $transacao->copy()->startOfSecond();
+        if ($transacao->gt(Carbon::now())) {
+            abort(422, 'A data não pode ser no futuro.');
+        }
+        $antes = ['transacao' => $acerto->transacao->format('Y-m-d H:i:s')];
+        $acerto->transacao = $transacao;
+        $acerto->save();
+        $titulo = $acerto->tipo == CaixaItemAcerto::TIPO_TITULO ? $acerto->Titulo : null;
+        if ($titulo) {
+            $antes['numero'] = $titulo->numero;
+            $titulo->transacao = $transacao->toDateString();
+            $titulo->numero = $transacao->toDateString();
+            TituloService::aplicarSufixoNumero($titulo);
+            $titulo->save();
+        }
+        AuditoriaService::registrar(
+            'tblcaixaitemacerto',
+            $acerto->codcaixaitemacerto,
+            AuditoriaService::TIPO_DATA_ALTERADA,
+            $antes,
+            array_filter([
+                'transacao' => $transacao->format('Y-m-d H:i:s'),
+                'numero' => $titulo->numero ?? null,
+            ], fn ($v) => $v !== null),
+            $justificativa
+        );
         CaixaItemService::recalcularSaldo($acerto->CaixaItem);
         return $acerto;
     }

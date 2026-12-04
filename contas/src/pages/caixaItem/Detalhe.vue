@@ -25,9 +25,13 @@ const route = useRoute()
 const router = useRouter()
 const $q = useQuasar()
 const store = useCaixaItemStore()
-const { item, saldos, tipos, conta, loading, salvando } = storeToRefs(store)
+const { item, saldos, tipos, conta, contaCorte, loading, salvando } = storeToRefs(store)
 
 const codcaixaitem = computed(() => Number(route.params.codcaixaitem))
+// o período da conta corrente da maquineta na URL (o corte do fim; sem ele, o em aberto)
+const codcorte = computed(() =>
+  route.params.codcaixaitemcorte ? Number(route.params.codcaixaitemcorte) : null,
+)
 const maquineta = computed(() => item.value?.modo === 'M')
 const semSaldo = ref(false)
 const caixas = computed(() =>
@@ -51,8 +55,23 @@ const excluir = () => {
   })
 }
 
-onMounted(() => store.carregar(codcaixaitem.value))
-watch(codcaixaitem, (cod) => cod && store.carregar(cod))
+onMounted(() => store.carregar(codcaixaitem.value, codcorte.value))
+watch(codcaixaitem, (cod) => cod && store.carregar(cod, codcorte.value))
+// a aba trocou a URL: carrega o período; uma ação levou a outro período (dividir, juntar): a URL
+// acompanha
+watch(codcorte, (corte) => {
+  if (maquineta.value && conta.value && corte !== contaCorte.value) store.carregarConta(corte)
+})
+// (vigia o extrato, que é trocado a cada carga: o corte inválido na URL cai no em aberto e o
+// contaCorte continua null)
+watch(conta, () => {
+  const corte = contaCorte.value
+  if (!conta.value || corte === codcorte.value) return
+  router.replace({
+    name: 'caixa-item-detalhe',
+    params: { codcaixaitem: codcaixaitem.value, codcaixaitemcorte: corte ?? undefined },
+  })
+})
 </script>
 
 <template>

@@ -149,7 +149,9 @@ const routes = [
         },
       },
       {
-        path: 'caixa-item/:codcaixaitem(\\d+)',
+        // a maquineta de parceiro leva o período da conta corrente (o corte do fim; sem ele, o
+        // em aberto, TASK-305)
+        path: 'caixa-item/:codcaixaitem(\\d+)/:codcaixaitemcorte(\\d+)?',
         name: 'caixa-item-detalhe',
         component: () => import('pages/caixaItem/Detalhe.vue'),
         meta: {

@@ -20,7 +20,8 @@ use Mg\Usuario\Usuario;
  * fora da contagem; o caixa lanca o total em dinheiro do bordero (tipo M no
  * movimento do portador) e o financeiro paga pela conta corrente da maquineta
  * (CaixaItemContaService), gerando o titulo a pagar com a pessoa, a filial e
- * a conta contabil do item.
+ * a conta contabil do item. A comissao (%) e o prazo (dias) sao sugestoes do
+ * Gerar titulo; a conta anda por periodos de acerto a acerto (CaixaItemCorte).
  */
 class CaixaItem extends MgModel
 {
@@ -36,6 +37,8 @@ class CaixaItem extends MgModel
         'codpessoa',
         'codfilial',
         'codcontacontabil',
+        'comissao',
+        'prazo',
         'inativo',
     ];
 
@@ -47,8 +50,10 @@ class CaixaItem extends MgModel
         'codpessoa' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
+        'comissao' => 'float',
         'criacao' => 'datetime',
         'inativo' => 'datetime',
+        'prazo' => 'integer',
         'saldo' => 'float',
         'saldoquantidade' => 'integer',
     ];
@@ -88,6 +93,11 @@ class CaixaItem extends MgModel
     public function CaixaItemAcertoS()
     {
         return $this->hasMany(CaixaItemAcerto::class, 'codcaixaitem', 'codcaixaitem');
+    }
+
+    public function CaixaItemCorteS()
+    {
+        return $this->hasMany(CaixaItemCorte::class, 'codcaixaitem', 'codcaixaitem');
     }
 
     public function PortadorMovimentoS()

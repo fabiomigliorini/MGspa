@@ -1,12 +1,14 @@
 <script setup>
 // Criar e editar o item do caixa: o nome e o modo. Cédula (chips) conta como cédula no caixa;
 // maquineta de parceiro não se conta e leva o mínimo para gerar o título a pagar ao parceiro
-// (pessoa, filial e conta contábil). O modo não muda depois que o item foi lançado em caixa.
+// (pessoa, filial e conta contábil) e, opcionais, a comissão (%) e o prazo do vencimento (dias) que
+// o Gerar título sugere (TASK-305). O modo não muda depois que o item foi lançado em caixa.
 import { storeToRefs } from 'pinia'
 import MgInput from '@components/MgInput.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectContaContabil from '@components/MgSelectContaContabil.vue'
+import MgInputValor from '@components/MgInputValor.vue'
 import { useCaixaItemStore, MODOS } from 'src/stores/caixaItemStore'
 
 const store = useCaixaItemStore()
@@ -59,6 +61,26 @@ const { dialog, model, isNovo, salvando } = storeToRefs(store)
                   label="Conta contábil do título"
                   :rules="[(v) => !!v || 'Obrigatório']"
                   lazy-rules
+                />
+              </div>
+              <div class="col-6">
+                <MgInputValor
+                  v-model="model.comissao"
+                  label="Comissão do título"
+                  suffix="%"
+                  :min="0"
+                  :max="100"
+                />
+              </div>
+              <div class="col-6">
+                <MgInputValor
+                  v-model="model.prazo"
+                  label="Prazo do vencimento"
+                  suffix="dias"
+                  :decimals="0"
+                  :grouping="false"
+                  :min="0"
+                  :max="365"
                 />
               </div>
             </template>

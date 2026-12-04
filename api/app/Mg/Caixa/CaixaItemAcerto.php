@@ -10,7 +10,8 @@ use Mg\Usuario\Usuario;
  * Debito ou ajuste na conta corrente da maquineta de parceiro (doc-4, "Itens
  * de parceiro"): T titulo a pagar gerado (valor negativo, com codtitulo) ou A
  * ajuste (com sinal e observacao: comissao que o parceiro desconta, saldo
- * inicial). valor = o efeito no que devemos ao parceiro. Cancela com
+ * inicial). valor = o efeito no que devemos ao parceiro; no titulo, valor e' o
+ * debito cheio e o titulo sai por valor - comissao + outros (TASK-305). Cancela com
  * justificativa. Os creditos sao os borderos (tipo M no movimento do
  * portador).
  */
@@ -29,6 +30,9 @@ class CaixaItemAcerto extends MgModel
         'codtitulo',
         'transacao',
         'observacoes',
+        'comissao',
+        'outros',
+        'outrosdescricao',
         'cancelamento',
         'codusuariocancelamento',
         'justificativa',
@@ -43,7 +47,9 @@ class CaixaItemAcerto extends MgModel
         'codusuarioalteracao' => 'integer',
         'codusuariocancelamento' => 'integer',
         'codusuariocriacao' => 'integer',
+        'comissao' => 'float',
         'criacao' => 'datetime',
+        'outros' => 'float',
         'transacao' => 'datetime',
         'valor' => 'float',
     ];

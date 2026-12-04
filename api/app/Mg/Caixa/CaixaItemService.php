@@ -409,6 +409,8 @@ class CaixaItemService
             $dados['codpessoa'] = null;
             $dados['codfilial'] = null;
             $dados['codcontacontabil'] = null;
+            $dados['comissao'] = null;
+            $dados['prazo'] = null;
         }
         $item->fill($dados);
         $item->save();
@@ -453,6 +455,10 @@ class CaixaItemService
         if ($item->ehMaquineta()) {
             $saldo = CaixaItemContaService::saldo($item);
             $quantidade = null;
+            // o saldo de cada corte da conta corrente (TASK-305): todo caminho
+            // que mexe na maquineta (bordero no caixa, titulo, ajuste, data,
+            // dividir, juntar) passa por aqui
+            CaixaItemContaService::recalcularCortes($item);
         } else {
             $saldos = static::saldos($item);
             $saldo = round(array_sum(array_column($saldos, 'total')), 2);

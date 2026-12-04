@@ -5,20 +5,13 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { formataDataIso, formataTimestampIso } from '@components/formatters'
+import { formataTimestampIso } from '@components/formatters'
+import { agora, somaDias } from '@components/utils/datas'
 import { notifySuccess, notifyError } from 'src/utils/notify'
 
 export const MODOS = [
   { value: 'C', label: 'Conta como cédula (chips, ingressos)' },
   { value: 'M', label: 'Maquineta de parceiro' },
-]
-
-// a conta corrente da maquineta anda por semana (domingo a sábado: a Redeflex fecha no sábado), por
-// mês ou num período personalizado (De/Até); o servidor calcula o período e devolve as datas
-export const PERIODOS_CONTA = [
-  { value: 'S', label: 'Semana' },
-  { value: 'M', label: 'Mês' },
-  { value: 'P', label: 'Personalizado' },
 ]
 
 const vazio = () => ({
@@ -28,6 +21,8 @@ const vazio = () => ({
   codpessoa: null,
   codfilial: null,
   codcontacontabil: null,
+  comissao: null,
+  prazo: null,
 })
 
 export const useCaixaItemStore = defineStore('caixaItem', () => {
@@ -54,12 +49,12 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
   const fechamentosTemMais = ref(true)
   // o total dos períodos fechados (todas as páginas), do servidor
   const fechamentosTotais = ref(null)
-  // a conta corrente da maquineta de parceiro: o extrato do período (S semana, padrão, a atual;
-  // M mês; P personalizado, De/Até), o título e o ajuste
+  // a conta corrente da maquineta de parceiro (TASK-305): o extrato de um período de acerto a
+  // acerto (entre dois cortes; o último, em aberto, até hoje), com a lista dos períodos para as
+  // abas; o título, o ajuste e a data de um lançamento
   const conta = ref(null)
-  const contaModo = ref('S')
-  const contaDe = ref(null)
-  const contaAte = ref(null)
+  // o corte do fim do período da tela (null: o em aberto)
+  const contaCorte = computed(() => conta.value?.periodo?.codcaixaitemcorte ?? null)
   const tituloDialog = ref(false)
   const tituloModel = ref({})
   const ajusteDialog = ref(false)
@@ -98,7 +93,7 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
       const { data } = await api.post(`v1/caixa-item/${item.value.codcaixaitem}/saldo/recalcular`)
       upsertLocal(data.data)
       notifySuccess('Saldo recalculado')
-      await carregar(data.data.codcaixaitem)
+      await carregar(data.data.codcaixaitem, contaCorte.value)
     } catch (e) {
       notifyError(e, 'Erro ao recalcular o saldo')
     } finally {
@@ -114,7 +109,8 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
   }
 
   // a maquineta mostra a conta corrente; o item de cédula, os saldos nos caixas e os tipos
-  async function carregar(codcaixaitem) {
+  // `corte`: o período da conta corrente da maquineta (o da URL); sem ele, o em aberto
+  async function carregar(codcaixaitem, corte = null) {
     loading.value = true
     try {
       const i = await api.get(`v1/caixa-item/${codcaixaitem}`)
@@ -122,11 +118,8 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
       saldos.value = []
       tipos.value = []
       conta.value = null
-      contaModo.value = 'S'
-      contaDe.value = null
-      contaAte.value = null
       if (item.value.modo === 'M') {
-        await carregarConta()
+        await carregarConta(corte)
       } else {
         const [s, t] = await Promise.all([
           api.get(`v1/caixa-item/${codcaixaitem}/saldo`),
@@ -148,15 +141,13 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
 
   // ==== conta corrente da maquineta de parceiro ====
 
-  // toda rota da conta devolve o extrato de/até já com o que mudou
+  // toda rota da conta devolve o extrato do período da tela (ou do que a ação levou) já com o
+  // que mudou
   async function executarConta(fn, ok) {
     salvando.value = true
     try {
-      const { data } = await fn(periodoAtual())
+      const { data } = await fn(contaCorte.value)
       conta.value = data.data
-      contaModo.value = data.data.modo
-      contaDe.value = data.data.de
-      contaAte.value = data.data.ate
       if (ok) notifySuccess(ok)
       return true
     } catch (e) {
@@ -167,60 +158,73 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
     }
   }
 
-  // o pedido do período: semana e mês pela data de referência (sem ela, hoje), andando `passo`;
-  // personalizado pelo De/Até
-  const periodoAtual = (passo = 0) =>
-    contaModo.value === 'P'
-      ? { modo: 'P', de: contaDe.value, ate: contaAte.value }
-      : { modo: contaModo.value, data: contaDe.value, passo }
+  const urlConta = () => `v1/caixa-item/${item.value.codcaixaitem}/conta`
 
-  // semana ou mês mantendo a referência (o fim do período da tela; no futuro, hoje)
-  function periodoConta(modo) {
-    return executarConta(() =>
-      api.get(`v1/caixa-item/${item.value.codcaixaitem}/conta`, {
-        params: { modo, data: contaAte.value },
-      }),
+  // o período que termina no corte (sem ele, o em aberto); o corte que não existe mais (juntado,
+  // ou de outra maquineta, na URL) cai no em aberto
+  async function carregarConta(corte = null) {
+    const ok = await executarConta(() => api.get(urlConta(), { params: { corte } }))
+    if (!ok && corte) return carregarConta(null)
+    return ok
+  }
+
+  // Dividir numa data: o período da tela vira dois; a tela vai para o que termina no corte
+  function dividirConta(data) {
+    return executarConta(() => api.post(`${urlConta()}/corte`, { data }), 'Período dividido')
+  }
+
+  // Juntar ao anterior: apaga o corte do início do período da tela
+  function juntarConta() {
+    const periodos = conta.value.periodos
+    const i = periodos.findIndex((p) => p.codcaixaitemcorte === contaCorte.value)
+    const anterior = periodos[i - 1]
+    return executarConta(
+      () => api.delete(`v1/caixa-item-corte/${anterior.codcaixaitemcorte}`),
+      'Períodos juntados',
     )
   }
 
-  // a semana ou o mês anterior (-1) ou seguinte (1)
-  function navegarConta(passo) {
-    return executarConta(() =>
-      api.get(`v1/caixa-item/${item.value.codcaixaitem}/conta`, { params: periodoAtual(passo) }),
-    )
-  }
+  // a data sugerida para lançar no período da tela: o fim dele; no em aberto, agora
+  const dataNoPeriodo = () =>
+    conta.value?.periodo?.fim ? formataTimestampIso(conta.value.periodo.fim) : agora()
 
-  function filtrarConta(de, ate) {
-    return executarConta(() =>
-      api.get(`v1/caixa-item/${item.value.codcaixaitem}/conta`, {
-        params: { modo: 'P', de, ate },
-      }),
-    )
-  }
-
-  function carregarConta() {
-    return executarConta((params) =>
-      api.get(`v1/caixa-item/${item.value.codcaixaitem}/conta`, { params }),
-    )
-  }
-
-  // o valor sugerido é o saldo (o que devemos ao parceiro), vencimento hoje; a data é a do
-  // fechamento do parceiro (a Redeflex fecha no sábado e o título sai na segunda), agora por padrão
+  // o valor sugerido é o saldo no fim do período (o que devemos por ele), a comissão e o prazo
+  // do cadastro da maquineta; a data é a do fechamento do parceiro, o fim do período
   function abrirTitulo() {
-    const saldo = conta.value?.saldo ?? 0
+    const saldo = conta.value?.saldofinal ?? 0
+    const transacao = dataNoPeriodo()
+    const valor = saldo > 0 ? saldo : null
+    const percentual = item.value.comissao ?? null
     tituloModel.value = {
-      transacao: formataTimestampIso(new Date()),
-      valor: saldo > 0 ? saldo : null,
-      vencimento: formataDataIso(new Date()),
+      valor,
+      percentual,
+      comissao: valor && percentual ? Math.round(valor * percentual) / 100 : null,
+      outros: null,
+      outrosdescricao: '',
+      vencimento: somaDias(transacao.slice(0, 10), item.value.prazo ?? 0),
+      transacao,
       observacoes: '',
     }
     tituloDialog.value = true
   }
 
   async function gerarTitulo() {
-    const url = `v1/caixa-item/${item.value.codcaixaitem}/conta/titulo`
+    const { valor, comissao, outros, outrosdescricao, vencimento, transacao, observacoes } =
+      tituloModel.value
+    const corpo = {
+      valor,
+      comissao: comissao || 0,
+      outros: outros || 0,
+      outrosdescricao: outros ? outrosdescricao : null,
+      vencimento,
+      transacao,
+      observacoes,
+    }
     if (
-      await executarConta((p) => api.post(url, { ...tituloModel.value, ...p }), 'Título gerado')
+      await executarConta(
+        (corte) => api.post(`${urlConta()}/titulo`, { ...corpo, corte }),
+        'Título gerado',
+      )
     ) {
       tituloDialog.value = false
     }
@@ -231,25 +235,37 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
       sinal: null,
       valor: null,
       observacoes: '',
-      transacao: formataTimestampIso(new Date()),
+      transacao: dataNoPeriodo(),
     }
     ajusteDialog.value = true
   }
 
-  // sinal 1 aumenta o que devemos ao parceiro, -1 diminui (comissão que ele desconta)
+  // sinal 1 aumenta o que devemos ao parceiro, -1 diminui
   async function ajustarConta() {
     const { sinal, valor, observacoes, transacao } = ajusteModel.value
-    const url = `v1/caixa-item/${item.value.codcaixaitem}/conta/ajuste`
     const corpo = { valor: sinal * valor, observacoes, transacao }
-    if (await executarConta((p) => api.post(url, { ...corpo, ...p }), 'Ajuste lançado')) {
+    if (
+      await executarConta(
+        (corte) => api.post(`${urlConta()}/ajuste`, { ...corpo, corte }),
+        'Ajuste lançado',
+      )
+    ) {
       ajusteDialog.value = false
     }
   }
 
+  // a data de um ajuste ou título (o título a pagar muda junto)
+  function alterarDataAcerto(codcaixaitemacerto, dados) {
+    return executarConta(
+      (corte) => api.post(`v1/caixa-item-acerto/${codcaixaitemacerto}/data`, { ...dados, corte }),
+      'Data alterada',
+    )
+  }
+
   function cancelarAcerto(codcaixaitemacerto, justificativa) {
     return executarConta(
-      (p) =>
-        api.post(`v1/caixa-item-acerto/${codcaixaitemacerto}/cancelar`, { justificativa, ...p }),
+      (corte) =>
+        api.post(`v1/caixa-item-acerto/${codcaixaitemacerto}/cancelar`, { justificativa, corte }),
       'Lançamento cancelado',
     )
   }
@@ -313,6 +329,8 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
       codpessoa: row.codpessoa ?? null,
       codfilial: row.codfilial ?? null,
       codcontacontabil: row.codcontacontabil ?? null,
+      comissao: row.comissao ?? null,
+      prazo: row.prazo ?? null,
     }
     dialog.value = true
   }
@@ -378,9 +396,7 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
     fechamentosTemMais,
     fechamentosTotais,
     conta,
-    contaModo,
-    contaDe,
-    contaAte,
+    contaCorte,
     tituloDialog,
     tituloModel,
     ajusteDialog,
@@ -389,13 +405,13 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
     recalcularSaldos,
     recalcularSaldo,
     carregarConta,
-    periodoConta,
-    navegarConta,
-    filtrarConta,
+    dividirConta,
+    juntarConta,
     abrirTitulo,
     gerarTitulo,
     abrirAjuste,
     ajustarConta,
+    alterarDataAcerto,
     cancelarAcerto,
     carregar,
     abrirFechamentos,

@@ -1,7 +1,8 @@
 <script setup>
 // Ajuste na conta corrente da maquineta de parceiro: aumenta ou diminui o que devemos ao parceiro,
-// com a observação obrigatória (comissão que o parceiro desconta, saldo inicial, diferença com o
-// relatório dele). Não gera título nem mexe em caixa; só se cancela, com justificativa.
+// com o motivo obrigatório (saldo inicial, diferença com o relatório dele; a comissão vai no
+// Gerar título, TASK-305). A data sugere o fim do período da tela (no em aberto, agora). Não gera
+// título nem mexe em caixa; muda de data e se cancela, com justificativa.
 import { storeToRefs } from 'pinia'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -26,23 +27,11 @@ const { ajusteDialog, ajusteModel, salvando } = storeToRefs(store)
         <q-card-section>
           <div class="row q-col-gutter-md">
             <div class="col-12">
-              <MgInputData
-                v-model="ajusteModel.transacao"
-                type="timestamp"
-                default-time="now"
-                label="Data"
-                :rules="[(v) => !!v || 'Obrigatório']"
-              />
-            </div>
-            <div class="col-12">
-              <MgInput
-                v-model="ajusteModel.observacoes"
-                label="Motivo do ajuste"
-                type="textarea"
+              <MgInputValor
+                v-model="ajusteModel.valor"
+                label="Valor"
                 autofocus
-                autogrow
-                maxlength="300"
-                :rules="[(v) => (v || '').trim().length >= 3 || 'Diga o motivo']"
+                :rules="[(v) => v > 0 || 'Informe o valor']"
                 lazy-rules
               />
             </div>
@@ -64,10 +53,22 @@ const { ajusteDialog, ajusteModel, salvando } = storeToRefs(store)
               </q-field>
             </div>
             <div class="col-12">
-              <MgInputValor
-                v-model="ajusteModel.valor"
-                label="Valor"
-                :rules="[(v) => v > 0 || 'Informe o valor']"
+              <MgInputData
+                v-model="ajusteModel.transacao"
+                type="timestamp"
+                default-time="keep"
+                label="Data"
+                :rules="[(v) => !!v || 'Obrigatório']"
+              />
+            </div>
+            <div class="col-12">
+              <MgInput
+                v-model="ajusteModel.observacoes"
+                label="Motivo do ajuste"
+                type="textarea"
+                autogrow
+                maxlength="300"
+                :rules="[(v) => (v || '').trim().length >= 3 || 'Diga o motivo']"
                 lazy-rules
               />
             </div>

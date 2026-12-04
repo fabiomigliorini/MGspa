@@ -100,26 +100,13 @@ class CaixaItemController extends Controller
     // ==== conta corrente da maquineta de parceiro ====
     // todas devolvem o extrato do periodo pedido ja' com o que mudou
 
-    // modo S semana (padrao), M mes: o periodo que contem `data` andando
-    // `passo`; P personalizado: de/ate
-    private function extrato(Request $request, CaixaItem $item): array
+    // o periodo da tela (TASK-305): `corte` = o codcaixaitemcorte do fim do
+    // periodo; sem ele, o periodo em aberto
+    private function extrato(Request $request, CaixaItem $item, ?int $corte = null): array
     {
-        $request->validate([
-            'modo' => 'nullable|in:S,M,P',
-            'data' => 'nullable|date',
-            'passo' => 'nullable|integer|between:-600,600',
-            'de' => 'nullable|date',
-            'ate' => 'nullable|date',
-        ]);
-        $data = fn ($campo) => $request->input($campo) ? Carbon::parse($request->input($campo)) : null;
-        return ['data' => CaixaItemContaService::extrato(
-            $item,
-            $request->input('modo') ?: CaixaItemContaService::PERIODO_SEMANA,
-            $data('data'),
-            (int) $request->input('passo', 0),
-            $data('de'),
-            $data('ate')
-        )];
+        $request->validate(['corte' => 'nullable|integer']);
+        $corte = func_num_args() > 2 ? $corte : ($request->input('corte') ? (int) $request->input('corte') : null);
+        return ['data' => CaixaItemContaService::extrato($item, $corte)];
     }
 
     public function conta(Request $request, int $id)
@@ -135,6 +122,9 @@ class CaixaItemController extends Controller
         Autorizador::autoriza(self::GRUPOS);
         $dados = $request->validate([
             'valor' => 'required|numeric|min:0.01',
+            'comissao' => 'nullable|numeric|min:0',
+            'outros' => 'nullable|numeric',
+            'outrosdescricao' => 'nullable|string|max:100',
             'vencimento' => 'required|date',
             'observacoes' => 'nullable|string|max:200',
             'transacao' => 'nullable|date',
@@ -145,7 +135,10 @@ class CaixaItemController extends Controller
             (float) $dados['valor'],
             Carbon::parse($dados['vencimento']),
             $dados['observacoes'] ?? null,
-            !empty($dados['transacao']) ? Carbon::parse($dados['transacao']) : null
+            !empty($dados['transacao']) ? Carbon::parse($dados['transacao']) : null,
+            (float) ($dados['comissao'] ?? 0),
+            (float) ($dados['outros'] ?? 0),
+            $dados['outrosdescricao'] ?? null
         ));
         return $this->extrato($request, $item);
     }
@@ -169,12 +162,49 @@ class CaixaItemController extends Controller
         return $this->extrato($request, $item);
     }
 
+    // Dividir numa data: devolve o extrato do periodo que termina no corte novo
+    public function dividirConta(Request $request, int $id)
+    {
+        Autorizador::autoriza(self::GRUPOS);
+        $dados = $request->validate(['data' => 'required|date']);
+        $item = CaixaItem::findOrFail($id);
+        $corte = DB::transaction(fn () => CaixaItemContaService::dividir($item, Carbon::parse($dados['data'])));
+        return $this->extrato($request, $item, $corte->codcaixaitemcorte);
+    }
+
+    // Juntar ao anterior: apaga o corte; devolve o extrato do periodo que ficou
+    public function juntarConta(Request $request, int $id)
+    {
+        Autorizador::autoriza(self::GRUPOS);
+        $corte = CaixaItemCorte::findOrFail($id);
+        $item = $corte->CaixaItem;
+        $seguinte = DB::transaction(fn () => CaixaItemContaService::juntar($corte));
+        return $this->extrato($request, $item, $seguinte);
+    }
+
     public function cancelarAcerto(Request $request, int $id)
     {
         Autorizador::autoriza(self::GRUPOS);
         $request->validate(['justificativa' => 'required|string|min:5|max:300']);
         $acerto = CaixaItemAcerto::findOrFail($id);
         DB::transaction(fn () => CaixaItemContaService::cancelar($acerto, $request->justificativa));
+        return $this->extrato($request, $acerto->CaixaItem);
+    }
+
+    // a data do ajuste ou do titulo (o titulo a pagar muda junto)
+    public function alterarDataAcerto(Request $request, int $id)
+    {
+        Autorizador::autoriza(self::GRUPOS);
+        $dados = $request->validate([
+            'transacao' => 'required|date',
+            'justificativa' => 'required|string|min:5|max:300',
+        ]);
+        $acerto = CaixaItemAcerto::findOrFail($id);
+        DB::transaction(fn () => CaixaItemContaService::alterarData(
+            $acerto,
+            Carbon::parse($dados['transacao']),
+            $dados['justificativa']
+        ));
         return $this->extrato($request, $acerto->CaixaItem);
     }
 

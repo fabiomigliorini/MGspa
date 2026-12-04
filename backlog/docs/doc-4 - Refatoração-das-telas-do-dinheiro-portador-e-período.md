@@ -466,22 +466,35 @@ contagem. O financeiro acompanha o que deve a cada maquineta e paga o parceiro d
    dinheiro a mais) e é crédito na conta da maquineta.
    Cancela-se com justificativa, como o ajuste.
 4. **Conta corrente por maquineta** (não há "acerto que abrange um período"): crédito = os borderôs
-   dos caixas; débito = os títulos gerados; ajuste com sinal e observação obrigatória (a comissão
-   que o parceiro desconta, como a da Rede Card; o saldo que já devíamos no go-live; diferença com
-   o relatório do parceiro). Saldo = o que devemos ao parceiro. A comissão só abate: não vira
-   título a receber. Quem decide comissão é o parceiro; o sistema não tem regra. O extrato anda
-   por **semana (domingo a sábado**, a Redeflex fecha no sábado; abre na semana atual), mês ou
-   período personalizado; o servidor calcula o período, o saldo anterior e os saldos (07/10/2026).
-5. **Gerar título** (botão na conta corrente da maquineta): data do fechamento do parceiro (a
-   Redeflex fecha no sábado e o título sai na segunda; é a data do débito no extrato e a transação
-   e o número do título; emissão é hoje), valor (sugere o saldo) e vencimento (sugere hoje) →
-   título a pagar (Duplicata a Pagar) para o parceiro, com a filial e a conta da maquineta, em
-   aberto e sem portador, pago pelo caminho normal do contas; o débito fica ligado ao título. Um
-   título por maquineta (pagar vários juntos = liquidação de vários títulos). **O título é da
-   conta corrente** (07/10/2026), como o do negócio é do negócio: a tela de títulos não o estorna
-   nem muda número, valor e datas (mostra "Repasse da maquineta X" com o link); **cancelar o
-   débito estorna o título junto**. Título já pago (total ou parte) recusa: desfaça o pagamento
-   antes.
+   dos caixas; débito = os títulos gerados; ajuste com sinal e observação obrigatória (o saldo que
+   já devíamos no go-live; diferença com o relatório do parceiro). Saldo = o que devemos ao
+   parceiro. Quem decide comissão é o parceiro; o sistema só sugere o % do cadastro.
+   **Períodos de acerto a acerto** (TASK-305, 03/12/2026; antes era semana de domingo a sábado):
+   a Rede Flex fecha no domingo e na quarta, a Bilhete Agora quando acerta. O período não tem
+   status, só cortes (`tblcaixaitemcorte`): vai do corte anterior (exclusive) até o corte
+   (inclusive); depois do último, o período em aberto. Cada lançamento cai no período pela data
+   dele. **Dividir numa data** (régua, como no período do portador) põe um corte; **Juntar ao
+   anterior** apaga o corte do início do período. O corte grava o saldo, recalculado a cada
+   lançamento da maquineta (borderô no caixa inclusive). A tela anda em abas Ano → Mês → Período,
+   como o portador, com endereço por período. Ajuste e título sugerem a data do fim do período
+   da tela (no em aberto, agora). Data errada no ajuste ou no título se corrige na linha, com
+   justificativa na auditoria; no título, a transação e o número do título a pagar mudam junto,
+   mesmo pago.
+5. **Gerar título** (botão na conta corrente da maquineta): no período em aberto pergunta se
+   encerra o período antes (Sim abre o Dividir com o corte em hoje 00:00:00 ou no último
+   lançamento, o mais novo; Não desiste). Campos: **valor** (sugere o saldo no fim do período; é
+   o débito cheio na conta), **comissão** em % (do cadastro da maquineta) e em R$, um recalcula o
+   outro, **outros** (taxa de fechamento: positivo soma ao título, negativo desconta, com a
+   descrição), vencimento (a data do título + o prazo em dias do cadastro; no passado vale, com
+   aviso), data do fechamento do parceiro (o fim do período; é a data do débito no extrato e a
+   transação e o número do título; emissão é hoje) e observação → título a pagar (Duplicata a
+   Pagar) de valor − comissão + outros para o parceiro, com a filial e a conta da maquineta, em
+   aberto e sem portador, pago pelo caminho normal do contas; o débito fica ligado ao título, com
+   a comissão e os outros gravados nele (sem ajuste à parte). Um título por maquineta (pagar vários
+   juntos = liquidação de vários títulos). **O título é da conta corrente** (07/10/2026), como o
+   do negócio é do negócio: a tela de títulos não o estorna nem muda número, valor e datas (mostra
+   "Repasse da maquineta X" com o link); **cancelar o débito estorna o título junto**. Título já
+   pago (total ou parte) recusa: desfaça o pagamento antes.
 6. **Quem**: cadastro e conta corrente, Administrador e Financeiro; borderô, quem opera o portador
    (como ajuste e item).
 7. **Bloquinho de ingresso com maquineta** (o bloquinho como cédula e a maquineta pelo borderô, no
