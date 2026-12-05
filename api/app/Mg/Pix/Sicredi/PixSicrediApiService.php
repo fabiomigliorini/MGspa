@@ -33,6 +33,40 @@ class PixSicrediApiService
         return $opt;
     }
 
+    private static function requisicao(string $metodo, string $url, array $headers, ?string $body = null): array
+    {
+        $curl = curl_init();
+        $opt = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => "",
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => 1,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => $metodo,
+            CURLOPT_HTTPHEADER => $headers,
+        ] + static::opcoesCurlMTls();
+        if ($body !== null) {
+            $opt[CURLOPT_POSTFIELDS] = $body;
+        }
+        curl_setopt_array($curl, $opt);
+        $response = curl_exec($curl);
+        if ($response === false) {
+            throw new \Exception(curl_error($curl), curl_errno($curl));
+        }
+        $httpcode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
+        $ret = json_decode($response, true);
+        // erro fora do padrao do Banco Central (sem json): devolve o que veio
+        if (!is_array($ret)) {
+            throw new \Exception("Erro {$httpcode} na API Pix do Sicredi: {$response}", $httpcode);
+        }
+        return $ret;
+    }
+
     public static function token(Portador $portador): array
     {
         $url = config('services.sicredi.url_oauth');
@@ -106,32 +140,15 @@ class PixSicrediApiService
 
         $body = json_encode($arr);
         $url = config('services.sicredi.url_pix') . '/cob/' . $txid;
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "PUT",
-            CURLOPT_POSTFIELDS => $body,
-            CURLOPT_HTTPHEADER => [
+        return static::requisicao(
+            'PUT',
+            $url,
+            [
                 "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
             ],
-        ] + static::opcoesCurlMTls();
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            $body
+        );
     }
 
     public static function consultarPixCob(
@@ -139,31 +156,14 @@ class PixSicrediApiService
         string $txid
     ): array {
         $url = config('services.sicredi.url_pix') . '/cob/' . $txid;
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "GET",
-            CURLOPT_HTTPHEADER => [
+        return static::requisicao(
+            'GET',
+            $url,
+            [
                 "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
-            ],
-        ] + static::opcoesCurlMTls();
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            ]
+        );
     }
 
     // PATCH /cob: cancela a cobranca (o QR para de aceitar pagamento)
@@ -172,32 +172,15 @@ class PixSicrediApiService
         string $txid
     ): array {
         $url = config('services.sicredi.url_pix') . '/cob/' . $txid;
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "PATCH",
-            CURLOPT_POSTFIELDS => json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR']),
-            CURLOPT_HTTPHEADER => [
+        return static::requisicao(
+            'PATCH',
+            $url,
+            [
                 "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
             ],
-        ] + static::opcoesCurlMTls();
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret ?? [];
+            json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR'])
+        );
     }
 
     public static function consultarPix(
@@ -222,31 +205,14 @@ class PixSicrediApiService
             $url .= '?' . http_build_query($data);
         }
 
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "GET",
-            CURLOPT_HTTPHEADER => [
+        return static::requisicao(
+            'GET',
+            $url,
+            [
                 "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
-            ],
-        ] + static::opcoesCurlMTls();
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            ]
+        );
     }
 
 }

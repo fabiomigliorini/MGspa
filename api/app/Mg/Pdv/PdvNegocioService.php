@@ -31,7 +31,6 @@ use Illuminate\Support\Facades\Log;
 use Mg\Rh\ProcessarVendaJob;
 use Mg\Requisicao\RequisicaoNegocioService;
 use Mg\Requisicao\RequisicaoProcessamentoService;
-use Mg\Saurus\SaurusService;
 
 class PdvNegocioService
 {
@@ -441,10 +440,10 @@ class PdvNegocioService
             throw new Exception('O Status do Negócio não permite Fechamento!', 1);
         }
 
-        // cobranca SafraPay ainda aberta: pergunta 'a Saurus e cancela a que
-        // nao foi paga; a paga entra como pagamento da venda e os totais
-        // abaixo acusam se sobrar (TASK-233)
-        SaurusService::cancelarPedidosAbertosNegocio($negocio);
+        // cobrancas ainda abertas (SafraPay, Stone, PIX QR): a paga entra como
+        // pagamento da venda e os totais abaixo acusam se sobrar; o resto e'
+        // cancelado (TASK-233, TASK-306)
+        NegocioService::cancelarCobrancasAbertas($negocio);
 
         // venda reaberta (TASK-30): as mesmas validacoes, mas o que ja' foi
         // validado e gerado no primeiro fechamento nao se valida de novo; e o
@@ -764,9 +763,10 @@ class PdvNegocioService
         PdvNegocioValeService::estornarCreditos($negocio);
         PdvNegocioChequeService::cancelar($negocio);
 
-        // cobranca SafraPay ainda aberta: pergunta 'a Saurus; a paga vira
-        // pagamento e e' cancelada junto com os outros abaixo (TASK-233)
-        SaurusService::cancelarPedidosAbertosNegocio($negocio);
+        // cobrancas ainda abertas (SafraPay, Stone, PIX QR): a paga vira
+        // pagamento e e' cancelada junto com os outros abaixo; o resto e'
+        // cancelado (TASK-233, TASK-306)
+        NegocioService::cancelarCobrancasAbertas($negocio);
 
         // o que o negocio tinha, para o livro de ocorrencias (TASK-205)
         $foto = OcorrenciaService::fotoCancelamento($negocio);

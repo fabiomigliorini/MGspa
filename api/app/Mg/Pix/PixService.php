@@ -15,6 +15,7 @@ use Mg\Portador\Portador;
 use Mg\Pix\Safra\PixSafraService;
 use Mg\Pix\Sicredi\PixSicrediService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Mg\Pdv\Pdv;
 use Mg\Pessoa\Pessoa;
 
@@ -34,45 +35,6 @@ class PixService
             . str_pad($cob->codnegocio ?? 0, 8, '0', STR_PAD_LEFT)
             . str_pad((string) round($cob->valororiginal * 100), 14, '0', STR_PAD_LEFT)
             . str_pad(random_int(0, 99999), 5, '0', STR_PAD_LEFT);
-    }
-
-    // cancela no banco (o QR para de aceitar pagamento) e grava o status que
-    // o banco devolveu. Sem consultar antes: se ja' foi paga, o banco recusa e
-    // o erro dele volta para a tela (TASK-306)
-    public static function cancelarPixCob(PixCob $cob): PixCob
-    {
-        if ($cob->PixCobStatus->pixcobstatus != 'ATIVA') {
-            throw new \Exception("Só a cobrança ATIVA pode ser cancelada (esta está {$cob->PixCobStatus->pixcobstatus})!", 1);
-        }
-        switch ($cob->Portador->Banco->numerobanco) {
-            case 1:
-                $dados = PixBbService::cancelarPixCob($cob);
-                break;
-
-            case 748:
-                $dados = PixSicrediService::cancelarPixCob($cob);
-                break;
-
-            case 422:
-                $dados = PixSafraService::cancelarPixCob($cob);
-                break;
-
-            default:
-                throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
-        }
-        // so' grava o que o banco respondeu: resposta sem status (fora do
-        // padrao, pagina de erro) nao e' cancelamento confirmado
-        if (empty($dados['status']) || !is_string($dados['status'])) {
-            throw new \Exception("O banco não confirmou o cancelamento da cobrança! Consulte e tente de novo.", 1);
-        }
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dados['status']
-        ]);
-        $cob->update(['codpixcobstatus' => $status->codpixcobstatus]);
-        if ($dados['status'] != 'REMOVIDA_PELO_USUARIO_RECEBEDOR') {
-            throw new \Exception("O banco não cancelou a cobrança: ela está {$dados['status']}!", 1);
-        }
-        return $cob->fresh();
     }
 
     public static function criarPixCobNegocio(Negocio $negocio)
@@ -286,6 +248,58 @@ class PixService
                 break;
         }
         return $cob;
+    }
+
+    // cancela no banco: o QR para de aceitar pagamento. Sem consultar antes:
+    // se ja' foi paga, o banco recusa e o erro dele volta para a tela (TASK-306)
+    public static function cancelarPixCob(PixCob $cob)
+    {
+        if ($cob->PixCobStatus->pixcobstatus != 'ATIVA') {
+            throw new \Exception("Só a cobrança ATIVA pode ser cancelada!", 1);
+        }
+        switch ($cob->Portador->Banco->numerobanco) {
+            case 1:
+                $cob = PixBbService::cancelarPixCob($cob);
+                break;
+
+            case 748:
+                $cob = PixSicrediService::cancelarPixCob($cob);
+                break;
+
+            case 422:
+                $cob = PixSafraService::cancelarPixCob($cob);
+                break;
+
+            default:
+                throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
+                break;
+        }
+        // o banco devolveu outro status (ja' gravado): nao foi cancelada
+        if ($cob->PixCobStatus->pixcobstatus != 'REMOVIDA_PELO_USUARIO_RECEBEDOR') {
+            throw new \Exception("O banco não cancelou a cobrança: ela está {$cob->PixCobStatus->pixcobstatus}!", 1);
+        }
+        return $cob;
+    }
+
+    // fechar ou cancelar a venda (NegocioService::cancelarCobrancasAbertas):
+    // pergunta ao banco antes; a paga vira pagamento da venda e fica, so' a que
+    // continua ATIVA e' cancelada. Banco fora do ar nao segura a venda:
+    // registra no log e a cobranca vence sozinha (TASK-306)
+    public static function cancelarPixCobAtivasNegocio(Negocio $negocio)
+    {
+        $cobs = $negocio->PixCobS()->whereHas('PixCobStatus', function ($q) {
+            $q->where('pixcobstatus', 'ATIVA');
+        })->get();
+        foreach ($cobs as $cob) {
+            try {
+                $cob = static::consultarPixCob($cob);
+                if ($cob->PixCobStatus->pixcobstatus == 'ATIVA') {
+                    static::cancelarPixCob($cob);
+                }
+            } catch (\Throwable $th) {
+                Log::error("Erro ao cancelar a cobrança PIX {$cob->codpixcob} do negócio {$negocio->codnegocio}: {$th->getMessage()}");
+            }
+        }
     }
 
     public static function importarPix(Portador $portador, array $arrPix, PixCob $pixCob = null)

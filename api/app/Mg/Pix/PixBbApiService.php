@@ -11,6 +11,40 @@ use Mg\Filial\CertificadoService;
 class PixBbApiService
 {
 
+    private static function requisicao(Filial $filial, string $metodo, string $url, array $headers, ?string $body = null): array
+    {
+        $curl = curl_init();
+        $opt = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => "",
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => 1,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => $metodo,
+            CURLOPT_HTTPHEADER => $headers,
+        ] + CertificadoService::opcoesCurlMTls($filial);
+        if ($body !== null) {
+            $opt[CURLOPT_POSTFIELDS] = $body;
+        }
+        curl_setopt_array($curl, $opt);
+        $response = curl_exec($curl);
+        if ($response === false) {
+            throw new \Exception(curl_error($curl), curl_errno($curl));
+        }
+        $httpcode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
+        $ret = json_decode($response, true);
+        // erro fora do padrao do Banco Central (sem json): devolve o que veio
+        if (!is_array($ret)) {
+            throw new \Exception("Erro {$httpcode} na API Pix do BB: {$response}", $httpcode);
+        }
+        return $ret;
+    }
+
     /*
     * Esta rotina consome o endpoint PUT /cob do BB para emissão da cobrança Pix (v2)
     */
@@ -48,35 +82,16 @@ class PixBbApiService
             $arr['devedor']['nome'] = $nome;
             $arr['devedor']['cnpj'] = cnpjLimpo($cnpj);
         }
-        $body = json_encode($arr);
-        $url = config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey;
-        $auth = "Authorization: Bearer {$token}";
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "PUT",
-            CURLOPT_POSTFIELDS => $body,
-            CURLOPT_HTTPHEADER => [
-                $auth,
+        return static::requisicao(
+            $filial,
+            'PUT',
+            config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey,
+            [
+                "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
             ],
-        ] + CertificadoService::opcoesCurlMTls($filial);
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            json_encode($arr)
+        );
     }
 
     /*
@@ -89,34 +104,15 @@ class PixBbApiService
         $txid
     )
     {
-        $url = config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey;
-        $auth = "Authorization: Bearer {$token}";
-
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "GET",
-            CURLOPT_HTTPHEADER => [
-                $auth,
+        return static::requisicao(
+            $filial,
+            'GET',
+            config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey,
+            [
+                "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
-            ],
-        ] + CertificadoService::opcoesCurlMTls($filial);
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            ]
+        );
     }
 
     /*
@@ -130,35 +126,16 @@ class PixBbApiService
         $txid
     )
     {
-        $url = config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey;
-        $auth = "Authorization: Bearer {$token}";
-
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "PATCH",
-            CURLOPT_POSTFIELDS => json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR']),
-            CURLOPT_HTTPHEADER => [
-                $auth,
+        return static::requisicao(
+            $filial,
+            'PATCH',
+            config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey,
+            [
+                "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
             ],
-        ] + CertificadoService::opcoesCurlMTls($filial);
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR'])
+        );
     }
 
     /*
@@ -191,9 +168,6 @@ class PixBbApiService
         // monta URL
         $url = config('services.bb.url_pix') . '/pix?' . http_build_query($data);
 
-        // Token Auth
-        $auth = "Authorization: Bearer {$token}";
-
         Log::info('PixBbApiService::consultarPix', [
             'url' => $url,
             'filial' => $filial->codfilial,
@@ -201,32 +175,15 @@ class PixBbApiService
             'pfxPath' => CertificadoService::pfxPath($filial),
         ]);
 
-        $curl = curl_init();
-        $opt = [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => "",
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => 1,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => "GET",
-            CURLOPT_HTTPHEADER => [
-                $auth,
+        return static::requisicao(
+            $filial,
+            'GET',
+            $url,
+            [
+                "Authorization: Bearer {$token}",
                 "Content-Type: application/json"
-            ],
-        ] + CertificadoService::opcoesCurlMTls($filial);
-
-        curl_setopt_array($curl, $opt);
-        $response = curl_exec($curl);
-        if ($response === false) {
-            throw new \Exception(curl_error($curl), curl_errno($curl));
-        }
-        curl_close($curl);
-        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
-        $ret = json_decode($response, true);
-        return $ret;
+            ]
+        );
     }
 
     public static function qrCode($qrcode)

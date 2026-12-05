@@ -176,7 +176,7 @@ class SaurusService
         }
     }
 
-    // fechar ou cancelar a venda cancela as cobrancas dela que ficaram abertas
+    // fechar ou cancelar a venda (NegocioService::cancelarCobrancasAbertas)
     public static function cancelarPedidosAbertosNegocio(Negocio $negocio)
     {
         static::cancelarSeNaoPago($negocio->SaurusPedidoS()->where('status', 0)->get());

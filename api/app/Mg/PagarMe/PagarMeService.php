@@ -2,6 +2,7 @@
 
 namespace Mg\PagarMe;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 use Mg\Filial\Filial;
@@ -298,6 +299,24 @@ class PagarMeService
             }
         }
         return true;
+    }
+
+    // fechar ou cancelar a venda (NegocioService::cancelarCobrancasAbertas):
+    // pergunta 'a Stone antes; o pago vira pagamento da venda e fica, so' o
+    // pendente e' cancelado. Stone fora do ar nao segura a venda: registra no
+    // log e o pedido fica pendente (TASK-306)
+    public static function cancelarPedidosAbertosNegocio(Negocio $negocio)
+    {
+        foreach ($negocio->PagarMePedidoS()->where('status', 1)->get() as $ped) {
+            try {
+                $ped = static::consultarPedido($ped);
+                if ($ped && $ped->status == 1 && empty($ped->valorpago)) {
+                    static::cancelarPedido($ped);
+                }
+            } catch (\Throwable $th) {
+                Log::error("Erro ao cancelar o pedido Stone {$ped->codpagarmepedido} do negócio {$negocio->codnegocio}: {$th->getMessage()}");
+            }
+        }
     }
 
     public static function consultarPedidosAbertosPos(int $codpagarmepos)
@@ -646,7 +665,10 @@ class PagarMeService
         // pago sem o cartao (a Stone ainda nao mandou a transacao, com tipo e
         // bandeira): continua pendente e a proxima consulta do PDV traz o
         // cartao; sem isso o pagamento nascia Outros e a nota saia assim (TASK-228)
+        // O valor pago fica gravado: quem cancela o que a venda deixou aberto nao
+        // cancela este (TASK-306)
         if ($valorpago > 0 && !$ped->PagarMePagamentoS()->whereNull('valorcancelamento')->exists()) {
+            $ped->update(['valorpago' => $valorpago]);
             return $ped->fresh();
         }
 

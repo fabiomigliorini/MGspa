@@ -3,11 +3,11 @@ id: TASK-306
 title: >-
   QR PIX gerado de novo fica preso em Aguardando Pagamento e não tem como
   cancelar
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-04 16:09'
-updated_date: '2026-12-05 02:04'
+updated_date: '2026-12-05 19:35'
 labels:
   - contas
 dependencies: []
@@ -33,6 +33,10 @@ Junto, decidido no mesmo chat: o txid é PIXCOB + codpixcob com zeros (PixServic
 - [x] #3 Depois de cancelar a janela fecha com o aviso Cobrança cancelada; cobrança cancelada não consulta sozinha nem mostra Transmitir, Mensagem e Imprimir
 - [x] #4 Cobrança nova vale 12 horas (era 3 dias) e o texto do Mensagem/WhatsApp diz até quando o PIX vale
 - [x] #5 txid novo de 35 dígitos: codpixcob(8) + codnegocio(8) + valor em centavos(14) + aleatório(5), sem colidir dev com produção
+- [x] #6 Padrão novo do txid revisado com o Fábio
+- [x] #7 Testado no dev com cobrança de verdade: criar e cancelar um PIX em cada banco (BB, Sicredi e Safra)
+- [x] #8 Banco que responde sem JSON (BB e Sicredi) mostra Erro N na API Pix do banco, como o Safra
+- [x] #9 Fechar ou cancelar o negócio cancela sozinho as cobranças PIX ativas dele
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -57,4 +61,18 @@ Gaps revisados com o Fábio em 04/12/2026:
 Testes (05/12/2026): servidor contra banco falso local (BB, Sicredi, Safra): PATCH /cob/{txid} com status REMOVIDA_PELO_USUARIO_RECEBEDOR e token certo; sucesso grava REMOVIDA; erro padrão Bacen, erro do BB e 502 HTML repassam o erro e mantêm ATIVA. Bug achado e corrigido: resposta sem JSON do Sicredi/BB era gravada como cancelada; agora só grava o status que o banco devolveu, e status diferente de REMOVIDA (ex.: CONCLUIDA) é gravado e avisado como erro. Tela (Playwright, API simulada): botão só com ATIVA sem pagamento, confirmação, erro mantém a janela, sucesso fecha/avisa o negócio/para de consultar, cancelada sem Transmitir/Mensagem/Imprimir, Mensagem com 'O PIX vale até 04/12/2026 às 23:29'. Falta o teste real no banco, no dev, com cobrança de txid novo.
 
 Barra da janela do QR quebrava em duas linhas com o botão novo: rótulos encurtados a pedido do Fábio (Transmitir→Enviar, Mensagem→Copiar, Cancelar cobrança→Cancelar), cada um com tooltip explicando.
+
+Revisão local (04/12/2026): o cancelamento passou a seguir o mesmo caminho do transmitir e do consultar. Cada banco (PixBbService, PixSicrediService, PixSafraService) grava o status que o banco devolveu e devolve a cobrança; o PixService::cancelarPixCob, ao lado do consultarPixCob, só confere ATIVA, escolhe o banco e avisa erro se o status gravado não for REMOVIDA_PELO_USUARIO_RECEBEDOR. Resposta sem JSON continua sem gravar nada (erro como no transmitir/consultar).
+
+Padrão do txid revisado com o Fábio (04/12/2026): fica como está. O negócio e o valor estão no txid para rastrear em caso de erro; marca de ambiente (dev x produção) dispensada, porque com o valor e o aleatório a colisão é praticamente impossível.
+
+Resposta sem JSON (05/12/2026, decidido com o Fábio): BB e Sicredi ganharam a função requisicao igual à do PixSafraApiService. Transmitir, consultar, cancelar e PIX recebidos passam por ela; resposta que não é JSON vira 'Erro {código HTTP} na API Pix do BB/Sicredi: <o que veio>' em vez do erro do PHP. O token do Sicredi ficou como estava (já trata o código HTTP).
+
+Teste do Fábio (05/12/2026): a janela do QR mostrava o status cru REMOVIDA_PELO_USUARIO_RECEBEDOR; agora mostra CANCELADA (textoStatus no PixCobDialog).
+
+Mudança de decisão (05/12/2026, pedido do Fábio): além do botão manual, fechar ou cancelar o negócio passa a cancelar sozinho as cobranças PIX ATIVAS dele (antes estava decidido só manual). Precedente: SaurusService::cancelarPedidosAbertosNegocio (SafraPay, TASK-233), chamado no início do PdvNegocioService::fechar e no cancelar.
+
+Automação (05/12/2026): NegocioService::cancelarCobrancasAbertas roda no começo do PdvNegocioService::fechar e no cancelar (no lugar da chamada só do SafraPay). Decidido com o Fábio que fica no começo: consulta tudo antes, o pago vira pagamento e os totais do fechamento acusam se sobrar; só o resto é cancelado. Cada integração: SaurusService::cancelarPedidosAbertosNegocio (já existia), PagarMeService::cancelarPedidosAbertosNegocio (Stone: consulta e cancela o pendente) e PixService::cancelarPixCobAtivasNegocio (consulta e cancela a ATIVA). Falha de integração só vai para o log. Stone pago sem o cartão (TASK-228): o consultarPedido agora grava o valorpago, e o pedido com valor pago não é cancelado. Efeito conhecido: F3 apertado antes do cliente pagar cancela o QR/pedido no banco mesmo se o fechamento for recusado.
+
+F3 parecia travado enquanto o servidor consulta e cancela no banco: o IndexPage do negocios abre a janela 'Aguarde, finalizando…' com spinner enquanto espera o fechar (pedido do Fábio, 05/12/2026).
 <!-- SECTION:NOTES:END -->

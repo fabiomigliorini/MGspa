@@ -43,6 +43,8 @@ const dialogOrcamento = ref(false)
 const iFrameOrcamentoRef = ref(null)
 const dialogOrcamentoTermica = ref(false)
 const iFrameOrcamentoTermicaRef = ref(null)
+// o F3 espera o servidor consultar e cancelar no banco as cobranças em aberto (TASK-306)
+const dialogFechando = ref(false)
 
 const hotkeys = (event) => {
   // o cursor ja descansa no campo Barras (useCursorNoLeitor, TASK-244)
@@ -200,7 +202,9 @@ const fechar = debounce(async () => {
       return
     }
     await fecharDialogs()
+    dialogFechando.value = true
     await sNegocio.fechar()
+    dialogFechando.value = false
     abrirDocumentoSeFechado()
     emitter.emit('negocioAlterado')
   } catch (error) {
@@ -209,6 +213,7 @@ const fechar = debounce(async () => {
     // finally: sem ele o `return` do negocio nao editavel deixava a flag presa e todo
     // F3 seguinte caia em "Duplo fechamento detectado"
     fechando = false
+    dialogFechando.value = false
   }
 }, 300)
 
@@ -585,6 +590,16 @@ onUnmounted(() => {
     </div>
 
     <div style="padding-bottom: 75px"></div>
+
+    <!-- FECHANDO (F3) -->
+    <q-dialog v-model="dialogFechando">
+      <q-card flat style="width: 400px; max-width: 90vw">
+        <q-item-label header class="text-h6">Aguarde, finalizando…</q-item-label>
+        <q-card-section class="flex flex-center q-pt-none">
+          <q-spinner-dots color="primary" size="40px" />
+        </q-card-section>
+      </q-card>
+    </q-dialog>
 
     <!-- ORCAMENTO SELECIONAR -->
     <q-dialog v-model="dialogOrcamentoSelecionar">

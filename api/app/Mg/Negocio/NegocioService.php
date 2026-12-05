@@ -8,10 +8,13 @@ use Exception;
 
 use Mg\Auditoria\AuditoriaService;
 use Mg\Pagamento\PagamentoService;
+use Mg\PagarMe\PagarMeService;
 use Mg\Pdv\Pdv;
 use Mg\Pdv\PdvNegocioService;
+use Mg\Pix\PixService;
 use Mg\Filial\SetorService;
 use Mg\Rh\ProcessarVendaJob;
+use Mg\Saurus\SaurusService;
 
 class NegocioService
 {
@@ -40,6 +43,18 @@ class NegocioService
             return false;
         }
         return static::fechar($negocio);
+    }
+
+    // fechar ou cancelar a venda cancela as cobrancas dela que ficaram abertas
+    // (SafraPay, Stone, PIX QR). Roda no comeco: cada integracao pergunta antes
+    // e o que ja' foi pago vira pagamento da venda, entao os totais do
+    // fechamento acusam se sobrar; so' o resto e' cancelado. Integracao fora
+    // do ar nao segura a venda: registra no log e segue (TASK-233, TASK-306)
+    public static function cancelarCobrancasAbertas(Negocio $negocio)
+    {
+        SaurusService::cancelarPedidosAbertosNegocio($negocio);
+        PagarMeService::cancelarPedidosAbertosNegocio($negocio);
+        PixService::cancelarPixCobAtivasNegocio($negocio);
     }
 
     public static function recalcularTotal(Negocio $negocio)

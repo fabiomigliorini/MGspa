@@ -35,6 +35,10 @@ const qrDataUrl = ref(null)
 // NOVA (ainda não transmitida) e ATIVA: as outras já se resolveram (paga, vencida, cancelada)
 const pendente = () => ['NOVA', 'ATIVA'].includes(sPix.pixCob?.status)
 
+// o status como o banco devolve; o cancelamento vem com um nome técnico (TASK-306)
+const textoStatus = () =>
+  sPix.pixCob.status == 'REMOVIDA_PELO_USUARIO_RECEBEDOR' ? 'CANCELADA' : sPix.pixCob.status
+
 const verificarConcluida = () => {
   if (sPix.pixCob.status == 'CONCLUIDA') {
     parar()
@@ -170,7 +174,7 @@ const cancelarPagamentoGerado = async () => {
       </q-item-label>
       <q-card-section class="q-pt-none">
         <div class="text-subtitle2 text-grey">
-          {{ sPix.pixCob.status }}
+          {{ textoStatus() }}
           <span v-if="pendente()"> · consultando automaticamente</span>
         </div>
 

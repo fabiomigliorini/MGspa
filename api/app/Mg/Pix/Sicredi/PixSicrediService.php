@@ -101,8 +101,7 @@ class PixSicrediService
         return $pixCob;
     }
 
-    // cancela no banco e devolve a cobranca como o Sicredi respondeu (com o status novo)
-    public static function cancelarPixCob(PixCob $pixCob): array
+    public static function cancelarPixCob(PixCob $pixCob): PixCob
     {
         $token = static::verificaTokenValido($pixCob->Portador);
         $dadosPix = PixSicrediApiService::cancelarPixCob(
@@ -110,7 +109,16 @@ class PixSicrediService
             $pixCob->txid
         );
         static::verificarErro($dadosPix);
-        return $dadosPix;
+
+        $status = PixCobStatus::firstOrCreate([
+            'pixcobstatus' => $dadosPix['status']
+        ]);
+        $pixCob->update([
+            'codpixcobstatus' => $status->codpixcobstatus
+        ]);
+
+        $pixCob = $pixCob->fresh();
+        return $pixCob;
     }
 
     public static function consultarPix(
