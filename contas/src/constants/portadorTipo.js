@@ -5,6 +5,7 @@
 export const PORTADOR_TIPO = Object.freeze({
   E: { label: 'Espécie', color: 'green-7' },
   B: { label: 'Banco', color: 'blue-7' },
+  I: { label: 'Investimento', color: 'teal-7' },
   A: { label: 'Adquirente', color: 'purple-7' },
   C: { label: 'Cartão da empresa', color: 'orange-7' },
   O: { label: 'Outros', color: 'grey-7' },

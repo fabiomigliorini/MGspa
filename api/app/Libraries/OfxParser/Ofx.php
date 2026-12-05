@@ -168,7 +168,7 @@ class Ofx
         $bankAccount->accountNumber = $statementResponse->BANKACCTFROM->ACCTID;
         $bankAccount->routingNumber = $statementResponse->BANKACCTFROM->BANKID;
         $bankAccount->accountType = $statementResponse->BANKACCTFROM->ACCTTYPE;
-        $bankAccount->balance = $statementResponse->LEDGERBAL->BALAMT;
+        $bankAccount->balance = $this->createBalance($statementResponse->LEDGERBAL);
         $bankAccount->balanceDate = $this->createDateTimeFromStr(
             $statementResponse->LEDGERBAL->DTASOF,
             true
@@ -210,7 +210,7 @@ class Ofx
         $creditAccount->accountNumber = $xml->CCSTMTRS->$nodeName->ACCTID;
         $creditAccount->routingNumber = $xml->CCSTMTRS->$nodeName->BANKID;
         $creditAccount->accountType = $xml->CCSTMTRS->$nodeName->ACCTTYPE;
-        $creditAccount->balance = $xml->CCSTMTRS->LEDGERBAL->BALAMT;
+        $creditAccount->balance = $this->createBalance($xml->CCSTMTRS->LEDGERBAL);
         $creditAccount->balanceDate = $this->createDateTimeFromStr($xml->CCSTMTRS->LEDGERBAL->DTASOF, true);
 
         $creditAccount->statement = new Statement();
@@ -233,6 +233,10 @@ class Ofx
         foreach ($transactions as $t) {
             $transaction = new Transaction();
             $transaction->type = (string)$t->TRNTYPE;
+            // MG (TASK-301): sem data a lib usava o dia de hoje
+            if ('' === trim((string)$t->DTPOSTED)) {
+                throw new \RuntimeException('Transaction without DTPOSTED: ' . $t->FITID);
+            }
             $transaction->date = $this->createDateTimeFromStr($t->DTPOSTED);
             if ('' !== (string)$t->DTUSER) {
                 $transaction->userInitiatedDate = $this->createDateTimeFromStr(trim($t->DTUSER));
@@ -340,6 +344,15 @@ class Ofx
     }
 
     /**
+     * MG (TASK-301): sem saldo no arquivo e' null, e nao zero
+     */
+    private function createBalance($ledgerBal): ?float
+    {
+        $balance = trim((string) $ledgerBal->BALAMT);
+        return $balance === '' ? null : $this->createAmountFromStr($balance);
+    }
+
+    /**
      * Create a formatted number in Float according to different locale options
      *
      * Supports:
@@ -353,6 +366,11 @@ class Ofx
      */
     private function createAmountFromStr($amountString)
     {
+        // MG (TASK-301): inteiro sem casas decimais, 5000 virava 50.00
+        if (preg_match('/^(-|\+)?\d+$/', $amountString) === 1) {
+            return (float)$amountString;
+        }
+
         // Decimal mark style (UK/US): 000.00 or 0,000.00
         if (preg_match('/^(-|\+)?([\d,]+)(\.?)([\d]{2})$/', $amountString) === 1) {
             return (float)preg_replace(

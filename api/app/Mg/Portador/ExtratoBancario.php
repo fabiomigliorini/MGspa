@@ -7,7 +7,6 @@
 namespace Mg\Portador;
 
 use Mg\MgModel;
-use Mg\Portador\ExtratoBancarioPortadorMovimento;
 use Mg\Portador\ExtratoBancarioTipoMovimento;
 use Mg\Portador\Portador;
 use Mg\Usuario\Usuario;
@@ -24,9 +23,11 @@ class ExtratoBancario extends MgModel
         'codigoagenciaorigem',
         'codigobancocontrapartida',
         'codigohistorico',
+        'codconciliacao',
         'codportador',
-        'conciliado',
+        'codusuarioignorado',
         'fitid',
+        'ignorado',
         'indicadorsinallancamento',
         'indicadortipolancamento',
         'indicadortipopessoacontrapartida',
@@ -37,6 +38,7 @@ class ExtratoBancario extends MgModel
         'numerocpfcnpjcontrapartida',
         'numerolote',
         'observacoes',
+        'sequencia',
         'textodescricaohistorico',
         'textodvcontacontrapartida',
         'textoinformacaocomplementar',
@@ -50,15 +52,23 @@ class ExtratoBancario extends MgModel
         'codportador' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
-        'conciliado' => 'boolean',
+        'codconciliacao' => 'integer',
+        'codusuarioignorado' => 'integer',
+        'ignorado' => 'datetime',
         'criacao' => 'datetime',
         'transacao' => 'datetime',
         'movimento' => 'datetime',
+        'sequencia' => 'integer',
         'valor' => 'float'
     ];
 
 
     // Chaves Estrangeiras
+    public function Conciliacao()
+    {
+        return $this->belongsTo(Conciliacao::class, 'codconciliacao', 'codconciliacao');
+    }
+
     public function ExtratoBancarioTipoMovimento()
     {
         return $this->belongsTo(ExtratoBancarioTipoMovimento::class, 'codextratobancariotipomovimento', 'codextratobancariotipomovimento');
@@ -79,11 +89,10 @@ class ExtratoBancario extends MgModel
         return $this->belongsTo(Usuario::class, 'codusuariocriacao', 'codusuario');
     }
 
-
-    // Tabelas Filhas
-    public function ExtratoBancarioPortadorMovimentoS()
+    public function UsuarioIgnorado()
     {
-        return $this->hasMany(ExtratoBancarioPortadorMovimento::class, 'codextratobancario', 'codextratobancario');
+        return $this->belongsTo(Usuario::class, 'codusuarioignorado', 'codusuario');
     }
+
 
 }

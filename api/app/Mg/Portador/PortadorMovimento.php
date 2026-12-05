@@ -42,7 +42,7 @@ class PortadorMovimento extends MgModel
         'valor',
         'transacao',
         'parcela',
-        'conciliado',
+        'codconciliacao',
         'inativo',
         'tipo',
         'estado',
@@ -65,7 +65,7 @@ class PortadorMovimento extends MgModel
         'codportadorperiodo' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
-        'conciliado' => 'boolean',
+        'codconciliacao' => 'integer',
         'criacao' => 'datetime',
         'inativo' => 'datetime',
         'parcela' => 'integer',
@@ -79,6 +79,13 @@ class PortadorMovimento extends MgModel
         'codcaixaitem' => 'integer',
         'itens' => 'array',
     ];
+
+    // conciliada (TASK-301): a linha que deixa de valer ou muda de valor
+    // desfaz o casamento
+    protected static function booted()
+    {
+        static::updated(fn (PortadorMovimento $mov) => ConciliacaoService::movimentoAlterado($mov));
+    }
 
     // conta no saldo: a linha do pagamento nao trocada; ajuste e
     // transferencia nao cancelados (a confirmar conta, decisao 13)
@@ -108,6 +115,11 @@ class PortadorMovimento extends MgModel
         return $this->belongsTo(PortadorPeriodo::class, 'codportadorperiodo', 'codportadorperiodo');
     }
 
+    public function Conciliacao()
+    {
+        return $this->belongsTo(Conciliacao::class, 'codconciliacao', 'codconciliacao');
+    }
+
     public function Par()
     {
         return $this->belongsTo(PortadorMovimento::class, 'codportadormovimentopar', 'codportadormovimento');
@@ -131,11 +143,5 @@ class PortadorMovimento extends MgModel
     public function UsuarioAlteracao()
     {
         return $this->belongsTo(Usuario::class, 'codusuarioalteracao', 'codusuario');
-    }
-
-    // Tabelas Filhas
-    public function ExtratoBancarioPortadorMovimentoS()
-    {
-        return $this->hasMany(ExtratoBancarioPortadorMovimento::class, 'codportadormovimento', 'codportadormovimento');
     }
 }

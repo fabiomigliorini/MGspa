@@ -6,6 +6,8 @@ import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectBanco from '@components/MgSelectBanco.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
+import MgSelect from '@components/MgSelect.vue'
+import MgSelectPortador from '@components/MgSelectPortador.vue'
 import { usePortadorStore } from 'src/stores/portadorStore'
 import { PORTADOR_TIPO_OPTIONS } from 'src/constants/portadorTipo'
 
@@ -33,25 +35,36 @@ const { form, dialog, salvando, isNovo } = storeToRefs(store)
               />
             </div>
             <div class="col-12 col-sm-4">
-              <q-select
+              <MgSelect
                 v-model="form.tipo"
                 :options="PORTADOR_TIPO_OPTIONS"
                 emit-value
                 map-options
-                outlined
                 label="Tipo"
                 lazy-rules
                 :rules="[(v) => !!v || 'Obrigatório']"
               />
             </div>
+            <!-- investimento e cartão de crédito ficam presos à conta corrente (TASK-301); o
+                 investimento não repete banco, conta, Pix nem boleto: são os da conta -->
+            <div v-if="form.tipo === 'I' || form.tipo === 'C'" class="col-12">
+              <MgSelectPortador
+                v-model="form.codportadorvinculado"
+                :tipos="['B']"
+                :excluir="form.codportador ? [form.codportador] : null"
+                :clearable="form.tipo === 'C'"
+                label="Conta corrente vinculada"
+                :rules="form.tipo === 'I' ? [(v) => !!v || 'Obrigatório'] : []"
+              />
+            </div>
             <!-- espécie não tem banco, conta, Pix nem boleto -->
-            <div v-if="form.tipo !== 'E'" class="col-12 col-sm-6">
+            <div v-if="form.tipo !== 'E' && form.tipo !== 'I'" class="col-12 col-sm-6">
               <MgSelectBanco v-model="form.codbanco" outlined clearable label="Banco" />
             </div>
             <div class="col-12 col-sm-6">
               <MgSelectFilial v-model="form.codfilial" outlined clearable label="Filial" />
             </div>
-            <template v-if="form.tipo !== 'E'">
+            <template v-if="form.tipo !== 'E' && form.tipo !== 'I'">
               <div class="col-4">
                 <MgInputValor
                   v-model="form.agencia"
@@ -91,10 +104,10 @@ const { form, dialog, salvando, isNovo } = storeToRefs(store)
                 hint="Diferença que ainda fecha o período"
               />
             </div>
-            <div v-if="form.tipo !== 'E'" class="col-12">
+            <div v-if="form.tipo !== 'E' && form.tipo !== 'I'" class="col-12">
               <q-checkbox v-model="form.emiteboleto" label="Emite Boleto" />
             </div>
-            <template v-if="form.tipo !== 'E' && form.emiteboleto">
+            <template v-if="form.tipo !== 'E' && form.tipo !== 'I' && form.emiteboleto">
               <div class="col-6 col-sm-4">
                 <MgInputValor
                   v-model="form.convenio"

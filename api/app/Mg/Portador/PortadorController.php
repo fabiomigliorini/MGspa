@@ -148,12 +148,16 @@ class PortadorController extends MgController
             'arquivos.*.mimes' => 'Somente arquivos OFX aceitos!',
         ]);
 
-        $ret = [];
-        foreach ($request->arquivos as $key => $arquivo) {
-            $ofx = file_get_contents($arquivo->getRealPath());
-            $ret[$arquivo->getClientOriginalName()] = PortadorService::importarOfx($ofx);
-        }
-        return $ret;
+        return DB::transaction(function () use ($request) {
+            $ret = [];
+            foreach ($request->arquivos as $arquivo) {
+                $ofx = file_get_contents($arquivo->getRealPath());
+                foreach (ExtratoOfxService::importar($ofx) as $conta) {
+                    $ret[] = ['arquivo' => $arquivo->getClientOriginalName()] + $conta;
+                }
+            }
+            return $ret;
+        });
     }
 
     public function consultaExtrato(Request $request, $codportador)

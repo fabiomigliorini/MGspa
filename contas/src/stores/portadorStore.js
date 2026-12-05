@@ -27,6 +27,8 @@ const vazio = () => ({
   emiteboleto: false,
   // diferença de contagem que fecha o período (espécie)
   tolerancia: 2,
+  // investimento e cartão de crédito: a conta corrente (TASK-301)
+  codportadorvinculado: null,
 })
 
 // Financeiro e Admin veem todas as filiais; os demais começam pela sua

@@ -11,12 +11,16 @@ import { storeToRefs } from 'pinia'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import Periodo from '@components/portador/Periodo.vue'
+import ConciliacaoBanco from 'components/conciliacao/ConciliacaoBanco.vue'
 import { formataNumero, formataDataAbreviada } from '@components/formatters'
+import { hoje } from '@components/utils/datas'
 import { periodoStore } from '@components/stores/periodoStore'
 import PortadorDialog from 'components/portador/PortadorDialog.vue'
 import PortadorUsuariosDialog from 'components/portador/PortadorUsuariosDialog.vue'
 import { usePortadorStore } from 'src/stores/portadorStore'
 import { portadorTipoLabel, portadorTipoColor } from 'src/constants/portadorTipo'
+import { PERMISSOES } from 'src/constants/permissoes'
+import { useAuthStore } from 'src/stores/auth'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -25,6 +29,7 @@ const router = useRouter()
 const $q = useQuasar()
 const store = periodoStore()
 const sPortador = usePortadorStore()
+const auth = useAuthStore()
 const { portador, pode, periodos, periodo, carregando } = storeToRefs(store)
 
 const codportador = computed(() => Number(route.params.codportador))
@@ -94,18 +99,14 @@ watch(
   },
 )
 
-// ---- cadastro ----
-const extrato = computed(() => {
-  const hoje = new Date()
-  return {
-    name: 'extrato',
-    params: {
-      codportador: codportador.value,
-      ano: String(hoje.getFullYear()),
-      mes: String(hoje.getMonth() + 1).padStart(2, '0'),
-    },
-  }
-})
+// ---- conciliação (TASK-301), do Financeiro ----
+const podeConciliar = computed(() =>
+  auth.temAlgumaPermissao([PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO]),
+)
+// o portador banco mostra o extrato × razão do período no lugar do resumo e dos lançamentos
+const banco = computed(() => portador.value?.tipo === 'B' && podeConciliar.value)
+const deConciliacao = computed(() => periodo.value?.inicio?.slice(0, 10))
+const ateConciliacao = computed(() => periodo.value?.fim?.slice(0, 10) ?? hoje())
 
 // o cadastro do PDV fica no negocios
 const urlPdv = (codpdv) => `${process.env.NEGOCIOS_URL}/dispositivo/${codpdv}`
@@ -166,6 +167,9 @@ function abrirPeriodo() {
                 <template v-if="portador.conta">
                   · ag {{ portador.agencia }} cc {{ portador.conta }}-{{ portador.contadigito }}
                 </template>
+                <template v-if="portador.portadorvinculado">
+                  · vinculado a {{ portador.portadorvinculado }}
+                </template>
               </div>
             </div>
           </div>
@@ -176,15 +180,15 @@ function abrirPeriodo() {
             <div v-else class="text-caption text-grey-6 q-mr-sm">saldo após a conciliação</div>
             <q-space />
             <q-btn
-              v-if="portador.tipo === 'B'"
+              v-if="portador.tipo === 'I' && podeConciliar"
               flat
               no-caps
               color="primary"
-              icon="receipt_long"
-              :label="$q.screen.gt.xs ? 'Extrato do banco' : undefined"
-              :to="extrato"
+              icon="rule"
+              :label="$q.screen.gt.xs ? 'Conciliação' : undefined"
+              :to="{ name: 'portador-conciliacao', params: { codportador } }"
             >
-              <q-tooltip v-if="$q.screen.xs">Extrato do banco</q-tooltip>
+              <q-tooltip v-if="$q.screen.xs">Conciliação</q-tooltip>
             </q-btn>
             <q-btn
               v-if="pode.usuarios"
@@ -336,7 +340,13 @@ function abrirPeriodo() {
           </template>
         </q-card>
 
-        <Periodo>
+        <ConciliacaoBanco
+          v-if="banco && periodo"
+          :codportador="codportador"
+          :de="deConciliacao"
+          :ate="ateConciliacao"
+        />
+        <Periodo v-else>
           <MgEmptyState v-if="!periodos.length && !carregando" icon="receipt_long">
             Nenhum movimento neste portador.
           </MgEmptyState>

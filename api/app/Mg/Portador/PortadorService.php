@@ -6,8 +6,6 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Mg\Banco\Banco;
-use OfxParser\Parser;
 use RuntimeException;
 
 class PortadorService
@@ -69,7 +67,7 @@ class PortadorService
             ->when($codfilial, fn ($q) => $q->where('codfilial', $codfilial))
             ->when($meus !== null, fn ($q) => $q->whereIn('codportador', $meus ?: [0]))
             ->orderBy('codfilial')
-            ->orderByRaw("position(tipo in 'EBACO')")
+            ->orderByRaw("position(tipo in 'EBIACO')")
             ->orderBy('portador')
             ->get();
         $gavetas = DB::table('tblpdv')->whereNotNull('codportador')->distinct()->pluck('codportador')
@@ -154,6 +152,9 @@ class PortadorService
         if (array_key_exists('tolerancia', $dados) && $dados['tolerancia'] === null) {
             unset($dados['tolerancia']);
         }
+        if (!empty($dados['codportadorvinculado']) && $dados['codportadorvinculado'] == $portador->codportador) {
+            abort(422, 'O portador não pode ser vinculado a ele mesmo.');
+        }
         $portador->fill($dados);
         $portador->save();
         $portador->refresh();
@@ -189,147 +190,6 @@ class PortadorService
             }
             throw $e;
         }
-    }
-
-    public static function buscarPortadorOfx($routingNumber, $accountNumber)
-    {
-
-        // Localiza o Banco
-        $banco = Banco::where([
-            'numerobanco' => $routingNumber
-        ])->firstOrFail();
-
-        // Banco do Brasil - PJ
-        // Ex: 13387-6
-        if ($pos = strpos($accountNumber, '-')) {
-            $conta = substr($accountNumber, 0, $pos);
-            $contadigito = substr($accountNumber, $pos + 1);
-            if ($portador = Portador::where([
-                'codbanco' => $banco->codbanco,
-                'conta' => $conta,
-                'contadigito' => $contadigito,
-            ])->first()) {
-                return $portador;
-            };
-        }
-
-        // Bradesco - PF
-        // Ex: 953/195
-        if ($pos = strpos($accountNumber, '/')) {
-            $agencia = substr($accountNumber, 0, $pos);
-            $conta = substr($accountNumber, $pos + 1);
-            if ($portador = Portador::where([
-                'codbanco' => $banco->codbanco,
-                'agencia' => $agencia,
-                'conta' => $conta,
-            ])->first()) {
-                return $portador;
-            };
-        }
-
-        // considera quem o $accountNumber é somente a conta
-        $conta = preg_replace("/[^0-9]/", "", $accountNumber);
-        if ($portador = Portador::where([
-            'codbanco' => $banco->codbanco,
-            'conta' => $conta,
-        ])->first()) {
-            return $portador;
-        };
-
-        throw new \Exception("Não localizado nenhum portador para a conta '{$accountNumber}'!", 1);
-    }
-
-    public static function importarOfx ($ofxString)
-    {
-        // Carrega o arquivo
-        $ofxParser = new Parser();
-        $ofx = $ofxParser->loadFromString($ofxString);
-
-        // Localiza o Portador
-        $bankAccount = reset($ofx->bankAccounts);
-        $portador = static::buscarPortadorOfx($bankAccount->routingNumber, $bankAccount->accountNumber);
-
-        // Get the statement transactions for the account
-        $transactions = $bankAccount->statement->transactions;
-        $resultado = self::salvaTransacoes($transactions, $portador);
-        self::salvaSaldos($transactions, $bankAccount, $portador);
-
-        return $resultado;
-    }
-
-    private static function salvaTransacoes($transactions, $portador)
-    {
-        $registros = 0;
-        $falhas = 0;
-        foreach ($transactions as $transaction) {
-            // determina tipo do movimento
-            $tipo = ExtratoBancarioTipoMovimento::firstOrNew([
-                'trntype' => $transaction->type,
-            ]);
-            if (empty($tipo->codextratobancariotipomovimento)) {
-                $tipo->tipo = $transaction->type;
-                $tipo->sigla = substr($transaction->type, 0, 3);
-                $tipo->save();
-            }
-
-            // verifica se o registro já existe
-            $mov = ExtratoBancario::firstOrNew([
-                'codportador' => $portador->codportador,
-                'fitid' => $transaction->uniqueId,
-            ]);
-            $mov->codextratobancariotipomovimento = $tipo->codextratobancariotipomovimento;
-            $mov->transacao = $transaction->date;
-            $mov->valor =  $transaction->amount;
-            $mov->numero =  $transaction->checkNumber;
-            $mov->observacoes =  $transaction->memo;
-            if (!$mov->save()) {
-                $falhas++;
-            };
-            $registros++;
-        }
-
-        return [
-            'codportador' => $portador->codportador,
-            'portador' => $portador->portador,
-            'registros' => $registros,
-            'falhas' => $falhas,
-        ];
-    }
-
-    private static function salvaSaldos($transactions, $bankAccount, $portador)
-    {
-        usort($transactions, function($a, $b) {
-            return $b->date <=> $a->date;
-        });
-
-        // Saldo final e data
-        $saldoFinal = (float)$bankAccount->balance;
-        $totalPorDia = array();
-
-        foreach ($transactions as $transaction) {
-            $dateKey = $transaction->date->format("Y-m-d");
-
-            if(!isset($totalPorDia[$dateKey])){
-                $totalPorDia[$dateKey] = 0;
-            }
-            $totalPorDia[$dateKey] += $transaction->amount;
-        }
-
-        //$saldos = array();
-        $proximoSaldo = $saldoFinal;
-        foreach ($totalPorDia as $dia => $valor) {
-            //$saldos[$dia] = $proximoSaldo;
-            $saldo = PortadorSaldo::firstOrNew([
-                'codportador' => $portador->codportador,
-                'dia' => $dia,
-            ]);
-            $saldo->saldobancario = $proximoSaldo;
-            $saldo->save();
-
-            $proximoSaldo -= $valor;
-        }
-
-        //dd($saldos);
     }
 
     public static function listaMovimentacoes($codportador, $dataInicial, $dataFinal){

@@ -39,7 +39,10 @@ class Parser
      */
     public function loadFromString($ofxContent)
     {
-        $ofxContent = utf8_encode($ofxContent);
+        // MG (TASK-301): so' converte o que nao e' UTF-8, e do Windows-1252 (CHARSET:1252)
+        if (!mb_check_encoding($ofxContent, 'UTF-8')) {
+            $ofxContent = mb_convert_encoding($ofxContent, 'UTF-8', 'Windows-1252');
+        }
         $ofxContent = $this->conditionallyAddNewlines($ofxContent);
 
         $sgmlStart = stripos($ofxContent, '<OFX>');

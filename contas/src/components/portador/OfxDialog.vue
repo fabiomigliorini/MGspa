@@ -26,7 +26,10 @@ const aoImportar = (info) => {
   const resp = JSON.parse(info.xhr.response)
   Object.values(resp).forEach((r) => {
     $q.notify({
-      message: `Importados ${r.registros} registros no portador "${r.portador}" com ${r.falhas} falhas!`,
+      message:
+        `${r.portador}: ${r.registros} linhas, ${r.novos} novas` +
+        (r.removidos ? `, ${r.removidos} removidas (não vieram no arquivo)` : '') +
+        (r.conciliados ? `, ${r.conciliados} conciliadas sozinhas` : ''),
       color: 'green-5',
     })
   })

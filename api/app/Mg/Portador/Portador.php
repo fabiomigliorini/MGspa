@@ -41,6 +41,8 @@ class Portador extends MgModel
     const TIPO_ADQUIRENTE = 'A';
     const TIPO_CARTAO = 'C';
     const TIPO_OUTROS = 'O';
+    // produto de investimento ligado a conta corrente (codportadorvinculado)
+    const TIPO_INVESTIMENTO = 'I';
 
     const TIPOS = [
         self::TIPO_ESPECIE,
@@ -48,6 +50,7 @@ class Portador extends MgModel
         self::TIPO_ADQUIRENTE,
         self::TIPO_CARTAO,
         self::TIPO_OUTROS,
+        self::TIPO_INVESTIMENTO,
     ];
 
     protected $table = 'tblportador';
@@ -65,6 +68,7 @@ class Portador extends MgModel
         'codbanco',
         'codfilial',
         'codpessoa',
+        'codportadorvinculado',
         'conta',
         'contadigito',
         'convenio',
@@ -86,6 +90,7 @@ class Portador extends MgModel
         'codfilial' => 'integer',
         'codpessoa' => 'integer',
         'codportador' => 'integer',
+        'codportadorvinculado' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'conta' => 'integer',
@@ -125,6 +130,12 @@ class Portador extends MgModel
     public function Filial()
     {
         return $this->belongsTo(Filial::class, 'codfilial', 'codfilial');
+    }
+
+    // investimento e cartao de credito: a conta corrente
+    public function PortadorVinculado()
+    {
+        return $this->belongsTo(Portador::class, 'codportadorvinculado', 'codportador');
     }
 
     public function Pessoa()

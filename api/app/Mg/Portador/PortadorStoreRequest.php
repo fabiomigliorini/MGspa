@@ -15,7 +15,9 @@ class PortadorStoreRequest extends FormRequest
     {
         return [
             'portador' => 'required|string|max:50',
-            'tipo' => 'required|in:E,B,A,C,O',
+            'tipo' => 'required|in:E,B,A,C,O,I',
+            // investimento e cartao de credito: a conta corrente (TASK-301)
+            'codportadorvinculado' => 'nullable|integer|exists:tblportador,codportador',
             'codbanco' => 'nullable|integer|exists:tblbanco,codbanco',
             'codfilial' => 'nullable|integer|exists:tblfilial,codfilial',
             'agencia' => 'nullable|integer',

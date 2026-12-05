@@ -126,6 +126,18 @@ const routes = [
         },
       },
       {
+        // conciliação do investimento (TASK-301): saldo do banco × razão; a do banco fica no detalhe
+        path: 'portador/:codportador(\\d+)/conciliacao',
+        name: 'portador-conciliacao',
+        component: () => import('pages/portador/Conciliacao.vue'),
+        meta: {
+          voltar: (r) => `/portador/${r.params.codportador}`,
+          auth: true,
+          title: 'Conciliação',
+          permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],
+        },
+      },
+      {
         path: 'maquineta',
         name: 'maquineta',
         component: () => import('pages/maquineta/Index.vue'),
@@ -241,19 +253,6 @@ const routes = [
           title: 'Pix',
           permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO, PERMISSOES.CAIXA],
           leftDrawer: defineAsyncComponent(() => import('components/drawers/PixFiltrosDrawer.vue')),
-        },
-      },
-      {
-        path: 'portador/:codportador/extrato/:ano(\\d{4})/:mes(\\d{2})',
-        name: 'extrato',
-        component: () => import('pages/ExtratoPage.vue'),
-        meta: {
-          auth: true,
-          title: 'Extrato',
-          permissions: [PERMISSOES.ADMINISTRADOR, PERMISSOES.FINANCEIRO],
-          leftDrawer: defineAsyncComponent(
-            () => import('components/drawers/ExtratoFiltrosDrawer.vue'),
-          ),
         },
       },
       {

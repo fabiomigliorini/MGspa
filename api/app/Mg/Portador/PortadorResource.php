@@ -18,8 +18,8 @@ class PortadorResource extends Resource
         unset($ret['bbdevappkey']);
         unset($ret['bbclientid']);
         unset($ret['bbclientsecret']);
-        $ret['extratoconciliar'] = $this->ExtratoBancarioS()->where('conciliado', false)->count();
-        $ret['movimentoconciliar'] = $this->PortadorMovimentoS()->whereNull('inativo')->where('conciliado', false)->count();
+        // investimento e cartao de credito: a conta corrente (TASK-301)
+        $ret['portadorvinculado'] = optional($this->PortadorVinculado)->portador;
         $ret['gaveta'] = $this->ehGaveta();
         $ret['caixa'] = $this->ehCaixa();
         // PDVs que apontam para ele (o que o faz gaveta)

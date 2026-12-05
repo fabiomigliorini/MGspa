@@ -1489,6 +1489,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('portador/{codportador}/saldos-portador', '\Mg\Portador\PortadorController@listaSaldosPortador');
     Route::get('portador/{codportador}/consulta-extrato', '\Mg\Portador\PortadorController@consultaExtrato');
     Route::post('portador/importar-ofx', '\Mg\Portador\PortadorController@importarOfx');
+    // conciliacao bancaria (TASK-301)
+    Route::get('portador/{codportador}/conciliacao', '\Mg\Portador\ConciliacaoController@index')->whereNumber('codportador');
+    Route::post('portador/{codportador}/conciliacao', '\Mg\Portador\ConciliacaoController@casar')->whereNumber('codportador');
+    Route::post('portador/{codportador}/conciliacao/automatico', '\Mg\Portador\ConciliacaoController@automatico')->whereNumber('codportador');
+    Route::post('portador/{codportador}/conciliacao/diferenca', '\Mg\Portador\ConciliacaoController@diferenca')->whereNumber('codportador');
+    Route::post('portador/{codportador}/conciliacao/ignorar', '\Mg\Portador\ConciliacaoController@ignorar')->whereNumber('codportador');
+    Route::put('portador/{codportador}/saldo-bancario', '\Mg\Portador\ConciliacaoController@saldo')->whereNumber('codportador');
+    Route::delete('conciliacao/{codconciliacao}', '\Mg\Portador\ConciliacaoController@desfazer')->whereNumber('codconciliacao');
 
     // Impressora (TASK-255): cadastro no PDV; o nome e' a fila do CUPS / evento do Ably
     Route::get('impressora', '\Mg\Impressora\ImpressoraController@index');
