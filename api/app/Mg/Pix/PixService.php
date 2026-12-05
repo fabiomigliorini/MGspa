@@ -20,6 +20,61 @@ use Mg\Pessoa\Pessoa;
 
 class PixService
 {
+    // validade da cobranca em segundos (TASK-306)
+    const EXPIRACAO = 43200;
+
+    // txid de 35 digitos: codpixcob(8) + codnegocio(8, zeros sem negocio) +
+    // valor em centavos(14) + aleatorio(5). O dev e a producao apontam para a
+    // mesma conta no banco e numeram o codpixcob cada um do seu lado: so' o
+    // numero da cobranca repetia o txid entre os dois (TASK-306). Nada le o
+    // numero de dentro do txid: o vinculo PIX x cobranca e' o txid gravado.
+    public static function txid(PixCob $cob): string
+    {
+        return str_pad($cob->codpixcob, 8, '0', STR_PAD_LEFT)
+            . str_pad($cob->codnegocio ?? 0, 8, '0', STR_PAD_LEFT)
+            . str_pad((string) round($cob->valororiginal * 100), 14, '0', STR_PAD_LEFT)
+            . str_pad(random_int(0, 99999), 5, '0', STR_PAD_LEFT);
+    }
+
+    // cancela no banco (o QR para de aceitar pagamento) e grava o status que
+    // o banco devolveu. Sem consultar antes: se ja' foi paga, o banco recusa e
+    // o erro dele volta para a tela (TASK-306)
+    public static function cancelarPixCob(PixCob $cob): PixCob
+    {
+        if ($cob->PixCobStatus->pixcobstatus != 'ATIVA') {
+            throw new \Exception("Só a cobrança ATIVA pode ser cancelada (esta está {$cob->PixCobStatus->pixcobstatus})!", 1);
+        }
+        switch ($cob->Portador->Banco->numerobanco) {
+            case 1:
+                $dados = PixBbService::cancelarPixCob($cob);
+                break;
+
+            case 748:
+                $dados = PixSicrediService::cancelarPixCob($cob);
+                break;
+
+            case 422:
+                $dados = PixSafraService::cancelarPixCob($cob);
+                break;
+
+            default:
+                throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
+        }
+        // so' grava o que o banco respondeu: resposta sem status (fora do
+        // padrao, pagina de erro) nao e' cancelamento confirmado
+        if (empty($dados['status']) || !is_string($dados['status'])) {
+            throw new \Exception("O banco não confirmou o cancelamento da cobrança! Consulte e tente de novo.", 1);
+        }
+        $status = PixCobStatus::firstOrCreate([
+            'pixcobstatus' => $dados['status']
+        ]);
+        $cob->update(['codpixcobstatus' => $status->codpixcobstatus]);
+        if ($dados['status'] != 'REMOVIDA_PELO_USUARIO_RECEBEDOR') {
+            throw new \Exception("O banco não cancelou a cobrança: ela está {$dados['status']}!", 1);
+        }
+        return $cob->fresh();
+    }
+
     public static function criarPixCobNegocio(Negocio $negocio)
     {
         // Valida se é de saída
@@ -40,8 +95,8 @@ class PixService
             'valororiginal' => $saldo
         ]);
 
-        // 3 dias = 3 * 24 * 60 * 60
-        $cob->expiracao = 259200;
+        // 12 horas = 12 * 60 * 60: cobre o expediente do dia (TASK-306)
+        $cob->expiracao = static::EXPIRACAO;
 
         // Status NOVA
         $status = PixCobStatus::firstOrCreate([
@@ -91,7 +146,7 @@ class PixService
         $cob->codportador = $portador->codportador;
         $cob->save();
 
-        $cob->txid = 'PIXCOB' . str_pad($cob->codpixcob, 29, '0', STR_PAD_LEFT);
+        $cob->txid = static::txid($cob);
         $cob->save();
 
         return $cob;
@@ -112,8 +167,8 @@ class PixService
             'valororiginal' => $valor
         ]);
 
-        // 3 dias = 3 * 24 * 60 * 60
-        $cob->expiracao = 259200;
+        // 12 horas = 12 * 60 * 60: cobre o expediente do dia (TASK-306)
+        $cob->expiracao = static::EXPIRACAO;
 
         // Status NOVA
         $status = PixCobStatus::firstOrCreate([
@@ -178,7 +233,7 @@ class PixService
         $cob->codportador = $portador->codportador;
         $cob->save();
 
-        $cob->txid = 'PIXCOB' . str_pad($cob->codpixcob, 29, '0', STR_PAD_LEFT);
+        $cob->txid = static::txid($cob);
         $cob->save();
 
         return $cob;

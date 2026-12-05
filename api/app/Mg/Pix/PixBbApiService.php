@@ -120,6 +120,48 @@ class PixBbApiService
     }
 
     /*
+    * Esta rotina consome o endpoint PATCH /cob do BB para cancelar a cobrança
+    * (status REMOVIDA_PELO_USUARIO_RECEBEDOR): o QR para de aceitar pagamento
+    */
+    public static function cancelarPixCob(
+        Filial $filial,
+        $token,
+        $gwDevAppKey,
+        $txid
+    )
+    {
+        $url = config('services.bb.url_pix') . '/cob/' . $txid . '?gw-dev-app-key=' . $gwDevAppKey;
+        $auth = "Authorization: Bearer {$token}";
+
+        $curl = curl_init();
+        $opt = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => "",
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => 1,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => "PATCH",
+            CURLOPT_POSTFIELDS => json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR']),
+            CURLOPT_HTTPHEADER => [
+                $auth,
+                "Content-Type: application/json"
+            ],
+        ] + CertificadoService::opcoesCurlMTls($filial);
+        curl_setopt_array($curl, $opt);
+        $response = curl_exec($curl);
+        if ($response === false) {
+            throw new \Exception(curl_error($curl), curl_errno($curl));
+        }
+        curl_close($curl);
+        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
+        $ret = json_decode($response, true);
+        return $ret;
+    }
+
+    /*
     * Esta rotina consome o endpoint GET /pix do BB para consultar os pix recebidos
     * no periodo de 5 dias no maximo entre o inicio e fim
     */

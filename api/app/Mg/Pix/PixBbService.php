@@ -87,6 +87,27 @@ class PixBbService
         return $pixCob;
     }
 
+    // cancela no banco e devolve a cobranca como o BB respondeu (com o status novo)
+    public static function cancelarPixCob(PixCob $pixCob): array
+    {
+        $filial = CertificadoService::filialDoPortador($pixCob->Portador);
+        $bbtoken = AuthService::verificaTokenValido($pixCob->Portador);
+        $dadosPix = PixBbApiService::cancelarPixCob(
+            $filial,
+            $bbtoken,
+            $pixCob->Portador->bbdevappkey,
+            $pixCob->txid
+        );
+
+        if (isset($dadosPix['erros'])) {
+            throw new \Exception($dadosPix['erros'][0]['mensagem']);
+        }
+        if (!empty($dadosPix['detail'])) {
+            throw new \Exception('API do BB retornou: ' . $dadosPix['detail']);
+        }
+        return $dadosPix ?? [];
+    }
+
     public static function consultarPix(
         Portador $portador,
         Carbon $inicio = null,

@@ -104,6 +104,19 @@ class PixSafraService
         return $pixCob;
     }
 
+    // cancela no banco e devolve a cobranca como o Safra respondeu (com o status novo)
+    public static function cancelarPixCob(PixCob $pixCob): array
+    {
+        $token = static::verificaTokenValido($pixCob->Portador);
+        $dadosPix = PixSafraApiService::cancelarPixCob(
+            CertificadoService::filialDoPortador($pixCob->Portador),
+            $token,
+            $pixCob->txid
+        );
+        static::verificarErro($dadosPix);
+        return $dadosPix;
+    }
+
     public static function consultarPix(
         Portador $portador,
         Carbon $inicio = null,

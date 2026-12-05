@@ -94,6 +94,35 @@ export const pixStore = defineStore('pixCob', {
       }
     },
 
+    // cancela no banco: o QR para de aceitar pagamento (TASK-306). True quando cancelou
+    async cancelarPixCob() {
+      try {
+        const { data } = await api.post('/v1/pix/cob/' + this.pixCob.codpixcob + '/cancelar')
+        this.pixCob = data.data
+        await this.atualizarPixCobNegocio()
+        Notify.create({
+          type: 'positive',
+          message: 'Cobrança cancelada!',
+          timeout: 1000, // 1 segundo
+          actions: [{ icon: 'close', color: 'white' }],
+        })
+        return true
+      } catch (error) {
+        console.log(error)
+        var message = error?.response?.data?.message
+        if (!message) {
+          message = error?.message
+        }
+        Notify.create({
+          type: 'negative',
+          message: message,
+          timeout: 3000, // 3 segundos
+          actions: [{ icon: 'close', color: 'white' }],
+        })
+        return false
+      }
+    },
+
     async imprimirPixCob(impressora) {
       if (!impressora) {
         Notify.create({

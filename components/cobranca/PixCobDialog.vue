@@ -2,15 +2,18 @@
 // Dialog especialista da cobrança PIX (QR Code): transmite ao banco se for nova, mostra o QR,
 // foca em Consultar (Enter) e consulta sozinho a cada 3s enquanto estiver pendente.
 import { ref, watch } from 'vue'
-import { Notify, debounce } from 'quasar'
+import { Dialog, Notify, debounce } from 'quasar'
 import QRCode from 'qrcode'
 import { pixStore } from '@components/stores/pixStore'
 import {
   formataCpf,
   formataCnpj,
+  formataData,
+  formataHora,
   formataNumero,
   formataTimestampCompleto,
 } from '@components/formatters'
+import { paraDate } from '@components/utils/datas'
 import { useConsultaAutomatica } from './useConsultaAutomatica.js'
 import { avisar } from './eventos.js'
 import { cancelarPagamento } from './cancelarPagamento.js'
@@ -29,7 +32,8 @@ const sPix = pixStore()
 const btnConsultarRef = ref(null)
 const qrDataUrl = ref(null)
 
-const pendente = () => !['CONCLUIDA', 'EXPIRADO'].includes(sPix.pixCob?.status)
+// NOVA (ainda não transmitida) e ATIVA: as outras já se resolveram (paga, vencida, cancelada)
+const pendente = () => ['NOVA', 'ATIVA'].includes(sPix.pixCob?.status)
 
 const verificarConcluida = () => {
   if (sPix.pixCob.status == 'CONCLUIDA') {
@@ -83,6 +87,15 @@ const imprimir = () => {
   sPix.imprimirPixCob(props.impressora)
 }
 
+// até quando o QR vale: criação no sistema + expiração (o banco conta da transmissão, segundos
+// depois, então nunca prometemos prazo maior que o real) (TASK-306)
+const validoAte = () => {
+  const d = paraDate(sPix.pixCob.criacao)
+  if (!d || !sPix.pixCob.expiracao) return null
+  d.setSeconds(d.getSeconds() + Number(sPix.pixCob.expiracao))
+  return d
+}
+
 const textoMensagem = () => {
   var mensagem = 'Olá,\n\n'
   mensagem +=
@@ -93,6 +106,10 @@ const textoMensagem = () => {
     '*!\n\n'
   mensagem +=
     'Abra https://pix.mgpapelaria.com.br/' + sPix.pixCob.codpixcob + ' e siga as instruções:\n\n'
+  const ate = validoAte()
+  if (ate) {
+    mensagem += 'O PIX vale até *' + formataData(ate) + ' às ' + formataHora(ate) + '*.\n\n'
+  }
   mensagem += '*Obrigado* pela confiança!'
   return mensagem
 }
@@ -110,6 +127,25 @@ const mensagem = () => {
 
 const whatsapp = () => {
   window.open('whatsapp://send?text=' + encodeURI(textoMensagem()))
+}
+
+// cancela no banco a cobrança ainda não paga (o QR gerado de novo, com o valor errado): o QR
+// para de aceitar pagamento. Se já foi paga, o banco recusa e o erro aparece (TASK-306)
+const cancelarCobranca = () => {
+  Dialog.create({
+    title: 'Cancelar cobrança?',
+    message:
+      'Cancelar a cobrança PIX de R$ ' +
+      formataNumero(sPix.pixCob.valororiginal) +
+      '? O QR Code para de aceitar pagamento.',
+    ok: { label: 'Cancelar cobrança', color: 'negative', flat: true },
+    cancel: { label: 'Voltar', color: 'grey-8', flat: true },
+  }).onOk(async () => {
+    if (await sPix.cancelarPixCob()) {
+      parar()
+      sPix.dialog.detalhesPixCob = false
+    }
+  })
 }
 
 // o pagamento que esta cobrança gerou: cancela em qualquer tela; quem pode e o que falta (a venda
@@ -250,8 +286,10 @@ const cancelarPagamentoGerado = async () => {
       </q-card-section>
       <q-separator inset />
       <q-card-actions align="right">
-        <template v-if="sPix.pixCob.status != 'CONCLUIDA'">
-          <q-btn flat label="transmitir" color="primary" @click="transmitir()" tabindex="-1" />
+        <template v-if="pendente()">
+          <q-btn flat label="Enviar" color="primary" @click="transmitir()" tabindex="-1">
+            <q-tooltip>Transmitir a cobrança ao banco</q-tooltip>
+          </q-btn>
           <q-btn
             flat
             label="whatsapp"
@@ -262,12 +300,14 @@ const cancelarPagamentoGerado = async () => {
           />
           <q-btn
             flat
-            label="Mensagem"
+            label="Copiar"
             color="primary"
             @click="mensagem()"
             tabindex="-1"
             class="desktop-only"
-          />
+          >
+            <q-tooltip>Copiar a mensagem com o link do PIX para mandar ao cliente</q-tooltip>
+          </q-btn>
           <q-btn
             v-if="impressora"
             flat
@@ -285,6 +325,16 @@ const cancelarPagamentoGerado = async () => {
           @click="cancelarPagamentoGerado()"
           tabindex="-1"
         />
+        <q-btn
+          v-if="sPix.pixCob.status == 'ATIVA' && !sPix.pixCob.codpagamento"
+          flat
+          label="Cancelar"
+          color="negative"
+          @click="cancelarCobranca()"
+          tabindex="-1"
+        >
+          <q-tooltip>Cancelar a cobrança no banco: o QR Code para de aceitar pagamento</q-tooltip>
+        </q-btn>
         <q-btn flat label="consultar" color="primary" @click="consultar()" ref="btnConsultarRef" />
         <q-btn
           flat
