@@ -124,6 +124,24 @@ class PixSafraApiService
         );
     }
 
+    // PATCH /cob: cancela a cobranca (o QR para de aceitar pagamento)
+    public static function cancelarPixCob(
+        Filial $filial,
+        string $token,
+        string $txid
+    ): array {
+        return static::requisicao(
+            $filial,
+            'PATCH',
+            config('services.safra.url_pix') . '/cob/' . $txid,
+            [
+                "Authorization: Bearer {$token}",
+                "Content-Type: application/json"
+            ],
+            json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR'])
+        );
+    }
+
     public static function consultarPix(
         Filial $filial,
         string $token,

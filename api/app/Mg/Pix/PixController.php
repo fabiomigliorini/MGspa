@@ -37,6 +37,15 @@ class PixController
         return $ret;
     }
 
+    // cancela a cobranca no banco: qualquer usuario logado, como transmitir e
+    // consultar (TASK-306)
+    public function cancelarPixCob(Request $request, $codpixcob)
+    {
+        $cob = PixCob::findOrFail($codpixcob);
+        $cob = PixService::cancelarPixCob($cob);
+        return new PixCobResource($cob);
+    }
+
     public function brCodePixCob(Request $request, $codpixcob)
     {
         $cob = PixCob::findOrFail($codpixcob);

@@ -166,6 +166,40 @@ class PixSicrediApiService
         return $ret;
     }
 
+    // PATCH /cob: cancela a cobranca (o QR para de aceitar pagamento)
+    public static function cancelarPixCob(
+        string $token,
+        string $txid
+    ): array {
+        $url = config('services.sicredi.url_pix') . '/cob/' . $txid;
+        $curl = curl_init();
+        $opt = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => "",
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => 1,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => "PATCH",
+            CURLOPT_POSTFIELDS => json_encode(['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR']),
+            CURLOPT_HTTPHEADER => [
+                "Authorization: Bearer {$token}",
+                "Content-Type: application/json"
+            ],
+        ] + static::opcoesCurlMTls();
+        curl_setopt_array($curl, $opt);
+        $response = curl_exec($curl);
+        if ($response === false) {
+            throw new \Exception(curl_error($curl), curl_errno($curl));
+        }
+        curl_close($curl);
+        $response = preg_replace('/[\x00-\x1F\x7F]/', '', $response);
+        $ret = json_decode($response, true);
+        return $ret ?? [];
+    }
+
     public static function consultarPix(
         string $token,
         string $inicio = null,

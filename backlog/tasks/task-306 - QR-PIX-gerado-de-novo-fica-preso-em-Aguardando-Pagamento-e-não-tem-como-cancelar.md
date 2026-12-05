@@ -3,10 +3,11 @@ id: TASK-306
 title: >-
   QR PIX gerado de novo fica preso em Aguardando Pagamento e não tem como
   cancelar
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@fabio'
 created_date: '2026-12-04 16:09'
-updated_date: '2026-12-04 16:23'
+updated_date: '2026-12-05 02:04'
 labels:
   - contas
 dependencies: []
@@ -27,11 +28,11 @@ Junto, decidido no mesmo chat: o txid é PIXCOB + codpixcob com zeros (PixServic
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Botão Cancelar na janela do QR Code do PIX no PDV (negocios)
-- [ ] #2 Cancelamento manda o PATCH direto ao banco (BB, Sicredi, Safra) e grava o status devolvido; erro do banco é repassado; qualquer usuário logado pode
-- [ ] #3 Depois de cancelar a janela fecha com o aviso Cobrança cancelada; cobrança cancelada não consulta sozinha nem mostra Transmitir, Mensagem e Imprimir
-- [ ] #4 Cobrança nova vale 12 horas (era 3 dias) e o texto do Mensagem/WhatsApp diz até quando o PIX vale
-- [ ] #5 txid novo de 35 dígitos: codpixcob(8) + codnegocio(8) + valor em centavos(14) + aleatório(5), sem colidir dev com produção
+- [x] #1 Botão Cancelar na janela do QR Code do PIX no PDV (negocios)
+- [x] #2 Cancelamento manda o PATCH direto ao banco (BB, Sicredi, Safra) e grava o status devolvido; erro do banco é repassado; qualquer usuário logado pode
+- [x] #3 Depois de cancelar a janela fecha com o aviso Cobrança cancelada; cobrança cancelada não consulta sozinha nem mostra Transmitir, Mensagem e Imprimir
+- [x] #4 Cobrança nova vale 12 horas (era 3 dias) e o texto do Mensagem/WhatsApp diz até quando o PIX vale
+- [x] #5 txid novo de 35 dígitos: codpixcob(8) + codnegocio(8) + valor em centavos(14) + aleatório(5), sem colidir dev com produção
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -52,4 +53,8 @@ Gaps revisados com o Fábio em 04/12/2026:
 - As cobranças antigas da coluna Aguardando pagamento vencem sozinhas em até 3 dias; nada a fazer.
 - Mensagem: o horário de validade é criacao + expiracao do sistema (pode dar segundos antes do banco).
 - O cancelamento atualiza a cobrança guardada no negócio (atualizarPixCobNegocio), senão ela continua em Aguardando Pagamento no PDV.
+
+Testes (05/12/2026): servidor contra banco falso local (BB, Sicredi, Safra): PATCH /cob/{txid} com status REMOVIDA_PELO_USUARIO_RECEBEDOR e token certo; sucesso grava REMOVIDA; erro padrão Bacen, erro do BB e 502 HTML repassam o erro e mantêm ATIVA. Bug achado e corrigido: resposta sem JSON do Sicredi/BB era gravada como cancelada; agora só grava o status que o banco devolveu, e status diferente de REMOVIDA (ex.: CONCLUIDA) é gravado e avisado como erro. Tela (Playwright, API simulada): botão só com ATIVA sem pagamento, confirmação, erro mantém a janela, sucesso fecha/avisa o negócio/para de consultar, cancelada sem Transmitir/Mensagem/Imprimir, Mensagem com 'O PIX vale até 04/12/2026 às 23:29'. Falta o teste real no banco, no dev, com cobrança de txid novo.
+
+Barra da janela do QR quebrava em duas linhas com o botão novo: rótulos encurtados a pedido do Fábio (Transmitir→Enviar, Mensagem→Copiar, Cancelar cobrança→Cancelar), cada um com tooltip explicando.
 <!-- SECTION:NOTES:END -->

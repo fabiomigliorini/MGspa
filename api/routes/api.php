@@ -900,6 +900,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pix/cob/criar-negocio/{codnegocio}', '\Mg\Pix\PixController@criarPixCobNegocio');
     Route::post('pix/cob/{codpixcob}/transmitir', '\Mg\Pix\PixController@transmitirPixCob');
     Route::post('pix/cob/{codpixcob}/consultar', '\Mg\Pix\PixController@consultarPixCob');
+    Route::post('pix/cob/{codpixcob}/cancelar', '\Mg\Pix\PixController@cancelarPixCob');
     Route::get('pix/cob/{codpixcob}/brcode', '\Mg\Pix\PixController@brCodePixCob');
     Route::get('pix/cob/{codpixcob}', '\Mg\Pix\PixController@show');
     Route::post('pix/cob/{codpixcob}/imprimir-qr-code', '\Mg\Pix\PixController@imprimirQrCode');
