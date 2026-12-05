@@ -168,11 +168,12 @@ const cancelarPagamentoGerado = async () => {
 </script>
 <template>
   <q-dialog v-model="sPix.dialog.detalhesPixCob" @show="onShow" @hide="onHide">
-    <q-card flat>
+    <!-- título e botões fixos; só o meio rola, e a barra não come o canto do card -->
+    <q-card flat class="column no-wrap">
       <q-item-label header class="text-h6">
         Cobrança PIX de R$ {{ formataNumero(sPix.pixCob.valororiginal) }}
       </q-item-label>
-      <q-card-section class="q-pt-none">
+      <q-card-section class="q-pt-none col scroll">
         <div class="text-subtitle2 text-grey">
           {{ textoStatus() }}
           <span v-if="pendente()"> · consultando automaticamente</span>

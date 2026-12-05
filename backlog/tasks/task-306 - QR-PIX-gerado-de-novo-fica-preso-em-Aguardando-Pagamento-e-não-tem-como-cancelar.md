@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-04 16:09'
-updated_date: '2026-12-05 19:35'
+updated_date: '2026-12-05 20:01'
 labels:
   - contas
 dependencies: []
@@ -37,6 +37,7 @@ Junto, decidido no mesmo chat: o txid é PIXCOB + codpixcob com zeros (PixServic
 - [x] #7 Testado no dev com cobrança de verdade: criar e cancelar um PIX em cada banco (BB, Sicredi e Safra)
 - [x] #8 Banco que responde sem JSON (BB e Sicredi) mostra Erro N na API Pix do banco, como o Safra
 - [x] #9 Fechar ou cancelar o negócio cancela sozinho as cobranças PIX ativas dele
+- [x] #10 Janela do QR com o canto direito arredondado: título e botões fixos, só o meio rola
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -75,4 +76,6 @@ Mudança de decisão (05/12/2026, pedido do Fábio): além do botão manual, fec
 Automação (05/12/2026): NegocioService::cancelarCobrancasAbertas roda no começo do PdvNegocioService::fechar e no cancelar (no lugar da chamada só do SafraPay). Decidido com o Fábio que fica no começo: consulta tudo antes, o pago vira pagamento e os totais do fechamento acusam se sobrar; só o resto é cancelado. Cada integração: SaurusService::cancelarPedidosAbertosNegocio (já existia), PagarMeService::cancelarPedidosAbertosNegocio (Stone: consulta e cancela o pendente) e PixService::cancelarPixCobAtivasNegocio (consulta e cancela a ATIVA). Falha de integração só vai para o log. Stone pago sem o cartão (TASK-228): o consultarPedido agora grava o valorpago, e o pedido com valor pago não é cancelado. Efeito conhecido: F3 apertado antes do cliente pagar cancela o QR/pedido no banco mesmo se o fechamento for recusado.
 
 F3 parecia travado enquanto o servidor consulta e cancela no banco: o IndexPage do negocios abre a janela 'Aguarde, finalizando…' com spinner enquanto espera o fechar (pedido do Fábio, 05/12/2026).
+
+Depois do commit (05/12/2026): a janela do QR rolava o card inteiro, o título sumia e a barra de rolagem deixava o canto direito quadrado. PixCobDialog no padrão da casa (TransferirCaixaDialog, MgCobrancaDialog): q-card column no-wrap e o corpo col scroll.
 <!-- SECTION:NOTES:END -->
