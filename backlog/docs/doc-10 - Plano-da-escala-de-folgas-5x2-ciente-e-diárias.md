@@ -61,8 +61,10 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
 ## Horário e carga
 
 - **Horário padrão livre por colaborador** (`tblcolaboradorhorario`), não é catálogo: um para
-  segunda a sexta e um para sábado, com N trechos no dia (a mãe que amamenta tem mais dois
-  intervalos). Na montagem, o padrão é copiado para cada dia; gerente ou RH troca horário, setor e
+  cada dia de segunda a sábado (`diasemana` 1 a 6; até 11/12/2026 era um para segunda a sexta e
+  um para sábado, TASK-314), com N trechos no dia (a mãe que amamenta tem mais dois intervalos).
+  Na janela, cada dia tem o botão de copiar do dia anterior. Na montagem, o padrão é copiado para
+  cada dia; gerente ou RH troca horário, setor e
   unidade de um dia.
 - **Carga semanal no cargo do colaborador** (`tblcolaboradorcargo.cargasemanal`, com o histórico
   do cargo): hoje 42 h (8h24 por dia), vai para 40 h. Diária = semanal ÷ 5.
@@ -218,7 +220,7 @@ foge da regra.
 | `tblescalaabertura` | abertura especial da unidade numa data |
 | `tblcolaboradorcargo.cargasemanal` | carga semanal em horas, com o histórico do cargo |
 | `tblcolaborador.valordiaria` | valor padrão da diária do colaborador |
-| `tblcolaboradorhorario` | trechos do horário padrão (segunda a sexta / sábado) |
+| `tblcolaboradorhorario` | trechos do horário padrão, por dia (`diasemana` 1 segunda … 6 sábado) |
 | `tblafastamento` | afastamentos fora as férias |
 | `tblescalagrupo` | grupo de rodízio do setor e os dias de folga |
 | `tblescalagrupocolaborador` | quem está no grupo (um grupo por colaborador) |
@@ -241,7 +243,7 @@ CPF. Quem já tem usuário não é tocado. O colaborador troca a senha no perfil
 ## Cadastros na tela da pessoa
 
 No card do colaborador (RH): **valor da diária avulsa** no formulário, seção **Horário padrão**
-(segunda a sexta e sábado, em trechos) e seção **Afastamentos**. No cargo do colaborador, a
+(cada dia de segunda a sábado, em trechos) e seção **Afastamentos**. No cargo do colaborador, a
 **carga semanal** (padrão 42 h). Na unidade de negócio (Empresas e Setores), **Abre no sábado**.
 
 ## Decidido depois da implementação

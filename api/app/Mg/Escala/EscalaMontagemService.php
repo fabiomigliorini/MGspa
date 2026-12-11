@@ -84,9 +84,7 @@ class EscalaMontagemService
                     $tipo = 'H';
                 } else {
                     $tipo = 'T';
-                    $horario = $dow === 6
-                        ? ($c->horario['sabado'] ?: $c->horario['semana'])
-                        : $c->horario['semana'];
+                    $horario = $c->horario[$dow] ?? [];
                 }
                 $dia = new EscalaDia([
                     'codescalasemana' => $semana->codescalasemana,

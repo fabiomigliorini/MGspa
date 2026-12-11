@@ -5,7 +5,7 @@ namespace Mg\Colaborador;
 use Mg\MgModel;
 
 /**
- * Trecho do horário padrão do colaborador: um conjunto para segunda a sexta e outro para o sábado (doc-10).
+ * Trecho do horário padrão do colaborador, em cada dia de segunda (diasemana 1) a sábado (6) (doc-10).
  */
 class ColaboradorHorario extends MgModel
 {
@@ -14,7 +14,7 @@ class ColaboradorHorario extends MgModel
 
     protected $fillable = [
         'codcolaborador',
-        'sabado',
+        'diasemana',
         'inicio',
         'fim',
     ];
@@ -22,7 +22,7 @@ class ColaboradorHorario extends MgModel
     protected $casts = [
         'codcolaboradorhorario' => 'integer',
         'codcolaborador' => 'integer',
-        'sabado' => 'boolean',
+        'diasemana' => 'integer',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',

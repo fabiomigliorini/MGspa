@@ -25,29 +25,24 @@ class EscalaCadastroService
     public static function horario(int $codcolaborador): array
     {
         E::autorizaVer();
-        $h = E::horariosPadrao([$codcolaborador])[$codcolaborador] ?? ['semana' => [], 'sabado' => []];
         return [
             'codcolaborador' => $codcolaborador,
-            'semana' => $h['semana'],
-            'sabado' => $h['sabado'],
-            'minutossemana' => E::minutos($h['semana']),
-            'minutossabado' => E::minutos($h['sabado']),
+            // {"1": [[ini, fim]], ..., "6": [...]}: de segunda (1) a sábado (6)
+            'dias' => E::horariosPadrao([$codcolaborador])[$codcolaborador] ?? E::horarioVazio(),
             'podeeditar' => static::podeEditarColaborador($codcolaborador),
         ];
     }
 
-    /** Troca todos os trechos do padrão pelos informados. */
-    public static function salvarHorario(int $codcolaborador, array $semana, array $sabado): array
+    /** Troca todos os trechos do padrão pelos informados: $dias = [diasemana => [[ini, fim]]]. */
+    public static function salvarHorario(int $codcolaborador, array $dias): array
     {
         static::autorizaColaborador($codcolaborador);
-        $semana = EscalaDiaService::normalizaHorario($semana);
-        $sabado = EscalaDiaService::normalizaHorario($sabado);
         ColaboradorHorario::where('codcolaborador', $codcolaborador)->delete();
-        foreach ([false => $semana, true => $sabado] as $ehSabado => $trechos) {
-            foreach ($trechos as $t) {
+        foreach (range(1, 6) as $diasemana) {
+            foreach (EscalaDiaService::normalizaHorario($dias[$diasemana] ?? []) as $t) {
                 (new ColaboradorHorario([
                     'codcolaborador' => $codcolaborador,
-                    'sabado' => (bool) $ehSabado,
+                    'diasemana' => $diasemana,
                     'inicio' => $t[0],
                     'fim' => $t[1],
                 ]))->save();

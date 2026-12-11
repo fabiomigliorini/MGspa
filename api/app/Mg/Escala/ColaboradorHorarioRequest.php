@@ -5,7 +5,7 @@ namespace Mg\Escala;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Horário padrão do colaborador: trechos de segunda a sexta e do sábado. As regras de negócio ficam nos services da escala (doc-10).
+ * Horário padrão do colaborador: os trechos de cada dia, de segunda (1) a sábado (6). As regras de negócio ficam nos services da escala (doc-10).
  */
 class ColaboradorHorarioRequest extends FormRequest
 {
@@ -17,10 +17,9 @@ class ColaboradorHorarioRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'semana' => 'nullable|array',
-            'semana.*' => 'array|size:2',
-            'sabado' => 'nullable|array',
-            'sabado.*' => 'array|size:2',
+            'dias' => 'present|array:1,2,3,4,5,6',
+            'dias.*' => 'nullable|array',
+            'dias.*.*' => 'array|size:2',
         ];
     }
 }

@@ -24,7 +24,7 @@ class EscalaDiaService
         $dia = EscalaDia::where('codcolaborador', $codcolaborador)->where('data', $data)->first();
         $afast = E::afastamentos([$codcolaborador], $c0, $c0);
         $dow = $c0->dayOfWeekIso;
-        $padrao = $dow === 6 ? ($col->horario['sabado'] ?: $col->horario['semana']) : ($dow === 7 ? [] : $col->horario['semana']);
+        $padrao = $col->horario[$dow] ?? [];
 
         $alteracoes = [];
         $ciente = null;
@@ -250,7 +250,7 @@ class EscalaDiaService
         $dow = Carbon::parse($dia->data)->dayOfWeekIso;
         $dia->tipo = $tipo;
         $dia->horario = $tipo === 'T'
-            ? ($dow === 6 ? ($col->horario['sabado'] ?: $col->horario['semana']) : $col->horario['semana'])
+            ? ($col->horario[$dow] ?? [])
             : null;
         $dia->codunidadenegocio = $col->codunidadenegocio;
         $dia->codsetor = $col->codsetor;

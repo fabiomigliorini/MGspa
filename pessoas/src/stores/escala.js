@@ -248,9 +248,10 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    salvarHorario(codcolaborador, semana, sabado) {
+    // dias = { 1: [['08:00', '12:00']], ..., 6: [...] }, de segunda a sábado
+    salvarHorario(codcolaborador, dias) {
       return this.pedir(
-        () => api.put(`v1/escala/colaborador/${codcolaborador}/horario`, { semana, sabado }),
+        () => api.put(`v1/escala/colaborador/${codcolaborador}/horario`, { dias }),
         'Erro ao salvar o horário padrão',
         'Horário padrão salvo',
       )

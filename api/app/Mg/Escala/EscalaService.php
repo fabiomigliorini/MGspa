@@ -194,12 +194,21 @@ class EscalaService
             $l->grupodias = $l->grupodias ? json_decode($l->grupodias, true) : [];
             $l->cargasemanal = $l->cargasemanal !== null ? (float) $l->cargasemanal : 42.0;
             $l->valordiaria = $l->valordiaria !== null ? (float) $l->valordiaria : null;
-            $l->horario = $horarios[$l->codcolaborador] ?? ['semana' => [], 'sabado' => []];
+            $l->horario = $horarios[$l->codcolaborador] ?? static::horarioVazio();
         }
         return $linhas;
     }
 
-    /** [codcolaborador => ['semana' => [[ini, fim]], 'sabado' => [[ini, fim]]]] */
+    /** Horário padrão sem trecho: [diasemana => []], de 1 (segunda) a 6 (sábado). */
+    public static function horarioVazio(): array
+    {
+        return array_fill_keys(range(1, 6), []);
+    }
+
+    /**
+     * [codcolaborador => [diasemana => [[ini, fim]]]], diasemana de 1 (segunda) a 6 (sábado), como o
+     * dayOfWeekIso; o domingo é folga fixa e não tem horário.
+     */
     public static function horariosPadrao(array $codcolaboradores): array
     {
         if (empty($codcolaboradores)) {
@@ -211,11 +220,12 @@ class EscalaService
             ->orderBy('inicio')
             ->get();
         foreach ($linhas as $l) {
-            $ret[$l->codcolaborador][$l->sabado ? 'sabado' : 'semana'][] =
+            $ret[$l->codcolaborador][(int) $l->diasemana][] =
                 [substr($l->inicio, 0, 5), substr($l->fim, 0, 5)];
         }
         foreach ($ret as &$r) {
-            $r += ['semana' => [], 'sabado' => []];
+            $r += static::horarioVazio();
+            ksort($r);
         }
         return $ret;
     }

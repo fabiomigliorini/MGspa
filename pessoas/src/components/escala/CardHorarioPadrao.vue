@@ -1,11 +1,17 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
-import { avisosHorario, formataMinutos, textoHorario } from 'src/utils/escala'
+import {
+  avisosHorario,
+  DIAS_GRUPO,
+  formataMinutos,
+  minutosHorario,
+  textoHorario,
+} from 'src/utils/escala'
 import EditorHorario from 'components/escala/EditorHorario.vue'
 
 // Horário padrão do colaborador (doc-10): o que o rascunho da escala usa em
-// cada dia de trabalho. Sábado sem trechos usa o mesmo de segunda a sexta.
+// cada dia de trabalho. Cada dia de segunda (1) a sábado (6) tem o seu.
 
 const props = defineProps({
   codcolaborador: { type: Number, required: true },
@@ -15,36 +21,57 @@ const sEscala = escalaStore()
 
 const horario = ref(null)
 const dialog = ref(false)
-const model = ref({ semana: [], sabado: [] })
+const model = ref({})
 
-// Os mesmos avisos da célula da escala (almoço, mais de 10 h)
-const avisosSemana = computed(() => avisosHorario(horario.value?.semana))
-const avisosSabado = computed(() => avisosHorario(horario.value?.sabado))
+// Dias seguidos com o mesmo horário numa linha só ("Segunda a sexta", "Sábado"), com os mesmos
+// avisos da célula da escala (almoço, mais de 10 h)
+const nomeDias = (dias) => {
+  if (dias.length === 1) return dias[0]
+  const ultimo = dias[dias.length - 1].toLowerCase()
+  return dias.length === 2 ? `${dias[0]} e ${ultimo}` : `${dias[0]} a ${ultimo}`
+}
+
+const grupos = computed(() => {
+  const ret = []
+  DIAS_GRUPO.forEach((d) => {
+    const trechos = horario.value?.dias?.[d.value] || []
+    const anterior = ret[ret.length - 1]
+    if (anterior && JSON.stringify(anterior.horario) === JSON.stringify(trechos)) {
+      anterior.dias.push(d.label)
+    } else {
+      ret.push({ dias: [d.label], horario: trechos })
+    }
+  })
+  return ret.map((g) => ({ ...g, nome: nomeDias(g.dias), avisos: avisosHorario(g.horario) }))
+})
 
 const carregar = async () => {
   horario.value = await sEscala.horario(props.codcolaborador)
 }
 
 const editar = () => {
-  model.value = {
-    semana: (horario.value?.semana || []).map((t) => [...t]),
-    sabado: (horario.value?.sabado || []).map((t) => [...t]),
-  }
-  if (!model.value.semana.length) {
-    model.value.semana = [
-      ['08:00', '12:00'],
-      ['13:30', '17:54'],
-    ]
-  }
+  const dias = horario.value?.dias || {}
+  const vazio = DIAS_GRUPO.every((d) => !dias[d.value]?.length)
+  model.value = Object.fromEntries(
+    DIAS_GRUPO.map((d) => [
+      d.value,
+      vazio
+        ? [
+            ['08:00', '12:00'],
+            ['13:30', '17:54'],
+          ]
+        : (dias[d.value] || []).map((t) => [...t]),
+    ]),
+  )
   dialog.value = true
 }
 
+const copiarAnterior = (dia) => {
+  model.value[dia] = model.value[dia - 1].map((t) => [...t])
+}
+
 const salvar = async () => {
-  const ret = await sEscala.salvarHorario(
-    props.codcolaborador,
-    model.value.semana,
-    model.value.sabado,
-  )
+  const ret = await sEscala.salvarHorario(props.codcolaborador, model.value)
   if (ret) {
     horario.value = ret
     dialog.value = false
@@ -74,50 +101,26 @@ watch(() => props.codcolaborador, carregar)
   </q-item-label>
 
   <q-list v-if="horario" class="row">
-    <q-item class="col-xs-12 col-sm-6">
+    <q-item v-for="g in grupos" :key="g.nome" class="col-xs-12 col-sm-6">
       <q-item-section avatar>
         <q-icon
-          :name="avisosSemana.length ? 'warning' : 'schedule'"
-          :color="avisosSemana.length ? 'orange-8' : 'grey-6'"
+          :name="g.avisos.length ? 'warning' : 'schedule'"
+          :color="g.avisos.length ? 'orange-8' : 'grey-6'"
         />
       </q-item-section>
       <q-item-section>
         <q-item-label>
-          <template v-if="horario.semana.length">
-            {{ textoHorario(horario.semana) }}
-          </template>
+          <template v-if="g.horario.length">{{ textoHorario(g.horario) }}</template>
           <span v-else class="text-grey-6">Sem horário</span>
         </q-item-label>
         <q-item-label caption>
-          Segunda a sexta
-          <template v-if="horario.minutossemana">
-            · {{ formataMinutos(horario.minutossemana) }} por dia
+          {{ g.nome }}
+          <template v-if="g.horario.length">
+            · {{ formataMinutos(minutosHorario(g.horario)) }}
+            <template v-if="g.dias.length > 1">por dia</template>
           </template>
         </q-item-label>
-        <q-item-label v-for="a in avisosSemana" :key="a" caption class="text-orange-8">
-          {{ a }}
-        </q-item-label>
-      </q-item-section>
-    </q-item>
-    <q-item class="col-xs-12 col-sm-6">
-      <q-item-section avatar>
-        <q-icon
-          :name="avisosSabado.length ? 'warning' : 'weekend'"
-          :color="avisosSabado.length ? 'orange-8' : 'grey-6'"
-        />
-      </q-item-section>
-      <q-item-section>
-        <q-item-label>
-          <template v-if="horario.sabado.length">{{ textoHorario(horario.sabado) }}</template>
-          <span v-else class="text-grey-6">O mesmo da semana</span>
-        </q-item-label>
-        <q-item-label caption>
-          Sábado
-          <template v-if="horario.minutossabado">
-            · {{ formataMinutos(horario.minutossabado) }}
-          </template>
-        </q-item-label>
-        <q-item-label v-for="a in avisosSabado" :key="a" caption class="text-orange-8">
+        <q-item-label v-for="a in g.avisos" :key="a" caption class="text-orange-8">
           {{ a }}
         </q-item-label>
       </q-item-section>
@@ -129,10 +132,25 @@ watch(() => props.codcolaborador, carregar)
       <q-form @submit.prevent="salvar()">
         <q-item-label header class="text-h6">Horário padrão</q-item-label>
         <q-separator inset />
-        <q-card-section>
-          <EditorHorario v-model="model.semana" label="Segunda a sexta" autofocus />
-          <q-separator class="q-my-md" />
-          <EditorHorario v-model="model.sabado" label="Sábado (vazio = o mesmo da semana)" />
+        <q-card-section class="scroll" style="max-height: 65vh">
+          <template v-for="(d, i) in DIAS_GRUPO" :key="d.value">
+            <q-separator v-if="i" class="q-my-md" />
+            <EditorHorario v-model="model[d.value]" :label="d.label" :autofocus="i === 0">
+              <template v-if="i" #acoes>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="content_copy"
+                  @click="copiarAnterior(d.value)"
+                >
+                  <q-tooltip>Copiar de {{ DIAS_GRUPO[i - 1].label.toLowerCase() }}</q-tooltip>
+                </q-btn>
+              </template>
+            </EditorHorario>
+          </template>
         </q-card-section>
         <q-separator inset />
         <q-card-actions align="right" class="text-primary">

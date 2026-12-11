@@ -28,15 +28,17 @@ const total = computed(() => formataMinutos(minutosHorario(completos.value)))
 // Horas do trecho, quando entrada e saída estão digitadas
 const horasTrecho = (trecho) => (completo(trecho) ? formataMinutos(minutosHorario([trecho])) : '')
 
-// Intervalo antes do trecho i, quando a saída do anterior e a entrada dele estão digitadas
-const intervaloAntes = (i) => {
-  const anterior = props.modelValue[i - 1]
+// Intervalo depois do trecho i, embaixo da saída dele, quando a saída e a entrada do seguinte
+// estão digitadas
+const intervaloDepois = (i) => {
   const trecho = props.modelValue[i]
-  if (!hora(anterior?.[1]) || !hora(trecho[0])) return ''
-  return formataMinutos(intervalosHorario([anterior, trecho])[0])
+  const seguinte = props.modelValue[i + 1]
+  if (!hora(trecho[1]) || !hora(seguinte?.[0])) return undefined
+  return `Intervalo ${formataMinutos(intervalosHorario([trecho, seguinte])[0])}`
 }
 
-// Os mesmos avisos da célula da escala, quando todos os trechos estão digitados
+// Os mesmos avisos da célula da escala, quando todos os trechos estão digitados. Ficam ao lado
+// do total, na linha que já existe, para a janela não mudar de tamanho enquanto se digita.
 const avisos = computed(() =>
   props.modelValue.every(completo) ? avisosHorario(props.modelValue) : [],
 )
@@ -65,56 +67,71 @@ const remove = (i) => {
     <div class="row items-center q-mb-sm">
       <div class="text-caption text-grey-7">{{ label }}</div>
       <q-space />
-      <div class="text-caption text-grey-7 q-mr-sm">{{ total }}</div>
+      <slot name="acoes" />
       <q-btn flat dense round size="sm" color="primary" icon="add" @click="adiciona()">
         <q-tooltip>Adicionar trecho</q-tooltip>
       </q-btn>
     </div>
     <div v-if="!modelValue.length" class="text-caption text-grey-6 q-mb-sm">Sem horário</div>
-    <template v-for="(trecho, i) in modelValue" :key="i">
-      <div v-if="i > 0 && intervaloAntes(i)" class="text-caption text-grey-7 q-mb-sm">
-        Intervalo de {{ intervaloAntes(i) }}
+    <div v-for="(trecho, i) in modelValue" :key="i" class="row q-col-gutter-sm items-start no-wrap">
+      <div class="col">
+        <MgInput
+          :model-value="trecho[0]"
+          label="Entrada"
+          mask="##:##"
+          input-class="text-center"
+          :autofocus="autofocus && i === 0"
+          :rules="[obrigatorio, validaHora]"
+          @update:model-value="altera(i, 0, $event)"
+        />
       </div>
-      <div class="row q-col-gutter-sm items-start">
-        <div class="col">
-          <MgInput
-            :model-value="trecho[0]"
-            label="Entrada"
-            mask="##:##"
-            :autofocus="autofocus && i === 0"
-            :rules="[obrigatorio, validaHora]"
-            @update:model-value="altera(i, 0, $event)"
-          />
-        </div>
-        <div class="col">
-          <MgInput
-            :model-value="trecho[1]"
-            label="Saída"
-            mask="##:##"
-            :rules="[obrigatorio, validaHora]"
-            @update:model-value="altera(i, 1, $event)"
-          />
-        </div>
-        <div class="col-2 q-pt-lg text-caption text-grey-7">{{ horasTrecho(trecho) }}</div>
-        <div class="col-auto q-pt-md">
-          <q-btn
-            flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="close"
-            tabindex="-1"
-            @click="remove(i)"
-          >
-            <q-tooltip>Remover trecho</q-tooltip>
-          </q-btn>
+      <div class="col">
+        <MgInput
+          :model-value="trecho[1]"
+          label="Saída"
+          mask="##:##"
+          input-class="text-center"
+          :hint="intervaloDepois(i)"
+          :rules="[obrigatorio, validaHora]"
+          @update:model-value="altera(i, 1, $event)"
+        />
+      </div>
+      <div class="col-3">
+        <MgInput
+          :model-value="horasTrecho(trecho)"
+          label="Horas"
+          input-class="text-center"
+          disable
+        />
+      </div>
+      <div class="col-auto q-pt-md">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="close"
+          tabindex="-1"
+          @click="remove(i)"
+        >
+          <q-tooltip>Remover trecho</q-tooltip>
+        </q-btn>
+      </div>
+    </div>
+    <div v-if="modelValue.length" class="row q-col-gutter-sm items-center no-wrap">
+      <div class="col text-orange-8">
+        <div v-for="a in avisos" :key="a" class="row items-center no-wrap">
+          <q-icon name="warning" size="20px" class="q-mr-sm" />
+          {{ a }}
         </div>
       </div>
-    </template>
-    <div v-for="a in avisos" :key="a" class="row items-center no-wrap text-orange-8 q-mb-sm">
-      <q-icon name="warning" size="20px" class="q-mr-sm" />
-      {{ a }}
+      <div class="col-3">
+        <MgInput :model-value="total" label="Total" input-class="text-center" disable />
+      </div>
+      <div class="col-auto">
+        <q-btn flat dense round size="sm" icon="close" class="invisible" disable tabindex="-1" />
+      </div>
     </div>
   </div>
 </template>

@@ -225,8 +225,7 @@ class EscalaController extends Controller
         $d = $request->validated();
         return $this->transacao(fn() => response()->json(['data' => EscalaCadastroService::salvarHorario(
             $codcolaborador,
-            $d['semana'] ?? [],
-            $d['sabado'] ?? []
+            $d['dias'] ?? []
         )]));
     }
 
