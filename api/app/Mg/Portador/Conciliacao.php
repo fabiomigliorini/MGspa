@@ -9,8 +9,8 @@ use Mg\Usuario\Usuario;
  * Casamento da conciliacao bancaria (TASK-301): N linhas do extrato
  * (tblextratobancario) e M linhas do razao (tblportadormovimento) apontam
  * para ele por codconciliacao, com a mesma soma. Desfazer apaga o registro
- * (as linhas voltam a pendente, ON DELETE SET NULL). `automatica` = casou
- * sozinho (mesmo valor e mesma data, um so' de cada lado).
+ * (as linhas voltam a pendente, ON DELETE SET NULL). Conciliado ou nao: quem
+ * casou (o usuario ou o automatico) nao faz diferenca.
  */
 class Conciliacao extends MgModel
 {
@@ -19,12 +19,10 @@ class Conciliacao extends MgModel
 
     protected $fillable = [
         'codportador',
-        'automatica',
     ];
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'automatica' => 'boolean',
         'codconciliacao' => 'integer',
         'codportador' => 'integer',
         'codusuarioalteracao' => 'integer',

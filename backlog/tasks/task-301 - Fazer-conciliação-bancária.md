@@ -135,6 +135,14 @@ Roteiro de teste:
 
 Decidido com o Fábio em 05/12/2026 (tela da conciliação no detalhe do portador banco):
 - Seletor "Ordem: razão | extrato", padrão razão. Na do razão, a linha do extrato entra pela hora em que o dinheiro andou (a sem hora, pelo dia do banco, no começo do dia): o PIX de sábado contabilizado na terça aparece no sábado. Na do extrato, tudo pelo dia em que o banco contabilizou, e só nela aparece o saldo do banco no fim do dia. O par aparece nas duas, posicionado pela linha que manda na ordem. Os números do cabeçalho (pendentes, progresso) seguem a ordem escolhida.
-- Quando a data/hora do lançamento do razão diverge da hora em que o dinheiro andou no banco, a linha casada oferece alterar a data do razão para a do banco (o alterar data que já existe, com justificativa); botão próprio, separado do conciliar. O extrato não muda.
+- Sem ajuste de data: o razão tem a data dele e o extrato a dele; o seletor de ordem é que escolhe por qual a linha do tempo se organiza.
+- Fechar o período do portador banco com linha pendente (do extrato ou do razão) é recusado, dizendo quantas faltam conciliar ou ignorar.
+- Linha do extrato que chega depois de o período fechar fica no período dela; quem controla é o usuário (reabre, concilia e fecha). Nenhum tratamento especial.
+- Saldo: coluna Saldo em cada lado (extrato e razão), o acumulado depois de cada movimento, como na tela do portador. Sem linha de saldo no fim do dia.
+- Conciliado ou não conciliado, sem distinção de "automático": o que o sistema casa fica conciliado igual ao que o usuário casa (sai a coluna tblconciliacao.automatica e o selo da tela). Sem sugestão para aceitar.
+- Razão do lado esquerdo, extrato do banco do lado direito.
+- Clicar na linha abre o detalhe (razão: a tela do pagamento/lançamento que já existe; extrato: janela com a linha do OFX inteira). Marcar para conciliar é um ícone ao lado do valor, só na linha pendente. O ícone do trilho mostra o estado; no conciliado desfaz, na ignorada volta para as pendentes.
 - Sem abas: ao abrir o movimento aparece tudo (conciliado, pendente, ignorado), uma lista só por dia dentro do período do portador.
 <!-- SECTION:NOTES:END -->
+
+**06/12/2026, tela nova no portador banco (aguarda o teste do Fábio):** `ConciliacaoBanco.vue` virou a linha do tempo da prévia (razão à esquerda, extrato à direita, `LinhaConciliacao.vue` para cada linha; `LinhaExtrato.vue` saiu). O seletor Razão | Extrato ordena; o saldo corrente de cada lado parte do `saldoInicial` que o `tela` devolve (o razão e o banco no fim da véspera). Fechar e Reabrir ficam no resumo; o `fechar` do portador banco recusa com linha sem conciliar (`ConciliacaoService::pendentes`). A coluna `tblconciliacao.automatica` saiu (o `conciliacao.sql` já faz o drop; rodado no dev).

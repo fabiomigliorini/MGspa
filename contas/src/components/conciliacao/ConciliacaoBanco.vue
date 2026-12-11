@@ -1,29 +1,33 @@
 <script setup>
 // Conciliação do portador banco (TASK-301), no lugar do resumo e dos lançamentos do período: uma
-// linha do tempo por dia, o extrato do banco à esquerda e o razão à direita. O que casou fica na
-// mesma faixa, ligado; o que falta fica em laranja, com a caixinha para marcar. Marca linhas dos
-// dois lados e concilia quando a soma bate; a diferença vira o lançamento que fecha a soma
-// (tarifa, taxa, rendimento, ajuste ou transferência com o investimento). O que não se casa
-// (crédito de cartão) se ignora.
+// linha do tempo só (hora, trilho com o ícone, linhas ligadas), cada evento com o razão à
+// esquerda e o extrato do banco à direita. O que casou fica lado a lado no mesmo evento (ícone
+// verde, clica para desfazer); o pendente fica com o ícone laranja; o ignorado, cinza. Tudo
+// aparece, sem abas. O seletor Razão | Extrato escolhe por qual data a linha do tempo se
+// organiza (cada lado tem a sua data). Cada lado tem o saldo corrente depois de cada linha.
+// Clicar na linha abre o detalhe; o ícone ao lado do valor marca a pendente para conciliar.
+// Marca dos dois lados e concilia quando a soma bate; a diferença vira o lançamento que fecha a
+// soma. Fechar o período recusa se faltar conciliar (o servidor).
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import MgInput from '@components/MgInput.vue'
-import MgInputValor from '@components/MgInputValor.vue'
+import MgInputData from '@components/MgInputData.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import {
   formataNumero,
-  formataData,
   formataDataCompleta,
   formataTimestamp,
+  formataCnpjCpf,
 } from '@components/formatters'
+import { hoje, fimMes, somaMeses } from '@components/utils/datas'
+import { periodoStore } from '@components/stores/periodoStore'
 import { api } from 'src/services/api'
 import { notifyError, notifySuccess } from 'src/utils/notify'
 import { useConciliacaoStore } from 'src/stores/conciliacaoStore'
 import { portadorTipoLabel } from 'src/constants/portadorTipo'
-import LinhaExtrato from './LinhaExtrato.vue'
-import LinhaRazao from './LinhaRazao.vue'
+import LinhaConciliacao from './LinhaConciliacao.vue'
 
 const props = defineProps({
   codportador: { type: Number, required: true },
@@ -35,6 +39,8 @@ const props = defineProps({
 const $q = useQuasar()
 const store = useConciliacaoStore()
 const { tela, portador, salvando, extratos, movimentos } = storeToRefs(store)
+const sPeriodo = periodoStore()
+const { periodo, gestor } = storeToRefs(sPeriodo)
 
 // ---- carregar: o período vem da aba ----
 watch(
@@ -48,114 +54,200 @@ watch(
   { immediate: true },
 )
 
-// ---- filtros ----
-const valor = ref(null)
-const soPendentes = ref(false)
+// ---- a ordem: pela data do razão (padrão) ou pela do extrato ----
+const ordem = ref('razao')
+const mostrarSaldo = computed(() => $q.screen.gt.xs)
 
-const bateValor = (l) =>
-  valor.value === null || valor.value === '' || Math.abs(l.valor) === Math.abs(Number(valor.value))
-
-// pendente: nem conciliada, nem ignorada, nem antes do início do razão, nem fora do período
+// pendente: nem conciliada, nem ignorada, nem antes do início da conciliação, nem fora do período
 const pendenteExtrato = (l) => !l.codconciliacao && !l.ignorado && !l.antes && !l.fora
 const pendenteRazao = (l) => !l.codconciliacao && !l.fora
 
-const conciliacao = (cod) => (tela.value?.conciliacoes ?? []).find((c) => c.codconciliacao === cod)
-const saldoDia = (dia) => (tela.value?.saldos ?? []).find((s) => s.dia === dia)
+// a data de cada lado, para pôr em ordem: o extrato, quando o dinheiro andou (o movimento) ou o
+// dia do banco; o razão, a transação
+const quandoExtrato = (l) => l.movimento ?? `${l.transacao} 00:00:00`
+const quandoRazao = (l) => l.transacao
+
+// ---- o resumo ----
+const resumo = computed(() => {
+  const lista = (tela.value?.extratos ?? []).filter((l) => !l.fora && !l.antes && !l.ignorado)
+  const conciliadas = lista.filter((l) => l.codconciliacao).length
+  const r = tela.value?.resumo
+  return {
+    total: lista.length,
+    conciliadas,
+    pendentes: r ? r.extratoPendente + r.razaoPendente : 0,
+    progresso: lista.length ? conciliadas / lista.length : 1,
+  }
+})
 
 // ---- a linha do tempo ----
-// Cada dia tem as linhas soltas (pendentes; e as ignoradas e as de antes do razão, em cinza) e
-// os pares conciliados. O par fica no dia da linha mais nova do extrato e traz a linha de fora
-// do período que faz parte dele, para aparecer inteiro.
+// Evento: o casamento (as linhas dos dois lados) ou a linha solta. O casamento traz as linhas de
+// fora do período que fazem parte dele, para aparecer inteiro; elas não entram no saldo.
 const dias = computed(() => {
   if (!tela.value) return []
-  const mapa = new Map()
-  const dia = (d) => {
-    if (!mapa.has(d)) mapa.set(d, { dia: d, extratos: [], movimentos: [], pares: [] })
-    return mapa.get(d)
-  }
   const pares = new Map()
   const par = (cod) => {
     if (!pares.has(cod)) pares.set(cod, { codconciliacao: cod, extratos: [], movimentos: [] })
     return pares.get(cod)
   }
-
+  const eventos = []
   for (const l of tela.value.extratos) {
     if (l.codconciliacao) par(l.codconciliacao).extratos.push(l)
-    else if (!l.fora && bateValor(l) && (!soPendentes.value || pendenteExtrato(l)))
-      dia(l.transacao).extratos.push(l)
+    else if (!l.fora)
+      eventos.push({ chave: `e${l.codextratobancario}`, extratos: [l], movimentos: [] })
   }
   for (const l of tela.value.movimentos) {
     if (l.codconciliacao) par(l.codconciliacao).movimentos.push(l)
-    else if (!l.fora && bateValor(l)) dia(l.transacao.slice(0, 10)).movimentos.push(l)
+    else if (!l.fora)
+      eventos.push({ chave: `m${l.codportadormovimento}`, extratos: [], movimentos: [l] })
   }
-  if (!soPendentes.value) {
-    for (const p of pares.values()) {
-      const linhas = [...p.extratos, ...p.movimentos]
-      if (!linhas.some(bateValor) || linhas.every((l) => l.fora)) continue
-      const d = p.extratos.length
-        ? p.extratos
-            .map((l) => l.transacao)
-            .sort()
-            .at(-1)
-        : p.movimentos.map((l) => l.transacao.slice(0, 10)).sort()[0]
-      dia(d).pares.push({ ...p, total: p.extratos.reduce((t, l) => t + Number(l.valor), 0) })
-    }
-  }
+  for (const p of pares.values()) eventos.push({ chave: `c${p.codconciliacao}`, ...p })
 
-  return [...mapa.values()]
-    .sort((a, b) => (a.dia < b.dia ? -1 : 1))
-    .map((d) => {
-      const extenso = formataDataCompleta(d.dia)
-      // cada evento é uma linha do tempo: a linha solta do extrato, a do razão ou o par
-      const eventos = [
-        ...d.extratos.map((l) => ({
-          chave: `e${l.codextratobancario}`,
-          hora: horaExtrato(l),
-          extrato: l,
-        })),
-        ...d.movimentos.map((l) => ({
-          chave: `m${l.codportadormovimento}`,
-          hora: l.transacao,
-          razao: l,
-        })),
-        ...d.pares.map((p) => ({
-          chave: `c${p.codconciliacao}`,
-          hora: [...p.extratos.map(horaExtrato), ...p.movimentos.map((l) => l.transacao)].sort()[0],
-          par: p,
-        })),
-      ].sort((a, b) => (a.hora < b.hora ? -1 : a.hora > b.hora ? 1 : 0))
-      return {
-        ...d,
-        eventos,
-        titulo: extenso.charAt(0).toUpperCase() + extenso.slice(1),
-        pendentes:
-          d.extratos.filter(pendenteExtrato).length + d.movimentos.filter(pendenteRazao).length,
-        saldo: saldoDia(d.dia),
-      }
-    })
+  // quando o evento acontece: a primeira linha do lado da ordem, dentro do período; sem ela, a
+  // do outro lado
+  const datas = (ls, f) =>
+    ls
+      .filter((l) => !l.fora)
+      .map(f)
+      .sort()
+  for (const ev of eventos) {
+    const e = datas(ev.extratos, quandoExtrato)
+    const r = datas(ev.movimentos, quandoRazao)
+    ev.quando = (ordem.value === 'razao' ? (r[0] ?? e[0]) : (e[0] ?? r[0])) ?? ''
+  }
+  eventos.sort((a, b) => (a.quando < b.quando ? -1 : a.quando > b.quando ? 1 : 0))
+
+  // o saldo corrente de cada lado, na ordem da tela
+  let saldoR = tela.value.saldoInicial?.razao ?? 0
+  let saldoE = tela.value.saldoInicial?.banco ?? 0
+  const arred = (v) => Math.round(v * 100) / 100
+  const ret = []
+  for (const ev of eventos) {
+    ev.razao = [...ev.movimentos]
+      .sort((a, b) => (quandoRazao(a) < quandoRazao(b) ? -1 : 1))
+      .map((l) => ({ l, saldo: l.fora ? null : (saldoR = arred(saldoR + l.valor)) }))
+    ev.extrato = [...ev.extratos]
+      .sort((a, b) => (quandoExtrato(a) < quandoExtrato(b) ? -1 : 1))
+      .map((l) => ({ l, saldo: l.fora ? null : (saldoE = arred(saldoE + l.valor)) }))
+    const dia = ev.quando.slice(0, 10)
+    if (ret.at(-1)?.dia !== dia) {
+      const extenso = formataDataCompleta(dia)
+      ret.push({ dia, titulo: extenso.charAt(0).toUpperCase() + extenso.slice(1), eventos: [] })
+    }
+    ret.at(-1).eventos.push(ev)
+  }
+  return ret
 })
 
-// a hora do extrato, para pôr em ordem: quando o dinheiro andou ou o dia do banco
-const horaExtrato = (l) => l.movimento ?? `${l.transacao} 00:00:00`
+// a hora do evento: vazia quando o extrato não tem a hora do movimento
+const hora = (ev) => (ev.quando.slice(11, 16) === '00:00' ? '' : ev.quando.slice(11, 16))
 
-// o ponto do trilho da linha solta: laranja se falta casar, check azul se marcada
-const pendenteEv = (ev) => (ev.extrato ? pendenteExtrato(ev.extrato) : pendenteRazao(ev.razao))
-const marcadoEv = (ev) =>
-  ev.extrato
-    ? extratos.value.includes(ev.extrato.codextratobancario)
-    : movimentos.value.includes(ev.razao.codportadormovimento)
+// o ícone do trilho: conciliado, ignorado, antes do início da conciliação ou pendente
+const estado = (ev) => {
+  if (ev.codconciliacao) return 'ok'
+  const l = ev.extratos[0]
+  if (l?.antes) return 'antes'
+  if (l?.ignorado) return 'ign'
+  return 'pend'
+}
+const AVATAR = {
+  ok: { cor: 'green-1', texto: 'green-8', icone: 'link' },
+  pend: { cor: 'amber-2', texto: 'amber-9', icone: 'link_off' },
+  ign: { cor: 'grey-2', texto: 'grey-5', icone: 'block' },
+  antes: { cor: 'grey-2', texto: 'grey-5', icone: 'history' },
+}
+const conciliacao = (cod) => (tela.value?.conciliacoes ?? []).find((c) => c.codconciliacao === cod)
+
+function clicarTrilho(ev) {
+  const e = estado(ev)
+  if (e === 'ok') desfazer(ev.codconciliacao)
+  else if (e === 'ign') store.ignorar([ev.extratos[0].codextratobancario], false)
+}
+
+// ---- as linhas: o texto de cada lado ----
+const ddmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+// no BB o complemento começa com "31/10 09:49 04470451000143 NOME": fica só o nome
+const nomeExtrato = (l) =>
+  (l.observacoes || '')
+    .replace(/^\d{2}\/\d{2}(\s+\d{2}:\d{2})?\s*/, '')
+    .replace(/^\d{11,14}\s*/, '')
+    .trim()
+const tituloExtrato = (l) => l.historico || l.observacoes || 'Sem histórico'
+const captionExtrato = (l, dia) => {
+  const partes = []
+  const nome = l.historico ? nomeExtrato(l) : ''
+  if (nome) partes.push(nome)
+  if (l.movimento) {
+    const h = l.movimento.slice(11, 16)
+    partes.push(l.movimento.slice(0, 10) === dia ? h : `${ddmm(l.movimento)} ${h}`)
+  }
+  if (l.transacao !== dia) partes.push(`dia do banco ${ddmm(l.transacao)}`)
+  if (l.ignorado) partes.push(`ignorada por ${l.usuarioignorado}`)
+  if (l.antes) partes.push('antes do início da conciliação')
+  return partes.join(' · ')
+}
+const captionRazao = (l, dia) => {
+  const partes = []
+  if (l.detalhe) partes.push(l.detalhe)
+  if (l.transacao.slice(0, 10) !== dia)
+    partes.push(`${ddmm(l.transacao)} ${l.transacao.slice(11, 16)}`)
+  if (l.estado === 'P') partes.push('a confirmar')
+  return partes.join(' · ')
+}
+const rotaRazao = (l) =>
+  l.codpagamento ? { name: 'pagamento-detalhe', params: { id: l.codpagamento } } : null
+
+// ---- detalhe ----
+const detalheExtrato = ref(null)
+const detalheRazao = ref(null)
+const dialogExtrato = ref(false)
+const dialogRazao = ref(false)
+function abrirExtrato(l) {
+  detalheExtrato.value = l
+  dialogExtrato.value = true
+}
+function abrirRazao(l) {
+  detalheRazao.value = l
+  dialogRazao.value = true
+}
 
 // ---- ações ----
 const podeConciliar = computed(() => store.temMarcado && store.diferenca === 0)
 const podeIgnorar = computed(() => extratos.value.length > 0 && movimentos.value.length === 0)
 
 function desfazer(codconciliacao) {
+  const c = conciliacao(codconciliacao)
   $q.dialog({
     title: 'Desfazer a conciliação',
-    message: 'As linhas do extrato e os lançamentos voltam para as pendentes.',
+    message:
+      (c ? `Conciliado por ${c.usuariocriacao} em ${formataTimestamp(c.criacao)}. ` : '') +
+      'As linhas do extrato e do razão voltam para as pendentes.',
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Desfazer', color: 'primary', flat: true },
   }).onOk(() => store.desfazer(codconciliacao))
+}
+
+// ---- fechar e reabrir o período (o servidor recusa se faltar conciliar) ----
+const fechado = computed(() => periodo.value?.situacao === 'fechado')
+const dialogCorte = ref(false)
+const corte = ref(null)
+function fechar() {
+  if (!periodo.value.corrente) return fecharCorte()
+  corte.value = fimMes(somaMeses(hoje(), -1))
+  dialogCorte.value = true
+}
+async function fecharCorte() {
+  if (await sPeriodo.fecharCorte(periodo.value.corrente ? corte.value : null)) {
+    dialogCorte.value = false
+  }
+}
+function reabrir() {
+  $q.dialog({
+    title: 'Reabrir',
+    message: 'O período volta a aceitar lançamentos. Continuar?',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Reabrir', color: 'primary', flat: true },
+  }).onOk(() => sPeriodo.reabrir())
 }
 
 // o extrato do BB pela API, mês a mês do período
@@ -229,209 +321,195 @@ async function lancarDiferenca() {
 </script>
 
 <template>
-  <template v-if="tela">
-    <!-- Resumo -->
-    <div class="row q-col-gutter-md q-mb-md">
-      <div class="col-xs-6 col-sm-3">
-        <q-card bordered flat class="q-py-sm text-center full-height">
-          <div class="text-caption text-grey-7">Extrato pendente</div>
-          <div class="text-h6">{{ tela.resumo.extratoPendente }}</div>
-          <div class="text-caption text-grey-7">
-            R$ {{ formataNumero(tela.resumo.extratoPendenteValor) }}
-          </div>
-        </q-card>
-      </div>
-      <div class="col-xs-6 col-sm-3">
-        <q-card bordered flat class="q-py-sm text-center full-height">
-          <div class="text-caption text-grey-7">Razão pendente</div>
-          <div class="text-h6">{{ tela.resumo.razaoPendente }}</div>
-          <div class="text-caption text-grey-7">
-            R$ {{ formataNumero(tela.resumo.razaoPendenteValor) }}
-          </div>
-        </q-card>
-      </div>
-      <div class="col-xs-6 col-sm-3">
-        <q-card bordered flat class="q-py-sm text-center full-height">
-          <div class="text-caption text-grey-7">Conciliações</div>
-          <div class="text-h6">{{ tela.resumo.conciliacoes }}</div>
-          <div class="text-caption text-grey-7">no período</div>
-        </q-card>
-      </div>
-      <div class="col-xs-6 col-sm-3">
-        <q-card bordered flat class="q-py-sm text-center full-height">
-          <div class="text-caption text-grey-7">Ignoradas</div>
-          <div class="text-h6">{{ tela.resumo.ignoradas }}</div>
-          <div class="text-caption text-grey-7">
-            {{ tela.resumo.antes }} antes de {{ formataData(tela.inicio) }}
-          </div>
-        </q-card>
-      </div>
-    </div>
-
-    <!-- Extrato × razão: a linha do tempo -->
-    <q-card flat bordered class="q-mb-md">
-      <q-card-section class="row items-center q-col-gutter-sm q-pb-sm">
-        <div class="col-6 col-sm-3">
-          <MgInputValor v-model="valor" label="Valor" clearable />
+  <q-card v-if="tela" flat bordered class="q-mb-md">
+    <!-- resumo: quanto já casou, a ordem e as ações -->
+    <q-card-section class="row items-center q-col-gutter-sm">
+      <div class="col-12 col-sm">
+        <div>
+          <span class="text-subtitle1">
+            {{ resumo.conciliadas }} de {{ resumo.total }} conciliadas
+          </span>
+          <span class="text-caption text-grey-7"> · {{ resumo.pendentes }} pendentes</span>
         </div>
-        <div class="col-6 col-sm-auto">
-          <q-toggle v-model="soPendentes" label="Só pendentes" />
-        </div>
-        <q-space />
-        <div class="col-auto">
+        <q-linear-progress
+          :value="resumo.progresso"
+          color="green-7"
+          track-color="grey-3"
+          size="4px"
+          rounded
+          class="q-mt-xs"
+          style="max-width: 320px"
+        />
+      </div>
+      <div class="col-12 col-sm-auto row items-center justify-end no-wrap q-gutter-x-sm">
+        <q-btn-toggle
+          v-model="ordem"
+          no-caps
+          unelevated
+          size="sm"
+          toggle-color="primary"
+          color="white"
+          text-color="grey-8"
+          class="q-mr-sm"
+          style="border: 1px solid #e0e0e0"
+          :options="[
+            { label: 'Razão', value: 'razao' },
+            { label: 'Extrato', value: 'extrato' },
+          ]"
+        />
+        <q-btn
+          v-if="portador.codbanco === 1"
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="cloud_download"
+          :loading="buscandoApi"
+          @click="consultarApiBB"
+        >
+          <q-tooltip>Buscar o extrato na API do banco</q-tooltip>
+        </q-btn>
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="auto_fix_high"
+          :loading="salvando"
+          @click="store.automatico()"
+        >
+          <q-tooltip>Conciliar automático: mesmo valor e mesma data, um só de cada lado</q-tooltip>
+        </q-btn>
+        <template v-if="gestor && periodo">
           <q-btn
-            v-if="portador.codbanco === 1"
+            v-if="!fechado"
             flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="cloud_download"
-            :loading="buscandoApi"
-            @click="consultarApiBB"
-          >
-            <q-tooltip>Buscar o extrato na API do banco</q-tooltip>
-          </q-btn>
+            no-caps
+            color="primary"
+            icon="lock"
+            label="Fechar"
+            :loading="sPeriodo.salvando"
+            @click="fechar"
+          />
           <q-btn
+            v-else
             flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="auto_fix_high"
-            :loading="salvando"
-            @click="store.automatico()"
-          >
-            <q-tooltip
-              >Conciliar automático: mesmo valor e mesma data, um só de cada lado</q-tooltip
-            >
-          </q-btn>
-        </div>
-      </q-card-section>
+            no-caps
+            color="grey-8"
+            icon="lock_reset"
+            label="Reabrir"
+            :loading="sPeriodo.salvando"
+            @click="reabrir"
+          />
+        </template>
+      </div>
+    </q-card-section>
 
-      <MgEmptyState v-if="!dias.length" icon="receipt_long" plain>Nada no período.</MgEmptyState>
-      <template v-else>
-        <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
-        <div class="row no-wrap text-caption text-grey-7 q-px-md">
-          <div class="col q-px-sm">Extrato do banco</div>
+    <MgEmptyState v-if="!dias.length" icon="receipt_long" plain>Nada no período.</MgEmptyState>
+    <q-card-section v-else class="q-pt-none">
+      <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
+      <div class="row no-wrap text-caption text-grey-7">
+        <div style="width: 92px" />
+        <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
+          <div class="col">Razão</div>
+          <div class="text-right" style="width: 96px">Valor</div>
           <div style="width: 32px" />
-          <div class="col q-px-sm">Razão</div>
+          <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
         </div>
+        <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
+          <div class="col">Extrato do banco</div>
+          <div class="text-right" style="width: 96px">Valor</div>
+          <div style="width: 32px" />
+          <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
+        </div>
+      </div>
 
-        <div v-for="d in dias" :key="d.dia" class="q-px-md q-pb-sm">
-          <!-- o dia -->
-          <div class="row items-center no-wrap q-pt-md q-pb-xs">
-            <div class="text-body2 text-weight-bold text-grey-9">{{ d.titulo }}</div>
-            <q-space />
-            <q-badge
-              v-if="d.pendentes"
-              outline
-              color="orange-9"
-              :label="`${d.pendentes} ${d.pendentes === 1 ? 'pendente' : 'pendentes'}`"
-            />
-            <q-icon v-else name="check_circle" color="green-7" size="18px">
-              <q-tooltip>Tudo conciliado</q-tooltip>
-            </q-icon>
-            <span v-if="d.saldo" class="text-caption text-grey-7 q-ml-md">
-              saldo do banco R$ {{ formataNumero(d.saldo.saldobancario) }}
-              <q-tooltip>
-                razão
-                {{ d.saldo.saldorazao === null ? '—' : 'R$ ' + formataNumero(d.saldo.saldorazao) }}
-                <template v-if="d.saldo.diferenca !== null">
-                  · diferença R$ {{ formataNumero(d.saldo.diferenca) }}
-                </template>
-              </q-tooltip>
-            </span>
-          </div>
+      <div v-for="d in dias" :key="d.dia" class="q-mt-sm">
+        <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ d.titulo }}</div>
 
-          <!-- os eventos: extrato à esquerda, o trilho no meio, razão à direita -->
+        <div v-for="(ev, i) in d.eventos" :key="ev.chave" class="row no-wrap">
+          <!-- hora -->
           <div
-            v-for="(ev, i) in d.eventos"
-            :key="ev.chave"
-            class="row no-wrap rounded-borders"
-            :class="ev.par ? 'bg-green-1 q-my-xs' : ''"
+            class="row items-center justify-end text-caption text-grey-7 q-pr-sm"
+            style="width: 48px; height: 58px"
           >
-            <div class="col q-py-xs" style="min-width: 0">
-              <template v-if="ev.par">
-                <LinhaExtrato
-                  v-for="l in ev.par.extratos"
-                  :key="l.codextratobancario"
-                  :l="l"
-                  :dia="d.dia"
-                />
-              </template>
-              <LinhaExtrato
-                v-else-if="ev.extrato"
-                :l="ev.extrato"
-                :dia="d.dia"
-                :marcavel="pendenteExtrato(ev.extrato)"
-                :marcado="extratos.includes(ev.extrato.codextratobancario)"
-                @alternar="store.alternarExtrato(ev.extrato.codextratobancario)"
-                @voltar="store.ignorar([ev.extrato.codextratobancario], false)"
-              />
-            </div>
+            {{ hora(ev) }}
+          </div>
 
-            <!-- trilho: o par ligado; o que falta, um ponto laranja; marcado, o check azul -->
-            <div class="column items-center no-wrap" style="width: 32px">
-              <div style="width: 2px; height: 8px" :class="i && !ev.par ? 'bg-grey-3' : ''" />
-              <q-btn
-                v-if="ev.par"
-                flat
-                round
-                size="sm"
-                :color="conciliacao(ev.par.codconciliacao)?.automatica ? 'teal-8' : 'green-8'"
-                icon="link"
-                @click="desfazer(ev.par.codconciliacao)"
-              >
-                <q-tooltip>
-                  {{ conciliacao(ev.par.codconciliacao)?.automatica ? 'Automático' : 'Conciliado' }}
-                  <template v-if="conciliacao(ev.par.codconciliacao)">
-                    por {{ conciliacao(ev.par.codconciliacao).usuariocriacao }} em
-                    {{ formataTimestamp(conciliacao(ev.par.codconciliacao).criacao) }}
-                  </template>
-                  · R$ {{ formataNumero(ev.par.total) }} · clique para desfazer
-                </q-tooltip>
-              </q-btn>
-              <q-icon v-else-if="marcadoEv(ev)" name="check_circle" color="blue-7" size="16px" />
-              <q-icon
-                v-else
-                name="circle"
-                :color="pendenteEv(ev) ? 'orange-7' : 'grey-4'"
-                size="10px"
-                class="q-my-xs"
-              />
-              <div
-                class="col"
-                style="width: 2px; min-height: 8px"
-                :class="i < d.eventos.length - 1 && !ev.par ? 'bg-grey-3' : ''"
-              />
-            </div>
+          <!-- trilho: o estado do evento, ligado ao anterior e ao próximo do dia -->
+          <div class="column items-center no-wrap" style="width: 36px">
+            <div style="width: 2px; height: 11px" :class="i ? 'bg-grey-3' : ''" />
+            <q-btn
+              round
+              unelevated
+              size="13px"
+              :color="AVATAR[estado(ev)].cor"
+              :text-color="AVATAR[estado(ev)].texto"
+              :icon="AVATAR[estado(ev)].icone"
+              :class="estado(ev) === 'ok' || estado(ev) === 'ign' ? '' : 'no-pointer-events'"
+              @click="clicarTrilho(ev)"
+            >
+              <q-tooltip v-if="estado(ev) === 'ok'">
+                Conciliado
+                <template v-if="conciliacao(ev.codconciliacao)">
+                  por {{ conciliacao(ev.codconciliacao).usuariocriacao }} em
+                  {{ formataTimestamp(conciliacao(ev.codconciliacao).criacao) }}
+                </template>
+                · clique para desfazer
+              </q-tooltip>
+              <q-tooltip v-else-if="estado(ev) === 'ign'">
+                Ignorada · clique para voltar para as pendentes
+              </q-tooltip>
+            </q-btn>
+            <div
+              class="col"
+              style="width: 2px; min-height: 11px"
+              :class="i < d.eventos.length - 1 ? 'bg-grey-3' : ''"
+            />
+          </div>
 
-            <div class="col q-py-xs" style="min-width: 0">
-              <template v-if="ev.par">
-                <LinhaRazao
-                  v-for="l in ev.par.movimentos"
-                  :key="l.codportadormovimento"
-                  :l="l"
-                  :dia="d.dia"
-                />
-              </template>
-              <LinhaRazao
-                v-else-if="ev.razao"
-                :l="ev.razao"
-                :dia="d.dia"
-                :marcavel="pendenteRazao(ev.razao)"
-                :marcado="movimentos.includes(ev.razao.codportadormovimento)"
-                @alternar="store.alternarMovimento(ev.razao.codportadormovimento)"
-              />
-            </div>
+          <!-- razão à esquerda, extrato à direita -->
+          <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
+            <LinhaConciliacao
+              v-for="r in ev.razao"
+              :key="r.l.codportadormovimento"
+              :titulo="r.l.texto"
+              :caption="captionRazao(r.l, d.dia)"
+              :valor="r.l.valor"
+              :saldo="r.saldo"
+              :mostrar-saldo="mostrarSaldo"
+              :cinza="r.l.fora"
+              :marcavel="pendenteRazao(r.l)"
+              :marcado="movimentos.includes(r.l.codportadormovimento)"
+              :to="rotaRazao(r.l)"
+              @marcar="store.alternarMovimento(r.l.codportadormovimento)"
+              @abrir="abrirRazao(r.l)"
+            />
+          </div>
+          <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
+            <LinhaConciliacao
+              v-for="e in ev.extrato"
+              :key="e.l.codextratobancario"
+              :titulo="tituloExtrato(e.l)"
+              :caption="captionExtrato(e.l, d.dia)"
+              :valor="e.l.valor"
+              :saldo="e.saldo"
+              :mostrar-saldo="mostrarSaldo"
+              :cinza="!!(e.l.ignorado || e.l.antes || e.l.fora)"
+              :marcavel="pendenteExtrato(e.l)"
+              :marcado="extratos.includes(e.l.codextratobancario)"
+              @marcar="store.alternarExtrato(e.l.codextratobancario)"
+              @abrir="abrirExtrato(e.l)"
+            />
           </div>
         </div>
-      </template>
-    </q-card>
-    <!-- espaço para a barra das marcadas não cobrir o fim da lista -->
-    <div v-if="store.temMarcado" style="height: 96px" />
-  </template>
+      </div>
+    </q-card-section>
+  </q-card>
+  <!-- espaço para a barra das marcadas não cobrir o fim da lista -->
+  <div v-if="store.temMarcado" style="height: 96px" />
 
   <!-- Marcadas: as somas, a diferença e as ações -->
   <q-page-sticky v-if="store.temMarcado" position="bottom" expand>
@@ -439,8 +517,8 @@ async function lancarDiferenca() {
       <q-card bordered flat>
         <q-card-section class="row items-center q-py-sm q-col-gutter-sm">
           <div class="col-12 col-sm text-caption text-grey-8">
-            Extrato {{ formataNumero(store.somaExtrato) }} ({{ extratos.length }}) · Razão
-            {{ formataNumero(store.somaRazao) }} ({{ movimentos.length }}) ·
+            Razão {{ formataNumero(store.somaRazao) }} ({{ movimentos.length }}) · Extrato
+            {{ formataNumero(store.somaExtrato) }} ({{ extratos.length }}) ·
             <span :class="store.diferenca === 0 ? 'text-green-8' : 'text-red-8'">
               diferença {{ formataNumero(store.diferenca) }}
             </span>
@@ -478,6 +556,152 @@ async function lancarDiferenca() {
       </q-card>
     </div>
   </q-page-sticky>
+
+  <!-- Detalhe da linha do extrato: a linha do OFX inteira -->
+  <q-dialog v-model="dialogExtrato">
+    <q-card v-if="detalheExtrato" flat style="width: 400px; max-width: 90vw">
+      <q-item-label header class="text-h6">Linha do extrato</q-item-label>
+      <q-separator inset />
+      <q-list>
+        <q-item>
+          <q-item-section avatar><q-icon name="description" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ detalheExtrato.historico || '—' }}</q-item-label>
+            <q-item-label caption>Histórico</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="notes" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ detalheExtrato.observacoes || '—' }}</q-item-label>
+            <q-item-label caption>Complemento</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="event" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{
+              detalheExtrato.transacao.split('-').reverse().join('/')
+            }}</q-item-label>
+            <q-item-label caption>Dia do banco</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="schedule" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>
+              {{ detalheExtrato.movimento ? formataTimestamp(detalheExtrato.movimento) : '—' }}
+            </q-item-label>
+            <q-item-label caption>Quando o dinheiro andou</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="tag" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ detalheExtrato.numero || '—' }}</q-item-label>
+            <q-item-label caption>Documento</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="badge" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>
+              {{ detalheExtrato.cpfcnpj ? formataCnpjCpf(detalheExtrato.cpfcnpj) : '—' }}
+            </q-item-label>
+            <q-item-label caption>CPF/CNPJ da contrapartida</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="payments" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label :class="detalheExtrato.valor < 0 ? 'text-red-8' : 'text-green-8'">
+              {{ formataNumero(detalheExtrato.valor) }}
+            </q-item-label>
+            <q-item-label caption>Valor</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item v-if="detalheExtrato.ignorado">
+          <q-item-section avatar><q-icon name="block" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>
+              {{ detalheExtrato.usuarioignorado }} em
+              {{ formataTimestamp(detalheExtrato.ignorado) }}
+            </q-item-label>
+            <q-item-label caption>Ignorada</q-item-label>
+          </q-item-section>
+        </q-item>
+      </q-list>
+      <q-separator inset />
+      <q-card-actions align="right">
+        <q-btn flat label="Fechar" color="primary" v-close-popup />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Detalhe do lançamento do razão sem pagamento (ajuste, transferência) -->
+  <q-dialog v-model="dialogRazao">
+    <q-card v-if="detalheRazao" flat style="width: 400px; max-width: 90vw">
+      <q-item-label header class="text-h6">Lançamento do razão</q-item-label>
+      <q-separator inset />
+      <q-list>
+        <q-item>
+          <q-item-section avatar><q-icon name="description" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ detalheRazao.texto }}</q-item-label>
+            <q-item-label caption>Lançamento</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item v-if="detalheRazao.detalhe">
+          <q-item-section avatar><q-icon name="notes" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ detalheRazao.detalhe }}</q-item-label>
+            <q-item-label caption>Detalhe</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="event" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ formataTimestamp(detalheRazao.transacao) }}</q-item-label>
+            <q-item-label caption>Data</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item>
+          <q-item-section avatar><q-icon name="payments" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label :class="detalheRazao.valor < 0 ? 'text-red-8' : 'text-green-8'">
+              {{ formataNumero(detalheRazao.valor) }}
+            </q-item-label>
+            <q-item-label caption>Valor</q-item-label>
+          </q-item-section>
+        </q-item>
+      </q-list>
+      <q-separator inset />
+      <q-card-actions align="right">
+        <q-btn flat label="Fechar" color="primary" v-close-popup />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- banco: fechar com corte (padrão: último dia do mês anterior) -->
+  <q-dialog v-model="dialogCorte">
+    <q-card flat style="width: 400px; max-width: 90vw">
+      <q-form @submit.prevent="fecharCorte">
+        <q-item-label header class="text-h6">Fechar com corte</q-item-label>
+        <q-separator inset />
+        <q-card-section>
+          <div class="text-caption text-grey-7 q-mb-sm">
+            O que caiu depois do corte vai para o período seguinte.
+          </div>
+          <MgInputData v-model="corte" label="Corte" autofocus :rules="[(v) => !!v]" />
+        </q-card-section>
+        <q-separator inset />
+        <q-card-actions align="right">
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+          <q-btn flat label="Fechar" color="primary" type="submit" :loading="sPeriodo.salvando" />
+        </q-card-actions>
+      </q-form>
+    </q-card>
+  </q-dialog>
 
   <!-- Lançar a diferença: o lançamento entra no casamento e fecha a soma -->
   <q-dialog v-model="dialogDiferenca">

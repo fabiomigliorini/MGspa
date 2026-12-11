@@ -30,13 +30,14 @@ SET LOCAL statement_timeout = '120s';
 CREATE TABLE IF NOT EXISTS tblconciliacao (
     codconciliacao bigserial PRIMARY KEY,
     codportador bigint NOT NULL REFERENCES tblportador(codportador) ON UPDATE CASCADE,
-    automatica boolean NOT NULL DEFAULT false,
     criacao timestamp(0) without time zone DEFAULT now(),
     codusuariocriacao bigint REFERENCES tblusuario(codusuario) ON UPDATE CASCADE,
     alteracao timestamp(0) without time zone DEFAULT now(),
     codusuarioalteracao bigint REFERENCES tblusuario(codusuario) ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_tblconciliacao_codportador ON tblconciliacao (codportador);
+-- conciliado ou nao: sem distincao de "automatica"
+ALTER TABLE tblconciliacao DROP COLUMN IF EXISTS automatica;
 
 ALTER TABLE tblextratobancario
     ADD COLUMN IF NOT EXISTS codconciliacao bigint

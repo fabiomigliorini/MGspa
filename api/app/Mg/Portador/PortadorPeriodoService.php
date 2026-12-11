@@ -680,6 +680,13 @@ class PortadorPeriodoService
             }
             $periodo->fim = $fim;
         }
+        // banco: so' fecha com tudo conciliado (TASK-301)
+        if ($portador->tipo === 'B') {
+            $faltam = ConciliacaoService::pendentes($portador, $periodo->inicio, $periodo->fim);
+            if ($faltam) {
+                abort(422, "Há {$faltam} linha(s) sem conciliar neste período: concilie ou ignore antes de fechar.");
+            }
+        }
         // o que ficou depois do corte vai para o periodo seguinte (o
         // corrente; nasce se preciso)
         $depois = PortadorMovimento::where('codportadorperiodo', $periodo->codportadorperiodo)

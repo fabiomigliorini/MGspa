@@ -116,7 +116,7 @@ class ConciliacaoService
         return round($linhas->sum(fn ($l) => (float) $l->valor), 2);
     }
 
-    private static function gravar(Portador $portador, Collection $extratos, Collection $movimentos, bool $automatica): Conciliacao
+    private static function gravar(Portador $portador, Collection $extratos, Collection $movimentos): Conciliacao
     {
         $somaExtrato = static::soma($extratos);
         $somaRazao = static::soma($movimentos);
@@ -126,7 +126,6 @@ class ConciliacaoService
         }
         $conciliacao = Conciliacao::create([
             'codportador' => $portador->codportador,
-            'automatica' => $automatica,
         ]);
         // pela query, sem os eventos do model (o do razao desfaz casamento)
         if ($extratos->isNotEmpty()) {
@@ -140,11 +139,11 @@ class ConciliacaoService
         return $conciliacao;
     }
 
-    public static function casar(Portador $portador, array $codextratos, array $codmovimentos, bool $automatica = false): Conciliacao
+    public static function casar(Portador $portador, array $codextratos, array $codmovimentos): Conciliacao
     {
         static::travar($portador);
         [$extratos, $movimentos] = static::carregar($portador, $codextratos, $codmovimentos);
-        return static::gravar($portador, $extratos, $movimentos, $automatica);
+        return static::gravar($portador, $extratos, $movimentos);
     }
 
     // mesmo valor e mesma data, e um so' daquele valor naquele dia dos dois
@@ -186,7 +185,7 @@ class ConciliacaoService
         ]);
         foreach ($pares as $par) {
             [$extratos, $movimentos] = static::carregar($portador, [$par->codextratobancario], [$par->codportadormovimento]);
-            static::gravar($portador, $extratos, $movimentos, true);
+            static::gravar($portador, $extratos, $movimentos);
         }
         return count($pares);
     }
@@ -429,7 +428,6 @@ class ConciliacaoService
             'movimentos' => $linhasRazao,
             'conciliacoes' => $conciliacoes->map(fn (Conciliacao $c) => [
                 'codconciliacao' => $c->codconciliacao,
-                'automatica' => $c->automatica,
                 'criacao' => $c->criacao->format('Y-m-d H:i:s'),
                 'usuariocriacao' => optional($c->UsuarioCriacao)->usuario,
             ])->values(),
@@ -443,8 +441,46 @@ class ConciliacaoService
                 'antes' => $linhasExtrato->filter(fn ($l) => $l['antes'] && !$l['fora'])->count(),
             ],
             'saldos' => static::saldos($portador, $de, $ate),
+            // de onde parte a coluna Saldo de cada lado: o do fim do dia anterior ao periodo
+            'saldoInicial' => static::saldoInicial($portador, $de),
         ];
         return $ret;
+    }
+
+    private static function saldoInicial(Portador $portador, Carbon $de): array
+    {
+        $vespera = $de->copy()->subDay();
+        $banco = PortadorSaldo::where('codportador', $portador->codportador)
+            ->where('dia', '<=', $vespera->format('Y-m-d'))
+            ->whereNotNull('saldobancario')
+            ->orderBy('dia', 'desc')
+            ->value('saldobancario');
+        return [
+            'razao' => static::saldoRazao($portador, $vespera) ?? 0.0,
+            'banco' => $banco === null ? 0.0 : (float) $banco,
+        ];
+    }
+
+    // o que falta conciliar entre de e ate: as linhas do extrato (nem
+    // conciliadas, nem ignoradas, nem antes do inicio) e as do razao
+    public static function pendentes(Portador $portador, Carbon $de, Carbon $ate): int
+    {
+        $de = $de->copy()->max(static::inicio());
+        if ($de->gt($ate)) {
+            return 0;
+        }
+        $extrato = ExtratoBancario::where('codportador', $portador->codportador)
+            ->whereBetween('transacao', [$de->copy()->startOfDay(), $ate])
+            ->whereNull('codconciliacao')
+            ->whereNull('ignorado')
+            ->count();
+        $razao = PortadorMovimento::where('codportador', $portador->codportador)
+            ->whereBetween('transacao', [$de, $ate])
+            ->whereNull('codconciliacao')
+            ->whereNull('inativo')
+            ->whereRaw("coalesce(estado, 'E') <> 'C'")
+            ->count();
+        return $extrato + $razao;
     }
 
     // o saldo do banco (OFX ou informado) e o do razao, por dia
