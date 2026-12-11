@@ -12,6 +12,8 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // só as semanas que começam nestas datas (vazio = todas)
   semanas: { type: Array, default: () => [] },
+  // só a unidade da aba aberta (vazio = todas)
+  codunidadenegocio: { type: Number, default: null },
 })
 const emit = defineEmits(['update:modelValue', 'assinou'])
 
@@ -28,7 +30,11 @@ const aberto = computed({
 
 const carregar = async () => {
   const todos = (await sEscala.cientesPendentes()) || []
-  lista.value = props.semanas.length ? todos.filter((c) => props.semanas.includes(c.inicio)) : todos
+  lista.value = todos.filter(
+    (c) =>
+      (!props.semanas.length || props.semanas.includes(c.inicio)) &&
+      (!props.codunidadenegocio || c.codunidadenegocio === props.codunidadenegocio),
+  )
 }
 
 watch(

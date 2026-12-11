@@ -48,19 +48,20 @@ class EscalaVisaoService
         }
 
         $unidades = [];
-        $resumo = ['rascunho' => [], 'cientependente' => [], 'acompensar' => 0, 'diarias' => 0, 'diariasvalor' => 0.0];
 
+        // cada unidade é uma aba da tela, com o resumo dela
         foreach (E::unidades() as $u) {
             $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
             if (empty($colsU)) {
                 continue;
             }
+            $resumo = ['rascunho' => [], 'cientependente' => [], 'acompensar' => 0, 'diarias' => 0, 'diariasvalor' => 0.0];
             $situacao = [];
             foreach ($segundas as $s) {
                 $g = $semanasGravadas[$u->codunidadenegocio][$s->toDateString()] ?? null;
                 $situacao[] = $g ? $g['status'] : null;
                 if ($g && $g['status'] === 'R') {
-                    $resumo['rascunho'][$s->toDateString()] = true;
+                    $resumo['rascunho'][] = $s->toDateString();
                 }
             }
             $setores = [];
@@ -154,6 +155,12 @@ class EscalaVisaoService
                 $resumo['acompensar'] += max(0, $linha['devidas'] - $linha['tiradas']);
                 $setores[$c->codsetor]['colaboradores'][] = $linha;
             }
+            foreach ($diarias as $d) {
+                if ($d->codunidadenegocio == $u->codunidadenegocio) {
+                    $resumo['diarias']++;
+                    $resumo['diariasvalor'] += $d->valorpagar;
+                }
+            }
             $unidades[] = [
                 'codunidadenegocio' => (int) $u->codunidadenegocio,
                 'descricao' => $u->descricao,
@@ -161,20 +168,14 @@ class EscalaVisaoService
                 'podeeditar' => E::podeEditar((int) $u->codunidadenegocio),
                 'situacao' => $situacao,
                 'setores' => array_values($setores),
+                'resumo' => $resumo,
             ];
         }
-
-        foreach ($diarias as $d) {
-            $resumo['diarias']++;
-            $resumo['diariasvalor'] += $d->valorpagar;
-        }
-        $resumo['rascunho'] = array_keys($resumo['rascunho']);
 
         return [
             'mes' => sprintf('%04d-%02d', $ano, $mes),
             'semanas' => $semanas,
             'unidades' => $unidades,
-            'resumo' => $resumo,
         ];
     }
 
@@ -205,14 +206,15 @@ class EscalaVisaoService
         $batidas = E::batidas(array_map(fn($c) => $c->codpessoa, $cols), $ini, $fim);
 
         $unidades = [];
-        $resumo = ['cientependente' => [], 'diarias' => 0, 'diariasvalor' => 0.0, 'abaixocarga' => [], 'situacao' => []];
 
+        // cada unidade é uma aba da tela, com o resumo dela
         foreach (E::unidades() as $u) {
             $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
             $diariasU = array_values(array_filter($diarias, fn($d) => $d->codunidadenegocio == $u->codunidadenegocio));
             if (empty($colsU) && empty($diariasU)) {
                 continue;
             }
+            $resumo = ['cientependente' => [], 'diarias' => 0, 'diariasvalor' => 0.0, 'abaixocarga' => []];
             $abre = [];
             foreach ($datas as $data) {
                 $abre[] = E::abre($u, $data, $aberturas);
@@ -322,7 +324,6 @@ class EscalaVisaoService
                 $resumo['diariasvalor'] += $d->valorpagar;
             }
             $g = $semanasGravadas[$u->codunidadenegocio][$ini->toDateString()] ?? null;
-            $resumo['situacao'][] = $g ? $g['status'] : null;
             $unidades[] = [
                 'codunidadenegocio' => (int) $u->codunidadenegocio,
                 'descricao' => $u->descricao,
@@ -335,6 +336,7 @@ class EscalaVisaoService
                 'diarias' => array_map(fn($d) => static::diariaJson($d), $diariasU),
                 'folgam' => $folgam,
                 'trabalham' => $trabalham,
+                'resumo' => $resumo,
             ];
         }
 
@@ -350,7 +352,6 @@ class EscalaVisaoService
             'datas' => $datas,
             'feriados' => $fer,
             'unidades' => $unidades,
-            'resumo' => $resumo,
         ];
     }
 
@@ -409,21 +410,19 @@ class EscalaVisaoService
             $nomeUnidade[$u->codunidadenegocio] = $u->descricao;
         }
 
-        // quem está em cada unidade no dia (inclusive realocados); quem folga ou está
-        // afastado fica na linha do próprio setor, sem horário, com o motivo no lugar das horas
+        // quem está em cada unidade no dia (inclusive realocados); quem folga, está afastado
+        // ou ainda não tem o dia na escala fica na linha do próprio setor, sem horário, com o
+        // motivo no lugar das horas: a régua mostra todos os colaboradores do setor no dia
         $porUnidade = [];
         $fora = [];
         $contagem = [];
         foreach ($cols as $c) {
             $mot = E::afastamentoNoDia($afast[$c->codcolaborador] ?? [], $data);
             $dia = $dias[$c->codcolaborador][$data] ?? null;
-            if (!$mot && !$dia) {
-                continue;
-            }
             $b = $batidas[$c->codpessoa][$data] ?? null;
-            if ($mot || $dia->tipo !== 'T') {
+            if ($mot || !$dia || $dia->tipo !== 'T') {
                 $cu = $c->codunidadenegocio;
-                $conta = $mot ? 'afastados' : 'folgam';
+                $conta = $mot ? 'afastados' : ($dia ? 'folgam' : 'semescala');
                 $contagem[$cu][$conta] = ($contagem[$cu][$conta] ?? 0) + 1;
                 $porUnidade[$cu][$c->codsetor]['setor'] = $porUnidade[$cu][$c->codsetor]['setor'] ?? $c->setor;
                 $porUnidade[$cu][$c->codsetor]['cor'] = $porUnidade[$cu][$c->codsetor]['cor']
@@ -435,13 +434,13 @@ class EscalaVisaoService
                     'cargo' => $c->cargo,
                     'trechos' => [],
                     'total' => null,
-                    'ausencia' => $mot ? null : ($dia->tipo === 'H' ? 'Feriado' : 'Folga'),
+                    'ausencia' => $mot ? null : (!$dia ? 'Sem escala' : ($dia->tipo === 'H' ? 'Feriado' : 'Folga')),
                     'afastamento' => $mot,
                     'diaria' => false,
                     'origem' => null,
                     'batidas' => $b['horas'] ?? [],
                     'batidaimpar' => false,
-                    'batidafolga' => !$mot && $dia->tipo === 'F' && !empty($b['horas']),
+                    'batidafolga' => !$mot && $dia && $dia->tipo === 'F' && !empty($b['horas']),
                 ];
                 continue;
             }
@@ -491,10 +490,11 @@ class EscalaVisaoService
                 'batidafolga' => false,
             ];
             $contagem[$d->codunidadenegocio]['trabalham'] = ($contagem[$d->codunidadenegocio]['trabalham'] ?? 0) + 1;
+            $contagem[$d->codunidadenegocio]['diarias'] = ($contagem[$d->codunidadenegocio]['diarias'] ?? 0) + 1;
         }
 
+        // cada unidade é uma aba da tela, com as contagens dela
         $unidades = [];
-        $resumo = ['trabalham' => 0, 'folgam' => 0, 'afastados' => 0, 'diarias' => count($diarias)];
         foreach ($unidadesTodas as $u) {
             $cod = (int) $u->codunidadenegocio;
             if (empty($porUnidade[$cod])) {
@@ -504,10 +504,7 @@ class EscalaVisaoService
             foreach ($porUnidade[$cod] as $codsetor => $s) {
                 $setores[] = ['codsetor' => $codsetor] + $s;
             }
-            $n = ($contagem[$cod] ?? []) + ['trabalham' => 0, 'folgam' => 0, 'afastados' => 0];
-            $resumo['trabalham'] += $n['trabalham'];
-            $resumo['folgam'] += $n['folgam'];
-            $resumo['afastados'] += $n['afastados'];
+            $n = ($contagem[$cod] ?? []) + ['trabalham' => 0, 'folgam' => 0, 'afastados' => 0, 'semescala' => 0, 'diarias' => 0];
             $g = $semanasGravadas[$cod][$ini->toDateString()] ?? null;
             $unidades[] = [
                 'codunidadenegocio' => $cod,
@@ -519,6 +516,8 @@ class EscalaVisaoService
                 'trabalham' => $n['trabalham'],
                 'folgam' => $n['folgam'],
                 'afastados' => $n['afastados'],
+                'semescala' => $n['semescala'],
+                'diarias' => $n['diarias'],
                 'fora' => $fora[$cod] ?? [],
             ];
         }
@@ -528,7 +527,6 @@ class EscalaVisaoService
             'inicio' => $ini->toDateString(),
             'feriado' => $feriados[$data] ?? null,
             'unidades' => $unidades,
-            'resumo' => $resumo,
         ];
     }
 }

@@ -1,10 +1,14 @@
 <script setup>
 // Cabeçalho das telas da escala: setas para o período anterior e o seguinte,
 // o título e, à direita, as ações da tela (no celular descem para baixo).
+// Na semana e no dia, a linha de baixo do título é a trilha de volta:
+// "Janeiro de 2027 › 04 a 10/01", cada parte um link.
 
 defineProps({
   titulo: { type: String, default: '' },
   subtitulo: { type: String, default: '' },
+  // [{ label, to }]
+  trilha: { type: Array, default: () => [] },
   anterior: { type: [Object, String], default: null },
   proximo: { type: [Object, String], default: null },
 })
@@ -18,7 +22,14 @@ defineProps({
       </q-btn>
       <div class="col q-mx-sm overflow-hidden">
         <div class="text-h5 ellipsis">{{ titulo }}</div>
-        <div class="text-caption text-grey-7 ellipsis">{{ subtitulo }}</div>
+        <div class="text-caption text-grey-7 ellipsis">
+          <template v-for="(t, i) in trilha" :key="i">
+            <span v-if="i" class="q-mx-xs">›</span>
+            <router-link :to="t.to" class="text-primary">{{ t.label }}</router-link>
+          </template>
+          <template v-if="trilha.length && subtitulo"> · </template>
+          {{ subtitulo }}
+        </div>
       </div>
       <q-btn flat dense round size="sm" color="grey-7" icon="chevron_right" :to="proximo">
         <q-tooltip>Seguinte</q-tooltip>

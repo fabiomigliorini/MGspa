@@ -8,6 +8,7 @@ import { formataData, formataDiaSemana, formataNumero } from '@components/format
 import { somaDias } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 import {
+  NOMES_MES,
   formataMinutos,
   minutosHorario,
   segundaDaSemana,
@@ -15,14 +16,16 @@ import {
   textoHorarioCurto,
   textoSemana,
 } from 'src/utils/escala'
+import { useUnidadeEscala } from 'src/composables/useUnidadeEscala'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
+import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogDia from 'components/escala/DialogDia.vue'
 import DialogRodizio from 'components/escala/DialogRodizio.vue'
 import DialogDiaria from 'components/escala/DialogDiaria.vue'
 import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue'
 
-// Escala de folgas — a semana (doc-10): o horário de cada um, dia a dia, de
-// segunda a domingo. Cada célula abre o dia do colaborador.
+// Escala de folgas — a semana (doc-10): uma aba por unidade, o horário de cada um,
+// dia a dia, de segunda a domingo. Cada célula abre o dia do colaborador.
 
 const route = useRoute()
 const router = useRouter()
@@ -33,50 +36,58 @@ const inicio = computed(() => String(route.params.inicio || ''))
 
 const dados = computed(() => (sEscala.semana?.inicio === inicio.value ? sEscala.semana : null))
 
+const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+
 const titulo = computed(() => `Semana de ${textoSemana(inicio.value)}`)
-const anterior = computed(() => ({
-  name: 'escalaSemana',
-  params: { inicio: somaDias(inicio.value, -7) },
-}))
-const proximo = computed(() => ({
-  name: 'escalaSemana',
-  params: { inicio: somaDias(inicio.value, 7) },
-}))
-const voltar = computed(() => ({
-  name: 'escalaMes',
-  params: { mes: somaDias(inicio.value, 5).slice(0, 7) },
-}))
+const anterior = computed(() =>
+  comUnidade({ name: 'escalaSemana', params: { inicio: somaDias(inicio.value, -7) } }),
+)
+const proximo = computed(() =>
+  comUnidade({ name: 'escalaSemana', params: { inicio: somaDias(inicio.value, 7) } }),
+)
+// a semana é do mês do seu sábado
+const mesDaSemana = computed(() => somaDias(inicio.value, 5).slice(0, 7))
+const voltar = computed(() => comUnidade({ name: 'escalaMes', params: { mes: mesDaSemana.value } }))
+const trilha = computed(() => [
+  {
+    label: `${NOMES_MES[Number(mesDaSemana.value.slice(5, 7)) - 1]} de ${mesDaSemana.value.slice(0, 4)}`,
+    to: voltar.value,
+  },
+])
 
 const carregar = () => {
   const segunda = segundaDaSemana(inicio.value)
   if (!segunda) return
   if (segunda !== inicio.value) {
-    router.replace({ name: 'escalaSemana', params: { inicio: segunda } })
+    router.replace({ name: 'escalaSemana', params: { inicio: segunda }, query: route.query })
     return
   }
   sEscala.carregarSemana(inicio.value)
 }
 
-// --- situação ---
+// --- resumo, da unidade da aba ---
 
-const situacao = computed(() => {
-  const s = dados.value?.resumo.situacao || []
-  if (!s.length || s.every((x) => x === null)) return { texto: 'Sem escala', cor: 'text-grey-7' }
-  if (s.some((x) => x === 'R')) return { texto: 'Rascunho', cor: 'text-orange-8' }
-  if (s.some((x) => x === null)) return { texto: 'Em parte', cor: 'text-orange-8' }
-  return { texto: 'Publicada', cor: 'text-green-7' }
-})
-
-const publicadas = computed(
-  () => (dados.value?.unidades || []).filter((u) => u.semana?.status === 'P').length,
+const resumo = computed(
+  () =>
+    unidade.value?.resumo || { cientependente: [], diarias: 0, diariasvalor: 0, abaixocarga: [] },
 )
 
-const subtitulo = computed(() => {
-  const unidades = dados.value?.unidades || []
-  if (!publicadas.value) return 'Ainda não publicada'
-  if (publicadas.value < unidades.length) return 'Publicada em parte'
-  const pub = unidades.map((u) => u.semana.publicacao).sort()
-  return `Publicada em ${formataData(pub[0], 0)}`
+const situacao = computed(() => {
+  const semana = unidade.value?.semana
+  if (semana?.status === 'P')
+    return {
+      texto: 'Publicada',
+      cor: 'text-green-7',
+      complemento: `em ${formataData(semana.publicacao, 0)}`,
+    }
+  if (semana?.status === 'R')
+    // a convenção pede a escala com 10 dias de antecedência
+    return {
+      texto: 'Rascunho',
+      cor: 'text-orange-8',
+      complemento: `publicar até ${formataData(somaDias(inicio.value, -10), 0)}`,
+    }
+  return { texto: 'Sem escala', cor: 'text-grey-7', complemento: 'nada montado' }
 })
 
 const textoNomes = (nomes) => {
@@ -187,7 +198,7 @@ onMounted(carregar)
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <CabecalhoEscala
             :titulo="titulo"
-            :subtitulo="subtitulo"
+            :trilha="trilha"
             :anterior="anterior"
             :proximo="proximo"
           />
@@ -197,16 +208,20 @@ onMounted(carregar)
           </div>
 
           <template v-else-if="dados">
+            <AbasUnidade
+              v-if="dados.unidades.length"
+              :model-value="codunidade"
+              :unidades="dados.unidades"
+              @update:model-value="escolher"
+            />
+
             <!-- RESUMO -->
             <div class="row q-col-gutter-md q-mb-md">
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Situação</div>
                   <div class="text-h6" :class="situacao.cor">{{ situacao.texto }}</div>
-                  <div class="text-caption text-grey-7">
-                    {{ publicadas }} de {{ dados.unidades.length }}
-                    {{ dados.unidades.length === 1 ? 'unidade publicada' : 'unidades publicadas' }}
-                  </div>
+                  <div class="text-caption text-grey-7">{{ situacao.complemento }}</div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
@@ -217,39 +232,33 @@ onMounted(carregar)
                   @click="dialogCientes = true"
                 >
                   <div class="text-caption text-grey-7">Ciente pendente</div>
-                  <div
-                    class="text-h6"
-                    :class="dados.resumo.cientependente.length ? 'text-orange-8' : ''"
-                  >
-                    {{ dados.resumo.cientependente.length }}
+                  <div class="text-h6" :class="resumo.cientependente.length ? 'text-orange-8' : ''">
+                    {{ resumo.cientependente.length }}
                   </div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ textoNomes(dados.resumo.cientependente) }}
+                    {{ textoNomes(resumo.cientependente) }}
                   </div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Diárias</div>
-                  <div class="text-h6">{{ dados.resumo.diarias }}</div>
+                  <div class="text-h6">{{ resumo.diarias }}</div>
                   <div class="text-caption text-grey-7">
-                    R$ {{ formataNumero(dados.resumo.diariasvalor) }}
+                    R$ {{ formataNumero(resumo.diariasvalor) }}
                   </div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Abaixo da carga</div>
-                  <div
-                    class="text-h6"
-                    :class="dados.resumo.abaixocarga.length ? 'text-orange-8' : ''"
-                  >
-                    {{ dados.resumo.abaixocarga.length }}
+                  <div class="text-h6" :class="resumo.abaixocarga.length ? 'text-orange-8' : ''">
+                    {{ resumo.abaixocarga.length }}
                   </div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ dados.resumo.abaixocarga[0] || 'todos na carga' }}
-                    <q-tooltip v-if="dados.resumo.abaixocarga.length > 1">
-                      <div v-for="t in dados.resumo.abaixocarga" :key="t">{{ t }}</div>
+                    {{ resumo.abaixocarga[0] || 'todos na carga' }}
+                    <q-tooltip v-if="resumo.abaixocarga.length > 1">
+                      <div v-for="t in resumo.abaixocarga" :key="t">{{ t }}</div>
                     </q-tooltip>
                   </div>
                 </q-card>
@@ -260,9 +269,9 @@ onMounted(carregar)
               Nenhum colaborador com setor no período do RH nesta semana
             </MgEmptyState>
 
-            <!-- UNIDADES -->
+            <!-- A UNIDADE DA ABA -->
             <q-card
-              v-for="u in dados.unidades"
+              v-for="u in dados.unidades.filter((x) => x === unidade)"
               :key="u.codunidadenegocio"
               bordered
               flat
@@ -324,7 +333,7 @@ onMounted(carregar)
                     <th class="text-left">Colaborador</th>
                     <th v-for="(data, i) in dados.datas" :key="data" class="text-center">
                       <router-link
-                        :to="{ name: 'escalaDia', params: { data } }"
+                        :to="comUnidade({ name: 'escalaDia', params: { data } })"
                         class="text-primary text-no-wrap"
                       >
                         {{ formataDiaSemana(data) }} {{ data.slice(8, 10) }}
@@ -551,7 +560,12 @@ onMounted(carregar)
           :inicial="inicialDiaria"
           @alterou="carregar"
         />
-        <DialogCientesPendentes v-model="dialogCientes" :semanas="[inicio]" @assinou="carregar" />
+        <DialogCientesPendentes
+          v-model="dialogCientes"
+          :semanas="[inicio]"
+          :codunidadenegocio="codunidade"
+          @assinou="carregar"
+        />
       </q-page>
     </template>
   </MGLayout>

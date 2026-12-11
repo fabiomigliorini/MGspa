@@ -6,12 +6,15 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
 import { somaDias } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
-import { nomeCurto, segundaDaSemana, textoHorario, textoSemana } from 'src/utils/escala'
+import { NOMES_MES, nomeCurto, segundaDaSemana, textoHorario, textoSemana } from 'src/utils/escala'
+import { useUnidadeEscala } from 'src/composables/useUnidadeEscala'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
+import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogDia from 'components/escala/DialogDia.vue'
 import DialogDiaria from 'components/escala/DialogDiaria.vue'
 
-// Escala de folgas — o dia (doc-10): quem está em cada unidade, hora a hora.
+// Escala de folgas — o dia (doc-10): uma aba por unidade, todos os colaboradores
+// dela hora a hora (quem folga, está afastado ou ainda não tem escala, sem horário).
 // Cada linha abre o dia do colaborador (ou a diária).
 
 const route = useRoute()
@@ -21,23 +24,34 @@ const data = computed(() => String(route.params.data || ''))
 
 const dados = computed(() => (sEscala.dia?.data === data.value ? sEscala.dia : null))
 
+const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+
 const titulo = computed(() => {
   const dia = formataDiaSemana(data.value, false)
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${formataData(data.value, 0)}`
 })
 
-const subtitulo = computed(() => {
-  const partes = [`Semana de ${textoSemana(segundaDaSemana(data.value))}`]
-  if (dados.value?.feriado) partes.push(dados.value.feriado)
-  return partes.join(' · ')
+const anterior = computed(() =>
+  comUnidade({ name: 'escalaDia', params: { data: somaDias(data.value, -1) } }),
+)
+const proximo = computed(() =>
+  comUnidade({ name: 'escalaDia', params: { data: somaDias(data.value, 1) } }),
+)
+const voltar = computed(() =>
+  comUnidade({ name: 'escalaSemana', params: { inicio: segundaDaSemana(data.value) } }),
+)
+// a semana é do mês do seu sábado
+const trilha = computed(() => {
+  const segunda = segundaDaSemana(data.value)
+  const mes = somaDias(segunda, 5).slice(0, 7)
+  return [
+    {
+      label: `${NOMES_MES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`,
+      to: comUnidade({ name: 'escalaMes', params: { mes } }),
+    },
+    { label: textoSemana(segunda), to: voltar.value },
+  ]
 })
-
-const anterior = computed(() => ({ name: 'escalaDia', params: { data: somaDias(data.value, -1) } }))
-const proximo = computed(() => ({ name: 'escalaDia', params: { data: somaDias(data.value, 1) } }))
-const voltar = computed(() => ({
-  name: 'escalaSemana',
-  params: { inicio: segundaDaSemana(data.value) },
-}))
 
 const carregar = () => sEscala.carregarDia(data.value)
 
@@ -48,17 +62,11 @@ const paraMinutos = (hhmm) => {
   return h * 60 + m
 }
 
-const todosTrechos = computed(() =>
-  (dados.value?.unidades || []).flatMap((u) =>
-    u.setores.flatMap((s) => s.pessoas.flatMap((p) => p.trechos)),
-  ),
-)
+const pessoasDaAba = computed(() => (unidade.value?.setores || []).flatMap((s) => s.pessoas))
 
-const todasBatidas = computed(() =>
-  (dados.value?.unidades || []).flatMap((u) =>
-    u.setores.flatMap((s) => s.pessoas.flatMap((p) => p.batidas || [])),
-  ),
-)
+const todosTrechos = computed(() => pessoasDaAba.value.flatMap((p) => p.trechos))
+
+const todasBatidas = computed(() => pessoasDaAba.value.flatMap((p) => p.batidas || []))
 
 // Da hora cheia do primeiro horário à hora cheia depois do último
 const limites = (horarios) => {
@@ -127,8 +135,8 @@ const estiloBatida = (hora) => ({
   boxShadow: '0 0 0 1px white',
 })
 
-// Quantos estão na unidade no meio de cada hora; fora do previsto da própria unidade, nada
-// (a régua é a mesma para todas, mas a loja que fecha às 18h não fica com 0 até as 22h)
+// Quantos estão na unidade no meio de cada hora; fora do previsto da unidade, nada
+// (a régua cresce para caber a batida, mas a loja que fecha às 18h não fica com 0 até as 22h)
 const naLoja = (u) => {
   const prevista = limites(u.setores.flatMap((s) => s.pessoas.flatMap((p) => p.trechos)).flat())
   return horas.value.map((h) => {
@@ -145,18 +153,15 @@ const naLoja = (u) => {
   })
 }
 
-const textoPorUnidade = (campo) =>
-  (dados.value?.unidades || [])
-    .filter((u) => u[campo])
-    .map((u) => `${u.descricao} ${u[campo]}`)
-    .join(' · ')
+// --- resumo, da unidade da aba ---
 
-const nomesDiarias = computed(() =>
-  (dados.value?.unidades || [])
-    .flatMap((u) => u.setores.flatMap((s) => s.pessoas.filter((p) => p.diaria)))
-    .map((p) => nomeCurto(p.nome))
-    .join(', '),
-)
+const nomes = (filtro) => pessoasDaAba.value.filter(filtro).map((p) => nomeCurto(p.nome))
+
+const textoNomes = (lista) => {
+  if (!lista.length) return 'ninguém'
+  if (lista.length <= 3) return lista.join(', ').replace(/, ([^,]*)$/, ' e $1')
+  return lista.slice(0, 2).join(', ') + ` e mais ${lista.length - 2}`
+}
 
 // --- janelas ---
 
@@ -201,7 +206,8 @@ onMounted(carregar)
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <CabecalhoEscala
             :titulo="titulo"
-            :subtitulo="subtitulo"
+            :trilha="trilha"
+            :subtitulo="dados?.feriado || ''"
             :anterior="anterior"
             :proximo="proximo"
           />
@@ -211,41 +217,50 @@ onMounted(carregar)
           </div>
 
           <template v-else-if="dados">
+            <AbasUnidade
+              v-if="dados.unidades.length"
+              :model-value="codunidade"
+              :unidades="dados.unidades"
+              @update:model-value="escolher"
+            />
+
             <!-- RESUMO -->
             <div class="row q-col-gutter-md q-mb-md">
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Trabalham</div>
-                  <div class="text-h6">{{ dados.resumo.trabalham }}</div>
+                  <div class="text-h6">{{ unidade?.trabalham || 0 }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ textoPorUnidade('trabalham') || 'ninguém' }}
+                    {{ textoNomes(nomes((p) => p.trechos.length)) }}
                   </div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Folgam</div>
-                  <div class="text-h6">{{ dados.resumo.folgam }}</div>
+                  <div class="text-h6">{{ unidade?.folgam || 0 }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ textoPorUnidade('folgam') || 'ninguém' }}
+                    {{
+                      textoNomes(nomes((p) => p.ausencia === 'Folga' || p.ausencia === 'Feriado'))
+                    }}
                   </div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Diárias</div>
-                  <div class="text-h6">{{ dados.resumo.diarias }}</div>
+                  <div class="text-h6">{{ unidade?.diarias || 0 }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ nomesDiarias || 'nenhuma' }}
+                    {{ unidade?.diarias ? textoNomes(nomes((p) => p.diaria)) : 'nenhuma' }}
                   </div>
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Afastados</div>
-                  <div class="text-h6">{{ dados.resumo.afastados }}</div>
+                  <div class="text-h6">{{ unidade?.afastados || 0 }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ textoPorUnidade('afastados') || 'ninguém' }}
+                    {{ textoNomes(nomes((p) => p.afastamento)) }}
                   </div>
                 </q-card>
               </div>
@@ -255,9 +270,9 @@ onMounted(carregar)
               Ninguém na escala neste dia
             </MgEmptyState>
 
-            <!-- UNIDADES -->
+            <!-- A UNIDADE DA ABA -->
             <q-card
-              v-for="u in dados.unidades"
+              v-for="u in dados.unidades.filter((x) => x === unidade)"
               :key="u.codunidadenegocio"
               bordered
               flat

@@ -8,14 +8,16 @@ import { formataData, formataNumero } from '@components/formatters'
 import { hoje, somaDias, somaMeses } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 import { NOMES_MES, textoSemana } from 'src/utils/escala'
+import { useUnidadeEscala } from 'src/composables/useUnidadeEscala'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
+import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogRodizio from 'components/escala/DialogRodizio.vue'
 import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue'
 import DialogMontarMes from 'components/escala/DialogMontarMes.vue'
 
-// Escala de folgas — o mês (doc-10): uma coluna por semana (a semana é do mês
-// do seu sábado), a folga de segunda a sábado de cada um. Daqui se navega para
-// a semana, e da semana para o dia.
+// Escala de folgas — o mês (doc-10): uma aba por unidade, uma coluna por semana
+// (a semana é do mês do seu sábado), a folga de segunda a sábado de cada um.
+// Daqui se navega para a semana, e da semana para o dia, sem sair da aba.
 
 const route = useRoute()
 const $q = useQuasar()
@@ -30,15 +32,21 @@ const mes = computed(() => Number(mesAtual.value.slice(5, 7)))
 
 const dados = computed(() => (sEscala.mes?.mes === mesAtual.value ? sEscala.mes : null))
 
+const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+
 const titulo = computed(() => `${NOMES_MES[mes.value - 1]} de ${ano.value}`)
-const anterior = computed(() => ({
-  name: 'escalaMes',
-  params: { mes: somaMeses(mesAtual.value + '-01', -1).slice(0, 7) },
-}))
-const proximo = computed(() => ({
-  name: 'escalaMes',
-  params: { mes: somaMeses(mesAtual.value + '-01', 1).slice(0, 7) },
-}))
+const anterior = computed(() =>
+  comUnidade({
+    name: 'escalaMes',
+    params: { mes: somaMeses(mesAtual.value + '-01', -1).slice(0, 7) },
+  }),
+)
+const proximo = computed(() =>
+  comUnidade({
+    name: 'escalaMes',
+    params: { mes: somaMeses(mesAtual.value + '-01', 1).slice(0, 7) },
+  }),
+)
 
 const carregar = () => sEscala.carregarMes(ano.value, mes.value)
 
@@ -83,22 +91,33 @@ const publicarUnidade = (u) => {
   })
 }
 
-// --- resumo ---
+// --- resumo, da unidade da aba ---
+
+const resumo = computed(
+  () =>
+    unidade.value?.resumo || {
+      rascunho: [],
+      cientependente: [],
+      acompensar: 0,
+      diarias: 0,
+      diariasvalor: 0,
+    },
+)
 
 const rascunhoTexto = computed(() => {
-  const r = dados.value?.resumo.rascunho || []
+  const r = resumo.value.rascunho
   if (!r.length) return 'nenhuma'
   return r.length === 1 ? textoSemana(r[0]) : `${r.length} semanas`
 })
 
 const rascunhoComplemento = computed(() => {
-  const r = dados.value?.resumo.rascunho || []
+  const r = resumo.value.rascunho
   if (!r.length) return 'tudo publicado'
   // a convenção pede a escala com 10 dias de antecedência
   return `publicar até ${formataData(somaDias(r[0], -10), 0)}`
 })
 
-const cientePendente = computed(() => dados.value?.resumo.cientependente || [])
+const cientePendente = computed(() => resumo.value.cientependente)
 
 const textoNomes = (nomes) => {
   if (!nomes.length) return 'ninguém'
@@ -116,7 +135,7 @@ const corCelula = (cel) => {
   return ''
 }
 
-const rotaSemana = (inicio) => ({ name: 'escalaSemana', params: { inicio } })
+const rotaSemana = (inicio) => comUnidade({ name: 'escalaSemana', params: { inicio } })
 
 const dialogRodizio = ref(false)
 const codcolaboradorRodizio = ref(null)
@@ -152,6 +171,13 @@ onMounted(carregar)
           </div>
 
           <template v-else-if="dados">
+            <AbasUnidade
+              v-if="dados.unidades.length"
+              :model-value="codunidade"
+              :unidades="dados.unidades"
+              @update:model-value="escolher"
+            />
+
             <!-- RESUMO -->
             <div class="row q-col-gutter-md q-mb-md">
               <div class="col-xs-6 col-sm-3">
@@ -159,7 +185,7 @@ onMounted(carregar)
                   <div class="text-caption text-grey-7">Rascunho</div>
                   <div
                     class="text-h6"
-                    :class="dados.resumo.rascunho.length ? 'text-orange-8' : 'text-green-7'"
+                    :class="resumo.rascunho.length ? 'text-orange-8' : 'text-green-7'"
                   >
                     {{ rascunhoTexto }}
                   </div>
@@ -185,8 +211,8 @@ onMounted(carregar)
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Folgas a compensar</div>
-                  <div class="text-h6" :class="dados.resumo.acompensar ? 'text-orange-8' : ''">
-                    {{ dados.resumo.acompensar }}
+                  <div class="text-h6" :class="resumo.acompensar ? 'text-orange-8' : ''">
+                    {{ resumo.acompensar }}
                   </div>
                   <div class="text-caption text-grey-7">no mês</div>
                 </q-card>
@@ -194,9 +220,9 @@ onMounted(carregar)
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Diárias no mês</div>
-                  <div class="text-h6">{{ dados.resumo.diarias }}</div>
+                  <div class="text-h6">{{ resumo.diarias }}</div>
                   <div class="text-caption text-grey-7">
-                    R$ {{ formataNumero(dados.resumo.diariasvalor) }}
+                    R$ {{ formataNumero(resumo.diariasvalor) }}
                   </div>
                 </q-card>
               </div>
@@ -206,9 +232,9 @@ onMounted(carregar)
               Nenhum colaborador com setor no período do RH neste mês
             </MgEmptyState>
 
-            <!-- UNIDADES -->
+            <!-- A UNIDADE DA ABA -->
             <q-card
-              v-for="u in dados.unidades"
+              v-for="u in dados.unidades.filter((x) => x === unidade)"
               :key="u.codunidadenegocio"
               bordered
               flat
@@ -354,6 +380,7 @@ onMounted(carregar)
         <DialogCientesPendentes
           v-model="dialogCientes"
           :semanas="dados?.semanas.map((s) => s.inicio) || []"
+          :codunidadenegocio="codunidade"
           @assinou="carregar"
         />
         <DialogMontarMes

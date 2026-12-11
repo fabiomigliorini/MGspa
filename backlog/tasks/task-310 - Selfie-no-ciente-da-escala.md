@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 03:06'
-updated_date: '2026-12-11 14:48'
+updated_date: '2026-12-11 15:14'
 labels:
   - pessoas
 dependencies: []
@@ -26,8 +26,9 @@ Segunda etapa da assinatura do ciente da escala de folgas (doc-10). Hoje o colab
 - [ ] #2 Selfie no ciente, comparada com a foto de referência, com prova de vida simples
 - [x] #3 Nome da pessoa nas visões mês, semana e dia da escala abre o cadastro da pessoa
 - [x] #4 Rodízio alterna as folgas do grupo também depois de semana de sábado fechado (as duas do Vendas Imperial folgavam sempre juntas)
-- [ ] #5 Escala com uma aba por unidade no mês, na semana e no dia: abre na última aba que a pessoa olhou, a aba segue ao entrar na semana e no dia e ao voltar, e os cards do topo contam só a unidade da aba
-- [ ] #6 Título da semana e do dia com a trilha de links para voltar (Janeiro de 2027 › 04 a 10/01); a seta da barra azul continua como está
+- [x] #5 Escala com uma aba por unidade no mês, na semana e no dia: abre na última aba que a pessoa olhou, a aba segue ao entrar na semana e no dia e ao voltar, e os cards do topo contam só a unidade da aba
+- [x] #6 Título da semana e do dia com a trilha de links para voltar (Janeiro de 2027 › 04 a 10/01); a seta da barra azul continua como está
+- [x] #7 Régua do dia mostra todos os colaboradores da unidade no dia, por setor, e não só quem tem algum lançamento: quem ainda não tem o dia na escala aparece com Sem escala no lugar das horas
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -38,4 +39,6 @@ AC #3 (11/12/2026, pedido no chat da TASK-309): o nome da pessoa vira link para 
 AC #4 (11/12/2026): na Imperial, que não abre no sábado, a Aline e a Francilene do grupo Vendas Imperial folgavam sempre no mesmo dia. Causa: o rodízio olhava só a semana anterior; na de sábado fechado as duas folgaram no sábado (folga de todos), caíram na mesma posição da fila e passaram a girar juntas (ter 19, sáb 30, ter 02). Correção em EscalaMontagemService::rodizio: a fila continua da última semana em que a unidade abriu no sábado (até 52 semanas para trás), e os dias do grupo ficam com a mesma quantidade de gente (quem caiu num dia cheio vai para o mais vazio), o que também separa quem já estava junto. doc-10 atualizado. Teste: Refazer o rascunho da Imperial em 25/01/2027, uma na terça e a outra no sábado; a janela do rodízio mostra a fila de 01/02 alternada.
 
 AC #5 e #6 (11/12/2026): com a escala em produção, as unidades empilhadas ficaram ruins de trabalhar, e de Mês > Semana > Dia parecia não ter volta. A seta existe na barra azul, mas o q-header reveal do MGLayout esconde a barra ao rolar; decidido manter a seta como está e pôr a trilha de links no título.
+
+AC #5, #6 e #7 (11/12/2026): uma aba por unidade no mês, na semana e no dia (AbasUnidade + composable useUnidadeEscala). A unidade vai no endereço (?unidade=) e segue nos links entre mês, semana e dia, nas setas ‹ › e na seta de voltar; sem ela no endereço, abre na última olhada (localStorage escalaUnidade). A API passou a mandar o resumo dentro de cada unidade (mês: rascunho, ciente pendente, folgas a compensar, diárias; semana: ciente pendente, diárias, abaixo da carga; dia: trabalham, folgam, afastados, diárias), e os cards mostram o da aba; a janela Ciente pendente filtra pela unidade da aba. Na semana, o card Situação passou a ser da unidade (Publicada em dd/mm, Rascunho com publicar até dd/mm, Sem escala), e a linha de baixo do título é a trilha (Janeiro de 2027); no dia, a trilha é Janeiro de 2027 › 04 a 10/01, com o feriado depois. A régua do dia ajusta as horas só à unidade da aba. No dia, EscalaVisaoService::dia não pula mais quem não tem dia gravado nem afastamento: entra na linha do setor dele com Sem escala. Teste: /escala/2027-01, trocar de aba e ver os cards mudarem; entrar numa semana e num dia e ver a mesma aba; voltar pela trilha e pela seta; fechar e abrir /escala de novo, abre na última aba. Dia 08/12/2026 no Botânico: todos os colaboradores, o Gustavo em Férias e os outros com Sem escala.
 <!-- SECTION:NOTES:END -->
