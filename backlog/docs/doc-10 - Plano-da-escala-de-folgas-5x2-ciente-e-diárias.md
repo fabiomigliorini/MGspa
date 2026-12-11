@@ -52,7 +52,8 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
   folha); fora do sistema.
 - **Afastamentos** aparecem no mapa: férias (`tblferias`) e os demais (`tblafastamento`:
   maternidade, atestado, INSS…).
-- **Gerente mexendo na própria folga**: fica para depois, por decisão do Fábio.
+- **Gerente mexendo na própria folga**: pode, como qualquer alteração (decidido em 10/12). O
+  registro de quem alterou e o motivo basta para o RH conferir; ninguém aprova.
 
 ## Horário e carga
 
@@ -86,11 +87,11 @@ da fila.
   (antes, depois, motivo, quem e quando) e pede ciente **só de quem mudou**.
 - Alteração com **menos de 10 dias** de antecedência fica destacada (a convenção pede 10).
 - **Ciente fase 1 = assinatura desenhada** na tela, gravada com data, hora, aparelho e IP. Fase
-  futura: selfie com validação própria (foto de referência do RH, consentimento LGPD, biblioteca
-  aberta, prova de vida simples).
+  futura (TASK-310, Selfie no ciente da escala): selfie com validação própria (foto de referência
+  do RH, consentimento LGPD, biblioteca aberta, prova de vida simples).
 - Pendentes: aviso no Meu Painel, lista de pendentes na escala e assinatura no celular do gerente
-  (o gerente abre o ciente do colaborador e ele assina ali). A notificação do app (web push) não
-  existe no projeto; fica para depois.
+  (o gerente abre o ciente do colaborador e ele assina ali). Notificação no celular (web push):
+  descartada em 10/12.
 - **Quem altera**: gerente (grupo Gerente na filial da unidade) e RH (grupo Recursos Humanos, todas).
   Todos os dois grupos veem tudo.
 
@@ -121,9 +122,9 @@ da fila.
   - resumo: quem bateu, batidas, PIS sem colaborador, folga com batida;
   - um card por relógio, com as batidas de cada pessoa e a escala do dia ao lado; "Folga, mas
     bateu ponto" em vermelho, "PIS sem colaborador" em laranja.
-- Fica para depois: importar sozinho (agendado), confirmar a folga pela batida, mostrar a batida
-  nas telas da escala, nome do PIS sem colaborador (o relógio tem no cadastro de empregados),
-  inativar relógio.
+- Fica para a TASK-309 (Confirmar as folgas pelas batidas do relógio): importar sozinho
+  (agendado), confirmar a folga pela batida, mostrar a batida nas telas da escala, nome do PIS sem
+  colaborador (o relógio tem no cadastro de empregados), inativar relógio.
 - O Secullum fica fora: nada vai nem volta. O RH lança as folgas no Secullum à mão. O banco de
   horas fica no Secullum até a fase 6.
 
@@ -211,23 +212,20 @@ No card do colaborador (RH): **valor da diária avulsa** no formulário, seção
 - Semana parcial (entrou ou saiu no meio, afastamento de parte da semana), decidido em 10/12: a
   folga de dia útil só é devida se ele está ativo de segunda a sábado. O descanso que a lei exige
   é o domingo (CLT art. 67, Lei 605/1949); a segunda folga do 5x2 compensa as horas, e quem
-  trabalha 5 dias ou menos não passa da carga. A convenção coletiva pode mudar isso: o RH confere.
+  trabalha 5 dias ou menos não passa da carga.
 - Limite de diárias do diarista sem vínculo, decidido em 10/12: 8 por mês
   (`DiariaService::LIMITE_DIARIAS_MES`). Passou, a tela destaca (critério na TASK-308).
 - "Montar rascunho" do mês, decidido em 10/12: pede o dia de início (padrão hoje) e monta da
   semana desse dia até o fim do mês; as semanas anteriores ficam como estão (critério na TASK-308).
-
-## Em aberto
-
-- Aviso no celular (web push) quando a escala sai ou muda: o projeto não tem a estrutura de push;
-  por enquanto o colaborador vê o aviso ao abrir a Minha escala.
+- Aviso no celular (web push) quando a escala sai ou muda: descartado em 10/12. O colaborador vê
+  o aviso ao abrir a Minha escala.
 
 ## Fora deste plano, para depois
 
-- Fase 4, depois da importação mínima: o que ficou em "Fica para depois" dos relógios de ponto.
+- Fase 4, depois da importação mínima: TASK-309 (Confirmar as folgas pelas batidas do relógio).
 - Fase 6: ponto completo (tratar e ordenar batidas, batida manual "incluída" com motivo,
   tolerância 5/10 min do art. 58, extras da convenção, intervalo, DSR, abono, banco de horas,
   espelho, AEJ, atestado técnico da Portaria 671, totais para a folha). Roda um ou dois meses em
-  paralelo com o controle manual do RH antes de desligar o Secullum. Abertos: o que o contador
-  recebe hoje; as regras da convenção.
-- Selfie com validação própria no ciente; notificação web push.
+  paralelo com o controle manual do RH antes de desligar o Secullum. Planejamento na TASK-311
+  (Planejar o ponto para desligar o Secullum): o que o contador recebe hoje e as regras da convenção.
+- Selfie com validação própria no ciente: TASK-310 (Selfie no ciente da escala).
