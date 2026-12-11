@@ -105,6 +105,24 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
+    excluirSemana(codescalasemana) {
+      return this.pedir(
+        () => api.delete(`v1/escala/semana/${codescalasemana}`),
+        'Erro ao apagar o rascunho',
+        'Rascunho apagado',
+      )
+    },
+
+    excluirMes(codunidadenegocio, ano, mes, ate) {
+      return this.pedir(
+        () =>
+          api.delete(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/rascunho`, {
+            params: { ate },
+          }),
+        'Erro ao apagar o rascunho do mês',
+      )
+    },
+
     publicarSemana(codescalasemana) {
       return this.pedir(
         () => api.post(`v1/escala/semana/${codescalasemana}/publicar`),

@@ -14,6 +14,7 @@ import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogRodizio from 'components/escala/DialogRodizio.vue'
 import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue'
 import DialogMontarMes from 'components/escala/DialogMontarMes.vue'
+import DialogExcluirMes from 'components/escala/DialogExcluirMes.vue'
 
 // Escala de folgas — o mês (doc-10): uma aba por unidade, uma coluna por semana
 // (a semana é do mês do seu sábado), as folgas de cada um, o domingo junto: 5x2 são duas.
@@ -45,7 +46,24 @@ const proximo = computed(() => rotaMes(somaMeses(mesAtual.value + '-01', 1).slic
 
 const carregar = () => sEscala.carregarMes(ano.value, mes.value)
 
-// --- montar e publicar, por unidade ---
+// --- apagar, montar e publicar, por unidade ---
+
+const dialogExcluir = ref(false)
+const unidadeExcluir = ref(null)
+const excluirUnidade = (u) => {
+  unidadeExcluir.value = u
+  dialogExcluir.value = true
+}
+
+const excluido = (ret) => {
+  $q.notify({
+    color: 'green-5',
+    message: ret.excluidas
+      ? `${ret.excluidas} ${ret.excluidas === 1 ? 'semana apagada' : 'semanas apagadas'}`
+      : 'Não havia semana em rascunho até esse dia',
+  })
+  carregar()
+}
 
 const dialogMontar = ref(false)
 const unidadeMontar = ref(null)
@@ -252,6 +270,17 @@ onMounted(carregar)
                     round
                     size="sm"
                     color="grey-7"
+                    icon="delete"
+                    @click="excluirUnidade(u)"
+                  >
+                    <q-tooltip>Apagar rascunho</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
                     icon="auto_fix_high"
                     @click="montarUnidade(u)"
                   >
@@ -389,6 +418,14 @@ onMounted(carregar)
           :mes="mes"
           :semanas="dados?.semanas.map((s) => s.inicio) || []"
           @montado="montado"
+        />
+        <DialogExcluirMes
+          v-model="dialogExcluir"
+          :unidade="unidadeExcluir"
+          :ano="ano"
+          :mes="mes"
+          :semanas="dados?.semanas.map((s) => s.inicio) || []"
+          @excluido="excluido"
         />
       </q-page>
     </template>

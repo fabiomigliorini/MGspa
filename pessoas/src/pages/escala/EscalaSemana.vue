@@ -90,7 +90,18 @@ const textoNomes = (nomes) => {
   return nomes.slice(0, 2).join(', ') + ` e mais ${nomes.length - 2}`
 }
 
-// --- montar e publicar, por unidade ---
+// --- apagar, montar e publicar, por unidade ---
+
+const excluirUnidade = (u) => {
+  $q.dialog({
+    title: 'Apagar rascunho',
+    message: `Apaga o rascunho de ${u.descricao} nesta semana, com tudo o que foi mudado à mão nele. A semana fica sem escala.`,
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Apagar', color: 'red-5', flat: true },
+  }).onOk(async () => {
+    if (await sEscala.excluirSemana(u.semana.codescalasemana)) carregar()
+  })
+}
 
 const montarUnidade = (u) => {
   if (!u.semana) {
@@ -283,6 +294,18 @@ onMounted(carregar)
                 </span>
                 <q-space />
                 <template v-if="u.podeeditar">
+                  <q-btn
+                    v-if="u.semana?.status === 'R'"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="delete"
+                    @click="excluirUnidade(u)"
+                  >
+                    <q-tooltip>Apagar rascunho</q-tooltip>
+                  </q-btn>
                   <q-btn
                     v-if="!u.semana || u.semana.status === 'R'"
                     flat

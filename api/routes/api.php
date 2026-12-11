@@ -1570,9 +1570,12 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             ->whereNumber(['ano', 'mes', 'codunidadenegocio']);
         Route::post('mes/{ano}/{mes}/unidade/{codunidadenegocio}/publicar', "{$c}@publicarMes")
             ->whereNumber(['ano', 'mes', 'codunidadenegocio']);
+        Route::delete('mes/{ano}/{mes}/unidade/{codunidadenegocio}/rascunho', "{$c}@excluirMes")
+            ->whereNumber(['ano', 'mes', 'codunidadenegocio']);
         Route::get('semana/{inicio}', "{$c}@semana")->where('inicio', '\\d{4}-\\d{2}-\\d{2}');
         Route::post('semana/montar', "{$c}@montarSemana");
         Route::post('semana/{codescalasemana}/publicar', "{$c}@publicarSemana")->whereNumber('codescalasemana');
+        Route::delete('semana/{codescalasemana}', "{$c}@excluirSemana")->whereNumber('codescalasemana');
         Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
 
         Route::get('colaborador/{codcolaborador}/dia/{data}', "{$c}@detalheDia")->whereNumber('codcolaborador');

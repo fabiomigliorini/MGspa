@@ -75,6 +75,24 @@ class EscalaController extends Controller
         ]]));
     }
 
+    public function excluirSemana(int $codescalasemana)
+    {
+        $semana = EscalaSemana::findOrFail($codescalasemana);
+        return $this->transacao(function () use ($semana) {
+            EscalaMontagemService::excluirSemana($semana);
+            return response()->json(['data' => ['codescalasemana' => (int) $semana->codescalasemana]]);
+        });
+    }
+
+    public function excluirMes(int $ano, int $mes, int $codunidadenegocio, EscalaExcluirMesRequest $request)
+    {
+        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
+        $ate = $request->validated()['ate'];
+        return $this->transacao(fn() => response()->json(['data' => [
+            'excluidas' => EscalaMontagemService::excluirMes($codunidadenegocio, $ano, $mes, $ate),
+        ]]));
+    }
+
     public function publicarSemana(int $codescalasemana)
     {
         $semana = EscalaSemana::findOrFail($codescalasemana);

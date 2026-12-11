@@ -143,6 +143,42 @@ class EscalaMontagemService
     }
 
     /**
+     * Apaga o rascunho de uma semana de uma unidade: a semana e os dias dela. A
+     * publicada não se apaga (altera-se dia a dia, com o motivo).
+     */
+    public static function excluirSemana(EscalaSemana $semana): void
+    {
+        E::autorizaEditar((int) $semana->codunidadenegocio);
+        if ($semana->status === 'P') {
+            throw new \Exception('A semana já foi publicada: altere os dias um a um, com o motivo.');
+        }
+        $semana->EscalaDiaS()->delete();
+        $semana->delete();
+    }
+
+    /**
+     * Apaga o rascunho do mês numa unidade, da primeira semana da tela até a
+     * semana de $ate. A publicada e as seguintes ficam como estão.
+     */
+    public static function excluirMes(int $codunidadenegocio, int $ano, int $mes, string $ate): int
+    {
+        E::autorizaEditar($codunidadenegocio);
+        $ultima = E::segunda($ate)->toDateString();
+        $segundas = array_filter(
+            array_map(fn($s) => $s->toDateString(), E::semanasDoMes($ano, $mes)),
+            fn($s) => $s <= $ultima
+        );
+        $semanas = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)
+            ->whereIn('inicio', $segundas)
+            ->where('status', 'R')
+            ->get();
+        foreach ($semanas as $semana) {
+            static::excluirSemana($semana);
+        }
+        return $semanas->count();
+    }
+
+    /**
      * Folga de dia útil de cada colaborador em grupo, pela fila:
      * [codcolaborador => 'Y-m-d'].
      */

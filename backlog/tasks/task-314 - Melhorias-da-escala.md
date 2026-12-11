@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-11 20:40'
+updated_date: '2026-12-11 21:33'
 labels:
   - pessoas
 dependencies: []
@@ -31,6 +31,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #7 Toda contagem e todo texto de folga da escala contam o domingo: a linha do setor no mês soma as folgas da semana com o domingo (como a coluna Folgas), a célula do mês mostra o domingo junto da folga do rodízio e a Próxima folga do Meu Painel pode ser o domingo
 - [x] #8 No Minha escala, o botão de assinar o ciente fica no card da semana a que ele se refere, no lugar do aviso no topo da tela
 - [x] #9 Montar rascunho sugere o primeiro dia da tela (a segunda da primeira semana: 30/11 em dezembro, 28/12 em janeiro), não o dia 1º do mês, e a dica diz até que dia monta
+- [x] #10 Apagar o rascunho da escala: lixeira no mês (em cada unidade, pede até que dia e apaga as semanas em rascunho até ali) e lixeira na semana (apaga o rascunho daquela semana da unidade); semana publicada não se apaga
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -53,4 +54,6 @@ AC #6, refeito (11/12/2026): a linha do dia ainda quebrava (os trechos um embaix
 AC #6, erro sem mexer na linha (11/12/2026): hora inválida ou faltando mostrava "Hora inválida" embaixo do campo, a linha aumentava, e o ícone vermelho cobria a hora. As regras do EditorHorario devolvem false, sem texto, e os campos têm no-error-icon: o erro fica só na borda vermelha e o Salvar continua barrado. Teste: pessoa 13777 > Horário padrão > lápis: apagar a Saída 1 da segunda ou digitar só "1": borda vermelha, a linha não muda de altura.
 
 AC #9 (11/12/2026): a janela Montar rascunho sugeria o dia 1º do mês (ou hoje, se caía no mês do calendário), mas a tela vai da segunda da primeira semana ao domingo da última (as semanas com o sábado no mês): em janeiro, 28/12 a 31/01. O resultado já era o mesmo, porque o servidor pega a semana inteira do dia, mas o campo mostrava 01/01. O DialogMontarMes recebe as semanas da tela (dados.semanas da EscalaMes) e sugere a primeira; a dica diz 'Da semana deste dia até 31/01' no lugar de 'até o fim do mês'. Só front. Teste: Escala > janeiro de 2027 > Imperial > varinha: o campo vem 28/12/2026 e a dica diz até 31/01; em dezembro, 30/11/2026 e até 27/12; em abril, 29/03/2027 e até 25/04.
+
+AC #10 (11/12/2026): o rascunho de dezembro foi montado a partir de 30/11 e a escala começa depois; não havia como apagar. Lixeira (delete) por unidade, ao lado da varinha. Na semana (EscalaSemana, só com a semana em rascunho): confirma e apaga o rascunho daquela semana, DELETE v1/escala/semana/{codescalasemana}. No mês (EscalaMes, DialogExcluirMes): pede Até o dia (padrão hoje; a dica diz de que dia a que domingo) e apaga as semanas em rascunho da tela até a semana desse dia, DELETE v1/escala/mes/{ano}/{mes}/unidade/{codunidadenegocio}/rascunho?ate=. EscalaMontagemService::excluirSemana/excluirMes: semana publicada não se apaga (recusa na semana, pula no mês); apaga os dias e a semana (alteração de troca vai junto pelo cascade). doc-10 atualizado. Teste: Escala > dezembro de 2026 > aba Imperial > lixeira: Até o dia 20/12 apaga 30/11, 07/12 e 14/12 e deixa a de 21/12; na semana de 21/12, a lixeira apaga só ela.
 <!-- SECTION:NOTES:END -->

@@ -83,6 +83,12 @@ mês, da semana do dia escolhido em diante, monta a semana sem escala e refaz a 
 (avisa que o feito à mão se perde). Os dois botões ficam sempre no card. Semana publicada não se
 remonta.
 
+**Apagar rascunho** (lixeira, pedido em 11/12, quando o rascunho de dezembro foi montado com semanas
+antes do começo da escala): também por unidade, ao lado da varinha. Na semana, apaga o rascunho
+daquela semana (a semana fica sem escala); no mês, pede "até o dia" (padrão hoje) e apaga as semanas
+em rascunho da tela até a semana desse dia. Semana publicada não se apaga. A primeira semana que
+sobra monta sem semana anterior: a fila começa do zero e vale o ponto de partida abaixo.
+
 **Ponto de partida**: o gerente monta a primeira semana à mão, olhando a planilha; ela dá a ordem
 da fila.
 
