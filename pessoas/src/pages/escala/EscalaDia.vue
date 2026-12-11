@@ -294,6 +294,16 @@ onMounted(carregar)
                       <div class="text-caption text-grey-7 ellipsis">
                         {{ p.cargo }}
                         <template v-if="p.origem">· de {{ p.origem }}</template>
+                        <q-icon
+                          v-if="p.registro?.avisos.length"
+                          name="warning"
+                          color="orange-8"
+                          size="16px"
+                        >
+                          <q-tooltip>
+                            <div v-for="a in p.registro.avisos" :key="a">{{ a }}</div>
+                          </q-tooltip>
+                        </q-icon>
                       </div>
                     </div>
                     <div

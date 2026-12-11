@@ -520,6 +520,16 @@ onMounted(carregar)
                         <div>{{ d.nome }}</div>
                         <div class="text-caption text-grey-7">
                           Diária<template v-if="d.setor"> · {{ d.setor }}</template>
+                          <q-icon
+                            v-if="d.avisos.length"
+                            name="warning"
+                            color="orange-8"
+                            size="16px"
+                          >
+                            <q-tooltip>
+                              <div v-for="a in d.avisos" :key="a">{{ a }}</div>
+                            </q-tooltip>
+                          </q-icon>
                         </div>
                       </td>
                       <td

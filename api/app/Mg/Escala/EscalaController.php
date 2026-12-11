@@ -66,11 +66,12 @@ class EscalaController extends Controller
         ));
     }
 
-    public function montarMes(int $ano, int $mes)
+    public function montarMes(int $ano, int $mes, EscalaMontarMesRequest $request)
     {
         E::autorizaVer();
+        $inicio = $request->validated()['inicio'];
         return $this->transacao(fn() => response()->json(['data' => [
-            'montadas' => EscalaMontagemService::montarMes($ano, $mes),
+            'montadas' => EscalaMontagemService::montarMes($ano, $mes, $inicio),
         ]]));
     }
 

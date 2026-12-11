@@ -366,7 +366,14 @@ class EscalaService
         $filtro = $codunidadenegocio ? 'AND d.codunidadenegocio = ' . (int) $codunidadenegocio : '';
         $linhas = DB::select("
             SELECT d.*, p.pessoa, p.fantasia, s.setor, u.descricao AS unidade,
-                t.saldo AS titulosaldo
+                t.saldo AS titulosaldo,
+                CASE WHEN d.codcolaborador IS NULL THEN (
+                    SELECT count(*) FROM tbldiaria m
+                    WHERE m.codpessoa = d.codpessoa
+                      AND m.codcolaborador IS NULL
+                      AND m.data >= date_trunc('month', d.data)::date
+                      AND m.data < (date_trunc('month', d.data) + interval '1 month')::date
+                ) END AS diariasmes
             FROM tbldiaria d
             JOIN tblpessoa p ON p.codpessoa = d.codpessoa
             JOIN tblunidadenegocio u ON u.codunidadenegocio = d.codunidadenegocio
@@ -380,6 +387,7 @@ class EscalaService
             $l->valor = (float) $l->valor;
             $l->percentual = $l->percentual !== null ? (float) $l->percentual : null;
             $l->valorpagar = round($l->valor * ($l->percentual ?? 100) / 100, 2);
+            $l->diariasmes = $l->diariasmes !== null ? (int) $l->diariasmes : null;
         }
         return $linhas;
     }

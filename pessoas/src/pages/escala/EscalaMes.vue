@@ -11,6 +11,7 @@ import { NOMES_MES, textoSemana } from 'src/utils/escala'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRodizio from 'components/escala/DialogRodizio.vue'
 import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue'
+import DialogMontarMes from 'components/escala/DialogMontarMes.vue'
 
 // Escala de folgas — o mês (doc-10): uma coluna por semana (a semana é do mês
 // do seu sábado), a folga de segunda a sábado de cada um. Daqui se navega para
@@ -45,26 +46,16 @@ const carregar = () => sEscala.carregarMes(ano.value, mes.value)
 
 // --- montar e publicar ---
 
-const montar = () => {
-  $q.dialog({
-    title: 'Montar rascunho',
-    message:
-      'Monta, nas unidades que você altera, as semanas do mês que ainda não têm escala: ' +
-      'domingo de folga, a folga da semana pelo rodízio e o horário padrão de cada um.',
-    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
-    ok: { label: 'Montar', flat: true },
-  }).onOk(async () => {
-    const ret = await sEscala.montarMes(ano.value, mes.value)
-    if (ret) {
-      $q.notify({
-        color: 'green-5',
-        message: ret.montadas
-          ? `${ret.montadas} ${ret.montadas === 1 ? 'semana montada' : 'semanas montadas'}`
-          : 'Todas as semanas do mês já tinham escala',
-      })
-      carregar()
-    }
+const dialogMontar = ref(false)
+
+const montado = (ret) => {
+  $q.notify({
+    color: 'green-5',
+    message: ret.montadas
+      ? `${ret.montadas} ${ret.montadas === 1 ? 'semana montada' : 'semanas montadas'}`
+      : 'Nenhuma semana sem escala a partir desse dia',
   })
+  carregar()
 }
 
 const publicar = () => {
@@ -159,7 +150,7 @@ onMounted(carregar)
                 color="primary"
                 icon="auto_fix_high"
                 label="Montar rascunho"
-                @click="montar()"
+                @click="dialogMontar = true"
               />
               <q-btn
                 flat
@@ -347,6 +338,7 @@ onMounted(carregar)
           :semanas="dados?.semanas.map((s) => s.inicio) || []"
           @assinou="carregar"
         />
+        <DialogMontarMes v-model="dialogMontar" :ano="ano" :mes="mes" @montado="montado" />
       </q-page>
     </template>
   </MGLayout>

@@ -101,11 +101,17 @@ class EscalaMontagemService
         return $semana->fresh();
     }
 
-    /** Monta as semanas do mês que ainda não têm escala, nas unidades que o usuário altera. */
-    public static function montarMes(int $ano, int $mes): int
+    /**
+     * Monta as semanas do mês que ainda não têm escala, nas unidades que o
+     * usuário altera, da semana de $inicio em diante. As anteriores ficam como estão.
+     */
+    public static function montarMes(int $ano, int $mes, string $inicio): int
     {
         $montadas = 0;
         foreach (E::semanasDoMes($ano, $mes) as $segunda) {
+            if ($segunda->copy()->addDays(6)->toDateString() < $inicio) {
+                continue;
+            }
             foreach (E::unidades() as $u) {
                 if (!E::podeEditar((int) $u->codunidadenegocio)) {
                     continue;

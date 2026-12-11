@@ -366,6 +366,9 @@ class EscalaVisaoService
             'codtitulo' => $d->codtitulo ? (int) $d->codtitulo : null,
             'titulosaldo' => $d->titulosaldo !== null ? (float) $d->titulosaldo : null,
             'observacao' => $d->observacao,
+            'avisos' => ($d->diariasmes ?? 0) > DiariaService::LIMITE_DIARIAS_MES
+                ? ["{$d->diariasmes} diárias no mês, acima do limite de " . DiariaService::LIMITE_DIARIAS_MES]
+                : [],
         ];
     }
 

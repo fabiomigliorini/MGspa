@@ -192,11 +192,13 @@ foge da regra.
 
 ## Usuários dos colaboradores
 
-Todo colaborador ganha usuário, para ver a escala no Meu Painel. Script SQL simples em
-`api/database/escala_usuarios.sql`: login = primeiro nome, minúsculo e sem acento; se já existe
-ou repete, primeiro.último; se ainda repete, com o codpessoa no fim. A senha fica em branco
-(ninguém entra com ela assim): o banco não tem o pgcrypto para gerar o bcrypt, e a regra da
-senha inicial está em aberto.
+Todo colaborador ganha usuário, para ver a escala no Meu Painel. Comando
+`php artisan escala:usuarios` (`--simular` só lista): cria o usuário de cada colaborador ativo
+que ainda não tem. Login = primeiro nome, minúsculo e sem acento; se já existe ou repete,
+primeiro.último; se ainda repete, com o codpessoa no fim. Senha inicial (decidida em 10/12): as
+duas primeiras letras do primeiro nome, minúsculas e sem acento, mais os 6 primeiros dígitos do
+CPF. Quem já tem usuário não é tocado. O colaborador troca a senha no perfil. É comando e não
+`.sql` porque o bcrypt sai do PHP: o banco não tem o pgcrypto.
 
 ## Cadastros na tela da pessoa
 
@@ -204,15 +206,21 @@ No card do colaborador (RH): **valor da diária avulsa** no formulário, seção
 (segunda a sexta e sábado, em trechos) e seção **Afastamentos**. No cargo do colaborador, a
 **carga semanal** (padrão 42 h). Na unidade de negócio (Empresas e Setores), **Abre no sábado**.
 
+## Decidido depois da implementação
+
+- Semana parcial (entrou ou saiu no meio, afastamento de parte da semana), decidido em 10/12: a
+  folga de dia útil só é devida se ele está ativo de segunda a sábado. O descanso que a lei exige
+  é o domingo (CLT art. 67, Lei 605/1949); a segunda folga do 5x2 compensa as horas, e quem
+  trabalha 5 dias ou menos não passa da carga. A convenção coletiva pode mudar isso: o RH confere.
+- Limite de diárias do diarista sem vínculo, decidido em 10/12: 8 por mês
+  (`DiariaService::LIMITE_DIARIAS_MES`). Passou, a tela destaca (critério na TASK-308).
+- "Montar rascunho" do mês, decidido em 10/12: pede o dia de início (padrão hoje) e monta da
+  semana desse dia até o fim do mês; as semanas anteriores ficam como estão (critério na TASK-308).
+
 ## Em aberto
 
-- Limite de diárias por mês do diarista: está 8 no código (`DiariaService::LIMITE_DIARIAS_MES`),
-  a confirmar com o RH, e o destaque na tela ainda não usa o limite.
 - Aviso no celular (web push) quando a escala sai ou muda: o projeto não tem a estrutura de push;
   por enquanto o colaborador vê o aviso ao abrir a Minha escala.
-- Semana parcial (entrou ou saiu no meio, afastamento de parte da semana): a folga de dia útil
-  só é devida se ele está ativo de segunda a sábado.
-- "Montar rascunho" do mês monta também as semanas que já passaram, se estiverem sem escala.
 
 ## Fora deste plano, para depois
 

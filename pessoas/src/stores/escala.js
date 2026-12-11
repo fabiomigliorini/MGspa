@@ -97,9 +97,9 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    montarMes(ano, mes) {
+    montarMes(ano, mes, inicio) {
       return this.pedir(
-        () => api.post(`v1/escala/mes/${ano}/${mes}/montar`),
+        () => api.post(`v1/escala/mes/${ano}/${mes}/montar`, { inicio }),
         'Erro ao montar o rascunho do mês',
       )
     },

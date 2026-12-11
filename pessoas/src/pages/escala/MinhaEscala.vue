@@ -34,6 +34,12 @@ const tituloSemana = (s) => {
   return textoSemana(s.inicio)
 }
 
+// Cargo · setor · unidade; setor e unidade às vezes têm o mesmo nome ("Renascer")
+const ondeTrabalha = computed(() => {
+  const p = painel.value || {}
+  return [...new Set([p.cargo, p.setor, p.unidade].filter(Boolean))].join(' · ')
+})
+
 const nomeMes = computed(() =>
   painel.value?.mes ? NOMES_MES[Number(painel.value.mes.slice(5, 7)) - 1].toLowerCase() : '',
 )
@@ -87,7 +93,7 @@ onMounted(carregar)
               <div class="col q-ml-md overflow-hidden">
                 <div class="text-h5 ellipsis">{{ painel.nome }}</div>
                 <div class="text-caption text-grey-7 ellipsis">
-                  {{ [painel.cargo, painel.setor, painel.unidade].filter(Boolean).join(' · ') }}
+                  {{ ondeTrabalha }}
                 </div>
               </div>
             </div>

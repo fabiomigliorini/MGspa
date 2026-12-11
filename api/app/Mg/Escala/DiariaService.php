@@ -26,8 +26,7 @@ class DiariaService
 {
     const CODCONTACONTABIL = 1001;              // "Diárias" (api/database/escala.sql)
     const CODTIPOTITULO = TituloService::TIPO_DUPLICATA_PAGAR;
-    // Diarista sem vínculo: acima disto no mês, a tela destaca. Valor a
-    // confirmar com o RH (doc-10).
+    // Diarista sem vínculo: acima disto no mês, a tela destaca (doc-10).
     const LIMITE_DIARIAS_MES = 8;
 
     /** $dados: codpessoa, data, codunidadenegocio, codsetor, horario, valor, observacao */
@@ -157,17 +156,6 @@ class DiariaService
     public static function numeroTitulo(int $coddiaria): string
     {
         return 'DIARIA ' . str_pad((string) $coddiaria, 8, '0', STR_PAD_LEFT);
-    }
-
-    /** Diárias do diarista sem vínculo no mês da data. */
-    public static function diariasNoMes(int $codpessoa, string $data): int
-    {
-        $c = Carbon::parse($data);
-        return (int) DB::table('tbldiaria')
-            ->where('codpessoa', $codpessoa)
-            ->whereNull('codcolaborador')
-            ->whereBetween('data', [$c->copy()->startOfMonth()->toDateString(), $c->copy()->endOfMonth()->toDateString()])
-            ->count();
     }
 
     private static function acompanharTitulo(Diaria $diaria): void

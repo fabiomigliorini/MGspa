@@ -166,6 +166,14 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
         <q-separator inset />
 
         <q-card-section>
+          <div
+            v-for="a in atual?.avisos || []"
+            :key="a"
+            class="row items-center no-wrap text-orange-8 q-mb-md"
+          >
+            <q-icon name="warning" size="20px" class="q-mr-sm" />
+            {{ a }}
+          </div>
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgSelectPessoa
