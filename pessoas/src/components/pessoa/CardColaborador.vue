@@ -1,7 +1,7 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
-import { formataDataAbreviada } from '@components/formatters'
+import { formataDataAbreviada, formataNumero } from '@components/formatters'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
@@ -15,6 +15,8 @@ import CardFerias from 'components/pessoa/CardFerias.vue'
 import CardFolhaPagamento from 'components/pessoa/CardFolhaPagamento.vue'
 import SelectFilial from '@components/MgSelectFilial.vue'
 import MgInputData from '@components/MgInputData.vue'
+import CardHorarioPadrao from 'components/escala/CardHorarioPadrao.vue'
+import CardAfastamentos from 'components/escala/CardAfastamentos.vue'
 
 const $q = useQuasar()
 const sColaborador = colaboradorStore()
@@ -280,6 +282,7 @@ const editarColaborador = (
   numeroponto,
   numerocontabilidade,
   observacoes,
+  valordiaria,
 ) => {
   dialogNovoColaborador.value = true
   editColaborador.value = true
@@ -295,6 +298,7 @@ const editarColaborador = (
     numeroponto,
     numerocontabilidade,
     observacoes,
+    valordiaria,
   }
 
   if (contratacao && experiencia) {
@@ -504,6 +508,7 @@ watch(
               colaborador.numeroponto,
               colaborador.numerocontabilidade,
               colaborador.observacoes,
+              colaborador.valordiaria,
             )
           "
         />
@@ -617,6 +622,15 @@ watch(
             <q-item-label caption>Ponto / Contabilidade</q-item-label>
           </q-item-section>
         </q-item>
+        <q-item class="col-xs-12 col-sm-6" v-if="colaborador.valordiaria">
+          <q-item-section avatar>
+            <q-icon name="payments" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>R$ {{ formataNumero(colaborador.valordiaria) }}</q-item-label>
+            <q-item-label caption>Valor da diária avulsa</q-item-label>
+          </q-item-section>
+        </q-item>
         <q-item class="col-12" v-if="colaborador.observacoes">
           <q-item-section avatar>
             <q-icon name="notes" color="grey-6" />
@@ -661,6 +675,10 @@ watch(
       </q-item-label>
 
       <card-ferias ref="refCardFerias" :colaborador="colaborador" />
+
+      <card-horario-padrao :codcolaborador="colaborador.codcolaborador" />
+
+      <card-afastamentos :codcolaborador="colaborador.codcolaborador" />
 
       <q-item-label header>Folhas pagas</q-item-label>
 
@@ -798,6 +816,16 @@ watch(
                 outlined
                 v-model="modelColaborador.numerocontabilidade"
                 label="Número Contabilidade"
+              />
+            </div>
+
+            <div class="col-6">
+              <MgInputValor
+                v-model="modelColaborador.valordiaria"
+                label="Valor da diária avulsa"
+                prefix="R$"
+                :decimals="2"
+                hint="A diária que ele recebe quando trabalha na folga"
               />
             </div>
 

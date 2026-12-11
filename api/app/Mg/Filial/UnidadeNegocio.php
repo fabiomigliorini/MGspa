@@ -24,7 +24,8 @@ class UnidadeNegocio extends MgModel
     protected $fillable = [
         'codfilial',
         'descricao',
-        'inativo'
+        'inativo',
+        'abresabado'
     ];
 
     protected $casts = [
@@ -34,7 +35,8 @@ class UnidadeNegocio extends MgModel
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'criacao' => 'datetime',
-        'inativo' => 'datetime'
+        'inativo' => 'datetime',
+        'abresabado' => 'boolean'
     ];
 
 

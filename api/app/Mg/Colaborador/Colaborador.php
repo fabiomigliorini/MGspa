@@ -33,7 +33,8 @@ class Colaborador extends MgModel
         'observacoes',
         'renovacaoexperiencia',
         'rescisao',
-        'vinculo'
+        'vinculo',
+        'valordiaria'
     ];
 
     protected $casts = [
@@ -48,7 +49,8 @@ class Colaborador extends MgModel
         'experiencia' => 'date',
         'renovacaoexperiencia' => 'date',
         'rescisao' => 'date',
-        'vinculo' => 'integer'
+        'vinculo' => 'integer',
+        'valordiaria' => 'float'
     ];
 
 

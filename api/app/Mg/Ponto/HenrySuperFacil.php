@@ -1,0 +1,92 @@
+<?php
+
+namespace Mg\Ponto;
+
+use Carbon\Carbon;
+use Exception;
+
+/**
+ * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
+ * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data e sai.
+ *
+ * A sessão do relógio é pelo IP de quem entrou, sem cookie. O download volta em
+ * HTTP/0.9 (sem cabeçalho nenhum), que o cliente HTTP do Laravel não aceita; por
+ * isso a conversa é por socket.
+ */
+class HenrySuperFacil
+{
+    const TIMEOUT_CONEXAO = 5;
+    const TIMEOUT_LEITURA = 180;
+
+    public function __construct(private RelogioPonto $relogio)
+    {
+    }
+
+    /** Texto do AFD com os registros de $desde a $ate (minuto a minuto). */
+    public function baixar(Carbon $desde, Carbon $ate): string
+    {
+        $login = $this->get([
+            'pgCode' => 7,
+            'opType' => 1,
+            'lblId' => 0,
+            'lblLogin' => $this->relogio->usuario,
+            'lblPass' => $this->relogio->senha,
+        ]);
+        if (stripos($login, 'Download') === false) {
+            throw new Exception('O relógio recusou o usuário e a senha.');
+        }
+        try {
+            $afd = $this->get([
+                'pgCode' => 8,
+                'opType' => 5,
+                'lblId' => 2,
+                'visibleDiv' => 'communication',
+                'lblNsrI' => '000000001',
+                'lblNsrF' => '',
+                'lblDataI' => $desde->format('d/m/y H:i'),
+                'lblDataF' => $ate->format('d/m/y H:i'),
+            ]);
+        } finally {
+            try {
+                $this->get(['pgCode' => 7, 'opType' => 2, 'lblId' => 0]);
+            } catch (\Throwable $e) {
+                // sair é cortesia; a sessão do relógio expira sozinha
+            }
+        }
+        if (stripos($afd, '<html') !== false) {
+            throw new Exception('O relógio respondeu uma página em vez do arquivo de batidas.');
+        }
+        return $afd;
+    }
+
+    private function get(array $params): string
+    {
+        $endereco = trim($this->relogio->endereco);
+        $host = parse_url("http://{$endereco}", PHP_URL_HOST) ?: $endereco;
+        $porta = parse_url("http://{$endereco}", PHP_URL_PORT) ?: 80;
+
+        $fp = @fsockopen($host, $porta, $errno, $errstr, static::TIMEOUT_CONEXAO);
+        if (!$fp) {
+            throw new Exception("Não conectou no relógio em {$endereco}: {$errstr}");
+        }
+        stream_set_timeout($fp, static::TIMEOUT_LEITURA);
+        $caminho = '/rep.html?' . http_build_query($params);
+        fwrite($fp, "GET {$caminho} HTTP/1.0\r\nHost: {$host}\r\nConnection: close\r\n\r\n");
+        $resposta = stream_get_contents($fp);
+        $meta = stream_get_meta_data($fp);
+        fclose($fp);
+
+        if ($meta['timed_out']) {
+            throw new Exception('O relógio demorou demais para responder.');
+        }
+        if ($resposta === false) {
+            throw new Exception('O relógio não respondeu.');
+        }
+        // Página com cabeçalho HTTP: tira o cabeçalho. Download em HTTP/0.9 vem sem.
+        if (str_starts_with($resposta, 'HTTP/')) {
+            $fim = strpos($resposta, "\r\n\r\n");
+            $resposta = $fim === false ? '' : substr($resposta, $fim + 4);
+        }
+        return $resposta;
+    }
+}

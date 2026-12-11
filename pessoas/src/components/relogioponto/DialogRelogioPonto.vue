@@ -1,0 +1,129 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import MgInput from '@components/MgInput.vue'
+import MgSelect from '@components/MgSelect.vue'
+import MgSelectUnidadeNegocio from '@components/MgSelectUnidadeNegocio.vue'
+import { relogioPontoStore } from 'stores/relogioPonto'
+
+// Cadastro do relógio de ponto (TASK-307): criar e alterar no mesmo formulário.
+// Na alteração a senha vem em branco; em branco, fica a gravada.
+
+const props = defineProps({
+  relogio: { type: Object, default: null },
+})
+const emit = defineEmits(['salvo'])
+const dialog = defineModel({ type: Boolean, default: false })
+
+const sRelogio = relogioPontoStore()
+
+const MODELOS = [{ value: 'henry_superfacil', label: 'Henry SuperFácil' }]
+
+const model = ref({})
+const alterando = computed(() => !!model.value.codrelogioponto)
+
+watch(dialog, (aberto) => {
+  if (!aberto) return
+  const r = props.relogio
+  model.value = r
+    ? {
+        codrelogioponto: r.codrelogioponto,
+        relogioponto: r.relogioponto,
+        codunidadenegocio: r.codunidadenegocio,
+        modelo: r.modelo,
+        endereco: r.endereco,
+        usuario: r.usuario,
+        senha: null,
+      }
+    : { modelo: 'henry_superfacil' }
+})
+
+const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
+const senhaObrigatoria = (v) => alterando.value || !!v || 'Preenchimento obrigatório'
+
+const salvar = async () => {
+  const ret = await sRelogio.salvar(model.value)
+  if (!ret) return
+  dialog.value = false
+  emit('salvo', ret)
+}
+</script>
+
+<template>
+  <q-dialog v-model="dialog">
+    <q-card flat style="width: 400px; max-width: 95vw">
+      <q-form @submit.prevent="salvar()">
+        <q-item-label header class="text-h6">
+          {{ alterando ? 'Alterar relógio de ponto' : 'Novo relógio de ponto' }}
+        </q-item-label>
+        <q-separator inset />
+        <q-card-section>
+          <div class="row q-col-gutter-md">
+            <div class="col-12">
+              <MgInput
+                v-model="model.relogioponto"
+                label="Nome"
+                maxlength="60"
+                hint="Depósito, Botânico…"
+                autofocus
+                :rules="[obrigatorio]"
+              />
+            </div>
+            <div class="col-12">
+              <MgSelectUnidadeNegocio v-model="model.codunidadenegocio" :rules="[obrigatorio]" />
+            </div>
+            <div class="col-12">
+              <MgSelect
+                v-model="model.modelo"
+                :options="MODELOS"
+                label="Modelo"
+                emit-value
+                map-options
+                :rules="[obrigatorio]"
+              />
+            </div>
+            <div class="col-12">
+              <MgInput
+                v-model="model.endereco"
+                label="Endereço na rede"
+                maxlength="100"
+                hint="IP do relógio, como 192.168.1.60"
+                :rules="[obrigatorio]"
+              />
+            </div>
+            <div class="col-6">
+              <MgInput
+                v-model="model.usuario"
+                label="Usuário"
+                maxlength="20"
+                autocomplete="off"
+                :rules="[obrigatorio]"
+              />
+            </div>
+            <div class="col-6">
+              <MgInput
+                v-model="model.senha"
+                label="Senha"
+                type="password"
+                maxlength="100"
+                autocomplete="new-password"
+                :hint="alterando ? 'Em branco, fica a atual' : ''"
+                :rules="[senhaObrigatoria]"
+              />
+            </div>
+          </div>
+        </q-card-section>
+        <q-separator inset />
+        <q-card-actions align="right" class="text-primary">
+          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+          <q-btn
+            flat
+            label="Salvar"
+            type="submit"
+            :loading="sRelogio.salvando"
+            :disable="sRelogio.salvando"
+          />
+        </q-card-actions>
+      </q-form>
+    </q-card>
+  </q-dialog>
+</template>

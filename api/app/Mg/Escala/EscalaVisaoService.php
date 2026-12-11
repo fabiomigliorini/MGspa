@@ -1,0 +1,490 @@
+<?php
+
+namespace Mg\Escala;
+
+use Carbon\Carbon;
+use Mg\Escala\EscalaService as E;
+
+/**
+ * Os três degraus da tela da escala (doc-10): mês, semana e dia. Cada um
+ * devolve uma tabela por unidade, agrupada por setor.
+ */
+class EscalaVisaoService
+{
+    // ------------------------------------------------------------------
+    // Mês
+    // ------------------------------------------------------------------
+
+    public static function mes(int $ano, int $mes): array
+    {
+        $segundas = E::semanasDoMes($ano, $mes);
+        $ini = $segundas[0]->copy();
+        $fim = end($segundas)->copy()->addDays(6);
+        $hoje = Carbon::today()->toDateString();
+
+        $cols = E::colaboradores($ini, $fim);
+        $cods = array_map(fn($c) => $c->codcolaborador, $cols);
+        $dias = E::diasGravados($cods, $ini, $fim);
+        $afast = E::afastamentos($cods, $ini, $fim);
+        $feriados = E::feriados($ini, $fim);
+        $semanasGravadas = E::semanasGravadas($ini, $fim);
+        $cientes = E::cientes($cods, $ini, $fim);
+        $diarias = E::diarias($ini, $fim);
+
+        $semanas = [];
+        foreach ($segundas as $s) {
+            $sf = $s->copy()->addDays(6);
+            $fer = [];
+            foreach ($feriados as $data => $nome) {
+                if ($data >= $s->toDateString() && $data <= $sf->toDateString()) {
+                    $fer[] = ['data' => $data, 'feriado' => $nome];
+                }
+            }
+            $semanas[] = [
+                'inicio' => $s->toDateString(),
+                'fim' => $sf->toDateString(),
+                'feriados' => $fer,
+            ];
+        }
+
+        $unidades = [];
+        $resumo = ['rascunho' => [], 'cientependente' => [], 'acompensar' => 0, 'diarias' => 0, 'diariasvalor' => 0.0];
+
+        foreach (E::unidades() as $u) {
+            $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
+            if (empty($colsU)) {
+                continue;
+            }
+            $situacao = [];
+            foreach ($segundas as $s) {
+                $g = $semanasGravadas[$u->codunidadenegocio][$s->toDateString()] ?? null;
+                $situacao[] = $g ? $g['status'] : null;
+                if ($g && $g['status'] === 'R') {
+                    $resumo['rascunho'][$s->toDateString()] = true;
+                }
+            }
+            $setores = [];
+            foreach ($colsU as $c) {
+                if (!isset($setores[$c->codsetor])) {
+                    $setores[$c->codsetor] = [
+                        'codsetor' => $c->codsetor,
+                        'setor' => $c->setor,
+                        'cor' => E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6',
+                        'folgam' => array_fill(0, count($segundas), 0),
+                        'colaboradores' => [],
+                    ];
+                }
+                $linha = [
+                    'codcolaborador' => $c->codcolaborador,
+                    'nome' => $c->pessoa,
+                    'cargo' => $c->cargo,
+                    'codescalagrupo' => $c->codescalagrupo,
+                    'grupo' => $c->grupo,
+                    'semanas' => [],
+                    'tiradas' => 0,
+                    'devidas' => 0,
+                    'ciente' => null,
+                ];
+                $af = $afast[$c->codcolaborador] ?? [];
+                foreach ($segundas as $i => $s) {
+                    $cel = ['folgas' => [], 'afastamento' => null, 'alerta' => false, 'montada' => false, 'fixo' => false];
+                    $temLinha = false;
+                    $folgaUtil = 0;
+                    $afastados = 0;
+                    for ($d = 0; $d < 7; $d++) {
+                        $data = $s->copy()->addDays($d)->toDateString();
+                        $mot = E::afastamentoNoDia($af, $data);
+                        if ($mot) {
+                            $afastados++;
+                            $cel['afastamento'] = $mot;
+                        }
+                        $dia = $dias[$c->codcolaborador][$data] ?? null;
+                        if (!$dia) {
+                            continue;
+                        }
+                        $temLinha = true;
+                        if ($dia->tipo === 'F' && !$mot) {
+                            if ($dia->confirmada !== false) {
+                                $linha['tiradas']++;
+                            }
+                            if ($d < 6) {
+                                $folgaUtil++;
+                                $cel['folgas'][] = [
+                                    'data' => $data,
+                                    'texto' => E::textoDia($data),
+                                    'confirmada' => $dia->confirmada,
+                                    'passou' => $data < $hoje,
+                                    'feriado' => isset($feriados[$data]),
+                                ];
+                            }
+                        }
+                    }
+                    if ($afastados < 7) {
+                        $cel['afastamento'] = $afastados ? $cel['afastamento'] . ' (parte)' : null;
+                    }
+                    $cel['montada'] = $temLinha;
+                    if ($temLinha) {
+                        $devidas = E::folgasDevidas($c, $af, $s);
+                        $linha['devidas'] += $devidas;
+                        if ($folgaUtil === 0 && $devidas >= 2) {
+                            $cel['alerta'] = true;
+                        }
+                        if ($folgaUtil) {
+                            $setores[$c->codsetor]['folgam'][$i]++;
+                        }
+                        // folga fixa no sábado de unidade que não abre
+                        if (!$u->abresabado && $folgaUtil === 1
+                            && Carbon::parse($cel['folgas'][0]['data'])->dayOfWeekIso === 6) {
+                            $cel['fixo'] = true;
+                        }
+                    }
+                    $cel['situacao'] = $situacao[$i];
+                    $linha['semanas'][] = $cel;
+                    $ci = $cientes[$c->codcolaborador][$s->toDateString()] ?? null;
+                    if ($ci === 'pendente') {
+                        $linha['ciente'] = 'pendente';
+                    } elseif ($ci === 'ok' && $linha['ciente'] === null) {
+                        $linha['ciente'] = 'ok';
+                    }
+                }
+                if ($linha['ciente'] === 'pendente') {
+                    $resumo['cientependente'][] = explode(' ', $c->pessoa)[0];
+                }
+                $resumo['acompensar'] += max(0, $linha['devidas'] - $linha['tiradas']);
+                $setores[$c->codsetor]['colaboradores'][] = $linha;
+            }
+            $unidades[] = [
+                'codunidadenegocio' => (int) $u->codunidadenegocio,
+                'descricao' => $u->descricao,
+                'abresabado' => (bool) $u->abresabado,
+                'podeeditar' => E::podeEditar((int) $u->codunidadenegocio),
+                'situacao' => $situacao,
+                'setores' => array_values($setores),
+            ];
+        }
+
+        foreach ($diarias as $d) {
+            $resumo['diarias']++;
+            $resumo['diariasvalor'] += $d->valorpagar;
+        }
+        $resumo['rascunho'] = array_keys($resumo['rascunho']);
+
+        return [
+            'mes' => sprintf('%04d-%02d', $ano, $mes),
+            'semanas' => $semanas,
+            'unidades' => $unidades,
+            'resumo' => $resumo,
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Semana
+    // ------------------------------------------------------------------
+
+    public static function semana(string $inicio): array
+    {
+        $ini = E::segunda($inicio);
+        $fim = $ini->copy()->addDays(6);
+        $hoje = Carbon::today()->toDateString();
+        $datas = [];
+        for ($d = 0; $d < 7; $d++) {
+            $datas[] = $ini->copy()->addDays($d)->toDateString();
+        }
+
+        $cols = E::colaboradores($ini, $fim);
+        $cods = array_map(fn($c) => $c->codcolaborador, $cols);
+        // um dia antes, para o aviso de descanso entre jornadas da segunda
+        $dias = E::diasGravados($cods, $ini->copy()->subDay(), $fim);
+        $afast = E::afastamentos($cods, $ini, $fim);
+        $feriados = E::feriados($ini, $fim);
+        $aberturas = E::aberturas($ini, $fim);
+        $semanasGravadas = E::semanasGravadas($ini, $ini);
+        $cientes = E::cientes($cods, $ini, $ini);
+        $diarias = E::diarias($ini, $fim);
+
+        $unidades = [];
+        $resumo = ['cientependente' => [], 'diarias' => 0, 'diariasvalor' => 0.0, 'abaixocarga' => [], 'situacao' => []];
+
+        foreach (E::unidades() as $u) {
+            $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
+            $diariasU = array_values(array_filter($diarias, fn($d) => $d->codunidadenegocio == $u->codunidadenegocio));
+            if (empty($colsU) && empty($diariasU)) {
+                continue;
+            }
+            $abre = [];
+            foreach ($datas as $data) {
+                $abre[] = E::abre($u, $data, $aberturas);
+            }
+            $folgam = array_fill(0, 7, 0);
+            $trabalham = array_fill(0, 7, 0);
+            $setores = [];
+            // o feriado no dia do rodízio conta como folga; só a folga movida para o feriado é destacada
+            $rodizioU = EscalaMontagemService::rodizio($colsU, $ini, $afast);
+            foreach ($colsU as $c) {
+                if (!isset($setores[$c->codsetor])) {
+                    $setores[$c->codsetor] = [
+                        'codsetor' => $c->codsetor,
+                        'setor' => $c->setor,
+                        'cor' => E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6',
+                        'colaboradores' => [],
+                    ];
+                }
+                $af = $afast[$c->codcolaborador] ?? [];
+                $celulas = [];
+                $minutos = 0;
+                $ontem = $dias[$c->codcolaborador][$ini->copy()->subDay()->toDateString()] ?? null;
+                $horarioOntem = ($ontem && $ontem->tipo === 'T') ? $ontem->horario : null;
+                foreach ($datas as $i => $data) {
+                    $mot = E::afastamentoNoDia($af, $data);
+                    $dia = $dias[$c->codcolaborador][$data] ?? null;
+                    $cel = [
+                        'data' => $data,
+                        'codescaladia' => $dia ? (int) $dia->codescaladia : null,
+                        'tipo' => $dia->tipo ?? null,
+                        'horario' => $dia->horario ?? null,
+                        'afastamento' => $mot,
+                        'confirmada' => $dia->confirmada ?? null,
+                        'passou' => $data < $hoje,
+                        'onde' => null,
+                        'alterado' => $dia && $dia->alteracoes > 0,
+                        'antecedencia' => $dia && $dia->antecedencia !== null && $dia->antecedencia < E::DIAS_ANTECEDENCIA
+                            ? (int) $dia->antecedencia : null,
+                        'avisos' => [],
+                        'feriado' => isset($feriados[$data]),
+                    ];
+                    if ($mot) {
+                        $horarioOntem = null;
+                        $celulas[] = $cel;
+                        continue;
+                    }
+                    if ($dia && $dia->tipo === 'T') {
+                        $minutos += E::minutos($dia->horario);
+                        if ($dia->codunidadenegocio && $dia->codunidadenegocio != $c->codunidadenegocio) {
+                            $cel['onde'] = 'no ' . $dia->unidade;
+                        } elseif ($dia->codsetor && $dia->codsetor != $c->codsetor) {
+                            $cel['onde'] = $dia->setor;
+                        }
+                        $cel['avisos'] = E::avisosDia($dia->horario);
+                        if ($a = E::avisoInterjornada($horarioOntem, $dia->horario)) {
+                            $cel['avisos'][] = $a;
+                        }
+                        $horarioOntem = $dia->horario;
+                        $trabalham[$i]++;
+                    } else {
+                        $horarioOntem = null;
+                        if ($dia) {
+                            $folgam[$i]++;
+                            if ($dia->tipo === 'F' && $cel['feriado'] && $i < 6
+                                && ($rodizioU[$c->codcolaborador] ?? null) !== $data) {
+                                $cel['avisos'][] = 'Folga movida para o feriado';
+                            }
+                        }
+                    }
+                    $celulas[] = $cel;
+                }
+                $carga = (int) round($c->cargasemanal * 60);
+                $montada = count(array_filter($celulas, fn($x) => $x['codescaladia'])) > 0;
+                $integral = E::folgasDevidas($c, $af, $ini) === 2;
+                $abaixo = $montada && $integral && $minutos < $carga;
+                if ($abaixo) {
+                    $resumo['abaixocarga'][] = explode(' ', $c->pessoa)[0] . ', ' . E::formataMinutos($minutos)
+                        . ' de ' . E::formataMinutos($carga);
+                }
+                $ciente = $cientes[$c->codcolaborador][$ini->toDateString()] ?? null;
+                if ($ciente === 'pendente') {
+                    $resumo['cientependente'][] = explode(' ', $c->pessoa)[0];
+                }
+                $setores[$c->codsetor]['colaboradores'][] = [
+                    'codcolaborador' => $c->codcolaborador,
+                    'nome' => $c->pessoa,
+                    'cargo' => $c->cargo,
+                    'codescalagrupo' => $c->codescalagrupo,
+                    'grupo' => $c->grupo,
+                    'dias' => $celulas,
+                    'horas' => $montada ? E::formataMinutos($minutos) : null,
+                    'abaixocarga' => $abaixo,
+                    'ciente' => $ciente,
+                ];
+            }
+            foreach ($diariasU as $d) {
+                $i = array_search($d->data, $datas);
+                if ($i !== false) {
+                    $trabalham[$i]++;
+                }
+                $resumo['diarias']++;
+                $resumo['diariasvalor'] += $d->valorpagar;
+            }
+            $g = $semanasGravadas[$u->codunidadenegocio][$ini->toDateString()] ?? null;
+            $resumo['situacao'][] = $g ? $g['status'] : null;
+            $unidades[] = [
+                'codunidadenegocio' => (int) $u->codunidadenegocio,
+                'descricao' => $u->descricao,
+                'abresabado' => (bool) $u->abresabado,
+                'abre' => $abre,
+                'aberturas' => array_keys($aberturas[$u->codunidadenegocio] ?? []),
+                'podeeditar' => E::podeEditar((int) $u->codunidadenegocio),
+                'semana' => $g,
+                'setores' => array_values($setores),
+                'diarias' => array_map(fn($d) => static::diariaJson($d), $diariasU),
+                'folgam' => $folgam,
+                'trabalham' => $trabalham,
+            ];
+        }
+
+        $fer = [];
+        foreach ($feriados as $data => $nome) {
+            $fer[$data] = $nome;
+        }
+
+        return [
+            'inicio' => $ini->toDateString(),
+            'fim' => $fim->toDateString(),
+            'mes' => E::mesDaSemana($ini),
+            'datas' => $datas,
+            'feriados' => $fer,
+            'unidades' => $unidades,
+            'resumo' => $resumo,
+        ];
+    }
+
+    public static function diariaJson(object $d): array
+    {
+        return [
+            'coddiaria' => (int) $d->coddiaria,
+            'codpessoa' => (int) $d->codpessoa,
+            'codcolaborador' => $d->codcolaborador ? (int) $d->codcolaborador : null,
+            'nome' => $d->pessoa,
+            'data' => $d->data,
+            'codunidadenegocio' => (int) $d->codunidadenegocio,
+            'unidade' => $d->unidade,
+            'codsetor' => $d->codsetor ? (int) $d->codsetor : null,
+            'setor' => $d->setor,
+            'horario' => $d->horario,
+            'valor' => $d->valor,
+            'percentual' => $d->percentual,
+            'valorpagar' => $d->valorpagar,
+            'codtitulo' => $d->codtitulo ? (int) $d->codtitulo : null,
+            'titulosaldo' => $d->titulosaldo !== null ? (float) $d->titulosaldo : null,
+            'observacao' => $d->observacao,
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Dia
+    // ------------------------------------------------------------------
+
+    public static function dia(string $data): array
+    {
+        $c0 = Carbon::parse($data)->startOfDay();
+        $data = $c0->toDateString();
+        $ini = E::segunda($data);
+
+        $cols = E::colaboradores($c0, $c0);
+        $cods = array_map(fn($c) => $c->codcolaborador, $cols);
+        $dias = E::diasGravados($cods, $c0, $c0);
+        $afast = E::afastamentos($cods, $c0, $c0);
+        $feriados = E::feriados($c0, $c0);
+        $aberturas = E::aberturas($c0, $c0);
+        $diarias = E::diarias($c0, $c0);
+        $semanasGravadas = E::semanasGravadas($ini, $ini);
+        $unidadesTodas = E::unidades();
+        $nomeUnidade = [];
+        foreach ($unidadesTodas as $u) {
+            $nomeUnidade[$u->codunidadenegocio] = $u->descricao;
+        }
+
+        // quem trabalha em cada unidade no dia (inclusive realocados)
+        $porUnidade = [];
+        $folgam = [];
+        $fora = [];
+        $afastados = [];
+        foreach ($cols as $c) {
+            $mot = E::afastamentoNoDia($afast[$c->codcolaborador] ?? [], $data);
+            if ($mot) {
+                $afastados[$c->codunidadenegocio][] = ['nome' => $c->pessoa, 'motivo' => $mot];
+                continue;
+            }
+            $dia = $dias[$c->codcolaborador][$data] ?? null;
+            if (!$dia) {
+                continue;
+            }
+            if ($dia->tipo !== 'T') {
+                $folgam[$c->codunidadenegocio][] = [
+                    'nome' => $c->pessoa,
+                    'setor' => $c->setor,
+                    'tipo' => $dia->tipo,
+                    'codescaladia' => (int) $dia->codescaladia,
+                    'codcolaborador' => $c->codcolaborador,
+                ];
+                continue;
+            }
+            $ondeU = $dia->codunidadenegocio ?: $c->codunidadenegocio;
+            $ondeS = $dia->codsetor ?: $c->codsetor;
+            if ($ondeU != $c->codunidadenegocio) {
+                $fora[$c->codunidadenegocio][] = ['nome' => $c->pessoa, 'unidade' => $nomeUnidade[$ondeU] ?? ''];
+            }
+            $porUnidade[$ondeU][$ondeS]['setor'] = $ondeS == $c->codsetor ? $c->setor : ($dia->setor ?? $c->setor);
+            $porUnidade[$ondeU][$ondeS]['cor'] = E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6';
+            $porUnidade[$ondeU][$ondeS]['pessoas'][] = [
+                'codcolaborador' => $c->codcolaborador,
+                'codescaladia' => (int) $dia->codescaladia,
+                'nome' => $c->pessoa,
+                'cargo' => $c->cargo,
+                'trechos' => $dia->horario ?? [],
+                'total' => E::formataMinutos(E::minutos($dia->horario)),
+                'diaria' => false,
+                'origem' => $ondeU != $c->codunidadenegocio ? ($nomeUnidade[$c->codunidadenegocio] ?? null) : null,
+            ];
+        }
+        foreach ($diarias as $d) {
+            $s = $d->codsetor ?: 0;
+            $porUnidade[$d->codunidadenegocio][$s]['setor'] = $porUnidade[$d->codunidadenegocio][$s]['setor'] ?? ($d->setor ?? 'Diárias');
+            $porUnidade[$d->codunidadenegocio][$s]['cor'] = $porUnidade[$d->codunidadenegocio][$s]['cor'] ?? 'grey-6';
+            $porUnidade[$d->codunidadenegocio][$s]['pessoas'][] = [
+                'coddiaria' => (int) $d->coddiaria,
+                'nome' => $d->pessoa,
+                'cargo' => 'Diária · R$ ' . number_format($d->valor, 2, ',', '.'),
+                'trechos' => $d->horario ?? [],
+                'total' => E::formataMinutos(E::minutos($d->horario)),
+                'diaria' => true,
+                'origem' => null,
+                'registro' => static::diariaJson($d),
+            ];
+        }
+
+        $unidades = [];
+        $resumo = ['trabalham' => 0, 'folgam' => 0, 'diarias' => count($diarias)];
+        foreach ($unidadesTodas as $u) {
+            $cod = (int) $u->codunidadenegocio;
+            if (empty($porUnidade[$cod]) && empty($folgam[$cod]) && empty($afastados[$cod])) {
+                continue;
+            }
+            $setores = [];
+            foreach ($porUnidade[$cod] ?? [] as $codsetor => $s) {
+                $setores[] = ['codsetor' => $codsetor] + $s;
+                $resumo['trabalham'] += count($s['pessoas']);
+            }
+            $resumo['folgam'] += count($folgam[$cod] ?? []);
+            $g = $semanasGravadas[$cod][$ini->toDateString()] ?? null;
+            $unidades[] = [
+                'codunidadenegocio' => $cod,
+                'descricao' => $u->descricao,
+                'abre' => E::abre($u, $data, $aberturas),
+                'podeeditar' => E::podeEditar($cod),
+                'semana' => $g,
+                'setores' => $setores,
+                'folgam' => $folgam[$cod] ?? [],
+                'fora' => $fora[$cod] ?? [],
+                'afastados' => $afastados[$cod] ?? [],
+            ];
+        }
+
+        return [
+            'data' => $data,
+            'inicio' => $ini->toDateString(),
+            'feriado' => $feriados[$data] ?? null,
+            'unidades' => $unidades,
+            'resumo' => $resumo,
+        ];
+    }
+}

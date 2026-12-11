@@ -60,6 +60,12 @@ const menuGroups = computed(() => {
           color: 'deep-purple-6',
           to: { name: 'rhMeuPainelIndex' },
         },
+        {
+          label: 'Minha Escala',
+          icon: 'event_available',
+          color: 'deep-purple-6',
+          to: { name: 'minhaEscala' },
+        },
       ],
     },
     {
@@ -92,6 +98,20 @@ const menuGroups = computed(() => {
     {
       label: 'Recursos Humanos',
       items: [
+        {
+          label: 'Escala de Folgas',
+          icon: 'calendar_month',
+          color: 'amber-8',
+          to: { name: 'escalaMes' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
+        },
+        {
+          label: 'Relógios de Ponto',
+          icon: 'fingerprint',
+          color: 'amber-8',
+          to: { name: 'relogioPontoDia' },
+          hide: !user.temPermissao('Recursos Humanos'),
+        },
         {
           label: 'Férias',
           icon: 'hotel',

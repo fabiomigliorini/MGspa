@@ -1562,6 +1562,61 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         ->middleware('pdv');
     Route::post('pdv/negocio/{codnegocio}/mercos/{codpedido}/faturamento', '\Mg\Pdv\PdvMercosController@exportarFaturamento');
 
+    // Escala de folgas 5x2, ciente e diarias (doc-10)
+    Route::prefix('escala')->group(function () {
+        $c = '\\Mg\\Escala\\EscalaController';
+        Route::get('mes/{ano}/{mes}', "{$c}@mes")->whereNumber(['ano', 'mes']);
+        Route::post('mes/{ano}/{mes}/montar', "{$c}@montarMes")->whereNumber(['ano', 'mes']);
+        Route::post('mes/{ano}/{mes}/publicar', "{$c}@publicarMes")->whereNumber(['ano', 'mes']);
+        Route::get('semana/{inicio}', "{$c}@semana")->where('inicio', '\\d{4}-\\d{2}-\\d{2}');
+        Route::post('semana/montar', "{$c}@montarSemana");
+        Route::post('semana/{codescalasemana}/publicar', "{$c}@publicarSemana")->whereNumber('codescalasemana');
+        Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
+
+        Route::get('colaborador/{codcolaborador}/dia/{data}', "{$c}@detalheDia")->whereNumber('codcolaborador');
+        Route::put('dia', "{$c}@salvarDia");
+        Route::post('dia/troca', "{$c}@trocar");
+        Route::post('dia/{codescaladia}/confirmacao', "{$c}@confirmar")->whereNumber('codescaladia');
+        Route::delete('dia/{codescaladia}/confirmacao', "{$c}@desconfirmar")->whereNumber('codescaladia');
+
+        Route::get('grupo', "{$c}@grupos");
+        Route::post('grupo', "{$c}@criarGrupo");
+        Route::put('grupo/{codescalagrupo}', "{$c}@alterarGrupo")->whereNumber('codescalagrupo');
+        Route::post('grupo/{codescalagrupo}/inativo', "{$c}@inativarGrupo")->whereNumber('codescalagrupo');
+        Route::get('colaborador/{codcolaborador}/rodizio', "{$c}@rodizio")->whereNumber('codcolaborador');
+
+        Route::get('ciente/pendentes', "{$c}@cientesPendentes");
+        Route::get('ciente/{codescalaciente}', "{$c}@ciente")->whereNumber('codescalaciente');
+        Route::post('ciente/{codescalaciente}/assinatura', "{$c}@assinar")->whereNumber('codescalaciente');
+        Route::get('meu-painel', "{$c}@meuPainel");
+
+        Route::post('abertura', "{$c}@abrir");
+        Route::delete('abertura/{codunidadenegocio}/{data}', "{$c}@fechar")->whereNumber('codunidadenegocio');
+
+        Route::get('colaborador/{codcolaborador}/horario', "{$c}@horario")->whereNumber('codcolaborador');
+        Route::put('colaborador/{codcolaborador}/horario', "{$c}@salvarHorario")->whereNumber('codcolaborador');
+        Route::get('colaborador/{codcolaborador}/afastamento', "{$c}@afastamentos")->whereNumber('codcolaborador');
+        Route::post('afastamento', "{$c}@criarAfastamento");
+        Route::put('afastamento/{codafastamento}', "{$c}@alterarAfastamento")->whereNumber('codafastamento');
+        Route::delete('afastamento/{codafastamento}', "{$c}@excluirAfastamento")->whereNumber('codafastamento');
+
+        Route::post('diaria', "{$c}@criarDiaria");
+        Route::put('diaria/{coddiaria}', "{$c}@alterarDiaria")->whereNumber('coddiaria');
+        Route::delete('diaria/{coddiaria}', "{$c}@excluirDiaria")->whereNumber('coddiaria');
+        Route::post('diaria/{coddiaria}/execucao', "{$c}@executarDiaria")->whereNumber('coddiaria');
+        Route::delete('diaria/{coddiaria}/execucao', "{$c}@desfazerDiaria")->whereNumber('coddiaria');
+        Route::get('diaria/{coddiaria}/recibo', "{$c}@reciboDiaria")->whereNumber('coddiaria');
+    });
+
+    // Relogios de ponto e batidas importadas (TASK-307)
+    Route::prefix('relogio-ponto')->group(function () {
+        $c = '\\Mg\\Ponto\\RelogioPontoController';
+        Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
+        Route::post('/', "{$c}@criar");
+        Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
+        Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');
+    });
+
     // RH
     Route::prefix('rh')->group(function () {
         Route::get('meu-painel/periodos', '\Mg\Rh\MeuPainelController@periodos');

@@ -1,0 +1,461 @@
+<?php
+
+namespace Mg\Escala;
+
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Mg\Usuario\Autorizador;
+
+/**
+ * Escala de folgas 5x2 (doc-10): leitura e regras comuns.
+ *
+ * A semana vai de segunda a domingo e conta no mês do SÁBADO. Domingo é folga
+ * fixa. O colaborador pertence à unidade do setor do último período do RH
+ * (tblperiodocolaborador.codsetor) que começou até o fim da semana.
+ */
+class EscalaService
+{
+    const GRUPOS_EDITAM = ['Recursos Humanos', 'Gerente'];
+    const DIAS_ANTECEDENCIA = 10;
+
+    // Cor do ponto do setor, pelo tipo de setor (legenda do mapa).
+    const CORES_TIPO_SETOR = [
+        1 => 'blue-7',        // Vendas
+        2 => 'orange-8',      // Xerox
+        3 => 'green-7',       // Caixa
+        4 => 'teal-7',        // Venda Remota
+        5 => 'blue-grey-6',   // Administrativo
+        6 => 'brown-6',       // Depósito
+        7 => 'light-green-8', // Agro
+        8 => 'deep-purple-5', // Repositor
+    ];
+
+    const SIGLA_DIA = [1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb', 7 => 'dom'];
+
+    // ------------------------------------------------------------------
+    // Datas
+    // ------------------------------------------------------------------
+
+    public static function segunda($data): Carbon
+    {
+        return Carbon::parse($data)->startOfDay()->startOfWeek(Carbon::MONDAY);
+    }
+
+    /** Segundas das semanas cujo sábado cai no mês. */
+    public static function semanasDoMes(int $ano, int $mes): array
+    {
+        $primeiro = Carbon::create($ano, $mes, 1)->startOfDay();
+        // primeiro sábado do mês
+        $sabado = $primeiro->copy();
+        while ($sabado->dayOfWeekIso !== 6) {
+            $sabado->addDay();
+        }
+        $semanas = [];
+        while ($sabado->month === $mes) {
+            $semanas[] = $sabado->copy()->subDays(5);
+            $sabado->addWeek();
+        }
+        return $semanas;
+    }
+
+    /** Data que veio no endereço (YYYY-MM-DD): tem que existir no calendário. */
+    public static function dataDoEndereco(string $data): string
+    {
+        $d = \DateTime::createFromFormat('!Y-m-d', $data);
+        abort_unless($d && $d->format('Y-m-d') === $data, 422, 'Data inválida.');
+        return $data;
+    }
+
+    /** Ano e mês a que a semana pertence (o do sábado). */
+    public static function mesDaSemana(Carbon $segunda): string
+    {
+        return $segunda->copy()->addDays(5)->format('Y-m');
+    }
+
+    public static function minutos(?array $horario): int
+    {
+        $total = 0;
+        foreach ($horario ?? [] as $t) {
+            $total += static::hm($t[1]) - static::hm($t[0]);
+        }
+        return $total;
+    }
+
+    public static function hm(string $hora): int
+    {
+        [$h, $m] = array_map('intval', explode(':', substr($hora, 0, 5)));
+        return $h * 60 + $m;
+    }
+
+    public static function formataMinutos(int $min): string
+    {
+        $h = intdiv($min, 60);
+        $m = $min % 60;
+        return $m ? sprintf('%dh%02d', $h, $m) : "{$h}h";
+    }
+
+    // ------------------------------------------------------------------
+    // Permissão
+    // ------------------------------------------------------------------
+
+    public static function autorizaVer(): void
+    {
+        Autorizador::autoriza(static::GRUPOS_EDITAM);
+    }
+
+    public static function ehRh(): bool
+    {
+        return Autorizador::pode(['Recursos Humanos']);
+    }
+
+    /** RH altera todas; o gerente, as unidades da filial dele. */
+    public static function podeEditar(int $codunidadenegocio): bool
+    {
+        if (static::ehRh()) {
+            return true;
+        }
+        $codfilial = DB::table('tblunidadenegocio')
+            ->where('codunidadenegocio', $codunidadenegocio)
+            ->value('codfilial');
+        return $codfilial ? Autorizador::pode(['Gerente'], (int) $codfilial) : false;
+    }
+
+    public static function autorizaEditar(int $codunidadenegocio): void
+    {
+        if (!static::podeEditar($codunidadenegocio)) {
+            abort(403, 'Você só altera a escala das unidades da sua filial.');
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Dados de apoio
+    // ------------------------------------------------------------------
+
+    public static function unidades(): array
+    {
+        return DB::select("
+            SELECT codunidadenegocio, descricao, codfilial, abresabado
+            FROM tblunidadenegocio
+            WHERE inativo IS NULL
+            ORDER BY codunidadenegocio
+        ");
+    }
+
+    /**
+     * Colaboradores ativos em algum dia do intervalo, com o setor do último
+     * período, o cargo, a carga, o grupo de rodízio e o horário padrão.
+     */
+    public static function colaboradores(Carbon $ini, Carbon $fim, ?int $codunidadenegocio = null): array
+    {
+        $filtro = $codunidadenegocio ? 'AND s.codunidadenegocio = :codunidadenegocio' : '';
+        $params = ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()];
+        if ($codunidadenegocio) {
+            $params['codunidadenegocio'] = $codunidadenegocio;
+        }
+        $linhas = DB::select("
+            WITH pc AS (
+                SELECT DISTINCT ON (pc.codcolaborador) pc.codcolaborador, pc.codsetor
+                FROM tblperiodocolaborador pc
+                JOIN tblperiodo per ON per.codperiodo = pc.codperiodo
+                WHERE per.periodoinicial <= :fim AND pc.codsetor IS NOT NULL
+                ORDER BY pc.codcolaborador, per.periodoinicial DESC, per.codperiodo DESC
+            )
+            SELECT c.codcolaborador, c.codpessoa, c.codfilial, c.contratacao, c.rescisao,
+                c.valordiaria, p.pessoa, p.fantasia,
+                s.codsetor, s.setor, s.codtiposetor, s.codunidadenegocio,
+                cc.cargasemanal, cg.cargo,
+                g.codescalagrupo, g.grupo, g.dias AS grupodias
+            FROM tblcolaborador c
+            JOIN tblpessoa p ON p.codpessoa = c.codpessoa
+            JOIN pc ON pc.codcolaborador = c.codcolaborador
+            JOIN tblsetor s ON s.codsetor = pc.codsetor
+            LEFT JOIN LATERAL (
+                SELECT cc.cargasemanal, cc.codcargo
+                FROM tblcolaboradorcargo cc
+                WHERE cc.codcolaborador = c.codcolaborador AND cc.inicio <= :fim
+                ORDER BY cc.inicio DESC
+                LIMIT 1
+            ) cc ON true
+            LEFT JOIN tblcargo cg ON cg.codcargo = cc.codcargo
+            LEFT JOIN tblescalagrupocolaborador gc ON gc.codcolaborador = c.codcolaborador
+            LEFT JOIN tblescalagrupo g ON g.codescalagrupo = gc.codescalagrupo AND g.inativo IS NULL
+            WHERE c.contratacao <= :fim
+              AND (c.rescisao IS NULL OR c.rescisao >= :ini)
+              {$filtro}
+            ORDER BY s.codunidadenegocio, s.codtiposetor, s.setor, g.grupo NULLS LAST, p.pessoa
+        ", $params);
+
+        $horarios = static::horariosPadrao(array_map(fn($l) => $l->codcolaborador, $linhas));
+        foreach ($linhas as $l) {
+            $l->codcolaborador = (int) $l->codcolaborador;
+            $l->codsetor = (int) $l->codsetor;
+            $l->codunidadenegocio = (int) $l->codunidadenegocio;
+            $l->codescalagrupo = $l->codescalagrupo ? (int) $l->codescalagrupo : null;
+            $l->grupodias = $l->grupodias ? json_decode($l->grupodias, true) : [];
+            $l->cargasemanal = $l->cargasemanal !== null ? (float) $l->cargasemanal : 42.0;
+            $l->valordiaria = $l->valordiaria !== null ? (float) $l->valordiaria : null;
+            $l->horario = $horarios[$l->codcolaborador] ?? ['semana' => [], 'sabado' => []];
+        }
+        return $linhas;
+    }
+
+    /** [codcolaborador => ['semana' => [[ini, fim]], 'sabado' => [[ini, fim]]]] */
+    public static function horariosPadrao(array $codcolaboradores): array
+    {
+        if (empty($codcolaboradores)) {
+            return [];
+        }
+        $ret = [];
+        $linhas = DB::table('tblcolaboradorhorario')
+            ->whereIn('codcolaborador', $codcolaboradores)
+            ->orderBy('inicio')
+            ->get();
+        foreach ($linhas as $l) {
+            $ret[$l->codcolaborador][$l->sabado ? 'sabado' : 'semana'][] =
+                [substr($l->inicio, 0, 5), substr($l->fim, 0, 5)];
+        }
+        foreach ($ret as &$r) {
+            $r += ['semana' => [], 'sabado' => []];
+        }
+        return $ret;
+    }
+
+    /** Férias e afastamentos: [codcolaborador => [[inicio, fim, motivo]]] */
+    public static function afastamentos(array $codcolaboradores, Carbon $ini, Carbon $fim): array
+    {
+        if (empty($codcolaboradores)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $codcolaboradores));
+        $linhas = DB::select("
+            SELECT codcolaborador, gozoinicio AS inicio, gozofim AS fim, 'Férias' AS motivo
+            FROM tblferias
+            WHERE codcolaborador IN ({$in}) AND gozoinicio <= :fim1 AND gozofim >= :ini1
+            UNION ALL
+            SELECT codcolaborador, inicio, fim, motivo
+            FROM tblafastamento
+            WHERE codcolaborador IN ({$in}) AND inicio <= :fim2 AND fim >= :ini2
+        ", [
+            'ini1' => $ini->toDateString(), 'fim1' => $fim->toDateString(),
+            'ini2' => $ini->toDateString(), 'fim2' => $fim->toDateString(),
+        ]);
+        $ret = [];
+        foreach ($linhas as $l) {
+            $ret[(int) $l->codcolaborador][] = [$l->inicio, $l->fim, $l->motivo];
+        }
+        return $ret;
+    }
+
+    public static function afastamentoNoDia(array $lista, string $data): ?string
+    {
+        foreach ($lista as [$ini, $fim, $motivo]) {
+            if ($data >= $ini && $data <= $fim) {
+                return $motivo;
+            }
+        }
+        return null;
+    }
+
+    /** [data => feriado] */
+    public static function feriados(Carbon $ini, Carbon $fim): array
+    {
+        return DB::table('tblferiado')
+            ->whereNull('inativo')
+            ->whereBetween('data', [$ini->toDateString(), $fim->toDateString()])
+            ->pluck('feriado', 'data')
+            ->toArray();
+    }
+
+    /** [codunidadenegocio => [data => observacao]] */
+    public static function aberturas(Carbon $ini, Carbon $fim): array
+    {
+        $ret = [];
+        $linhas = DB::table('tblescalaabertura')
+            ->whereBetween('data', [$ini->toDateString(), $fim->toDateString()])
+            ->get();
+        foreach ($linhas as $l) {
+            $ret[(int) $l->codunidadenegocio][$l->data] = $l->observacao ?? '';
+        }
+        return $ret;
+    }
+
+    /** A unidade abre na data? (sábado: abresabado ou abertura; domingo: só abertura) */
+    public static function abre(object $unidade, string $data, array $aberturas): bool
+    {
+        $dow = Carbon::parse($data)->dayOfWeekIso;
+        if (isset($aberturas[$unidade->codunidadenegocio][$data])) {
+            return true;
+        }
+        if ($dow === 7) {
+            return false;
+        }
+        if ($dow === 6) {
+            return (bool) $unidade->abresabado;
+        }
+        return true;
+    }
+
+    /** Dias gravados: [codcolaborador => [data => linha]] */
+    public static function diasGravados(array $codcolaboradores, Carbon $ini, Carbon $fim): array
+    {
+        if (empty($codcolaboradores)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $codcolaboradores));
+        $linhas = DB::select("
+            SELECT d.*, s.status, s.publicacao, s.codunidadenegocio AS codunidadesemana,
+                u.descricao AS unidade, st.setor,
+                (SELECT count(*) FROM tblescalaalteracao a WHERE a.codescaladia = d.codescaladia) AS alteracoes,
+                (SELECT min(d.data - a.criacao::date) FROM tblescalaalteracao a WHERE a.codescaladia = d.codescaladia) AS antecedencia
+            FROM tblescaladia d
+            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            LEFT JOIN tblunidadenegocio u ON u.codunidadenegocio = d.codunidadenegocio
+            LEFT JOIN tblsetor st ON st.codsetor = d.codsetor
+            WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
+        ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]);
+        $ret = [];
+        foreach ($linhas as $l) {
+            $l->horario = $l->horario ? json_decode($l->horario, true) : null;
+            $l->confirmada = $l->confirmada === null ? null : (bool) $l->confirmada;
+            $ret[(int) $l->codcolaborador][$l->data] = $l;
+        }
+        return $ret;
+    }
+
+    /** Semanas gravadas: [codunidadenegocio => [inicio => linha]] */
+    public static function semanasGravadas(Carbon $ini, Carbon $fim): array
+    {
+        $ret = [];
+        $linhas = DB::table('tblescalasemana')
+            ->whereBetween('inicio', [$ini->toDateString(), $fim->toDateString()])
+            ->get();
+        foreach ($linhas as $l) {
+            $ret[(int) $l->codunidadenegocio][$l->inicio] = [
+                'codescalasemana' => (int) $l->codescalasemana,
+                'status' => $l->status,
+                'publicacao' => $l->publicacao,
+            ];
+        }
+        return $ret;
+    }
+
+    /** Situação do ciente: [codcolaborador => [inicio => 'pendente'|'ok']] */
+    public static function cientes(array $codcolaboradores, Carbon $ini, Carbon $fim): array
+    {
+        if (empty($codcolaboradores)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $codcolaboradores));
+        $linhas = DB::select("
+            SELECT c.codcolaborador, s.inicio, bool_or(c.assinado IS NULL) AS pendente
+            FROM tblescalaciente c
+            JOIN tblescalasemana s ON s.codescalasemana = c.codescalasemana
+            WHERE c.codcolaborador IN ({$in}) AND s.inicio BETWEEN :ini AND :fim
+            GROUP BY c.codcolaborador, s.inicio
+        ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]);
+        $ret = [];
+        foreach ($linhas as $l) {
+            $ret[(int) $l->codcolaborador][$l->inicio] = $l->pendente ? 'pendente' : 'ok';
+        }
+        return $ret;
+    }
+
+    /** Diárias do intervalo, com o nome de quem fez. */
+    public static function diarias(Carbon $ini, Carbon $fim, ?int $codunidadenegocio = null): array
+    {
+        $filtro = $codunidadenegocio ? 'AND d.codunidadenegocio = ' . (int) $codunidadenegocio : '';
+        $linhas = DB::select("
+            SELECT d.*, p.pessoa, p.fantasia, s.setor, u.descricao AS unidade,
+                t.saldo AS titulosaldo
+            FROM tbldiaria d
+            JOIN tblpessoa p ON p.codpessoa = d.codpessoa
+            JOIN tblunidadenegocio u ON u.codunidadenegocio = d.codunidadenegocio
+            LEFT JOIN tblsetor s ON s.codsetor = d.codsetor
+            LEFT JOIN tbltitulo t ON t.codtitulo = d.codtitulo
+            WHERE d.data BETWEEN :ini AND :fim {$filtro}
+            ORDER BY d.data, p.pessoa
+        ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]);
+        foreach ($linhas as $l) {
+            $l->horario = $l->horario ? json_decode($l->horario, true) : null;
+            $l->valor = (float) $l->valor;
+            $l->percentual = $l->percentual !== null ? (float) $l->percentual : null;
+            $l->valorpagar = round($l->valor * ($l->percentual ?? 100) / 100, 2);
+        }
+        return $linhas;
+    }
+
+    // ------------------------------------------------------------------
+    // Regras do dia
+    // ------------------------------------------------------------------
+
+    /** Avisos da CLT no horário do dia (não bloqueiam). */
+    public static function avisosDia(?array $horario): array
+    {
+        $avisos = [];
+        if (empty($horario)) {
+            return $avisos;
+        }
+        $total = static::minutos($horario);
+        if ($total > 600) {
+            $avisos[] = 'Mais de 10 h no dia';
+        }
+        if ($total > 360) {
+            $maiorIntervalo = 0;
+            for ($i = 1; $i < count($horario); $i++) {
+                $maiorIntervalo = max($maiorIntervalo, static::hm($horario[$i][0]) - static::hm($horario[$i - 1][1]));
+            }
+            if ($maiorIntervalo < 60) {
+                $avisos[] = 'Almoço menor que 1 h';
+            } elseif ($maiorIntervalo > 120) {
+                $avisos[] = 'Almoço maior que 2 h';
+            }
+        }
+        return $avisos;
+    }
+
+    /** Menos de 11 h entre o fim de um dia e o começo do seguinte. */
+    public static function avisoInterjornada(?array $ontem, ?array $hoje): ?string
+    {
+        if (empty($ontem) || empty($hoje)) {
+            return null;
+        }
+        $fimOntem = static::hm(end($ontem)[1]);
+        $iniHoje = static::hm($hoje[0][0]);
+        $descanso = (24 * 60 - $fimOntem) + $iniHoje;
+        return $descanso < 11 * 60 ? 'Menos de 11 h desde o dia anterior' : null;
+    }
+
+    /** Texto curto de um dia: "ter 15" */
+    public static function textoDia(string $data): string
+    {
+        $c = Carbon::parse($data);
+        return static::SIGLA_DIA[$c->dayOfWeekIso] . ' ' . $c->format('d');
+    }
+
+    /** Ativo (contratado, não demitido, não afastado) na data. */
+    public static function ativo(object $col, array $afast, string $data): bool
+    {
+        if ($col->contratacao > $data) {
+            return false;
+        }
+        if ($col->rescisao && $col->rescisao < $data) {
+            return false;
+        }
+        return static::afastamentoNoDia($afast, $data) === null;
+    }
+
+    /**
+     * Folgas devidas na semana: o domingo, se ativo nele, e a de dia útil, se
+     * ativo de segunda a sábado.
+     */
+    public static function folgasDevidas(object $col, array $afast, Carbon $segunda): int
+    {
+        $devidas = static::ativo($col, $afast, $segunda->copy()->addDays(6)->toDateString()) ? 1 : 0;
+        for ($i = 0; $i < 6; $i++) {
+            if (!static::ativo($col, $afast, $segunda->copy()->addDays($i)->toDateString())) {
+                return $devidas;
+            }
+        }
+        return $devidas + 1;
+    }
+}

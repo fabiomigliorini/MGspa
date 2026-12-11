@@ -24,7 +24,8 @@ class ColaboradorCargo extends MgModel
         'fim',
         'inicio',
         'observacoes',
-        'salario'
+        'salario',
+        'cargasemanal'
     ];
 
     protected $casts = [
@@ -37,7 +38,8 @@ class ColaboradorCargo extends MgModel
         'criacao' => 'datetime',
         'fim' => 'date',
         'inicio' => 'date',
-        'salario' => 'float'
+        'salario' => 'float',
+        'cargasemanal' => 'float'
     ];
 
 

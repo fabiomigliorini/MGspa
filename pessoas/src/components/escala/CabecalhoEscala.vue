@@ -1,0 +1,31 @@
+<script setup>
+// Cabeçalho das telas da escala: setas para o período anterior e o seguinte,
+// o título e, à direita, as ações da tela (no celular descem para baixo).
+
+defineProps({
+  titulo: { type: String, default: '' },
+  subtitulo: { type: String, default: '' },
+  anterior: { type: [Object, String], default: null },
+  proximo: { type: [Object, String], default: null },
+})
+</script>
+
+<template>
+  <div class="row items-center q-mb-md">
+    <div class="col-12 col-sm row items-center no-wrap">
+      <q-btn flat dense round size="sm" color="grey-7" icon="chevron_left" :to="anterior">
+        <q-tooltip>Anterior</q-tooltip>
+      </q-btn>
+      <div class="col q-mx-sm overflow-hidden">
+        <div class="text-h5 ellipsis">{{ titulo }}</div>
+        <div class="text-caption text-grey-7 ellipsis">{{ subtitulo }}</div>
+      </div>
+      <q-btn flat dense round size="sm" color="grey-7" icon="chevron_right" :to="proximo">
+        <q-tooltip>Seguinte</q-tooltip>
+      </q-btn>
+    </div>
+    <div class="col-12 col-sm-auto row items-center justify-end no-wrap q-gutter-sm">
+      <slot />
+    </div>
+  </div>
+</template>

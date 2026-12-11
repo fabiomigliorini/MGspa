@@ -1,0 +1,73 @@
+import { defineStore } from 'pinia'
+import { Notify } from 'quasar'
+import { api } from 'src/services/api'
+import { extrairErro } from 'src/utils/rhFormatters'
+
+// Relógios de ponto e batidas importadas (TASK-307). Cada ação devolve o que o
+// servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
+
+const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
+const notificaErro = (error, fallback) =>
+  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+
+// O relógio entrega o arquivo devagar: a importação espera até 5 minutos
+const TIMEOUT_IMPORTACAO = 300000
+
+export const relogioPontoStore = defineStore('relogioPonto', {
+  state: () => ({
+    dia: null,
+    carregando: false,
+    salvando: false,
+  }),
+
+  actions: {
+    async carregarDia(data) {
+      this.carregando = true
+      try {
+        const ret = await api.get(`v1/relogio-ponto/dia/${data}`)
+        this.dia = ret.data.data
+        return this.dia
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar as batidas do dia')
+        return null
+      } finally {
+        this.carregando = false
+      }
+    },
+
+    async salvar(dados) {
+      this.salvando = true
+      try {
+        const ret = dados.codrelogioponto
+          ? await api.put(`v1/relogio-ponto/${dados.codrelogioponto}`, dados)
+          : await api.post('v1/relogio-ponto', dados)
+        notificaOk('Relógio salvo')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao salvar o relógio')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    async importar(codrelogioponto, desde) {
+      this.salvando = true
+      try {
+        const ret = await api.post(
+          `v1/relogio-ponto/${codrelogioponto}/importacao`,
+          { desde },
+          { timeout: TIMEOUT_IMPORTACAO },
+        )
+        const r = ret.data.data
+        notificaOk(`${r.lidas} batidas lidas do relógio, ${r.novas} novas`)
+        return r
+      } catch (error) {
+        notificaErro(error, 'Erro ao importar as batidas')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+  },
+})

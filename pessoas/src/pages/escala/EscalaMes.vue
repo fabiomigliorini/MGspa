@@ -1,0 +1,353 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
+import MGLayout from 'layouts/MGLayout.vue'
+import MgEmptyState from '@components/MgEmptyState.vue'
+import { formataData, formataNumero } from '@components/formatters'
+import { hoje, somaDias, somaMeses } from '@components/utils/datas'
+import { escalaStore } from 'stores/escala'
+import { NOMES_MES, textoSemana } from 'src/utils/escala'
+import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
+import DialogRodizio from 'components/escala/DialogRodizio.vue'
+import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue'
+
+// Escala de folgas — o mês (doc-10): uma coluna por semana (a semana é do mês
+// do seu sábado), a folga de segunda a sábado de cada um. Daqui se navega para
+// a semana, e da semana para o dia.
+
+const route = useRoute()
+const $q = useQuasar()
+const sEscala = escalaStore()
+
+const mesAtual = computed(() => {
+  const m = String(route.params.mes || '')
+  return /^\d{4}-\d{2}$/.test(m) ? m : hoje().slice(0, 7)
+})
+const ano = computed(() => Number(mesAtual.value.slice(0, 4)))
+const mes = computed(() => Number(mesAtual.value.slice(5, 7)))
+
+const dados = computed(() => (sEscala.mes?.mes === mesAtual.value ? sEscala.mes : null))
+
+const titulo = computed(() => `${NOMES_MES[mes.value - 1]} de ${ano.value}`)
+const anterior = computed(() => ({
+  name: 'escalaMes',
+  params: { mes: somaMeses(mesAtual.value + '-01', -1).slice(0, 7) },
+}))
+const proximo = computed(() => ({
+  name: 'escalaMes',
+  params: { mes: somaMeses(mesAtual.value + '-01', 1).slice(0, 7) },
+}))
+
+const podeEditar = computed(() => dados.value?.unidades.some((u) => u.podeeditar))
+
+const carregar = () => sEscala.carregarMes(ano.value, mes.value)
+
+// --- montar e publicar ---
+
+const montar = () => {
+  $q.dialog({
+    title: 'Montar rascunho',
+    message:
+      'Monta, nas unidades que você altera, as semanas do mês que ainda não têm escala: ' +
+      'domingo de folga, a folga da semana pelo rodízio e o horário padrão de cada um.',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Montar', flat: true },
+  }).onOk(async () => {
+    const ret = await sEscala.montarMes(ano.value, mes.value)
+    if (ret) {
+      $q.notify({
+        color: 'green-5',
+        message: ret.montadas
+          ? `${ret.montadas} ${ret.montadas === 1 ? 'semana montada' : 'semanas montadas'}`
+          : 'Todas as semanas do mês já tinham escala',
+      })
+      carregar()
+    }
+  })
+}
+
+const publicar = () => {
+  $q.dialog({
+    title: 'Publicar',
+    message:
+      'Publica as semanas em rascunho do mês, nas unidades que você altera. Cada colaborador ' +
+      'passa a ver a escala no Meu Painel e é pedido o ciente dele.',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Publicar', flat: true },
+  }).onOk(async () => {
+    const ret = await sEscala.publicarMes(ano.value, mes.value)
+    if (ret) {
+      $q.notify({
+        color: 'green-5',
+        message: ret.publicadas
+          ? `${ret.publicadas} ${ret.publicadas === 1 ? 'semana publicada' : 'semanas publicadas'}`
+          : 'Não havia semana em rascunho para publicar',
+      })
+      carregar()
+    }
+  })
+}
+
+// --- resumo ---
+
+const rascunhoTexto = computed(() => {
+  const r = dados.value?.resumo.rascunho || []
+  if (!r.length) return 'nenhuma'
+  return r.length === 1 ? textoSemana(r[0]) : `${r.length} semanas`
+})
+
+const rascunhoComplemento = computed(() => {
+  const r = dados.value?.resumo.rascunho || []
+  if (!r.length) return 'tudo publicado'
+  // a convenção pede a escala com 10 dias de antecedência
+  return `publicar até ${formataData(somaDias(r[0], -10), 0)}`
+})
+
+const cientePendente = computed(() => dados.value?.resumo.cientependente || [])
+
+const textoNomes = (nomes) => {
+  if (!nomes.length) return 'ninguém'
+  if (nomes.length <= 3) return nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')
+  return nomes.slice(0, 2).join(', ') + ` e mais ${nomes.length - 2}`
+}
+
+// --- células ---
+
+const textoFolgas = (cel) => cel.folgas.map((f) => f.texto).join(' e ')
+
+const corCelula = (cel) => {
+  if (cel.situacao === 'R') return 'text-grey-6'
+  if (cel.folgas.some((f) => f.passou && f.confirmada === false)) return 'text-red-6'
+  return ''
+}
+
+const rotaSemana = (inicio) => ({ name: 'escalaSemana', params: { inicio } })
+
+const dialogRodizio = ref(false)
+const codcolaboradorRodizio = ref(null)
+const abrirRodizio = (cod) => {
+  codcolaboradorRodizio.value = cod
+  dialogRodizio.value = true
+}
+
+const dialogCientes = ref(false)
+
+watch(mesAtual, carregar)
+onMounted(carregar)
+</script>
+
+<template>
+  <MGLayout>
+    <template #tituloPagina>
+      <span class="q-pl-sm">Escala de Folgas</span>
+    </template>
+
+    <template #content>
+      <q-page>
+        <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+          <CabecalhoEscala
+            :titulo="titulo"
+            :subtitulo="`Semanas com o sábado em ${NOMES_MES[mes - 1].toLowerCase()}`"
+            :anterior="anterior"
+            :proximo="proximo"
+          >
+            <template v-if="podeEditar">
+              <q-btn
+                flat
+                no-caps
+                color="primary"
+                icon="auto_fix_high"
+                label="Montar rascunho"
+                @click="montar()"
+              />
+              <q-btn
+                flat
+                no-caps
+                color="primary"
+                icon="publish"
+                label="Publicar"
+                @click="publicar()"
+              />
+            </template>
+          </CabecalhoEscala>
+
+          <div v-if="!dados && sEscala.carregando" class="q-pa-xl flex flex-center">
+            <q-spinner color="primary" size="40px" />
+          </div>
+
+          <template v-else-if="dados">
+            <!-- RESUMO -->
+            <div class="row q-col-gutter-md q-mb-md">
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Rascunho</div>
+                  <div
+                    class="text-h6"
+                    :class="dados.resumo.rascunho.length ? 'text-orange-8' : 'text-green-7'"
+                  >
+                    {{ rascunhoTexto }}
+                  </div>
+                  <div class="text-caption text-grey-7">{{ rascunhoComplemento }}</div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card
+                  bordered
+                  flat
+                  class="q-py-sm text-center full-height cursor-pointer"
+                  @click="dialogCientes = true"
+                >
+                  <div class="text-caption text-grey-7">Ciente pendente</div>
+                  <div class="text-h6" :class="cientePendente.length ? 'text-orange-8' : ''">
+                    {{ cientePendente.length }}
+                  </div>
+                  <div class="text-caption text-grey-7 ellipsis q-px-sm">
+                    {{ textoNomes(cientePendente) }}
+                  </div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Folgas a compensar</div>
+                  <div class="text-h6" :class="dados.resumo.acompensar ? 'text-orange-8' : ''">
+                    {{ dados.resumo.acompensar }}
+                  </div>
+                  <div class="text-caption text-grey-7">no mês</div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Diárias no mês</div>
+                  <div class="text-h6">{{ dados.resumo.diarias }}</div>
+                  <div class="text-caption text-grey-7">
+                    R$ {{ formataNumero(dados.resumo.diariasvalor) }}
+                  </div>
+                </q-card>
+              </div>
+            </div>
+
+            <MgEmptyState v-if="!dados.unidades.length" icon="event_busy">
+              Nenhum colaborador com setor no período do RH neste mês
+            </MgEmptyState>
+
+            <!-- UNIDADES -->
+            <q-card
+              v-for="u in dados.unidades"
+              :key="u.codunidadenegocio"
+              bordered
+              flat
+              class="q-mb-md"
+            >
+              <q-item-label header>
+                {{ u.descricao }}
+                <span class="text-caption text-grey-7 q-ml-sm">
+                  {{ u.abresabado ? 'abre sábado' : 'não abre sábado' }}
+                </span>
+              </q-item-label>
+
+              <q-markup-table flat wrap-cells separator="cell">
+                <thead>
+                  <tr>
+                    <th class="text-left">Colaborador</th>
+                    <th v-for="(s, i) in dados.semanas" :key="s.inicio" class="text-left">
+                      <router-link :to="rotaSemana(s.inicio)" class="text-primary">
+                        {{ textoSemana(s.inicio) }}
+                        <q-icon name="chevron_right" />
+                      </router-link>
+                      <div v-if="u.situacao[i] === 'R'">
+                        <q-badge color="orange-8" label="rascunho" />
+                      </div>
+                      <div v-else-if="u.situacao[i] === null" class="text-caption text-grey-6">
+                        sem escala
+                      </div>
+                      <div v-for="f in s.feriados" :key="f.data" class="text-caption text-red-6">
+                        {{ f.feriado }} {{ formataData(f.data, 0) }}
+                      </div>
+                    </th>
+                    <th class="text-center">Folgas</th>
+                    <th class="text-center">Ciente</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="st in u.setores" :key="st.codsetor">
+                    <tr class="bg-grey-1">
+                      <td class="text-weight-medium">
+                        <q-icon name="circle" size="10px" :color="st.cor" class="q-mr-xs" />
+                        {{ st.setor }}
+                      </td>
+                      <td v-for="(n, i) in st.folgam" :key="i" class="text-grey-7">
+                        {{ n }} {{ n === 1 ? 'folga' : 'folgam' }}
+                      </td>
+                      <td colspan="2"></td>
+                    </tr>
+                    <tr v-for="c in st.colaboradores" :key="c.codcolaborador">
+                      <td>
+                        <div class="row items-center no-wrap">
+                          <div class="col">
+                            <div>{{ c.nome }}</div>
+                            <div class="text-caption text-grey-7">{{ c.cargo }}</div>
+                          </div>
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="sync"
+                            @click="abrirRodizio(c.codcolaborador)"
+                          >
+                            <q-tooltip>Rodízio{{ c.grupo ? ' · ' + c.grupo : '' }}</q-tooltip>
+                          </q-btn>
+                        </div>
+                      </td>
+                      <td
+                        v-for="(cel, i) in c.semanas"
+                        :key="i"
+                        class="cursor-pointer"
+                        :class="corCelula(cel)"
+                        @click="$router.push(rotaSemana(dados.semanas[i].inicio))"
+                      >
+                        <q-badge v-if="cel.afastamento" color="purple-5" :label="cel.afastamento" />
+                        <span v-else-if="!cel.montada" class="text-grey-5">—</span>
+                        <span v-else-if="cel.fixo" class="text-caption text-grey-6">sáb</span>
+                        <template v-else>
+                          <span class="text-body1">{{ textoFolgas(cel) || 'sem folga' }}</span>
+                          <q-icon v-if="cel.alerta" name="warning" color="orange-8" class="q-ml-xs">
+                            <q-tooltip>Sem folga de segunda a sábado nesta semana</q-tooltip>
+                          </q-icon>
+                        </template>
+                      </td>
+                      <td class="text-center text-no-wrap">
+                        <span :class="c.tiradas < c.devidas ? 'text-orange-8' : ''">
+                          {{ c.tiradas }} de {{ c.devidas }}
+                        </span>
+                      </td>
+                      <td class="text-center">
+                        <q-icon v-if="c.ciente === 'ok'" name="check" color="green-6" size="20px" />
+                        <span v-else-if="c.ciente === 'pendente'" class="text-orange-8">
+                          pendente
+                        </span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </q-markup-table>
+            </q-card>
+          </template>
+        </div>
+
+        <DialogRodizio
+          v-model="dialogRodizio"
+          :codcolaborador="codcolaboradorRodizio"
+          @alterou="carregar"
+        />
+        <DialogCientesPendentes
+          v-model="dialogCientes"
+          :semanas="dados?.semanas.map((s) => s.inicio) || []"
+          @assinou="carregar"
+        />
+      </q-page>
+    </template>
+  </MGLayout>
+</template>

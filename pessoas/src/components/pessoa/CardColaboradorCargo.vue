@@ -44,6 +44,13 @@ const cargosOrdenados = computed(() =>
 )
 
 const dialogColaboradorCargo = ref(false)
+
+// 42 → "42 h (8h24 por dia)"
+const formataCarga = (carga) => {
+  const dia = Math.round((Number(carga) * 60) / 5)
+  const min = String(dia % 60).padStart(2, '0')
+  return `${Number(carga).toLocaleString('pt-BR')} h (${Math.floor(dia / 60)}h${min} por dia)`
+}
 const modelColaboradorCargo = ref({})
 const editarCargo = ref(false)
 
@@ -52,11 +59,13 @@ function preencheCargo(colaborador) {
     modelColaboradorCargo.value = {
       inicio: hoje(),
       codcolaborador: colaborador.codcolaborador,
+      cargasemanal: 42,
     }
   } else {
     modelColaboradorCargo.value = {
       inicio: colaborador.contratacao?.substring(0, 10) ?? null,
       codcolaborador: colaborador.codcolaborador,
+      cargasemanal: 42,
     }
   }
 }
@@ -155,6 +164,7 @@ function editarColaboradorCargo(
   fim,
   salario,
   observacoes,
+  cargasemanal,
 ) {
   modelColaboradorCargo.value = {
     codcolaboradorcargo: codcolaboradorcargo,
@@ -164,6 +174,7 @@ function editarColaboradorCargo(
     fim: fim?.substring(0, 10) ?? null,
     salario: salario,
     observacoes: observacoes,
+    cargasemanal: cargasemanal ?? 42,
   }
   editarCargo.value = true
   dialogColaboradorCargo.value = true
@@ -249,6 +260,10 @@ defineExpose({ novoColaboradorCargo })
             Salário: R$ {{ colaboradorCargo.salario }}
           </q-item-label>
 
+          <q-item-label caption v-if="colaboradorCargo.cargasemanal">
+            Carga semanal: {{ formataCarga(colaboradorCargo.cargasemanal) }}
+          </q-item-label>
+
           <q-item-label caption v-if="colaboradorCargo.observacoes">
             {{ colaboradorCargo.observacoes }}
           </q-item-label>
@@ -272,6 +287,7 @@ defineExpose({ novoColaboradorCargo })
                   colaboradorCargo.fim,
                   colaboradorCargo.salario,
                   colaboradorCargo.observacoes,
+                  colaboradorCargo.cargasemanal,
                 )
               "
             >
@@ -333,12 +349,22 @@ defineExpose({ novoColaboradorCargo })
                 :rules="[validaDataValida, validaFim]"
               />
             </div>
-            <div class="col-12">
+            <div class="col-6">
               <MgInputValor
                 prefix="R$"
                 :min="0.01"
                 v-model="modelColaboradorCargo.salario"
                 label="Salário"
+              />
+            </div>
+            <div class="col-6">
+              <!-- Escala de folgas (doc-10): 42 h hoje, 40 h depois; a diária é a semanal ÷ 5 -->
+              <MgInputValor
+                v-model="modelColaboradorCargo.cargasemanal"
+                label="Carga semanal"
+                suffix="horas"
+                :decimals="1"
+                :rules="[validaObrigatorio]"
               />
             </div>
 

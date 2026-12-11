@@ -191,6 +191,35 @@ const routes = [
         ],
       },
 
+      // Escala de folgas (doc-10): mês → semana → dia, e a do colaborador no Meu Painel
+      {
+        path: '/escala/:mes(\\d{4}-\\d{2})?',
+        name: 'escalaMes',
+        component: () => import('pages/escala/EscalaMes.vue'),
+      },
+      {
+        path: '/escala/semana/:inicio',
+        name: 'escalaSemana',
+        component: () => import('pages/escala/EscalaSemana.vue'),
+      },
+      {
+        path: '/escala/dia/:data',
+        name: 'escalaDia',
+        component: () => import('pages/escala/EscalaDia.vue'),
+      },
+      {
+        path: '/minha-escala',
+        name: 'minhaEscala',
+        component: () => import('pages/escala/MinhaEscala.vue'),
+      },
+
+      // Relógios de ponto e batidas importadas (TASK-307)
+      {
+        path: '/relogio-ponto/:data(\\d{4}-\\d{2}-\\d{2})?',
+        name: 'relogioPontoDia',
+        component: () => import('pages/relogioponto/RelogioPontoDia.vue'),
+      },
+
       // RH — Catálogo de Rubricas (admin)
       {
         path: '/rubrica',

@@ -1,0 +1,62 @@
+<?php
+
+namespace Mg\Ponto;
+
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Relógios de ponto e batidas importadas (TASK-307). Só o RH.
+ */
+class RelogioPontoController extends Controller
+{
+    public function dia(string $data)
+    {
+        RelogioPontoService::autoriza();
+        return response()->json(['data' => RelogioPontoService::dia(\Mg\Escala\EscalaService::dataDoEndereco($data))]);
+    }
+
+    public function criar(RelogioPontoRequest $request)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::create($request->validated());
+        return new RelogioPontoResource($relogio->fresh());
+    }
+
+    public function alterar(RelogioPontoRequest $request, int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $dados = $request->validated();
+        if (empty($dados['senha'])) {
+            unset($dados['senha']);
+        }
+        $relogio->fill($dados)->save();
+        return new RelogioPontoResource($relogio->fresh());
+    }
+
+    public function importar(Request $request, int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $request->validate(['desde' => 'required|date']);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        set_time_limit(300);
+
+        try {
+            $batidas = RelogioPontoService::baixar($relogio, $request->input('desde'));
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $ret = RelogioPontoService::gravar($relogio, $batidas);
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        return response()->json(['data' => $ret]);
+    }
+}

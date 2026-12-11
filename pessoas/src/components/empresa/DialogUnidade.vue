@@ -33,6 +33,7 @@ watch(
       codunidadenegocio: props.unidade?.codunidadenegocio,
       descricao: props.unidade?.descricao || '',
       codfilial: props.unidade?.codfilial || null,
+      abresabado: props.unidade?.abresabado ?? true,
     }
   },
 )
@@ -86,6 +87,10 @@ const salvar = async () => {
             </div>
             <div v-if="semFilial" class="col-12">
               <SelectFilial v-model="model.codfilial" label="Filial" clearable />
+            </div>
+            <div class="col-12">
+              <!-- Escala de folgas (doc-10): unidade fechada no sábado folga sábado e domingo -->
+              <q-toggle v-model="model.abresabado" label="Abre no sábado" />
             </div>
           </div>
         </q-card-section>

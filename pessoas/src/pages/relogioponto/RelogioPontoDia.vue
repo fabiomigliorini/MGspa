@@ -1,0 +1,242 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import MGLayout from 'layouts/MGLayout.vue'
+import MgEmptyState from '@components/MgEmptyState.vue'
+import {
+  formataData,
+  formataDiaSemana,
+  formataPisPasep,
+  formataTimestamp,
+} from '@components/formatters'
+import { hoje, somaDias } from '@components/utils/datas'
+import { relogioPontoStore } from 'stores/relogioPonto'
+import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
+import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
+import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
+
+// Relógios de ponto (TASK-307): as batidas do dia em cada relógio, por pessoa,
+// com a escala do dia ao lado para conferir a folga. Importação mínima.
+
+const route = useRoute()
+const router = useRouter()
+const sRelogio = relogioPontoStore()
+
+const data = computed(() => String(route.params.data || ''))
+
+const dados = computed(() => (sRelogio.dia?.data === data.value ? sRelogio.dia : null))
+
+const titulo = computed(() => {
+  if (!data.value) return ''
+  const dia = formataDiaSemana(data.value, false)
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${formataData(data.value, 0)}`
+})
+
+const anterior = computed(() =>
+  data.value ? { name: 'relogioPontoDia', params: { data: somaDias(data.value, -1) } } : null,
+)
+const proximo = computed(() =>
+  data.value ? { name: 'relogioPontoDia', params: { data: somaDias(data.value, 1) } } : null,
+)
+
+const carregar = () => {
+  if (!data.value) {
+    router.replace({ name: 'relogioPontoDia', params: { data: hoje() } })
+    return
+  }
+  sRelogio.carregarDia(data.value)
+}
+
+// --- a escala do dia ao lado da batida ---
+
+const textoEscala = (p) => {
+  if (!p.codcolaborador) return 'PIS sem colaborador'
+  if (!p.escala) return 'Sem escala no dia'
+  if (p.escala.tipo === 'F') return 'Folga, mas bateu ponto'
+  if (p.escala.tipo === 'H') return 'Feriado'
+  return 'Trabalha'
+}
+
+const corEscala = (p) => {
+  if (!p.codcolaborador) return 'text-orange-8'
+  if (p.folgacombatida) return 'text-negative'
+  return 'text-grey-7'
+}
+
+// --- janelas ---
+
+const dialogRelogio = ref(false)
+const relogioAberto = ref(null)
+const dialogImportar = ref(false)
+
+const novoRelogio = () => {
+  relogioAberto.value = null
+  dialogRelogio.value = true
+}
+
+const editarRelogio = (r) => {
+  relogioAberto.value = r
+  dialogRelogio.value = true
+}
+
+const importarRelogio = (r) => {
+  relogioAberto.value = r
+  dialogImportar.value = true
+}
+
+watch(data, carregar)
+onMounted(carregar)
+</script>
+
+<template>
+  <MGLayout>
+    <template #tituloPagina>
+      <span class="q-pl-sm">Relógios de Ponto</span>
+    </template>
+
+    <template #content>
+      <q-page>
+        <div class="q-pa-md" style="max-width: 1086px; margin: auto">
+          <CabecalhoEscala
+            :titulo="titulo"
+            subtitulo="Batidas importadas dos relógios"
+            :anterior="anterior"
+            :proximo="proximo"
+          >
+            <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
+              <q-tooltip>Novo relógio</q-tooltip>
+            </q-btn>
+          </CabecalhoEscala>
+
+          <div v-if="!dados && sRelogio.carregando" class="q-pa-xl flex flex-center">
+            <q-spinner color="primary" size="40px" />
+          </div>
+
+          <template v-else-if="dados">
+            <!-- RESUMO -->
+            <div class="row q-col-gutter-md q-mb-md">
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Bateram ponto</div>
+                  <div class="text-h6">{{ dados.resumo.pessoas }}</div>
+                  <div class="text-caption text-grey-7">pessoas</div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Batidas</div>
+                  <div class="text-h6">{{ dados.resumo.batidas }}</div>
+                  <div class="text-caption text-grey-7">no dia</div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">PIS sem colaborador</div>
+                  <div class="text-h6" :class="dados.resumo.semcolaborador ? 'text-orange-8' : ''">
+                    {{ dados.resumo.semcolaborador }}
+                  </div>
+                  <div class="text-caption text-grey-7">não casou com ninguém</div>
+                </q-card>
+              </div>
+              <div class="col-xs-6 col-sm-3">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Folga com batida</div>
+                  <div class="text-h6" :class="dados.resumo.folgacombatida ? 'text-negative' : ''">
+                    {{ dados.resumo.folgacombatida }}
+                  </div>
+                  <div class="text-caption text-grey-7">na escala de folga</div>
+                </q-card>
+              </div>
+            </div>
+
+            <MgEmptyState v-if="!dados.relogios.length" icon="schedule">
+              Nenhum relógio cadastrado
+            </MgEmptyState>
+
+            <!-- RELÓGIOS -->
+            <q-card
+              v-for="r in dados.relogios"
+              :key="r.relogio.codrelogioponto"
+              bordered
+              flat
+              class="q-mb-md"
+            >
+              <q-item-label header class="row items-center no-wrap">
+                <div class="col overflow-hidden">
+                  <div class="ellipsis">{{ r.relogio.relogioponto }}</div>
+                  <div class="text-caption text-grey-7 ellipsis">
+                    {{ r.relogio.unidade }} · {{ r.relogio.nomemodelo }} ·
+                    {{ r.relogio.endereco }} ·
+                    <template v-if="r.relogio.ultimaleitura">
+                      importado em {{ formataTimestamp(r.relogio.ultimaleitura) }}
+                    </template>
+                    <template v-else>nunca importado</template>
+                  </div>
+                </div>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="edit"
+                  @click="editarRelogio(r.relogio)"
+                >
+                  <q-tooltip>Alterar o relógio</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="cloud_download"
+                  @click="importarRelogio(r.relogio)"
+                >
+                  <q-tooltip>Importar batidas</q-tooltip>
+                </q-btn>
+              </q-item-label>
+
+              <div v-if="!r.pessoas.length" class="q-px-md q-pb-md text-body2 text-grey-7">
+                Nenhuma batida neste dia.
+              </div>
+
+              <q-list v-else separator>
+                <q-item
+                  v-for="p in r.pessoas"
+                  :key="p.pis"
+                  :to="
+                    p.codpessoa ? { name: 'pessoaView', params: { id: p.codpessoa } } : undefined
+                  "
+                >
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      {{ p.pessoa || `PIS ${formataPisPasep(p.pis)}` }}
+                    </q-item-label>
+                    <q-item-label caption :class="corEscala(p)">
+                      {{ textoEscala(p) }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side class="text-body2 text-grey-9">
+                    {{ p.horas.join(' · ') }}
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+          </template>
+
+          <DialogRelogioPonto
+            v-model="dialogRelogio"
+            :relogio="relogioAberto"
+            @salvo="carregar()"
+          />
+          <DialogImportarBatidas
+            v-model="dialogImportar"
+            :relogio="relogioAberto"
+            @importado="carregar()"
+          />
+        </div>
+      </q-page>
+    </template>
+  </MGLayout>
+</template>
