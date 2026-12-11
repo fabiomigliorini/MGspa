@@ -23,8 +23,10 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const hora = (v) => HORA.test(v || '')
 const completo = ([ini, fim]) => hora(ini) && hora(fim)
 
-const validaHora = (v) => !v || HORA.test(v) || 'Hora inválida'
-const informe = (outra) => (v) => !!v || !outra || 'Informe a hora'
+// A regra devolve false, sem texto: o erro fica só na borda vermelha, sem a mensagem embaixo do
+// campo (que aumentava a altura da linha) e sem o ícone (que cobria a hora)
+const validaHora = (v) => !v || HORA.test(v)
+const informe = (outra) => (v) => !!v || !outra
 
 // Os trechos do dia, completados com vazios até o número de colunas da grade
 const trechos = computed(() => {
@@ -87,6 +89,7 @@ const adiciona = () => {
           mask="##:##"
           input-class="text-center"
           hide-bottom-space
+          no-error-icon
           style="width: 66px; min-width: 66px"
           :autofocus="autofocus && i === 0"
           :rules="[validaHora, informe(trecho[1])]"
@@ -97,6 +100,7 @@ const adiciona = () => {
           mask="##:##"
           input-class="text-center"
           hide-bottom-space
+          no-error-icon
           class="q-ml-xs"
           style="width: 66px; min-width: 66px"
           :rules="[validaHora, informe(trecho[0])]"

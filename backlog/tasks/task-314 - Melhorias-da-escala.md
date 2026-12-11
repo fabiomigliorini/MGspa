@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-11 20:11'
+updated_date: '2026-12-11 20:20'
 labels:
   - pessoas
 dependencies: []
@@ -48,4 +48,6 @@ AC #7 (11/12/2026): no mês, a linha do setor dizia "1 folga" (era quantas pesso
 AC #8 (11/12/2026): a Gardenia tinha os quatro cientes das semanas de dezembro (publicadas juntas em 11/12) e o aviso no topo do Minha escala mostrava um de cada vez, com textos quase iguais (Semana de X a Y publicada em 11/12): ela assinava e a tela parecia não mudar. O aviso laranja saiu; cada card de semana com ciente pendente traz o botão Assinar (laranja) no cabeçalho, ao lado do selo mudou em, e o botão some quando ela assina. O card Ciente do resumo (Falta N) e a lista Meus cientes ficam. O ciente de semana fora das três mostradas (a de 30/11, já passada) só se assina pela lista Meus cientes. Só front: pessoas/src/pages/escala/MinhaEscala.vue. Teste: Minha escala de quem tem ciente pendente; o botão aparece só nas semanas pendentes, assinar faz o botão sumir e o Falta N baixar.
 
 AC #6, refeito (11/12/2026): a linha do dia ainda quebrava (os trechos um embaixo do outro) e as horas de cada trecho iam num texto embaixo. Ele pediu grade: uma linha por dia e os trechos em colunas, Entrada 1 | Saída 1 | Total 1 | Entrada 2 | Saída 2 | Total 2 | … | + | Total dia | Copiar. O EditorHorario virou uma linha de grade com colunas de largura fixa e sem quebra, com cabeçalho (Entrada 1, Saída 1, Total 1…, Total dia) na primeira linha; o Total de cada trecho é um campo desabilitado ao lado da saída. O dia com menos trechos mostra os que faltam vazios, então as colunas batem em todos os dias; o + abre mais uma coluna e a janela alarga junto (290 + 208 px por trecho: 706 px com dois trechos). A linha de baixo (2h30 + 5h54 · intervalo de 2h) saiu; os avisos viraram um ⚠ laranja no fim da linha, com o texto no tooltip. A janela do dia alarga para 600 px ao editar e a da diária ficou como estava; nas duas a grade aparece sem o nome do dia, com o cabeçalho. Teste: pessoa 13777 > Horário padrão > lápis: seis linhas, uma por dia; segunda com saída 2 às 20:00 mostra Total 2 6h30, Total dia 10h30 e o ⚠ (Mais de 10 h no dia, Mais de 5h30 sem intervalo); o + da terça abre Entrada 3/Saída 3/Total 3 em todos os dias.
+
+AC #6, erro sem mexer na linha (11/12/2026): hora inválida ou faltando mostrava "Hora inválida" embaixo do campo, a linha aumentava, e o ícone vermelho cobria a hora. As regras do EditorHorario devolvem false, sem texto, e os campos têm no-error-icon: o erro fica só na borda vermelha e o Salvar continua barrado. Teste: pessoa 13777 > Horário padrão > lápis: apagar a Saída 1 da segunda ou digitar só "1": borda vermelha, a linha não muda de altura.
 <!-- SECTION:NOTES:END -->
