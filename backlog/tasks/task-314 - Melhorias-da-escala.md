@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-11 16:00'
+updated_date: '2026-12-11 20:11'
 labels:
   - pessoas
 dependencies: []
@@ -29,6 +29,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #5 Aviso quando um trecho do horário passa de 5h30 sem intervalo (na janela do horário, no cadastro do colaborador e na escala)
 - [x] #6 Janela do horário padrão com um dia por linha, sem rolagem
 - [x] #7 Toda contagem e todo texto de folga da escala contam o domingo: a linha do setor no mês soma as folgas da semana com o domingo (como a coluna Folgas), a célula do mês mostra o domingo junto da folga do rodízio e a Próxima folga do Meu Painel pode ser o domingo
+- [x] #8 No Minha escala, o botão de assinar o ciente fica no card da semana a que ele se refere, no lugar do aviso no topo da tela
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -43,4 +44,6 @@ AC #3 e #4 (11/12/2026): a Gardenia mudou do Imperial para a Casa Paineiras no R
 AC #5 e #6 (11/12/2026): ele achou a janela de seis blocos ridícula e pediu um dia por linha, sem rolagem. O EditorHorario virou uma linha: o nome do dia, os trechos com entrada – saída lado a lado (sem rótulo, com a dica Entrada/Saída no campo vazio), o total do dia num campo desabilitado no fim e os botões copiar (só no horário padrão; desabilitado na segunda) e +. Embaixo, uma linha pequena com as horas de cada trecho, o intervalo (2h30 + 5h54 · intervalo de 2h) e os avisos em laranja. Trecho se tira apagando as duas horas (a API já ignorava trecho vazio); o X por trecho saiu. Janela do horário padrão com 600 px e sem a área de rolagem. A mesma linha vale na janela do dia e na da diária. Aviso novo, pedido por ele: trecho com mais de 5h30 sem intervalo, no avisosHorario do pessoas e no EscalaService::avisosDia da API (célula da escala). Teste: pessoa 13777 > Horário padrão > lápis: os seis dias em linhas sem rolar; segunda 07:30–08:30 e 09:30–17:54 mostra Total 9h24 e o aviso Mais de 5h30 sem intervalo.
 
 AC #7 (11/12/2026): no mês, a linha do setor dizia "1 folga" (era quantas pessoas do setor tinham folga de segunda a sábado) e a coluna Folgas dizia "8 de 8" (dias, com o domingo). Padronizado: toda conta de folga conta o domingo. EscalaVisaoService::mes põe o domingo na lista de folgas da célula e a linha do setor passa a somar as folgas da semana (setores[].folgas no lugar de folgam): a Casa Paineiras, uma pessoa, mostra "2 folgas". A célula mostra "qua 09 e dom 13"; na unidade que não abre sábado, "sáb e dom" em cinza; quem só tem o domingo mostra "dom 13" com o ⚠ (antes, "sem folga"). O ⚠ continua só para a falta da folga de segunda a sábado. MeuPainelEscalaService: a Próxima folga do Minha escala pode ser o domingo. Semana e dia já contavam o domingo (Folgam por dia). doc-10 atualizado. Teste: Escala > dezembro de 2026, aba de qualquer unidade: a linha do setor soma os domingos e as células trazem o dom; na Casa Paineiras, "2 folgas" por semana e "sáb e dom" na Gardenia. Minha escala de alguém cuja folga da semana já passou: a Próxima folga é o domingo.
+
+AC #8 (11/12/2026): a Gardenia tinha os quatro cientes das semanas de dezembro (publicadas juntas em 11/12) e o aviso no topo do Minha escala mostrava um de cada vez, com textos quase iguais (Semana de X a Y publicada em 11/12): ela assinava e a tela parecia não mudar. O aviso laranja saiu; cada card de semana com ciente pendente traz o botão Assinar (laranja) no cabeçalho, ao lado do selo mudou em, e o botão some quando ela assina. O card Ciente do resumo (Falta N) e a lista Meus cientes ficam. O ciente de semana fora das três mostradas (a de 30/11, já passada) só se assina pela lista Meus cientes. Só front: pessoas/src/pages/escala/MinhaEscala.vue. Teste: Minha escala de quem tem ciente pendente; o botão aparece só nas semanas pendentes, assinar faz o botão sumir e o Falta N baixar.
 <!-- SECTION:NOTES:END -->

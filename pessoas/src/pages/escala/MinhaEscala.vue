@@ -26,6 +26,9 @@ const carregar = async () => {
 
 const pendentes = computed(() => (painel.value?.cientes || []).filter((c) => !c.assinado))
 
+// O ciente é por semana: o botão de assinar fica no card da semana dele
+const cienteDaSemana = (s) => pendentes.value.find((c) => c.inicio === s.inicio)
+
 const esta = segundaDaSemana(hoje())
 
 const tituloSemana = (s) => {
@@ -98,37 +101,6 @@ onMounted(carregar)
               </div>
             </div>
 
-            <!-- AVISO DE CIENTE -->
-            <q-card v-if="pendentes.length" flat class="bg-orange-1 q-mb-md">
-              <q-item>
-                <q-item-section avatar>
-                  <q-icon name="notifications_active" color="orange-8" size="32px" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-weight-medium">
-                    {{
-                      pendentes.length === 1
-                        ? 'Sua escala tem novidade'
-                        : 'Sua escala tem novidades'
-                    }}
-                  </q-item-label>
-                  <q-item-label style="white-space: pre-line">
-                    {{ pendentes[0].descricao }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <div class="row justify-end q-px-md q-pb-md">
-                <q-btn
-                  unelevated
-                  no-caps
-                  color="orange-8"
-                  icon="draw"
-                  label="Conferir e assinar"
-                  @click="assinar(pendentes[0].codescalaciente)"
-                />
-              </div>
-            </q-card>
-
             <!-- RESUMO -->
             <div class="row q-col-gutter-md q-mb-md">
               <div class="col-4">
@@ -169,6 +141,17 @@ onMounted(carregar)
                   v-if="s.mudou"
                   color="orange-8"
                   :label="`mudou em ${formataData(s.mudou, 0)}`"
+                />
+                <q-btn
+                  v-if="cienteDaSemana(s)"
+                  unelevated
+                  no-caps
+                  size="sm"
+                  color="orange-8"
+                  icon="draw"
+                  label="Assinar"
+                  class="q-ml-sm"
+                  @click="assinar(cienteDaSemana(s).codescalaciente)"
                 />
               </q-item-label>
               <div v-if="!s.publicada" class="q-px-md q-pb-md text-grey-7">
