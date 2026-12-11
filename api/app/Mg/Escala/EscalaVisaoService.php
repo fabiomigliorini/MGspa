@@ -71,7 +71,8 @@ class EscalaVisaoService
                         'codsetor' => $c->codsetor,
                         'setor' => $c->setor,
                         'cor' => E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6',
-                        'folgam' => array_fill(0, count($segundas), 0),
+                        // folgas do setor em cada semana, o domingo junto (como a coluna Folgas)
+                        'folgas' => array_fill(0, count($segundas), 0),
                         'colaboradores' => [],
                     ];
                 }
@@ -111,14 +112,15 @@ class EscalaVisaoService
                             }
                             if ($d < 6) {
                                 $folgaUtil++;
-                                $cel['folgas'][] = [
-                                    'data' => $data,
-                                    'texto' => E::textoDia($data),
-                                    'confirmada' => $dia->confirmada,
-                                    'passou' => $data < $hoje,
-                                    'feriado' => isset($feriados[$data]),
-                                ];
                             }
+                            // a célula lista as folgas da semana, o domingo junto: 5x2 são duas
+                            $cel['folgas'][] = [
+                                'data' => $data,
+                                'texto' => E::textoDia($data),
+                                'confirmada' => $dia->confirmada,
+                                'passou' => $data < $hoje,
+                                'feriado' => isset($feriados[$data]),
+                            ];
                         }
                     }
                     if ($afastados < 7) {
@@ -131,9 +133,7 @@ class EscalaVisaoService
                         if ($folgaUtil === 0 && $devidas >= 2) {
                             $cel['alerta'] = true;
                         }
-                        if ($folgaUtil) {
-                            $setores[$c->codsetor]['folgam'][$i]++;
-                        }
+                        $setores[$c->codsetor]['folgas'][$i] += count($cel['folgas']);
                         // folga fixa no sábado de unidade que não abre
                         if (!$u->abresabado && $folgaUtil === 1
                             && Carbon::parse($cel['folgas'][0]['data'])->dayOfWeekIso === 6) {

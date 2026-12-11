@@ -193,9 +193,11 @@ na pessoa abre a janela do dia dela. A seta de voltar na barra azul sobe um degr
 do título vão para o anterior e o seguinte. Cada célula mostra uma coisa só, com ⚠ só no que
 foge da regra.
 
-- **Mês** (`/escala/:mes`): semanas × colaborador, agrupado por setor com quantos folgam por
-  semana; colunas Folgas (8 de 8) e Ciente. Cards: rascunho, ciente pendente, folgas a
-  compensar, diárias no mês.
+- **Mês** (`/escala/:mes`): semanas × colaborador, agrupado por setor com quantas folgas o setor
+  tem na semana; a célula mostra as folgas da semana ("qua 09 e dom 13"); colunas Folgas (8 de 8)
+  e Ciente. Cards: rascunho, ciente pendente, folgas a compensar, diárias no mês. **Toda conta e
+  todo texto de folga contam o domingo** (11/12/2026): 5x2 são duas folgas por semana, e a
+  próxima folga do Minha escala pode ser o domingo.
 - **Semana** (`/escala/semana/:inicio`): dias × pessoa, como a planilha do RH. Folga em verde,
   afastamento em roxo, "no Centro" quando realocado, grupo Diárias, linhas Folgam e Trabalham,
   colunas Horas e Ciente.

@@ -16,7 +16,7 @@ import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue
 import DialogMontarMes from 'components/escala/DialogMontarMes.vue'
 
 // Escala de folgas — o mês (doc-10): uma aba por unidade, uma coluna por semana
-// (a semana é do mês do seu sábado), a folga de segunda a sábado de cada um.
+// (a semana é do mês do seu sábado), as folgas de cada um, o domingo junto: 5x2 são duas.
 // Daqui se navega para a semana, e da semana para o dia, sem sair da aba.
 
 const route = useRoute()
@@ -122,7 +122,11 @@ const textoNomes = (nomes) => {
 
 // --- células ---
 
-const textoFolgas = (cel) => cel.folgas.map((f) => f.texto).join(' e ')
+// "qua 09 e dom 13"; sem a data, "sáb e dom" (unidade que não abre sábado)
+const textoFolgas = (cel, comData = true) => {
+  const t = cel.folgas.map((f) => (comData ? f.texto : f.texto.split(' ')[0]))
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} e ${t.at(-1)}` : t[0] || ''
+}
 
 const corCelula = (cel) => {
   if (cel.situacao === 'R') return 'text-grey-6'
@@ -297,8 +301,8 @@ onMounted(carregar)
                         <q-icon name="circle" size="10px" :color="st.cor" class="q-mr-xs" />
                         {{ st.setor }}
                       </td>
-                      <td v-for="(n, i) in st.folgam" :key="i" class="text-grey-7">
-                        {{ n }} {{ n === 1 ? 'folga' : 'folgam' }}
+                      <td v-for="(n, i) in st.folgas" :key="i" class="text-grey-7">
+                        {{ n }} {{ n === 1 ? 'folga' : 'folgas' }}
                       </td>
                       <td colspan="2"></td>
                     </tr>
@@ -338,7 +342,9 @@ onMounted(carregar)
                       >
                         <q-badge v-if="cel.afastamento" color="purple-5" :label="cel.afastamento" />
                         <span v-else-if="!cel.montada" class="text-grey-5">—</span>
-                        <span v-else-if="cel.fixo" class="text-caption text-grey-6">sáb</span>
+                        <span v-else-if="cel.fixo" class="text-caption text-grey-6">
+                          {{ textoFolgas(cel, false) }}
+                        </span>
                         <template v-else>
                           <span class="text-body1">{{ textoFolgas(cel) || 'sem folga' }}</span>
                           <q-icon v-if="cel.alerta" name="warning" color="orange-8" class="q-ml-xs">

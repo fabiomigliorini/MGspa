@@ -68,7 +68,8 @@ class MeuPainelEscalaService
                             $mudou = $ultima;
                         }
                     }
-                    if ($dia->tipo === 'F' && !$mot && $data >= $hoje->toDateString() && $d < 6 && !$proximaFolga) {
+                    // o domingo é folga como as outras: pode ser a próxima
+                    if ($dia->tipo === 'F' && !$mot && $data >= $hoje->toDateString() && !$proximaFolga) {
                         $proximaFolga = $data;
                     }
                 }
