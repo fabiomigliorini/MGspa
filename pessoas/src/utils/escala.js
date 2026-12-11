@@ -50,6 +50,21 @@ export const intervalosHorario = (horario) =>
     return m
   })
 
+// Horas cheias onde cabem os trechos, para a régua: 07:30–17:54 → { ini: 7, fim: 18 }. Trecho
+// que vira a meia-noite estica o fim para depois das 24h. Sem trecho, das 7h às 19h.
+export const faixaHorario = (horario) => {
+  const pontos = (horario || []).flatMap(([ini, fim]) => {
+    const a = paraMinutos(ini)
+    let b = paraMinutos(fim)
+    if (b < a) b += 1440
+    return [a, b]
+  })
+  if (!pontos.length) return { ini: 7, fim: 19 }
+  const ini = Math.floor(Math.min(...pontos) / 60)
+  const fim = Math.ceil(Math.max(...pontos) / 60)
+  return { ini, fim: Math.max(fim, ini + 1) }
+}
+
 // Avisos da CLT no horário de um dia, que não bloqueiam. É a regra do EscalaService::avisosDia da
 // API, que põe o ⚠ na célula da escala: mudou lá, muda aqui.
 export const avisosHorario = (horario) => {

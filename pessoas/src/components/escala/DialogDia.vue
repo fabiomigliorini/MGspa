@@ -576,7 +576,7 @@ const motivoPublicada = (v) =>
         <q-card-section>
           <q-option-group v-model="model.tipo" :options="opcoesTipo" type="radio" inline />
           <template v-if="model.tipo === 'T'">
-            <EditorHorario v-model="model.horario" cabecalho class="q-mt-md overflow-auto" />
+            <EditorHorario v-model="model.horario" cabecalho class="q-mt-md" />
             <div class="row q-mb-sm">
               <q-btn
                 flat
