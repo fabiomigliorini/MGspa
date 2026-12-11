@@ -372,13 +372,26 @@ onMounted(carregar)
                         {{ textoTrecho(t) }}
                       </div>
                       <div
+                        v-if="p.afastamento"
+                        class="absolute rounded-borders bg-grey-8 text-white text-caption text-center ellipsis"
+                        :style="{
+                          left: 0,
+                          right: 0,
+                          top: '4px',
+                          height: '24px',
+                          lineHeight: '24px',
+                        }"
+                      >
+                        {{ p.afastamento }}
+                      </div>
+                      <div
                         v-for="(b, i) in p.batidas"
                         :key="'b' + i"
                         class="absolute bg-grey-10"
                         :style="estiloBatida(b)"
                       />
                       <q-tooltip>
-                        <div>{{ p.ausencia || textoHorario(p.trechos) }}</div>
+                        <div>{{ p.afastamento || p.ausencia || textoHorario(p.trechos) }}</div>
                         <div v-if="p.batidas.length">Batidas: {{ p.batidas.join(' · ') }}</div>
                       </q-tooltip>
                     </div>
