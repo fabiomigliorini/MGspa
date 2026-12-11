@@ -21,7 +21,7 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
 | 3 | Minha escala no Meu Painel, script dos usuários | implementada em 10–11/12 (o script dos usuários está escrito, não rodou) |
 | 4 | Leitura das batidas dos relógios Henry e conferência da folga pelo relógio | importação mínima em 10/12 (TASK-307); importação agendada e folga confirmada pela batida (TASK-309) |
 | 5 | Diárias: lançar, executar, título a pagar, recibo | implementada em 10–11/12 |
-| 6 | Ponto completo para desligar o Secullum | depois da fase 4 |
+| 6 | Ponto completo para desligar o Secullum | planejada em 10–11/12 (seção Ponto, TASK-312) |
 
 ## Regras da folga
 
@@ -72,16 +72,17 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
 
 Botão "Montar rascunho" (pedido do Fábio): **só segue a fila de cada grupo**. Pula afastados,
 aplica feriado e unidade sem sábado. Furo de cobertura só fica destacado (o gerente resolve). Sem
-IA, sem resolvedor, sem mínimo de cobertura. Na semana, refaz a semana em rascunho (pede
-confirmação se já tem algo); no mês, monta as semanas do mês que ainda não têm escala. Semana
-publicada não se remonta.
+IA, sem resolvedor, sem mínimo de cobertura. **É por unidade** (botão no card da unidade, nunca
+geral no cabeçalho): na semana, refaz a semana em rascunho (pede confirmação se já tem algo); no
+mês, monta as semanas do mês que ainda não têm escala. Semana publicada não se remonta.
 
 **Ponto de partida**: o gerente monta a primeira semana à mão, olhando a planilha; ela dá a ordem
 da fila.
 
 ## Publicação e ciente
 
-- Rascunho → botão **Publicar** (na semana; no mês, publica as semanas em rascunho).
+- Rascunho → botão **Publicar**, por unidade, no card dela (na semana; no mês, publica as semanas
+  em rascunho da unidade).
 - Colaborador **só vê semana publicada**; a de rascunho aparece como "Ainda não publicada".
 - Publicar pede o ciente de todos da semana. **Alterar semana publicada** grava a alteração
   (antes, depois, motivo, quem e quando) e pede ciente **só de quem mudou**.
@@ -251,11 +252,223 @@ No card do colaborador (RH): **valor da diária avulsa** no formulário, seção
 - Aviso no celular (web push) quando a escala sai ou muda: descartado em 10/12. O colaborador vê
   o aviso ao abrir a Minha escala.
 
+## Ponto (fase 6, TASK-312)
+
+Planejado com o Fábio em 10 e 11/12/2026 na TASK-311 (Planejar o ponto para desligar o Secullum),
+onde cada decisão está anotada. O ponto inteiro sai numa task só, a TASK-312 (Controlar o ponto).
+Roda um ou dois meses em paralelo com o controle manual do RH antes de desligar o Secullum.
+
+### O que a Portaria 671 pede
+
+- Os relógios Henry são REP-C. O sistema é o **programa de tratamento** do ponto (PTRP, art. 75, I).
+- Tratar é só acrescentar (batida incluída) ou apontar (batida desconsiderada). A batida do relógio
+  nunca muda nem é apagada (arts. 74 e 82).
+- O programa gera o **espelho de ponto** (art. 84) e o **AEJ** (Anexo VI, art. 83). O AEJ vai
+  assinado com certificado ICP-Brasil, num `.p7s` à parte (arts. 86 e 88).
+- A **desenvolvedora** do programa é a **FDF** (dito pelo Fábio em 11/12). Ela aparece no registro 08
+  do AEJ e no atestado técnico.
+- **Atestado técnico e termo de responsabilidade** (art. 89, modelo do Anexo VII): um PDF com
+  assinatura eletrônica qualificada de pessoa física, do responsável técnico e do representante legal
+  da empresa que desenvolve o programa. Fica fora do sistema: o PDF é gerado no chat, com o Fábio
+  como responsável técnico e como representante legal da FDF, e ele assina com o e-CPF dele.
+- O programa não precisa de registro no INPI nem no Ministério. O INPI é só para o REP-P (art. 91).
+
+### A convenção
+
+CCT 2025/2027 Sintracom/MT × Fecomércio/MT, registro MT000345/2025, válida até 28/02/2027:
+- hora extra com 60%; no domingo, 110% (cl. 8);
+- feriado trabalhado em dobro, ou folga em até 15 dias, à escolha do empregado (cl. 32);
+- banco de horas de até 6 meses por acordo individual (cl. 24). É proibido em domingo e feriado,
+  para menor de 18 anos e para gestante até 5 meses depois do parto;
+- aleitamento em 2 intervalos de 30 min (cl. 26) e os abonos das cl. 27 a 29.
+
+Tolerância, adicional noturno e DSR seguem a lei.
+
+### Quem faz o quê
+
+- O **gerente** (nas unidades da filial dele) e o **RH** veem o ponto e fazem todos os ajustes:
+  batidas, abono, diária, DSR e a decisão do saldo negativo no fim do semestre.
+- **Só o RH** fecha e reabre o mês e cuida dos cadastros: acordo de banco de horas, gestações,
+  atestados e saldo inicial do banco.
+- O **colaborador** vê o ponto dele, só leitura.
+
+### Mês e semestre
+
+- O **mês do ponto vai de 26 a 25**, o mesmo corte do período do RH. O **semestre do banco** vai de
+  26/12 a 25/06 e de 26/06 a 25/12.
+- **Fechar o mês** é do RH. Depois de fechado, nada do mês muda: batida incluída, batida que vale,
+  abono, DSR e as decisões do dia. O RH **reabre** para corrigir, e o relatório sai de novo.
+- O Fechar o mês **recusa** enquanto houver dia com batida ímpar ou decisão pendente (domingo ou
+  feriado sem Paga ou Folga, diária de CLT, DSR, saldo negativo no fim do semestre), e lista o que
+  falta.
+- Com o mês aberto, a apuração é calculada na hora, a partir das batidas, da escala e dos cadastros.
+  Ao fechar, a apuração de cada dia fica gravada (`tblpontodia`); reabrir apaga esse registro e o
+  cálculo volta a ser feito na hora.
+
+### Batidas
+
+- A batida vem do relógio (`tblbatida`, como hoje) ou é **incluída** pelo gerente ou pelo RH, com
+  motivo.
+- As batidas do dia se **ordenam pela hora**, nunca pela ordem de chegada, e formam os pares de
+  entrada e saída. A jornada é do dia da primeira entrada: uma saída depois da meia-noite, até as 5h,
+  fica no dia anterior.
+- **Batida repetida** é a da mesma pessoa a menos de 5 minutos da anterior. Na entrada vale a
+  primeira; na saída, a segunda. A outra fica desconsiderada, riscada, com o motivo "Batida
+  repetida". O gerente ou o RH pode trocar qual delas vale.
+- O gerente ou o RH também desconsidera uma batida à mão, sempre com motivo.
+
+### Apuração do dia
+
+Vale para quem bate ponto (`tblcolaborador.bateponto`) e tem PIS. Quem não bate ponto fica fora
+(art. 62).
+
+- **Carga do dia** é a carga semanal do cargo naquela data dividida por 5 (hoje 8h24). Vale em todo
+  dia de trabalho da escala e em todo dia sem escala. Folga, feriado não trabalhado, férias,
+  afastamento e atestado de dia inteiro têm carga zero.
+- **Trabalhado** é a soma dos pares. Dentro do período de amamentação, até 2 × 30 min de ausência
+  por dia contam como trabalhados.
+- **Saldo do dia** é o trabalhado menos a carga. O horário escalado só serve para o atraso e para a
+  tolerância. Um sábado escalado mais curto gera saldo negativo.
+- **Tolerância** (art. 58 e Súmula 366): só existe quando o dia tem escala. Se cada batida ficou a
+  até 5 min do horário escalado, e a soma do dia não passou de 10 min, o trabalhado é o escalado.
+  Passou disso, conta tudo. Sem escala não há tolerância nem atraso: conta só o total do dia.
+- **Almoço curto**: menos de 1 h numa jornada de mais de 6 h, ou menos de 15 min numa de 4 a 6 h.
+  O tempo que faltou vai à folha como indenização com 50% (art. 71, §4). Esses minutos não viram
+  saldo positivo: o saldo do dia diminui por eles, no máximo até zero.
+- **Menos de 11 h entre uma jornada e a seguinte**: o tempo que faltou vai à folha como hora extra
+  com 60% (OJ 355) e não vira saldo positivo, pela mesma conta do almoço curto.
+- **Adicional noturno**: as horas entre 22h e 5h, com a hora reduzida de 52min30s (art. 73).
+- **Falta** é um dia de trabalho sem nenhuma batida, sem abono e sem atestado. Vai à folha como
+  falta, e o banco não muda nesse dia.
+- **Domingo e feriado trabalhados** dependem do que o gerente ou o RH marcou na janela do dia da
+  escala:
+  - **Paga**: todas as horas do dia vão para a coluna de 110% (domingo) ou de dobro (feriado), e
+    nada vai ao banco.
+  - **Folga**: o dia conta como um dia normal, com carga e saldo, e o ponto espera a folga a mais
+    na escala em até 15 dias. Se ela não vier, o ponto destaca.
+  - Nos dois casos, o que passar da carga é pago com 110% ou em dobro, porque o banco é proibido
+    nesses dias (cl. 24 H).
+- **Diária avulsa de CLT com batida no dia**: o gerente ou o RH decide se as horas ficam com a
+  diária (fora da apuração) ou se entram no ponto.
+- **Abono e atestado**: o período abonado conta como trabalhado, até a carga do dia. No dia
+  inteiro, a carga é zero e o dia não é falta.
+
+### Banco de horas
+
+- Só tem banco quem tem a marcação **"Tem acordo de banco de horas"** (`tblcolaborador.bancohoras`)
+  e não está impedido. A marcação começa desligada para todos, até o RH marcar.
+- **Impedidos**:
+  - o menor de 18 anos, pela data de nascimento;
+  - a gestante, do início da gestação até 5 meses depois do parto (`tblgestacao`).
+  - Se houver perda do bebê até a 23ª semana, é aborto: o impedimento vai até 2 semanas depois.
+    Da 23ª semana em diante, a perda conta como parto.
+- **Sem banco** (sem acordo, ou impedido): o saldo positivo do dia vai à folha do mês como hora
+  extra com 60%, e o saldo negativo vai como atraso a descontar.
+- **Com banco**: o saldo do dia entra no banco.
+- **Saldo inicial**: o RH lança, com motivo, a partir do controle manual dele.
+- **Fim do semestre** (os meses de 26/05 a 25/06 e de 26/11 a 25/12):
+  - a sobra positiva vai à folha com 60%, e o banco zera;
+  - para a negativa, o gerente ou o RH decide colaborador por colaborador: desconta na folha ou
+    passa para o semestre seguinte.
+- **Rescisão**: a sobra positiva é paga com 60% (cl. 24 G). A negativa não é descontada (cl. 24 I).
+- O que não vem do dia vai para `tblbancohoras`: saldo inicial, pago, descontado e passado.
+
+### DSR
+
+A semana com falta ou atraso sem justificativa fica destacada, e o gerente ou o RH decide se
+desconta o DSR (`tblpontodsr`).
+
+### Relatório para o contador
+
+É um PDF por filial (o empregador, `tblcolaborador.codfilial`), com o mês fechado. Cada linha é um
+colaborador, identificado pelo código na contabilidade (`tblcolaborador.numerocontabilidade`) e pelo
+nome. As colunas são:
+- hora extra 60% e hora extra 110% (domingo);
+- feriado em dobro;
+- indenização do intervalo (50%);
+- faltas (em dias) e atrasos (em horas, só de quem não tem banco);
+- DSR descontados;
+- adicional noturno;
+- banco pago (60%) e banco descontado.
+
+**Rescisão**: o RH tira o relatório só desse colaborador, do dia 26 até a data da rescisão, já com a
+sobra do banco. O relatório do mês não repete quem saiu.
+
+### Espelho e ciente
+
+- O espelho do mês de cada colaborador traz o que o art. 84 pede:
+  - o empregador, com nome e CNPJ;
+  - o colaborador, com nome, CPF, data de admissão e cargo;
+  - o período e o horário contratual, que é o escalado de cada dia;
+  - as batidas do relógio e as tratadas (incluídas e desconsideradas, com o motivo);
+  - a duração das jornadas, com a hora noturna reduzida.
+  - Além disso, os totais do mês e o saldo do banco.
+- O colaborador vê o espelho do mês corrente na **Minha escala**, a qualquer hora.
+- Quando o mês fecha, cada colaborador recebe o pedido de **ciente do espelho**, com a assinatura
+  desenhada, igual ao ciente da escala (`tblpontociente`). Se o mês for reaberto e fechado de novo,
+  sai outro pedido de ciente.
+
+### AEJ
+
+É um arquivo por filial (o empregador) e por período, no leiaute do Anexo VI. Vai assinado num
+`.p7s` com o certificado A1 da **filial empregadora**, o mesmo da NF-e. Isso foi decidido pelo Fábio
+em 11/12, sabendo que o art. 86, parágrafo único, II, fala na assinatura do desenvolvedor.
+Os registros são:
+- 01, o cabeçalho;
+- 02, os relógios, com o número de fabricação do REP-C. Esse número é lido do cabeçalho do AFD e
+  gravado em `tblrelogioponto`;
+- 03, os colaboradores, com CPF e nome;
+- 04, os horários contratuais, que são os escalados;
+- 05, as batidas: "O" do relógio, "I" incluída e "D" desconsiderada, com o motivo;
+- 07, DSR, falta, banco de horas e folga compensatória de feriado;
+- 08, o programa: MGspa, versão, e o CNPJ e o e-mail da FDF, a desenvolvedora;
+- 99, a contagem dos registros.
+
+### Tabelas (`api/database/ponto.sql`)
+
+| Tabela / coluna | Para quê |
+|---|---|
+| `tblbatida.origem`, `motivo`, `desconsiderada`, `tratamento`, `codusuariotratamento` | batida do relógio (R) ou incluída à mão (I); desconsiderada: nula = o ponto decide (batida repetida), verdadeiro/falso = o RH decidiu. `codrelogioponto` e `nsr` passam a aceitar nulo, para a incluída |
+| `tblrelogioponto.numerofabricacao` | número de fabricação do REP-C, para o AEJ |
+| `tblcolaborador.bancohoras` | tem acordo de banco de horas |
+| `tblgestacao` | gestações da colaboradora: início, previsão do parto, parto, perda e semanas na perda |
+| `tblatestado` | atestado e os outros abonos. Tipo: atestado médico, amamentação, consulta de filho, vestibular ou outro abono. Período em dias inteiros ou em horas. Do documento: emissão, médico, CRM e CID, se tiver. A foto ou o PDF vão no disco `atestado`, um arquivo por atestado. Abono sem documento leva o motivo |
+| `tblescaladia.compensacao` | domingo ou feriado trabalhado: P paga, F folga |
+| `tblescaladia.codescaladiacompensada` | na folga a mais, o domingo ou feriado que ela compensa |
+| `tbldiaria.ponto` | diária de CLT com batida: D horas na diária, P horas no ponto |
+| `tblpontomes` | o mês do ponto: início, fim, fechado e quem fechou |
+| `tblpontodia` | a apuração gravada no fechamento, por colaborador e dia |
+| `tblpontodsr` | a decisão do DSR, por colaborador e semana |
+| `tblbancohoras` | os lançamentos do banco que não vêm do dia: saldo inicial, pago, descontado e passado |
+| `tblpontociente` | o ciente do espelho do mês, com a assinatura |
+
+### Telas (pessoas)
+
+- **Ponto** (menu Recursos Humanos, para o RH e o gerente), `/ponto/:mes`, mostra o mês de 26 a 25.
+  - No resumo, em cards: a situação (aberto ou fechado), as batidas ímpares, o que falta decidir
+    (domingo ou feriado, diária, DSR) e quem bate ponto sem PIS.
+  - Embaixo, os colaboradores por filial, com os totais do mês e ⚠ no que precisa de decisão. O
+    gerente vê só as unidades da filial dele.
+  - Botões: Fechar o mês (ou Reabrir), só para o RH; Relatório do contador; AEJ.
+- **Ponto do colaborador**, `/ponto/:mes/:codcolaborador`, é o espelho do mês, dia a dia: o
+  escalado, as batidas, o trabalhado, o saldo e o ⚠.
+  - É um **componente só** (`components/ponto/PontoColaborador.vue`), usado aqui e na Minha escala.
+    Para o colaborador ele é só leitura.
+  - Mostra também o banco de horas do semestre.
+  - Tocar no dia abre a janela do dia, onde ficam os ajustes do gerente e do RH: incluir ou
+    desconsiderar batida, trocar qual vale, lançar abono e decidir a diária.
+  - O DSR fica na linha da semana.
+  - Tem o Relatório da rescisão, quando a rescisão é no mês, e o espelho em PDF.
+- **Tela da pessoa**, no colaborador, só para o RH: a marcação "Tem acordo de banco de horas", o
+  card Atestados (com a foto), o card Gestações e o saldo do banco, com o lançamento do saldo inicial.
+- **Escala**, na janela do dia:
+  - no domingo ou feriado trabalhado, os botões Paga e Folga;
+  - na folga a mais, o aviso "compensa o domingo (ou feriado) de dd/mm".
+- **Minha escala**: o mesmo componente do ponto do colaborador, só leitura, com o mês corrente e o
+  saldo do banco. Quando o mês fecha, aparece o ciente do espelho.
+- **Afastamentos**: o atestado sai do afastamento e vai para `tblatestado`. A escala lê os
+  atestados e mostra os dias em roxo.
+
 ## Fora deste plano, para depois
 
-- Fase 6: ponto completo (tratar e ordenar batidas, batida manual "incluída" com motivo,
-  tolerância 5/10 min do art. 58, extras da convenção, intervalo, DSR, abono, banco de horas,
-  espelho, AEJ, atestado técnico da Portaria 671, totais para a folha). Roda um ou dois meses em
-  paralelo com o controle manual do RH antes de desligar o Secullum. Planejamento na TASK-311
-  (Planejar o ponto para desligar o Secullum): o que o contador recebe hoje e as regras da convenção.
 - Selfie com validação própria no ciente: TASK-310 (Selfie no ciente da escala).

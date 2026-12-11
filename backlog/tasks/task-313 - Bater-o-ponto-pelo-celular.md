@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-11 13:28'
+updated_date: '2026-12-11 14:11'
 labels:
   - pessoas
 dependencies: []
@@ -39,4 +39,6 @@ Decidido em 11/12/2026: app nosso (REP-P), não o relógio Henry nas duas lojas.
 Decidido em 11/12/2026: o ponto se bate num aparelho fixo da loja (modo quiosque), não no celular de cada um. A batida guarda a geolocalização do aparelho.
 
 Decidido em 11/12/2026: identificação por reconhecimento facial, comparando com a foto de referência do RH (a mesma peça da TASK-310). Biometria é dado sensível na LGPD: precisa do consentimento de cada colaborador.
+
+Decidido em 11/12/2026: reconhecimento facial com a biblioteca Human (github.com/vladmandic/human, MIT), rodando no navegador do aparelho: acha o rosto, reconhece e faz a prova de vida. Ficaram de fora: OpenCV YuNet + SFace (prova de vida à parte), CompreFace (servidor em Docker, manutenção incerta), DeepFace (cada modelo com uma licença), face-api.js (parada desde 2020) e InsightFace (modelos só para uso não comercial).
 <!-- SECTION:NOTES:END -->
