@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 03:06'
-updated_date: '2026-12-11 14:43'
+updated_date: '2026-12-11 14:48'
 labels:
   - pessoas
 dependencies: []
@@ -26,6 +26,8 @@ Segunda etapa da assinatura do ciente da escala de folgas (doc-10). Hoje o colab
 - [ ] #2 Selfie no ciente, comparada com a foto de referência, com prova de vida simples
 - [x] #3 Nome da pessoa nas visões mês, semana e dia da escala abre o cadastro da pessoa
 - [x] #4 Rodízio alterna as folgas do grupo também depois de semana de sábado fechado (as duas do Vendas Imperial folgavam sempre juntas)
+- [ ] #5 Escala com uma aba por unidade no mês, na semana e no dia: abre na última aba que a pessoa olhou, a aba segue ao entrar na semana e no dia e ao voltar, e os cards do topo contam só a unidade da aba
+- [ ] #6 Título da semana e do dia com a trilha de links para voltar (Janeiro de 2027 › 04 a 10/01); a seta da barra azul continua como está
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -34,4 +36,6 @@ Segunda etapa da assinatura do ciente da escala de folgas (doc-10). Hoje o colab
 AC #3 (11/12/2026, pedido no chat da TASK-309): o nome da pessoa vira link para o cadastro (pessoaView) na escala do mês, da semana (colaborador e diária) e do dia (quem trabalha e diária); a API das três visões passou a mandar o codpessoa. No dia, o clique no nome abre o cadastro e o resto da linha continua abrindo a janela do dia. Os nomes da linha Folgam continuam abrindo a janela da folga (Tirou / Não tirou). Testado no Playwright: links com o código certo nas três visões, clique no nome sem abrir a janela, barra e célula da semana abrindo a janela.
 
 AC #4 (11/12/2026): na Imperial, que não abre no sábado, a Aline e a Francilene do grupo Vendas Imperial folgavam sempre no mesmo dia. Causa: o rodízio olhava só a semana anterior; na de sábado fechado as duas folgaram no sábado (folga de todos), caíram na mesma posição da fila e passaram a girar juntas (ter 19, sáb 30, ter 02). Correção em EscalaMontagemService::rodizio: a fila continua da última semana em que a unidade abriu no sábado (até 52 semanas para trás), e os dias do grupo ficam com a mesma quantidade de gente (quem caiu num dia cheio vai para o mais vazio), o que também separa quem já estava junto. doc-10 atualizado. Teste: Refazer o rascunho da Imperial em 25/01/2027, uma na terça e a outra no sábado; a janela do rodízio mostra a fila de 01/02 alternada.
+
+AC #5 e #6 (11/12/2026): com a escala em produção, as unidades empilhadas ficaram ruins de trabalhar, e de Mês > Semana > Dia parecia não ter volta. A seta existe na barra azul, mas o q-header reveal do MGLayout esconde a barra ao rolar; decidido manter a seta como está e pôr a trilha de links no título.
 <!-- SECTION:NOTES:END -->
