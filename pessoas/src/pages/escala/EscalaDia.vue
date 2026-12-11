@@ -112,6 +112,10 @@ const textoTrecho = ([ini, fim]) => {
   return ''
 }
 
+// Folga, feriado e afastamento: uma barra do início ao fim do dia com o motivo escrito
+const textoBarra = (p) =>
+  p.afastamento || (p.ausencia === 'Folga' || p.ausencia === 'Feriado' ? p.ausencia : null)
+
 const estiloHora = (h) => ({ left: `${posicao(h * 60)}%`, width: `${100 / horas.value.length}%` })
 
 // Régua estreita: a hora aparece de duas em duas, ou de três em três, para não encavalar
@@ -387,8 +391,8 @@ onMounted(carregar)
                         {{ textoTrecho(t) }}
                       </div>
                       <div
-                        v-if="p.afastamento"
-                        class="absolute rounded-borders bg-grey-8 text-white text-caption text-center ellipsis"
+                        v-if="textoBarra(p)"
+                        class="absolute rounded-borders bg-grey-5 text-grey-9 text-caption text-center ellipsis"
                         :style="{
                           left: 0,
                           right: 0,
@@ -397,7 +401,7 @@ onMounted(carregar)
                           lineHeight: '24px',
                         }"
                       >
-                        {{ p.afastamento }}
+                        {{ textoBarra(p) }}
                       </div>
                       <div
                         v-for="(b, i) in p.batidas"
@@ -415,7 +419,7 @@ onMounted(carregar)
                       :class="p.ausencia ? 'text-grey-6' : 'text-grey-8'"
                       style="width: 64px"
                     >
-                      {{ p.ausencia || p.total }}
+                      {{ textoBarra(p) ? '' : p.ausencia || p.total }}
                     </div>
                   </div>
                 </template>
