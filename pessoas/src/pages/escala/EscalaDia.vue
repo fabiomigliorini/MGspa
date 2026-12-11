@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
@@ -15,6 +16,7 @@ import DialogDiaria from 'components/escala/DialogDiaria.vue'
 // Cada linha abre o dia do colaborador (ou a diária).
 
 const route = useRoute()
+const $q = useQuasar()
 const sEscala = escalaStore()
 
 const data = computed(() => String(route.params.data || ''))
@@ -54,14 +56,26 @@ const todosTrechos = computed(() =>
   ),
 )
 
-// Da hora cheia da primeira entrada à hora cheia depois da última saída
-const faixa = computed(() => {
-  const t = todosTrechos.value
-  if (!t.length) return { ini: 7, fim: 20 }
-  const ini = Math.floor(Math.min(...t.map(([a]) => paraMinutos(a))) / 60)
-  const fim = Math.ceil(Math.max(...t.map(([, b]) => paraMinutos(b))) / 60)
+const todasBatidas = computed(() =>
+  (dados.value?.unidades || []).flatMap((u) =>
+    u.setores.flatMap((s) => s.pessoas.flatMap((p) => p.batidas || [])),
+  ),
+)
+
+// Da hora cheia do primeiro horário à hora cheia depois do último
+const limites = (horarios) => {
+  const minutos = horarios.map(paraMinutos)
+  if (!minutos.length) return null
+  const ini = Math.floor(Math.min(...minutos) / 60)
+  const fim = Math.ceil(Math.max(...minutos) / 60)
   return { ini, fim: Math.max(fim, ini + 1) }
-})
+}
+
+// O previsto na escala; a régua cresce para caber a batida fora dele
+const faixaPrevista = computed(() => limites(todosTrechos.value.flat()))
+const faixa = computed(
+  () => limites([...todosTrechos.value.flat(), ...todasBatidas.value]) || { ini: 7, fim: 20 },
+)
 
 const horas = computed(() => {
   const lista = []
@@ -81,9 +95,24 @@ const estiloTrecho = ([ini, fim]) => {
 
 const estiloHora = (h) => ({ left: `${posicao(h * 60)}%`, width: `${100 / horas.value.length}%` })
 
-// Quantos estão na unidade no meio de cada hora
+// No celular a régua é estreita: a hora aparece de duas em duas
+const mostraHora = (h) => !$q.screen.xs || horas.value.length <= 6 || h % 2 === 0
+
+// Marquinha de cada batida do relógio sobre a régua
+const estiloBatida = (hora) => ({
+  left: `calc(${posicao(paraMinutos(hora))}% - 1px)`,
+  top: 0,
+  bottom: 0,
+  width: '3px',
+  borderRadius: '2px',
+  boxShadow: '0 0 0 1px white',
+})
+
+// Quantos estão na unidade no meio de cada hora; fora do previsto, nada
 const naLoja = (u) =>
   horas.value.map((h) => {
+    const prevista = faixaPrevista.value
+    if (!prevista || h < prevista.ini || h >= prevista.fim) return null
     const meio = h * 60 + 30
     return u.setores.reduce(
       (total, s) =>
@@ -266,10 +295,12 @@ onMounted(carregar)
                       class="absolute text-center text-caption"
                       :style="{ ...estiloHora(h), top: 0 }"
                     >
-                      <div class="text-grey-7">{{ String(h).padStart(2, '0') }}h</div>
+                      <div class="text-grey-7" :class="mostraHora(h) ? '' : 'invisible'">
+                        {{ String(h).padStart(2, '0') }}h
+                      </div>
                       <div
                         class="text-weight-medium"
-                        :class="naLoja(u)[i] <= 1 ? 'text-orange-8' : ''"
+                        :class="naLoja(u)[i] !== null && naLoja(u)[i] <= 1 ? 'text-orange-8' : ''"
                       >
                         {{ naLoja(u)[i] }}
                       </div>
@@ -304,6 +335,11 @@ onMounted(carregar)
                             <div v-for="a in p.registro.avisos" :key="a">{{ a }}</div>
                           </q-tooltip>
                         </q-icon>
+                        <q-icon v-if="p.batidaimpar" name="warning" color="orange-8" size="16px">
+                          <q-tooltip>
+                            {{ p.batidas.length }} batidas: falta uma entrada ou saída
+                          </q-tooltip>
+                        </q-icon>
                       </div>
                     </div>
                     <div
@@ -319,7 +355,16 @@ onMounted(carregar)
                       >
                         {{ t[0] }}–{{ t[1] }}
                       </div>
-                      <q-tooltip>{{ textoHorario(p.trechos) }}</q-tooltip>
+                      <div
+                        v-for="(b, i) in p.batidas"
+                        :key="'b' + i"
+                        class="absolute bg-grey-10"
+                        :style="estiloBatida(b)"
+                      />
+                      <q-tooltip>
+                        <div>{{ textoHorario(p.trechos) }}</div>
+                        <div v-if="p.batidas.length">Batidas: {{ p.batidas.join(' · ') }}</div>
+                      </q-tooltip>
                     </div>
                     <div class="col-auto text-right text-caption text-grey-8" style="width: 48px">
                       {{ p.total }}
@@ -335,7 +380,15 @@ onMounted(carregar)
                   <span class="text-grey-7">Folgam: </span>
                   <template v-for="(f, i) in u.folgam" :key="f.codescaladia">
                     <span class="cursor-pointer" @click="abrirFolga(f)">
-                      {{ nomeCurto(f.nome) }} ({{ f.tipo === 'H' ? 'feriado' : f.setor }})</span
+                      {{ nomeCurto(f.nome) }} ({{ f.tipo === 'H' ? 'feriado' : f.setor }})<q-icon
+                        v-if="f.tipo === 'F' && f.batidas.length"
+                        name="warning"
+                        color="orange-8"
+                        size="16px"
+                        class="q-ml-xs"
+                      >
+                        <q-tooltip>Bateu ponto na folga: {{ f.batidas.join(' · ') }}</q-tooltip>
+                      </q-icon></span
                     ><template v-if="i < u.folgam.length - 1">, </template>
                   </template>
                 </div>

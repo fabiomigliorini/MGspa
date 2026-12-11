@@ -36,6 +36,18 @@ class RelogioPontoController extends Controller
         return new RelogioPontoResource($relogio->fresh());
     }
 
+    public function inativar(int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        return new RelogioPontoResource(RelogioPontoService::inativar(RelogioPonto::findOrFail($codrelogioponto)));
+    }
+
+    public function ativar(int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        return new RelogioPontoResource(RelogioPontoService::ativar(RelogioPonto::findOrFail($codrelogioponto)));
+    }
+
     public function importar(Request $request, int $codrelogioponto)
     {
         RelogioPontoService::autoriza();

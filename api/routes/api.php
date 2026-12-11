@@ -1615,6 +1615,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');
+        Route::post('{codrelogioponto}/inativo', "{$c}@inativar")->whereNumber('codrelogioponto');
+        Route::delete('{codrelogioponto}/inativo', "{$c}@ativar")->whereNumber('codrelogioponto');
     });
 
     // RH

@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import MgInputData from '@components/MgInputData.vue'
 import { formataTimestamp } from '@components/formatters'
+import { lerDataBr } from '@components/utils/datas'
 import { relogioPontoStore } from 'stores/relogioPonto'
 
 // Importa as batidas de um relógio (TASK-307): do dia escolhido até agora.
@@ -24,6 +25,13 @@ watch(dialog, (aberto) => {
 })
 
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
+
+// Sem buraco: depois da primeira importação, começa no dia da última ou antes
+const semBuraco = (v) => {
+  const ultima = props.relogio?.ultimaleitura?.slice(0, 10)
+  const dia = lerDataBr(v)
+  return !ultima || !dia || dia <= ultima || 'Comece no dia da última importação ou antes'
+}
 
 const importar = async () => {
   const ret = await sRelogio.importar(props.relogio.codrelogioponto, desde.value)
@@ -55,7 +63,7 @@ const importar = async () => {
             label="Importar a partir de"
             hint="Do início deste dia até agora"
             autofocus
-            :rules="[obrigatorio]"
+            :rules="[obrigatorio, semBuraco]"
           />
         </q-card-section>
         <q-separator inset />

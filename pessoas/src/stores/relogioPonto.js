@@ -51,6 +51,29 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
+    // Inativo, o relógio sai da importação agendada e da confirmação das folgas
+    async inativar(codrelogioponto) {
+      try {
+        const ret = await api.post(`v1/relogio-ponto/${codrelogioponto}/inativo`)
+        notificaOk('Relógio inativado')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao inativar o relógio')
+        return null
+      }
+    },
+
+    async ativar(codrelogioponto) {
+      try {
+        const ret = await api.delete(`v1/relogio-ponto/${codrelogioponto}/inativo`)
+        notificaOk('Relógio ativado')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao ativar o relógio')
+        return null
+      }
+    },
+
     async importar(codrelogioponto, desde) {
       this.salvando = true
       try {
@@ -60,7 +83,10 @@ export const relogioPontoStore = defineStore('relogioPonto', {
           { timeout: TIMEOUT_IMPORTACAO },
         )
         const r = ret.data.data
-        notificaOk(`${r.lidas} batidas lidas do relógio, ${r.novas} novas`)
+        notificaOk(
+          `${r.lidas} batidas lidas do relógio, ${r.novas} novas` +
+            (r.empregados ? `, ${r.empregados} no cadastro de empregados` : ''),
+        )
         return r
       } catch (error) {
         notificaErro(error, 'Erro ao importar as batidas')

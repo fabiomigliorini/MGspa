@@ -7,7 +7,7 @@ use Exception;
 
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
- * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data e sai.
+ * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data ou por NSR e sai.
  *
  * A sessão do relógio é pelo IP de quem entrou, sem cookie. O download volta em
  * HTTP/0.9 (sem cabeçalho nenhum), que o cliente HTTP do Laravel não aceita; por
@@ -22,8 +22,39 @@ class HenrySuperFacil
     {
     }
 
-    /** Texto do AFD com os registros de $desde a $ate (minuto a minuto). */
+    /**
+     * Texto do AFD com os registros de $desde a $ate (minuto a minuto).
+     * Cuidado: se não houver registro nenhum no intervalo, o relógio ignora o
+     * filtro e devolve o AFD inteiro (visto em 11/12/2026: 3 MB, quase 1 minuto).
+     */
     public function baixar(Carbon $desde, Carbon $ate): string
+    {
+        return $this->download([
+            'lblId' => 2,
+            'lblNsrI' => '000000001',
+            'lblNsrF' => '',
+            'lblDataI' => $desde->format('d/m/y H:i'),
+            'lblDataF' => $ate->format('d/m/y H:i'),
+        ]);
+    }
+
+    /**
+     * Texto do AFD do NSR $nsr em diante. O fim tem que ir preenchido: em branco,
+     * o relógio devolve tudo. Sem registro novo, ele devolve só o último.
+     */
+    public function baixarDesdeNsr(int $nsr): string
+    {
+        return $this->download([
+            'lblId' => 1,
+            'lblNsrI' => sprintf('%09d', $nsr),
+            'lblNsrF' => '999999999',
+            'lblDataI' => '',
+            'lblDataF' => '',
+        ]);
+    }
+
+    /** Entra, baixa o AFD com o filtro e sai. */
+    private function download(array $filtro): string
     {
         $login = $this->get([
             'pgCode' => 7,
@@ -39,13 +70,8 @@ class HenrySuperFacil
             $afd = $this->get([
                 'pgCode' => 8,
                 'opType' => 5,
-                'lblId' => 2,
                 'visibleDiv' => 'communication',
-                'lblNsrI' => '000000001',
-                'lblNsrF' => '',
-                'lblDataI' => $desde->format('d/m/y H:i'),
-                'lblDataF' => $ate->format('d/m/y H:i'),
-            ]);
+            ] + $filtro);
         } finally {
             try {
                 $this->get(['pgCode' => 7, 'opType' => 2, 'lblId' => 0]);
@@ -55,6 +81,10 @@ class HenrySuperFacil
         }
         if (stripos($afd, '<html') !== false) {
             throw new Exception('O relógio respondeu uma página em vez do arquivo de batidas.');
+        }
+        // todo arquivo do relógio termina em quebra de linha; sem ela, a conexão caiu no meio
+        if ($afd === '' || !str_ends_with($afd, "\n")) {
+            throw new Exception('O arquivo de batidas veio cortado. A próxima leitura tenta de novo.');
         }
         return $afd;
     }

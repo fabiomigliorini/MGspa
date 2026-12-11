@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         \Mg\Rh\RhCargaInicialCommand::class,
         \Mg\Rh\RhReprocessarPeriodoCommand::class,
         \Mg\Escala\EscalaUsuariosCommand::class,
+        \Mg\Ponto\RelogioPontoImportarCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         // Confia em todos os proxies (MGweb/nginx faz a borda TLS na frente)

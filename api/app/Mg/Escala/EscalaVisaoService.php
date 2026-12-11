@@ -201,6 +201,7 @@ class EscalaVisaoService
         $semanasGravadas = E::semanasGravadas($ini, $ini);
         $cientes = E::cientes($cods, $ini, $ini);
         $diarias = E::diarias($ini, $fim);
+        $batidas = E::batidas(array_map(fn($c) => $c->codpessoa, $cols), $ini, $fim);
 
         $unidades = [];
         $resumo = ['cientependente' => [], 'diarias' => 0, 'diariasvalor' => 0.0, 'abaixocarga' => [], 'situacao' => []];
@@ -277,6 +278,10 @@ class EscalaVisaoService
                             if ($dia->tipo === 'F' && $cel['feriado'] && $i < 6
                                 && ($rodizioU[$c->codcolaborador] ?? null) !== $data) {
                                 $cel['avisos'][] = 'Folga movida para o feriado';
+                            }
+                            $b = $batidas[$c->codpessoa][$data] ?? null;
+                            if ($dia->tipo === 'F' && $b) {
+                                $cel['avisos'][] = 'Bateu ponto na folga: ' . implode(' · ', $b['horas']);
                             }
                         }
                     }
@@ -390,6 +395,12 @@ class EscalaVisaoService
         $aberturas = E::aberturas($c0, $c0);
         $diarias = E::diarias($c0, $c0);
         $semanasGravadas = E::semanasGravadas($ini, $ini);
+        $batidas = E::batidas(
+            array_merge(array_map(fn($c) => $c->codpessoa, $cols), array_map(fn($d) => $d->codpessoa, $diarias)),
+            $c0,
+            $c0
+        );
+        $passou = $data < Carbon::today()->toDateString();
         $unidadesTodas = E::unidades();
         $nomeUnidade = [];
         foreach ($unidadesTodas as $u) {
@@ -411,6 +422,7 @@ class EscalaVisaoService
             if (!$dia) {
                 continue;
             }
+            $b = $batidas[$c->codpessoa][$data] ?? null;
             if ($dia->tipo !== 'T') {
                 $folgam[$c->codunidadenegocio][] = [
                     'nome' => $c->pessoa,
@@ -418,6 +430,7 @@ class EscalaVisaoService
                     'tipo' => $dia->tipo,
                     'codescaladia' => (int) $dia->codescaladia,
                     'codcolaborador' => $c->codcolaborador,
+                    'batidas' => $b['horas'] ?? [],
                 ];
                 continue;
             }
@@ -437,6 +450,8 @@ class EscalaVisaoService
                 'total' => E::formataMinutos(E::minutos($dia->horario)),
                 'diaria' => false,
                 'origem' => $ondeU != $c->codunidadenegocio ? ($nomeUnidade[$c->codunidadenegocio] ?? null) : null,
+                'batidas' => $b['horas'] ?? [],
+                'batidaimpar' => $passou && count($b['horas'] ?? []) % 2 === 1,
             ];
         }
         foreach ($diarias as $d) {
@@ -452,6 +467,8 @@ class EscalaVisaoService
                 'diaria' => true,
                 'origem' => null,
                 'registro' => static::diariaJson($d),
+                'batidas' => $batidas[$d->codpessoa][$data]['horas'] ?? [],
+                'batidaimpar' => $passou && count($batidas[$d->codpessoa][$data]['horas'] ?? []) % 2 === 1,
             ];
         }
 

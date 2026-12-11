@@ -35,6 +35,8 @@ Schedule::command('pix:consultar --horas=36')->everyTenMinutes();
 Schedule::command('ocorrencia:negocio-esquecido')->everyTenMinutes()->withoutOverlapping();
 // Catálogo do PDV (TASK-197): json e diff de produtos e pessoas a cada rodada, sempre
 Schedule::command('pdv:catalogo')->everyFifteenMinutes()->withoutOverlapping();
+// Relógios de ponto (TASK-309): batidas desde a última leitura e folga sem batida confirmada
+Schedule::command('relogio-ponto:importar')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('aniversariantes:individual')->dailyAt('08:00');
 Schedule::command('aniversariantes:geral')->dailyAt('08:00');
 Schedule::command('ranking-produto:refresh')

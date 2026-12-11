@@ -19,7 +19,7 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
 | 1 | Grupos de rodízio, horário padrão, escala da semana (mês, semana, dia), confirmação manual da folga | implementada em 10–11/12 |
 | 2 | Publicação, alterações com motivo, ciente com assinatura | implementada em 10–11/12 |
 | 3 | Minha escala no Meu Painel, script dos usuários | implementada em 10–11/12 (o script dos usuários está escrito, não rodou) |
-| 4 | Leitura das batidas dos relógios Henry e conferência da folga pelo relógio | importação mínima em 10/12 (TASK-307); a confirmação continua manual |
+| 4 | Leitura das batidas dos relógios Henry e conferência da folga pelo relógio | importação mínima em 10/12 (TASK-307); importação agendada e folga confirmada pela batida (TASK-309) |
 | 5 | Diárias: lançar, executar, título a pagar, recibo | implementada em 10–11/12 |
 | 6 | Ponto completo para desligar o Secullum | depois da fase 4 |
 
@@ -100,9 +100,9 @@ da fila.
 - Decisão final (10/12): ler as batidas do relógio Henry e olhar só se houve
   batida no dia da folga, sem calcular jornada. Folga sem batida = tirada; com batida = destaque
   para o gerente. Quem não bate ponto (cargo de confiança) é confirmado à mão. **Isso é a fase 4.**
-- **Por enquanto todos são confirmados à mão**: depois que o dia passa, a folga aparece
-  "prevista" e tocar nela abre a janela do dia com "Tirou" e "Não tirou". A importação mínima
-  (TASK-307, abaixo) só mostra as batidas ao lado da escala; não confirma nada sozinha.
+- Depois que o dia passa, a folga aparece "prevista" e tocar nela abre a janela do dia com
+  "Tirou" e "Não tirou". A importação agendada (TASK-309, abaixo) confirma como tirada a folga
+  sem batida; o gerente corrige qualquer uma à mão.
 
 ### Relógios de ponto (TASK-307, importação mínima)
 
@@ -112,8 +112,9 @@ da fila.
   AFD da Portaria 1510 filtrado por data e sai. O download vem em HTTP/0.9, por isso a conversa
   é por socket.
 - `tblrelogioponto`: nome, unidade, modelo (qual driver baixa), endereço, usuário e senha
-  (criptografada; nunca sai na resposta). `tblbatida`: relógio, NSR, data e hora, PIS. O NSR é
-  único no relógio, então importar de novo o mesmo período não duplica. O colaborador não é
+  (criptografada; nunca sai na resposta). `tblbatida`: relógio, NSR, data e hora, PIS. A batida é
+  única pelo conteúdo (NSR, hora e PIS), então importar de novo o mesmo período não duplica; o NSR
+  sozinho não serve, porque o relógio repete (TASK-309). O colaborador não é
   gravado: sai do PIS (`tblpessoa.pispasep`) na consulta. Script: `api/database/relogioponto.sql`.
 - Importar é manual, por relógio: escolhe o dia de início e baixa dali até agora. A janela já
   vem com o dia da última importação.
@@ -122,9 +123,39 @@ da fila.
   - resumo: quem bateu, batidas, PIS sem colaborador, folga com batida;
   - um card por relógio, com as batidas de cada pessoa e a escala do dia ao lado; "Folga, mas
     bateu ponto" em vermelho, "PIS sem colaborador" em laranja.
-- Fica para a TASK-309 (Confirmar as folgas pelas batidas do relógio): importar sozinho
-  (agendado), confirmar a folga pela batida, mostrar a batida nas telas da escala, nome do PIS sem
-  colaborador (o relógio tem no cadastro de empregados), inativar relógio.
+
+### Folga confirmada pela batida (TASK-309)
+
+- **Importação agendada**: `relogio-ponto:importar`, a cada 15 minutos. Lê cada relógio ativo pelo
+  NSR, 100 registros antes do último gravado; o relógio que ainda não tem o cadastro de empregados
+  é lido desde o NSR 1, uma vez (em 11/12: 1 a 2 minutos e 3 a 6 MB por relógio; depois, meio
+  segundo). Um relógio que não responde não segura os outros. A importação à mão continua por
+  data e não pode começar depois do dia da última leitura, para não ficar dia sem batida.
+- **O que se aprendeu dos relógios Henry (11/12)**: pelo filtro de data, um intervalo sem nenhum
+  registro devolve o arquivo inteiro; pelo NSR, o fim tem que ir preenchido (em branco, devolve
+  tudo) e, sem nada novo, ele devolve só o último registro. O Botânico tem 45 NSR repetidos com
+  batidas diferentes (2016 e 2017) e já perdeu o último registro (o NSR voltou um). Por isso a
+  leitura volta 100 NSR e a batida é única pelo conteúdo. Arquivo cortado (sem a quebra de linha
+  do fim) ou com NSR faltando é recusado sem gravar nada; a próxima leitura tenta de novo.
+- **Folga confirmada**: depois da leitura, a folga que passou sem nenhuma batida da pessoa vira
+  tirada, com o relógio no lugar do usuário (`codusuarioconfirmacao` nulo; a janela do dia diz
+  "Confirmado pelo relógio"). Só os dias que todos os relógios ativos cobrem: lidos depois do fim
+  do dia e com batida importada desde antes dele. Um relógio parado segura a confirmação até ser
+  lido ou inativado. O relógio serve qualquer colaborador de qualquer unidade (decidido em 11/12):
+  fica de fora só quem não bate ponto e quem não tem PIS. A folga com batida fica pendente, com
+  destaque, para o gerente decidir.
+- **Quem não bate ponto**: marcação "Bate ponto no relógio" no colaborador
+  (`tblcolaborador.bateponto`, ligada para todos). Desligada, a folga dele é confirmada à mão.
+- **Batidas nas telas da escala**: na régua do dia, uma marquinha em cada batida (a régua cresce
+  para caber a batida fora do horário); ⚠ no nome de quem tem número ímpar de batidas num dia que
+  já passou e de quem bateu ponto na folga. Na janela do dia, a linha das batidas com o relógio e,
+  na folga com batida, "Bateu ponto na folga" acima do Tirou / Não tirou. A semana só ganha o ⚠
+  da folga com batida.
+- **Nome de quem não é colaborador**: sai do cadastro de empregados do relógio, lido do AFD
+  (registro tipo 5: inclusão, alteração ou exclusão), em `tblrelogiopontoempregado`, um por PIS
+  em cada relógio, com o nome do registro mais novo.
+- **Inativar relógio**: sai da importação agendada e da cobertura da confirmação; na tela fica
+  no fim, apagado. Script: `api/database/escala_relogio.sql`.
 - O Secullum fica fora: nada vai nem volta. O RH lança as folgas no Secullum à mão. O banco de
   horas fica no Secullum até a fase 6.
 
@@ -222,7 +253,6 @@ No card do colaborador (RH): **valor da diária avulsa** no formulário, seção
 
 ## Fora deste plano, para depois
 
-- Fase 4, depois da importação mínima: TASK-309 (Confirmar as folgas pelas batidas do relógio).
 - Fase 6: ponto completo (tratar e ordenar batidas, batida manual "incluída" com motivo,
   tolerância 5/10 min do art. 58, extras da convenção, intervalo, DSR, abono, banco de horas,
   espelho, AEJ, atestado técnico da Portaria 671, totais para a folha). Roda um ou dois meses em

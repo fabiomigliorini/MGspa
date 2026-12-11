@@ -283,6 +283,7 @@ const editarColaborador = (
   numerocontabilidade,
   observacoes,
   valordiaria,
+  bateponto,
 ) => {
   dialogNovoColaborador.value = true
   editColaborador.value = true
@@ -299,6 +300,7 @@ const editarColaborador = (
     numerocontabilidade,
     observacoes,
     valordiaria,
+    bateponto,
   }
 
   if (contratacao && experiencia) {
@@ -418,6 +420,7 @@ const abrirNovoColaborador = () => {
     vinculo: 1,
     diasExperiencia: DIAS_EXPERIENCIA,
     diasRenovacao: DIAS_EXPERIENCIA,
+    bateponto: true,
   }
   preencheExperiencia()
   dialogNovoColaborador.value = true
@@ -509,6 +512,7 @@ watch(
               colaborador.numerocontabilidade,
               colaborador.observacoes,
               colaborador.valordiaria,
+              colaborador.bateponto,
             )
           "
         />
@@ -620,6 +624,15 @@ watch(
               </span>
             </q-item-label>
             <q-item-label caption>Ponto / Contabilidade</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item class="col-xs-12 col-sm-6" v-if="colaborador.bateponto === false">
+          <q-item-section avatar>
+            <q-icon name="fingerprint" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Não bate ponto</q-item-label>
+            <q-item-label caption>A folga se confirma à mão na escala</q-item-label>
           </q-item-section>
         </q-item>
         <q-item class="col-xs-12 col-sm-6" v-if="colaborador.valordiaria">
@@ -827,6 +840,12 @@ watch(
                 :decimals="2"
                 hint="A diária que ele recebe quando trabalha na folga"
               />
+            </div>
+            <div class="col-6">
+              <q-toggle v-model="modelColaborador.bateponto" label="Bate ponto no relógio" />
+              <div class="text-caption text-grey-7">
+                Desligado, a folga não se confirma pelas batidas
+              </div>
             </div>
 
             <div class="col-12">

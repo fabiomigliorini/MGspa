@@ -360,6 +360,38 @@ class EscalaService
         return $ret;
     }
 
+    /**
+     * Batidas dos relógios no intervalo, pelo PIS da pessoa (TASK-309):
+     * [codpessoa => [data => ['horas' => ['07:56', ...], 'relogios' => ['Depósito']]]]
+     */
+    public static function batidas(array $codpessoas, Carbon $ini, Carbon $fim): array
+    {
+        if (empty($codpessoas)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', array_unique($codpessoas)));
+        $linhas = DB::select("
+            SELECT p.codpessoa, b.batida::date AS data,
+                -- bateu duas vezes no mesmo minuto, por garantia: conta uma (senão vira ímpar)
+                json_agg(DISTINCT to_char(b.batida, 'HH24:MI') ORDER BY to_char(b.batida, 'HH24:MI')) AS horas,
+                json_agg(DISTINCT r.relogioponto) AS relogios
+            FROM tblpessoa p
+            JOIN tblbatida b ON b.pis = p.pispasep
+            JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
+            WHERE p.codpessoa IN ({$in})
+              AND b.batida >= :ini AND b.batida < :fim
+            GROUP BY p.codpessoa, b.batida::date
+        ", ['ini' => $ini->toDateString(), 'fim' => $fim->copy()->addDay()->toDateString()]);
+        $ret = [];
+        foreach ($linhas as $l) {
+            $ret[(int) $l->codpessoa][$l->data] = [
+                'horas' => json_decode($l->horas, true),
+                'relogios' => json_decode($l->relogios, true),
+            ];
+        }
+        return $ret;
+    }
+
     /** Diárias do intervalo, com o nome de quem fez. */
     public static function diarias(Carbon $ini, Carbon $fim, ?int $codunidadenegocio = null): array
     {

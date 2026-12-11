@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Mg\Usuario\Autorizador;
 
 /**
- * Relógios de ponto e batidas importadas (TASK-307, fase 4 do doc-10).
- * Importação mínima: baixa o AFD do relógio, grava as batidas (tipo 3) sem
- * duplicar o NSR e mostra o dia cruzado com o colaborador (pelo PIS) e a escala.
+ * Relógios de ponto e batidas importadas (TASK-307 e TASK-309, fase 4 do doc-10).
+ * Baixa o AFD do relógio, grava as batidas (tipo 3) sem duplicar o NSR e o
+ * cadastro de empregados (tipo 5), e mostra o dia cruzado com o colaborador
+ * (pelo PIS) e a escala. A importação agendada lê todos os relógios ativos.
  */
 class RelogioPontoService
 {
@@ -19,6 +20,9 @@ class RelogioPontoService
     const MODELOS = [
         'henry_superfacil' => 'Henry SuperFácil',
     ];
+
+    /** A leitura agendada volta estes NSR antes do último gravado. */
+    const SOBREPOSICAO_NSR = 100;
 
     public static function autoriza(): void
     {
@@ -33,13 +37,31 @@ class RelogioPontoService
         };
     }
 
+    /** O relógio inativo sai da importação e da cobertura da confirmação da folga. */
+    public static function inativar(RelogioPonto $relogio): RelogioPonto
+    {
+        $relogio->inativo = Carbon::now();
+        $relogio->save();
+        return $relogio->fresh();
+    }
+
+    public static function ativar(RelogioPonto $relogio): RelogioPonto
+    {
+        $relogio->inativo = null;
+        $relogio->save();
+        return $relogio->fresh();
+    }
+
     // ------------------------------------------------------------------
     // Importação
     // ------------------------------------------------------------------
 
     /**
-     * Baixa do relógio as batidas de $desde (00:00) até agora. Fica fora da
+     * Baixa do relógio o AFD de $desde (00:00) até agora. Fica fora da
      * transação: a conversa com o relógio pode levar minutos.
+     *
+     * Não deixa buraco: depois da primeira leitura, a próxima começa no dia da
+     * última. Um dia sem leitura viraria folga "sem batida" na confirmação.
      */
     public static function baixar(RelogioPonto $relogio, string $desde): array
     {
@@ -51,41 +73,75 @@ class RelogioPontoService
         if ($ini->gt($agora)) {
             throw new Exception('A data de início está no futuro.');
         }
-        return static::batidasDoAfd(static::driver($relogio)->baixar($ini, $agora));
-    }
-
-    /**
-     * Registros de marcação de ponto (tipo 3) do AFD da Portaria 1510:
-     * NSR (9), tipo "3", DDMMAAAA, HHMM, PIS (12) = 34 caracteres.
-     * Os outros tipos (cabeçalho, ajuste do relógio, cadastro de empregado) ficam de fora.
-     */
-    public static function batidasDoAfd(string $afd): array
-    {
-        $ret = [];
-        foreach (preg_split('/\r\n|\n|\r/', $afd) as $linha) {
-            if (!preg_match('/^(\d{9})3(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{12})$/', trim($linha), $m)) {
-                continue;
-            }
-            [, $nsr, $dia, $mes, $ano, $hora, $minuto, $pis] = $m;
-            if (!checkdate((int) $mes, (int) $dia, (int) $ano) || $hora > 23 || $minuto > 59) {
-                continue;
-            }
-            $ret[] = [
-                'nsr' => (int) $nsr,
-                'batida' => "{$ano}-{$mes}-{$dia} {$hora}:{$minuto}:00",
-                'pis' => $pis,
-            ];
+        if ($relogio->ultimaleitura && $ini->gt($relogio->ultimaleitura->copy()->startOfDay())) {
+            throw new Exception('A última leitura foi em ' . $relogio->ultimaleitura->format('d/m/Y')
+                . '. Importe a partir desse dia, para não ficar dia sem batida.');
         }
-        return $ret;
+        // a leitura vale até o minuto em que o download começou
+        return static::lerAfd(static::driver($relogio)->baixar($ini, $agora))
+            + ['ate' => $agora->copy()->startOfMinute()->format('Y-m-d H:i:s')];
     }
 
     /**
-     * Grava as batidas baixadas e marca a leitura. Importar de novo o mesmo
-     * período não duplica: o NSR é único no relógio.
+     * Do AFD da Portaria 1510, as marcações de ponto (tipo 3) e o cadastro de
+     * empregados (tipo 5). Os outros tipos (cabeçalho, empresa, ajuste do relógio)
+     * ficam de fora.
+     *   tipo 3: NSR (9), "3", DDMMAAAA, HHMM, PIS (12) = 34 caracteres
+     *   tipo 5: NSR (9), "5", DDMMAAAA, HHMM, operação (I, A ou E), PIS (12), nome (52)
      */
-    public static function gravar(RelogioPonto $relogio, array $batidas): array
+    public static function lerAfd(string $afd): array
+    {
+        $batidas = [];
+        $empregados = [];
+        $nsrs = [];
+        foreach (preg_split('/\r\n|\n|\r/', $afd) as $linha) {
+            $linha = trim($linha);
+            if (preg_match('/^(\d{9})[1-9]/', $linha, $m)) {
+                $nsrs[(int) $m[1]] = true;
+            }
+            if (preg_match('/^(\d{9})3(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{12})$/', $linha, $m)) {
+                [, $nsr, $dia, $mes, $ano, $hora, $minuto, $pis] = $m;
+                if (!checkdate((int) $mes, (int) $dia, (int) $ano) || $hora > 23 || $minuto > 59) {
+                    continue;
+                }
+                $batidas[] = [
+                    'nsr' => (int) $nsr,
+                    'batida' => "{$ano}-{$mes}-{$dia} {$hora}:{$minuto}:00",
+                    'pis' => $pis,
+                ];
+                continue;
+            }
+            if (preg_match('/^(\d{9})5\d{12}[IAE](\d{12})(.+)$/', $linha, $m)) {
+                $nome = mb_check_encoding($m[3], 'UTF-8') ? $m[3] : mb_convert_encoding($m[3], 'UTF-8', 'ISO-8859-1');
+                $nome = mb_substr(trim(preg_replace('/\s+/', ' ', $nome)), 0, 52);
+                if ($nome === '' || (int) $m[2] === 0) {
+                    continue;
+                }
+                // o mesmo PIS pode vir mais de uma vez (inclusão, alteração): fica o último
+                $empregados[$m[2]] = ['nsr' => (int) $m[1], 'pis' => $m[2], 'nome' => $nome];
+            }
+        }
+        // NSR de todos os registros (de qualquer tipo), para conferir a sequência
+        $chaves = array_keys($nsrs);
+        return [
+            'batidas' => $batidas,
+            'empregados' => array_values($empregados),
+            'nsr' => $chaves
+                ? ['min' => min($chaves), 'max' => max($chaves), 'distintos' => count($chaves)]
+                : ['min' => null, 'max' => null, 'distintos' => 0],
+        ];
+    }
+
+    /**
+     * Grava as batidas e o cadastro de empregados baixados e marca a leitura (até
+     * quando o AFD foi pedido). Importar de novo o mesmo período não duplica: a
+     * batida é única pelo conteúdo (NSR, hora e PIS; o relógio repete NSR), e o
+     * empregado, um por PIS, fica com o nome do registro mais novo.
+     */
+    public static function gravar(RelogioPonto $relogio, array $afd): array
     {
         $codusuario = Auth::user()->codusuario ?? null;
+        $batidas = $afd['batidas'];
         $novas = 0;
         foreach (array_chunk($batidas, 500) as $lote) {
             $valores = [];
@@ -97,18 +153,85 @@ class RelogioPontoService
             $novas += DB::affectingStatement('
                 INSERT INTO tblbatida (codrelogioponto, nsr, batida, pis, codusuariocriacao)
                 VALUES ' . implode(', ', $valores) . '
-                ON CONFLICT (codrelogioponto, nsr) DO NOTHING
+                ON CONFLICT (codrelogioponto, nsr, batida, pis) DO NOTHING
             ', $params);
         }
 
-        $relogio->ultimaleitura = Carbon::now();
+        foreach (array_chunk($afd['empregados'], 500) as $lote) {
+            $valores = [];
+            $params = [];
+            foreach ($lote as $e) {
+                $valores[] = '(?, ?, ?, ?)';
+                array_push($params, $relogio->codrelogioponto, $e['pis'], $e['nome'], $e['nsr']);
+            }
+            DB::statement('
+                INSERT INTO tblrelogiopontoempregado (codrelogioponto, pis, nome, nsr)
+                VALUES ' . implode(', ', $valores) . '
+                ON CONFLICT (codrelogioponto, pis) DO UPDATE
+                SET nome = EXCLUDED.nome, nsr = EXCLUDED.nsr, alteracao = now()
+                WHERE tblrelogiopontoempregado.nsr < EXCLUDED.nsr
+            ', $params);
+        }
+
+        $relogio->ultimaleitura = isset($afd['ate']) ? Carbon::parse($afd['ate']) : Carbon::now();
         $relogio->save();
 
         return [
             'lidas' => count($batidas),
             'novas' => $novas,
+            'empregados' => count($afd['empregados']),
             'ultimaleitura' => $relogio->ultimaleitura->format('Y-m-d H:i:s'),
         ];
+    }
+
+    /**
+     * De que NSR a importação agendada (relogio-ponto:importar) lê o relógio: um
+     * pouco antes do último gravado (SOBREPOSICAO_NSR), porque o relógio pode
+     * perder o último registro e usar o NSR de novo; o que já está gravado não
+     * duplica. O relógio que ainda não tem o cadastro de empregados é lido desde o
+     * NSR 1, uma vez, porque o nome só vem no registro de inclusão.
+     */
+    public static function nsrDaLeitura(RelogioPonto $relogio): int
+    {
+        $ultimo = DB::selectOne('
+            SELECT (SELECT max(nsr) FROM tblbatida WHERE codrelogioponto = :r1) AS batida,
+                (SELECT max(nsr) FROM tblrelogiopontoempregado WHERE codrelogioponto = :r2) AS empregado
+        ', ['r1' => $relogio->codrelogioponto, 'r2' => $relogio->codrelogioponto]);
+        if ($ultimo->empregado === null) {
+            return 1;
+        }
+        return max(1, max((int) $ultimo->batida, (int) $ultimo->empregado) - static::SOBREPOSICAO_NSR + 1);
+    }
+
+    /**
+     * Baixa do relógio o que entrou do NSR $nsr em diante (a leitura agendada).
+     * Pelo NSR não fica buraco, e o relógio responde na hora quando não há nada
+     * novo (devolve só o último registro). Recusa, sem gravar nada, o arquivo com
+     * NSR faltando: o dia contaria como lido e a folga com batida viraria tirada.
+     * Se só vier NSR menor que o pedido, a numeração voltou mais do que a
+     * sobreposição (troca de relógio ou de memória): o certo é cadastrar um
+     * relógio novo.
+     */
+    public static function baixarNovos(RelogioPonto $relogio, int $nsr): array
+    {
+        if ($relogio->inativo) {
+            throw new Exception('Relógio inativo.');
+        }
+        $agora = Carbon::now();
+        $afd = static::lerAfd(static::driver($relogio)->baixarDesdeNsr($nsr));
+        ['min' => $min, 'max' => $max, 'distintos' => $distintos] = $afd['nsr'];
+        if ($max === null) {
+            throw new Exception('O relógio não devolveu nenhum registro.');
+        }
+        if ($nsr > 1 && $max < $nsr) {
+            throw new Exception("O relógio voltou a numeração: pedido o NSR {$nsr}, o último dele é {$max}."
+                . ' Cadastre como relógio novo.');
+        }
+        if ($distintos !== $max - $min + 1 || ($max >= $nsr && $min > $nsr)) {
+            throw new Exception("Faltou registro no arquivo do relógio (pedido do NSR {$nsr}, veio de {$min} a {$max}"
+                . " com {$distintos}). A próxima leitura tenta de novo.");
+        }
+        return $afd + ['ate' => $agora->copy()->startOfMinute()->format('Y-m-d H:i:s')];
     }
 
     // ------------------------------------------------------------------
@@ -116,18 +239,19 @@ class RelogioPontoService
     // ------------------------------------------------------------------
 
     /**
-     * As batidas do dia em cada relógio ativo, por pessoa. O colaborador sai do
-     * PIS (tblpessoa.pispasep) e a escala do dia vem ao lado, para conferir a folga.
+     * As batidas do dia em cada relógio, por pessoa; o inativo vem por último. O
+     * colaborador sai do PIS (tblpessoa.pispasep) e a escala do dia vem ao lado,
+     * para conferir a folga. Quem não é pessoa do sistema leva o nome do cadastro
+     * de empregados do relógio.
      */
     public static function dia(string $data): array
     {
         $c0 = Carbon::parse($data)->startOfDay();
         $data = $c0->toDateString();
 
-        $relogios = RelogioPonto::ativo()
-            ->with('UnidadeNegocio')
+        $relogios = RelogioPonto::with('UnidadeNegocio')
             ->get()
-            ->sortBy(fn($r) => [$r->UnidadeNegocio->descricao ?? '', $r->relogioponto])
+            ->sortBy(fn($r) => [$r->inativo ? 1 : 0, $r->UnidadeNegocio->descricao ?? '', $r->relogioponto])
             ->values();
 
         $linhas = DB::select("
@@ -139,9 +263,10 @@ class RelogioPontoService
                 GROUP BY b.codrelogioponto, b.pis
             )
             SELECT b.codrelogioponto, b.pis, b.horas,
-                pe.codpessoa, pe.pessoa, pe.codcolaborador,
+                pe.codpessoa, pe.pessoa, pe.codcolaborador, e.nome AS nomerelogio,
                 d.codescaladia, d.tipo, d.confirmada
             FROM b
+            LEFT JOIN tblrelogiopontoempregado e ON e.codrelogioponto = b.codrelogioponto AND e.pis = b.pis
             LEFT JOIN LATERAL (
                 SELECT p.codpessoa, p.pessoa, c.codcolaborador
                 FROM tblpessoa p
@@ -153,7 +278,7 @@ class RelogioPontoService
                 LIMIT 1
             ) pe ON true
             LEFT JOIN tblescaladia d ON d.codcolaborador = pe.codcolaborador AND d.data = :data
-            ORDER BY pe.pessoa NULLS LAST, b.pis
+            ORDER BY pe.pessoa NULLS LAST, e.nome NULLS LAST, b.pis
         ", [
             'ini' => $data,
             'fim' => $c0->copy()->addDay()->toDateString(),
@@ -169,6 +294,7 @@ class RelogioPontoService
                 'pis' => $l->pis,
                 'codpessoa' => $l->codpessoa ? (int) $l->codpessoa : null,
                 'pessoa' => $l->pessoa,
+                'nomerelogio' => $l->nomerelogio,
                 'codcolaborador' => $l->codcolaborador ? (int) $l->codcolaborador : null,
                 'horas' => $horas,
                 'escala' => $l->codescaladia ? [

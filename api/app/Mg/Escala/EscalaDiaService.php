@@ -81,7 +81,9 @@ class EscalaDiaService
                 'motivo' => $dia->motivo,
                 'confirmada' => $dia->confirmada,
                 'confirmacao' => $dia->confirmacao ? $dia->confirmacao->format('Y-m-d H:i:s') : null,
+                'confirmadapelorelogio' => $dia->confirmacao !== null && $dia->codusuarioconfirmacao === null,
             ] : null,
+            'batidas' => E::batidas([$col->codpessoa], $c0, $c0)[$col->codpessoa][$data] ?? null,
             'semana' => $semana ? [
                 'codescalasemana' => (int) $semana->codescalasemana,
                 'status' => $semana->status,
@@ -275,6 +277,58 @@ class EscalaDiaService
         $dia->codusuarioconfirmacao = $confirmada === null ? null : (Auth::user()->codusuario ?? null);
         $dia->save();
         return $dia->fresh();
+    }
+
+    /**
+     * Folga que passou sem nenhuma batida da pessoa vira tirada (TASK-309), com o
+     * relógio no lugar do usuário (codusuarioconfirmacao nulo). Só os dias que
+     * todos os relógios ativos já cobrem: lidos depois do fim do dia e com batida
+     * importada desde antes dele. O relógio serve qualquer colaborador de qualquer
+     * unidade (decidido em 11/12/2026): fica de fora só quem não bate ponto e quem
+     * não tem PIS. A folga com batida fica para o gerente.
+     */
+    public static function confirmarPeloRelogio(): int
+    {
+        $cobertura = DB::selectOne("
+            SELECT count(*) AS relogios,
+                bool_and(r.ultimaleitura IS NOT NULL AND pb.primeira IS NOT NULL) AS lidos,
+                min(r.ultimaleitura)::date AS ate,
+                max(pb.primeira) AS desde
+            FROM tblrelogioponto r
+            LEFT JOIN LATERAL (
+                SELECT min(b.batida)::date AS primeira
+                FROM tblbatida b
+                WHERE b.codrelogioponto = r.codrelogioponto
+            ) pb ON true
+            WHERE r.inativo IS NULL
+        ");
+        if (!$cobertura->relogios || !$cobertura->lidos) {
+            return 0;
+        }
+        return DB::affectingStatement("
+            UPDATE tblescaladia d
+            SET confirmada = true, confirmacao = now(), codusuarioconfirmacao = NULL
+            FROM tblcolaborador c, tblpessoa p
+            WHERE c.codcolaborador = d.codcolaborador
+              AND p.codpessoa = c.codpessoa
+              AND d.tipo = 'F'
+              AND d.confirmada IS NULL
+              AND d.data >= :desde
+              AND d.data < :ate
+              AND d.data < :hoje
+              AND c.bateponto
+              AND p.pispasep IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM tblbatida b
+                  WHERE b.pis = p.pispasep
+                    AND b.batida >= d.data
+                    AND b.batida < d.data + 1
+              )
+        ", [
+            'desde' => $cobertura->desde,
+            'ate' => $cobertura->ate,
+            'hoje' => Carbon::today()->toDateString(),
+        ]);
     }
 
     /** O que importa para o colaborador: tipo, horário e onde. */

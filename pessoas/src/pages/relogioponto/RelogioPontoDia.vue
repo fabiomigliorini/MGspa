@@ -15,8 +15,9 @@ import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
 
-// Relógios de ponto (TASK-307): as batidas do dia em cada relógio, por pessoa,
-// com a escala do dia ao lado para conferir a folga. Importação mínima.
+// Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
+// pessoa, com a escala do dia ao lado para conferir a folga. A importação também
+// roda sozinha a cada 15 minutos; o relógio inativo fica no fim, apagado.
 
 const route = useRoute()
 const router = useRouter()
@@ -82,6 +83,14 @@ const editarRelogio = (r) => {
 const importarRelogio = (r) => {
   relogioAberto.value = r
   dialogImportar.value = true
+}
+
+const inativarRelogio = async (r) => {
+  if (await sRelogio.inativar(r.codrelogioponto)) carregar()
+}
+
+const ativarRelogio = async (r) => {
+  if (await sRelogio.ativar(r.codrelogioponto)) carregar()
 }
 
 watch(data, carregar)
@@ -161,10 +170,17 @@ onMounted(carregar)
               flat
               class="q-mb-md"
             >
-              <q-item-label header class="row items-center no-wrap">
+              <q-item-label
+                header
+                class="row items-center no-wrap"
+                :class="r.relogio.inativo ? 'text-grey-5' : ''"
+              >
                 <div class="col overflow-hidden">
                   <div class="ellipsis">{{ r.relogio.relogioponto }}</div>
                   <div class="text-caption text-grey-7 ellipsis">
+                    <template v-if="r.relogio.inativo">
+                      Inativo desde {{ formataData(r.relogio.inativo) }} ·
+                    </template>
                     {{ r.relogio.unidade }} · {{ r.relogio.nomemodelo }} ·
                     {{ r.relogio.endereco }} ·
                     <template v-if="r.relogio.ultimaleitura">
@@ -191,9 +207,36 @@ onMounted(carregar)
                   size="sm"
                   color="grey-7"
                   icon="cloud_download"
+                  :disable="!!r.relogio.inativo"
                   @click="importarRelogio(r.relogio)"
                 >
-                  <q-tooltip>Importar batidas</q-tooltip>
+                  <q-tooltip>
+                    {{ r.relogio.inativo ? 'Relógio inativo' : 'Importar batidas' }}
+                  </q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="!r.relogio.inativo"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="pause"
+                  @click="inativarRelogio(r.relogio)"
+                >
+                  <q-tooltip>Inativar: sai da importação e da confirmação das folgas</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-else
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="play_arrow"
+                  @click="ativarRelogio(r.relogio)"
+                >
+                  <q-tooltip>Ativar</q-tooltip>
                 </q-btn>
               </q-item-label>
 
@@ -211,10 +254,13 @@ onMounted(carregar)
                 >
                   <q-item-section>
                     <q-item-label class="ellipsis">
-                      {{ p.pessoa || `PIS ${formataPisPasep(p.pis)}` }}
+                      {{ p.pessoa || p.nomerelogio || `PIS ${formataPisPasep(p.pis)}` }}
                     </q-item-label>
                     <q-item-label caption :class="corEscala(p)">
                       {{ textoEscala(p) }}
+                      <template v-if="!p.codpessoa && p.nomerelogio">
+                        · PIS {{ formataPisPasep(p.pis) }}, nome do cadastro do relógio
+                      </template>
                     </q-item-label>
                   </q-item-section>
                   <q-item-section side class="text-body2 text-grey-9">

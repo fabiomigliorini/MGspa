@@ -88,6 +88,18 @@ const podeConfirmar = computed(
     det.value?.podeeditar && det.value?.dia?.tipo === 'F' && det.value?.passou && !domingo.value,
 )
 
+// Batidas do relógio no dia (TASK-309)
+const textoRelogios = computed(() => {
+  const r = det.value?.batidas?.relogios || []
+  return (r.length > 1 ? 'relógios ' : 'relógio ') + r.join(' e ')
+})
+
+const folgaComBatida = computed(() => det.value?.dia?.tipo === 'F' && !!det.value?.batidas)
+
+const batidaImpar = computed(
+  () => det.value?.passou && (det.value?.batidas?.horas.length || 0) % 2 === 1,
+)
+
 // --- alterar o dia ---
 
 const opcoesTipo = [
@@ -227,6 +239,36 @@ const motivoPublicada = (v) =>
             </q-item-section>
           </q-item>
 
+          <q-item v-if="folgaComBatida">
+            <q-item-section avatar>
+              <q-icon name="warning" color="orange-8" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>Bateu ponto na folga: {{ det.batidas.horas.join(' · ') }}</q-item-label>
+              <q-item-label caption>
+                No {{ textoRelogios }}
+                <template v-if="podeConfirmar && det.dia.confirmada === null">
+                  · confirme se tirou a folga
+                </template>
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+          <q-item v-else-if="det.batidas">
+            <q-item-section avatar>
+              <q-icon
+                :name="batidaImpar ? 'warning' : 'fingerprint'"
+                :color="batidaImpar ? 'orange-8' : 'grey-6'"
+              />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ det.batidas.horas.join(' · ') }}</q-item-label>
+              <q-item-label caption>
+                Batidas no {{ textoRelogios }}
+                <template v-if="batidaImpar">· número ímpar, falta uma entrada ou saída</template>
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+
           <q-item v-if="det.dia?.motivo">
             <q-item-section avatar>
               <q-icon name="notes" color="grey-6" />
@@ -319,7 +361,11 @@ const motivoPublicada = (v) =>
               >
               <q-item-label v-else>Tirou a folga?</q-item-label>
               <q-item-label caption>
-                <template v-if="det.dia.confirmacao">
+                <template v-if="det.dia.confirmadapelorelogio">
+                  Confirmado pelo relógio em {{ formataTimestamp(det.dia.confirmacao) }}, sem batida
+                  no dia
+                </template>
+                <template v-else-if="det.dia.confirmacao">
                   Confirmado em {{ formataTimestamp(det.dia.confirmacao) }}
                 </template>
                 <template v-else>Sem confirmação, a folga conta como tirada</template>
@@ -334,8 +380,13 @@ const motivoPublicada = (v) =>
               no-caps
               label="Desfazer"
               color="grey-7"
+              :disable="det.dia.confirmadapelorelogio"
               @click="confirmar(null)"
-            />
+            >
+              <q-tooltip v-if="det.dia.confirmadapelorelogio">
+                Sem batida no dia, o relógio confirma de novo. Se não tirou, marque Não tirou
+              </q-tooltip>
+            </q-btn>
             <q-btn
               v-if="det.dia.confirmada !== true"
               flat
