@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
@@ -16,7 +15,6 @@ import DialogDiaria from 'components/escala/DialogDiaria.vue'
 // Cada linha abre o dia do colaborador (ou a diária).
 
 const route = useRoute()
-const $q = useQuasar()
 const sEscala = escalaStore()
 
 const data = computed(() => String(route.params.data || ''))
@@ -72,7 +70,6 @@ const limites = (horarios) => {
 }
 
 // O previsto na escala; a régua cresce para caber a batida fora dele
-const faixaPrevista = computed(() => limites(todosTrechos.value.flat()))
 const faixa = computed(
   () => limites([...todosTrechos.value.flat(), ...todasBatidas.value]) || { ini: 7, fim: 20 },
 )
@@ -90,13 +87,35 @@ const posicao = (minutos) => ((minutos - faixa.value.ini * 60) / largura.value) 
 const estiloTrecho = ([ini, fim]) => {
   const a = posicao(paraMinutos(ini))
   const b = posicao(paraMinutos(fim))
-  return { left: `${a}%`, width: `${b - a}%`, top: '4px', bottom: '4px' }
+  return { left: `${a}%`, width: `${b - a}%`, top: '4px', height: '24px', lineHeight: '24px' }
+}
+
+// Largura da régua na tela, medida no cabeçalho (todas as linhas têm a mesma)
+const larguraRegua = ref(0)
+const pxPorHora = computed(() => (larguraRegua.value / largura.value) * 60)
+
+// O texto da barra é o que cabe nela: o horário inteiro, só o início ou nada
+// (o horário inteiro está na janela do dia). Larguras medidas no text-caption.
+const textoTrecho = ([ini, fim]) => {
+  if (!larguraRegua.value) return `${ini}–${fim}`
+  const px = ((paraMinutos(fim) - paraMinutos(ini)) / 60) * pxPorHora.value
+  if (px >= 86) return `${ini}–${fim}`
+  if (px >= 40) return ini
+  return ''
 }
 
 const estiloHora = (h) => ({ left: `${posicao(h * 60)}%`, width: `${100 / horas.value.length}%` })
 
-// No celular a régua é estreita: a hora aparece de duas em duas
-const mostraHora = (h) => !$q.screen.xs || horas.value.length <= 6 || h % 2 === 0
+// Régua estreita: a hora aparece de duas em duas, ou de três em três, para não encavalar
+const passoHora = computed(() =>
+  larguraRegua.value ? Math.max(1, Math.ceil(30 / pxPorHora.value)) : 1,
+)
+const mostraHora = (h) => h % passoHora.value === 0
+
+// Quem está na loja: se o número de dois dígitos não cabe, vai só nas horas do cabeçalho;
+// o 0 e o 1 (em laranja) vão em todas, para não esconder hora com a loja vazia
+const mostraNaLoja = (h, n) =>
+  n !== null && (!larguraRegua.value || pxPorHora.value >= 18 || mostraHora(h) || n <= 1)
 
 // Marquinha de cada batida do relógio sobre a régua
 const estiloBatida = (hora) => ({
@@ -108,10 +127,11 @@ const estiloBatida = (hora) => ({
   boxShadow: '0 0 0 1px white',
 })
 
-// Quantos estão na unidade no meio de cada hora; fora do previsto, nada
-const naLoja = (u) =>
-  horas.value.map((h) => {
-    const prevista = faixaPrevista.value
+// Quantos estão na unidade no meio de cada hora; fora do previsto da própria unidade, nada
+// (a régua é a mesma para todas, mas a loja que fecha às 18h não fica com 0 até as 22h)
+const naLoja = (u) => {
+  const prevista = limites(u.setores.flatMap((s) => s.pessoas.flatMap((p) => p.trechos)).flat())
+  return horas.value.map((h) => {
     if (!prevista || h < prevista.ini || h >= prevista.fim) return null
     const meio = h * 60 + 30
     return u.setores.reduce(
@@ -123,6 +143,7 @@ const naLoja = (u) =>
       0,
     )
   })
+}
 
 const totalAfastados = computed(() =>
   (dados.value?.unidades || []).reduce((t, u) => t + u.afastados.length, 0),
@@ -289,6 +310,7 @@ onMounted(carregar)
                 <div class="row items-end no-wrap">
                   <div class="col-4 col-sm-3 text-caption text-grey-7">Na loja</div>
                   <div class="col relative-position" style="height: 36px">
+                    <q-resize-observer @resize="(t) => (larguraRegua = t.width)" />
                     <div
                       v-for="(h, i) in horas"
                       :key="h"
@@ -302,7 +324,7 @@ onMounted(carregar)
                         class="text-weight-medium"
                         :class="naLoja(u)[i] !== null && naLoja(u)[i] <= 1 ? 'text-orange-8' : ''"
                       >
-                        {{ naLoja(u)[i] }}
+                        {{ mostraNaLoja(h, naLoja(u)[i]) ? naLoja(u)[i] : '' }}
                       </div>
                     </div>
                   </div>
@@ -349,11 +371,11 @@ onMounted(carregar)
                       <div
                         v-for="(t, i) in p.trechos"
                         :key="i"
-                        class="absolute rounded-borders text-white text-caption flex flex-center ellipsis"
+                        class="absolute rounded-borders text-white text-caption text-center ellipsis"
                         :class="'bg-' + (p.diaria ? 'grey-6' : s.cor)"
                         :style="estiloTrecho(t)"
                       >
-                        {{ t[0] }}–{{ t[1] }}
+                        {{ textoTrecho(t) }}
                       </div>
                       <div
                         v-for="(b, i) in p.batidas"

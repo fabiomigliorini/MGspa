@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 03:05'
-updated_date: '2026-12-11 11:55'
+updated_date: '2026-12-11 13:30'
 labels:
   - pessoas
 dependencies: []
@@ -27,6 +27,9 @@ Resto da fase 4 da escala de folgas (doc-10). Hoje o gerente ou o RH confirma à
 - [x] #3 Mostrar as batidas do dia nas telas da escala
 - [x] #4 Mostrar o nome de quem bateu e não é colaborador, pelo cadastro de empregados do relógio
 - [x] #5 Inativar relógio
+- [x] #6 No celular, o horário na régua do dia não aparece cortado
+- [x] #7 No celular, a contagem de quem está na loja não encavala
+- [x] #8 A loja que já fechou não aparece com 0 em laranja porque outra fica aberta até mais tarde
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -60,5 +63,7 @@ Corrigido com o que o relógio mostrou: (1) o filtro de data devolve o arquivo i
 Cadastrados no dev (com o usuário e a senha, criptografada): Depósito 192.168.1.60, Botânico 192.168.2.60, Imperial 192.168.4.60. O agendador do dev (mgspa-api-scheduler) já rodou a importação: primeira leitura completa às 00h45 de 11/12 (356.086 batidas, 2011 a 10/12, 1.570 empregados) e as seguintes a cada 15 min.
 11/12: tirada a exigência de a unidade da folga ter relógio ativo (o relógio serve qualquer unidade). Testes isolados das batidas reais do dev (apagadas dentro da transação desfeita): 66 + 41 + 5 ok.
 Testes de 11/12/2026 com as batidas reais do dev: consultas em poucos ms (confirmação 0,2 a 0,4 s com a escala de todas as unidades), telas da escala e dos relógios sem erro no desktop e no celular, semana temporária do Botânico e Sinopel apagada no fim. Corrigido: batida repetida no mesmo minuto (a pessoa bate duas vezes por garantia; 186 vezes em 2026) aparecia duas vezes e acendia o ⚠ ímpar; agora conta uma na escala (a tela dos relógios continua mostrando o que o relógio gravou). Visto: a importação à mão desde hoje, de madrugada, baixa o arquivo inteiro (73 s no Imperial), dentro do limite de 300 s.
-Relógios que faltam (11/12): Centro e André Maggi têm relógio, IP ainda desconhecido (o Fábio vai descobrir); até entrarem no cadastro, ninguém de lá tem batida e a folga vira "confirmada pelo relógio" sem prova. O Renascer não faz controle de ponto: o "Bate ponto no relógio" dos colaboradores de lá fica desligado.
+Lojas sem relógio (11/12): Centro e André Maggi batem ponto no celular, pelo app da Secullum (o relógio deu problema e ficou o celular até mudar de loja); o Renascer não faz controle de ponto. Nas três, o "Bate ponto no relógio" dos colaboradores fica desligado, senão a folga vira "confirmada pelo relógio" sem prova.
+Régua do dia no celular (11/12, depois do commit bfabf2f32): o texto do horário vinha cortado dos dois lados ("7:30–11:3"), porque o flex-center anulava o ellipsis; já era assim desde a TASK-308 e as batidas, que alargam a régua, pioraram. Corrigido pela largura medida da régua (q-resize-observer no cabeçalho), não pelo tamanho da tela: a barra mostra o horário inteiro se couber, só o início se couber só ele, e nada se nem isso couber (o horário inteiro está na janela do dia); vale também para o trecho curto no desktop, que mostrava "07…". As horas do cabeçalho vão de uma em uma, de duas em duas ou de três em três, pelo espaço.
+Achados no mesmo teste (Playwright de 360 a 1920 px, semana temporária do Botânico, Sinopel e Centro com trechos de meia hora, uma hora e até as 22h, apagada no fim): (1) no celular, a contagem de dois dígitos encavalava ("19191919"): quando não cabe, vai só nas horas do cabeçalho, e o 0 e o 1 em laranja continuam em todas; (2) o "fora do previsto, nada" usava o previsto de todas as lojas juntas, então o Centro aparecia com 0 em laranja até as 22h porque outra loja ia até lá: agora é o previsto de cada loja.
 <!-- SECTION:NOTES:END -->
