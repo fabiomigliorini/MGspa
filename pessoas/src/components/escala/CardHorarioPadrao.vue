@@ -66,6 +66,11 @@ const editar = () => {
   dialog.value = true
 }
 
+// Trechos da grade: o dia com mais trechos; a janela alarga junto (208 px por trecho)
+const colunas = computed(() =>
+  Math.max(1, ...DIAS_GRUPO.map((d) => model.value[d.value]?.length || 0)),
+)
+
 const copiarAnterior = (dia) => {
   model.value[dia] = model.value[dia - 1].map((t) => [...t])
 }
@@ -128,16 +133,18 @@ watch(() => props.codcolaborador, carregar)
   </q-list>
 
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 95vw">
+    <q-card flat :style="`width: ${290 + 208 * colunas}px; max-width: 95vw`">
       <q-form @submit.prevent="salvar()">
         <q-item-label header class="text-h6">Horário padrão</q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="overflow-auto">
           <EditorHorario
             v-for="(d, i) in DIAS_GRUPO"
             :key="d.value"
             v-model="model[d.value]"
             :label="d.label"
+            :colunas="colunas"
+            :cabecalho="i === 0"
             :autofocus="i === 0"
           >
             <template #acoes>

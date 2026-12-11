@@ -196,8 +196,8 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
             <div class="col-6">
               <MgSelectSetor v-model="model.codsetor" clearable />
             </div>
-            <div class="col-12">
-              <EditorHorario v-model="model.horario" label="Horário" />
+            <div class="col-12 overflow-auto">
+              <EditorHorario v-model="model.horario" cabecalho />
             </div>
             <div class="col-12">
               <MgInput v-model="model.observacao" label="Observação" maxlength="500" />

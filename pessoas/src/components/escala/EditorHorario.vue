@@ -1,15 +1,19 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
 import { computed } from 'vue'
-import { avisosHorario, formataMinutos, intervalosHorario, minutosHorario } from 'src/utils/escala'
+import { avisosHorario, formataMinutos, minutosHorario } from 'src/utils/escala'
 
-// Horário de um dia numa linha: [['08:00', '12:00'], ['13:30', '17:54']], cada trecho com a
-// entrada e a saída lado a lado; o intervalo entre os trechos é o almoço. Embaixo, as horas de
-// cada trecho, o intervalo e os avisos. Trecho com as duas horas apagadas some ao salvar.
+// Horário de um dia numa linha de grade: [['08:00', '12:00'], ['13:30', '17:54']] vira
+// Entrada 1 | Saída 1 | Total 1 | Entrada 2 | Saída 2 | Total 2 | + | Total dia | (ações) | ⚠.
+// As colunas têm largura fixa, então as linhas de vários dias (horário padrão) ficam alinhadas
+// e o cabeçalho (cabecalho) serve para todas. `colunas` é o número de trechos da grade: o dia
+// com menos trechos mostra os que faltam vazios. Trecho com as duas horas apagadas some ao salvar.
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
-  label: { type: String, default: 'Horário' },
+  label: { type: String, default: '' },
+  colunas: { type: Number, default: 1 },
+  cabecalho: { type: Boolean, default: false },
   autofocus: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue'])
@@ -22,24 +26,19 @@ const completo = ([ini, fim]) => hora(ini) && hora(fim)
 const validaHora = (v) => !v || HORA.test(v) || 'Hora inválida'
 const informe = (outra) => (v) => !!v || !outra || 'Informe a hora'
 
-// Dia sem horário mostra um trecho vazio para digitar
-const trechos = computed(() => (props.modelValue.length ? props.modelValue : [['', '']]))
+// Os trechos do dia, completados com vazios até o número de colunas da grade
+const trechos = computed(() => {
+  const n = Math.max(props.colunas, props.modelValue.length, 1)
+  return Array.from({ length: n }, (_, i) => props.modelValue[i] || ['', ''])
+})
 
 const preenchidos = computed(() => trechos.value.filter(([ini, fim]) => ini || fim))
+
+const horas = (t) => (completo(t) ? formataMinutos(minutosHorario([t])) : '')
 
 const total = computed(() => {
   const minutos = minutosHorario(trechos.value.filter(completo))
   return minutos ? formataMinutos(minutos) : ''
-})
-
-// "2h30 + 5h54 · intervalo de 2h", quando todos os trechos digitados estão completos
-const resumo = computed(() => {
-  const lista = preenchidos.value
-  if (lista.length < 2 || !lista.every(completo)) return ''
-  const horas = lista.map((t) => formataMinutos(minutosHorario([t]))).join(' + ')
-  const intervalos = intervalosHorario(lista).map(formataMinutos)
-  const texto = intervalos.length === 1 ? 'intervalo de' : 'intervalos de'
-  return `${horas} · ${texto} ${intervalos.join(' e ')}`
 })
 
 // Os mesmos avisos da célula da escala
@@ -61,68 +60,85 @@ const adiciona = () => {
 
 <template>
   <div>
-    <div class="row items-center no-wrap">
-      <div class="text-body2 q-mr-sm" style="width: 72px">{{ label }}</div>
-      <div class="col row items-center">
-        <div
-          v-for="(trecho, i) in trechos"
-          :key="i"
-          class="row items-center no-wrap q-mr-md q-my-xs"
-        >
-          <MgInput
-            :model-value="trecho[0]"
-            placeholder="Entrada"
-            mask="##:##"
-            input-class="text-center"
-            hide-bottom-space
-            style="width: 76px"
-            :autofocus="autofocus && i === 0"
-            :rules="[validaHora, informe(trecho[1])]"
-            @update:model-value="altera(i, 0, $event)"
-          />
-          <span class="q-mx-xs text-grey-6">–</span>
-          <MgInput
-            :model-value="trecho[1]"
-            placeholder="Saída"
-            mask="##:##"
-            input-class="text-center"
-            hide-bottom-space
-            style="width: 76px"
-            :rules="[validaHora, informe(trecho[0])]"
-            @update:model-value="altera(i, 1, $event)"
-          />
+    <div v-if="cabecalho" class="row items-end no-wrap text-caption text-grey-7 q-mb-xs">
+      <div v-if="label" class="q-mr-sm" style="width: 72px; min-width: 72px" />
+      <template v-for="(t, i) in trechos" :key="i">
+        <div class="text-center" style="width: 66px; min-width: 66px">Entrada {{ i + 1 }}</div>
+        <div class="text-center q-ml-xs" style="width: 66px; min-width: 66px">
+          Saída {{ i + 1 }}
         </div>
+        <div class="text-center q-ml-xs q-mr-sm" style="width: 60px; min-width: 60px">
+          Total {{ i + 1 }}
+        </div>
+      </template>
+      <div class="q-mr-sm" style="width: 32px; min-width: 32px" />
+      <div class="text-center" style="width: 68px; min-width: 68px">Total dia</div>
+      <div v-if="$slots.acoes" style="width: 32px; min-width: 32px" />
+      <div style="width: 24px; min-width: 24px" />
+    </div>
+
+    <div class="row items-center no-wrap q-mb-sm">
+      <div v-if="label" class="text-body2 q-mr-sm" style="width: 72px; min-width: 72px">
+        {{ label }}
+      </div>
+      <template v-for="(trecho, i) in trechos" :key="i">
+        <MgInput
+          :model-value="trecho[0]"
+          mask="##:##"
+          input-class="text-center"
+          hide-bottom-space
+          style="width: 66px; min-width: 66px"
+          :autofocus="autofocus && i === 0"
+          :rules="[validaHora, informe(trecho[1])]"
+          @update:model-value="altera(i, 0, $event)"
+        />
+        <MgInput
+          :model-value="trecho[1]"
+          mask="##:##"
+          input-class="text-center"
+          hide-bottom-space
+          class="q-ml-xs"
+          style="width: 66px; min-width: 66px"
+          :rules="[validaHora, informe(trecho[0])]"
+          @update:model-value="altera(i, 1, $event)"
+        />
+        <MgInput
+          :model-value="horas(trecho)"
+          input-class="text-center"
+          disable
+          class="q-ml-xs q-mr-sm"
+          style="width: 60px; min-width: 60px"
+        />
+      </template>
+      <div class="flex flex-center q-mr-sm" style="width: 32px; min-width: 32px">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="primary"
+          icon="add"
+          tabindex="-1"
+          @click="adiciona()"
+        >
+          <q-tooltip>Adicionar trecho</q-tooltip>
+        </q-btn>
       </div>
       <MgInput
         :model-value="total"
         input-class="text-center"
         disable
-        class="q-mr-sm"
-        style="width: 64px"
+        style="width: 68px; min-width: 68px"
       />
-      <slot name="acoes" />
-      <q-btn
-        flat
-        dense
-        round
-        size="sm"
-        color="primary"
-        icon="add"
-        tabindex="-1"
-        @click="adiciona()"
-      >
-        <q-tooltip>Adicionar trecho</q-tooltip>
-      </q-btn>
-    </div>
-    <div class="row no-wrap text-caption q-mb-xs">
-      <div style="width: 80px" />
-      <div class="col">
-        <span class="text-grey-7">{{ resumo }}</span>
-        <span v-for="a in avisos" :key="a" class="text-orange-8 q-ml-sm text-no-wrap">
-          <q-icon name="warning" size="16px" />
-          {{ a }}
-        </span>
-        &nbsp;
+      <div v-if="$slots.acoes" class="flex flex-center" style="width: 32px; min-width: 32px">
+        <slot name="acoes" />
+      </div>
+      <div class="flex flex-center" style="width: 24px; min-width: 24px">
+        <q-icon v-if="avisos.length" name="warning" color="orange-8" size="20px">
+          <q-tooltip>
+            <div v-for="a in avisos" :key="a">{{ a }}</div>
+          </q-tooltip>
+        </q-icon>
       </div>
     </div>
   </div>

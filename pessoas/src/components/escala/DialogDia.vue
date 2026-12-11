@@ -200,7 +200,7 @@ const motivoPublicada = (v) =>
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 400px; max-width: 95vw">
+    <q-card flat :style="`width: ${modo === 'editar' ? 600 : 400}px; max-width: 95vw`">
       <q-item-label header class="text-h6 ellipsis">{{ titulo }}</q-item-label>
       <q-separator inset />
 
@@ -426,7 +426,7 @@ const motivoPublicada = (v) =>
         <q-card-section>
           <q-option-group v-model="model.tipo" :options="opcoesTipo" type="radio" inline />
           <template v-if="model.tipo === 'T'">
-            <EditorHorario v-model="model.horario" label="Horário do dia" class="q-mt-md" />
+            <EditorHorario v-model="model.horario" cabecalho class="q-mt-md overflow-auto" />
             <div class="row q-mb-sm">
               <q-btn
                 flat
