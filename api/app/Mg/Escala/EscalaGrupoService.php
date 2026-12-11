@@ -91,7 +91,7 @@ class EscalaGrupoService
             'setor' => $col->setor ?? null,
             'codunidadenegocio' => $col->codunidadenegocio ?? null,
             'podeeditar' => $col ? E::podeEditar($col->codunidadenegocio) : false,
-            'colegas' => $col ? static::colegasDoSetor($col->codsetor, $hoje) : [],
+            'colaboradores' => $col ? static::colaboradoresParaGrupo($hoje) : [],
         ];
         if (!$gc || $gc->EscalaGrupo->inativo) {
             return $base + ['grupo' => null];
@@ -111,7 +111,8 @@ class EscalaGrupoService
         if (!$ultima) {
             $proxima = E::segunda($hoje);
         }
-        $cols = collect(E::colaboradores($proxima, $proxima->copy()->addDays(6), (int) $setor->codunidadenegocio))
+        // o grupo pode ter gente de outros setores e de outras unidades
+        $cols = collect(E::colaboradores($proxima, $proxima->copy()->addDays(6)))
             ->filter(fn($c) => in_array($c->codcolaborador, $membros))
             ->values()->all();
         $afast = E::afastamentos($membros, $proxima, $proxima->copy()->addDays(6));
@@ -191,16 +192,22 @@ class EscalaGrupoService
         ];
     }
 
-    /** Colaboradores do setor (para escolher quem entra no grupo). */
-    public static function colegasDoSetor(int $codsetor, Carbon $data): array
+    /**
+     * Para escolher quem entra no grupo: todos os colaboradores, de qualquer
+     * setor e unidade. A janela lista os do setor do grupo e busca os demais.
+     */
+    public static function colaboradoresParaGrupo(Carbon $data): array
     {
-        $cols = array_filter(E::colaboradores($data, $data), fn($c) => $c->codsetor == $codsetor);
-        return array_values(array_map(fn($c) => [
+        $unidades = collect(E::unidades())->pluck('descricao', 'codunidadenegocio');
+        return array_map(fn($c) => [
             'codcolaborador' => $c->codcolaborador,
             'nome' => $c->pessoa,
             'cargo' => $c->cargo,
+            'codsetor' => $c->codsetor,
+            'setor' => $c->setor,
+            'unidade' => $unidades[$c->codunidadenegocio] ?? null,
             'grupo' => $c->grupo,
             'codescalagrupo' => $c->codescalagrupo,
-        ], $cols));
+        ], E::colaboradores($data, $data));
     }
 }

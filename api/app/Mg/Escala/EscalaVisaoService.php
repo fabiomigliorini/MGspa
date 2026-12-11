@@ -243,6 +243,10 @@ class EscalaVisaoService
             }
         }
 
+        // o feriado no dia do rodízio conta como folga; só a folga movida para o feriado é destacada.
+        // A fila conta o grupo inteiro, que pode ter gente de mais de uma unidade.
+        $rodizio = EscalaMontagemService::rodizio($cols, $ini, $afast);
+
         // cada unidade é uma aba da tela, com o resumo dela
         foreach (E::unidades() as $u) {
             $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
@@ -259,8 +263,6 @@ class EscalaVisaoService
             $folgam = array_fill(0, 7, 0);
             $trabalham = array_fill(0, 7, 0);
             $setores = [];
-            // o feriado no dia do rodízio conta como folga; só a folga movida para o feriado é destacada
-            $rodizioU = EscalaMontagemService::rodizio($colsU, $ini, $afast);
             foreach ($colsU as $c) {
                 if (!isset($setores[$c->codsetor])) {
                     $setores[$c->codsetor] = [
@@ -320,7 +322,7 @@ class EscalaVisaoService
                         if ($dia) {
                             $folgam[$i]++;
                             if ($dia->tipo === 'F' && $cel['feriado'] && $i < 6
-                                && ($rodizioU[$c->codcolaborador] ?? null) !== $data) {
+                                && ($rodizio[$c->codcolaborador] ?? null) !== $data) {
                                 $cel['avisos'][] = 'Folga movida para o feriado';
                             }
                             $b = $batidas[$c->codpessoa][$data] ?? null;

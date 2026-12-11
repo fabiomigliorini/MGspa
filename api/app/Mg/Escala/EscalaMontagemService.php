@@ -71,7 +71,7 @@ class EscalaMontagemService
         $sabado = $ini->copy()->addDays(5)->toDateString();
         $abreSabado = E::abre($unidade, $sabado, $aberturas);
 
-        $folgaDoRodizio = $abreSabado ? static::rodizio($cols, $ini, $afast) : [];
+        $folgaDoRodizio = $abreSabado ? static::rodizio(static::colsDosGrupos($cols, $ini, $fim), $ini, $afast) : [];
 
         foreach ($cols as $c) {
             if (!empty($jaGravados[$c->codcolaborador])) {
@@ -179,8 +179,26 @@ class EscalaMontagemService
     }
 
     /**
+     * Os colaboradores dos grupos de rodízio de $cols, de qualquer unidade e
+     * setor: a fila de um grupo conta todos, para dar o mesmo resultado na
+     * montagem de cada unidade.
+     */
+    public static function colsDosGrupos(array $cols, Carbon $ini, Carbon $fim): array
+    {
+        $grupos = array_filter(array_unique(array_map(fn($c) => $c->codescalagrupo, $cols)));
+        if (empty($grupos)) {
+            return [];
+        }
+        return array_values(array_filter(
+            E::colaboradores($ini, $fim),
+            fn($c) => in_array($c->codescalagrupo, $grupos, true)
+        ));
+    }
+
+    /**
      * Folga de dia útil de cada colaborador em grupo, pela fila:
-     * [codcolaborador => 'Y-m-d'].
+     * [codcolaborador => 'Y-m-d']. $cols traz o grupo inteiro (colsDosGrupos),
+     * senão a fila sai diferente em cada unidade.
      */
     public static function rodizio(array $cols, Carbon $ini, array $afast): array
     {
@@ -188,7 +206,8 @@ class EscalaMontagemService
         foreach ($cols as $c) {
             if ($c->codescalagrupo && !empty($c->grupodias)) {
                 $grupos[$c->codescalagrupo]['dias'] = array_values(array_map('intval', $c->grupodias));
-                $grupos[$c->codescalagrupo]['codunidadenegocio'] = $c->codunidadenegocio;
+                // o sábado fechado que suspende o rodízio é o da unidade do setor do grupo
+                $grupos[$c->codescalagrupo]['codunidadenegocio'] = $c->grupounidade ?? $c->codunidadenegocio;
                 $grupos[$c->codescalagrupo]['cols'][] = $c;
             }
         }

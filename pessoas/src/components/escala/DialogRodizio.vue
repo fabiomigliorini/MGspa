@@ -175,7 +175,7 @@ const salvouGrupo = () => {
     :grupo="rod?.grupo"
     :codsetor="rod?.codsetor"
     :setor="rod?.setor"
-    :colegas="rod?.colegas || []"
+    :colaboradores="rod?.colaboradores || []"
     :codcolaborador="rod?.codcolaborador"
     @salvou="salvouGrupo"
   />

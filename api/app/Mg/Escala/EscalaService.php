@@ -164,7 +164,7 @@ class EscalaService
                 c.valordiaria, p.pessoa, p.fantasia,
                 s.codsetor, s.setor, s.codtiposetor, s.codunidadenegocio,
                 cc.cargasemanal, cg.cargo,
-                g.codescalagrupo, g.grupo, g.dias AS grupodias
+                g.codescalagrupo, g.grupo, g.dias AS grupodias, gs.codunidadenegocio AS grupounidade
             FROM tblcolaborador c
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
             JOIN pc ON pc.codcolaborador = c.codcolaborador
@@ -179,6 +179,7 @@ class EscalaService
             LEFT JOIN tblcargo cg ON cg.codcargo = cc.codcargo
             LEFT JOIN tblescalagrupocolaborador gc ON gc.codcolaborador = c.codcolaborador
             LEFT JOIN tblescalagrupo g ON g.codescalagrupo = gc.codescalagrupo AND g.inativo IS NULL
+            LEFT JOIN tblsetor gs ON gs.codsetor = g.codsetor
             WHERE c.contratacao <= :fim
               AND (c.rescisao IS NULL OR c.rescisao >= :ini)
               {$filtro}
@@ -191,6 +192,8 @@ class EscalaService
             $l->codsetor = (int) $l->codsetor;
             $l->codunidadenegocio = (int) $l->codunidadenegocio;
             $l->codescalagrupo = $l->codescalagrupo ? (int) $l->codescalagrupo : null;
+            // o grupo é do setor de quem o criou e pode ter gente de outras unidades
+            $l->grupounidade = $l->grupounidade ? (int) $l->grupounidade : null;
             $l->grupodias = $l->grupodias ? json_decode($l->grupodias, true) : [];
             $l->cargasemanal = $l->cargasemanal !== null ? (float) $l->cargasemanal : 42.0;
             $l->valordiaria = $l->valordiaria !== null ? (float) $l->valordiaria : null;

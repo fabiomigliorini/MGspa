@@ -31,9 +31,12 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
   unidade fechada folga sábado e domingo. **Abertura especial** por unidade e data
   (`tblescalaabertura`): domingo de dezembro, sábado da volta às aulas. Domingo trabalhado é
   caso a caso, como o feriado.
-- **Rodízio por grupo dentro do setor** (`tblescalagrupo`): por exemplo, os dois Caixa Júnior
-  nunca folgam no mesmo sábado. O grupo tem os dias de folga (ex.: sábado, quarta e quinta) e a
-  fila. Quem não está em grupo fica fora do rodízio e tem a folga posta à mão.
+- **Rodízio por grupo** (`tblescalagrupo`): por exemplo, os dois Caixa Júnior nunca folgam no
+  mesmo sábado. O grupo tem os dias de folga (ex.: sábado, quarta e quinta) e a fila. Quem não
+  está em grupo fica fora do rodízio e tem a folga posta à mão. O grupo é do setor de quem o
+  criou, mas pode ter gente de outro setor e de outra unidade, para quem cobre a folga (pedido em
+  11/12): a fila conta o grupo inteiro na montagem de cada unidade, e o sábado fechado que
+  suspende o rodízio é o da unidade do setor do grupo.
 - **A folga gira na ordem dos dias do grupo**, numa fila que continua a ordem da última semana,
   inclusive as trocas: cada um folga, na semana seguinte, no dia que vem depois do dia em que
   folgou. A semana de sábado fechado não tem rodízio (o sábado é folga de todos) e não conta: a
