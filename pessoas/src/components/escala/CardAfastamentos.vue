@@ -7,9 +7,9 @@ import { escalaStore } from 'stores/escala'
 import { formataData } from '@components/formatters'
 import { diasEntre, hoje, lerDataBr } from '@components/utils/datas'
 
-// Afastamentos do colaborador (doc-10): maternidade, INSS, atestado longo. Nos
-// dias do afastamento a escala não põe trabalho nem conta folga devida. Férias
-// continuam no card de férias.
+// Afastamentos do colaborador (doc-10): maternidade, INSS. Nos dias do afastamento
+// a escala não põe trabalho nem conta folga devida. Férias continuam no card de
+// férias, e o atestado vai no card de atestados (TASK-312).
 
 const props = defineProps({
   codcolaborador: { type: Number, required: true },
@@ -130,7 +130,7 @@ watch(() => props.codcolaborador, carregar)
                 v-model="model.motivo"
                 label="Motivo"
                 maxlength="50"
-                hint="Maternidade, INSS, atestado…"
+                hint="Maternidade, INSS… O atestado vai no card Atestados"
                 autofocus
                 :rules="[obrigatorio]"
               />

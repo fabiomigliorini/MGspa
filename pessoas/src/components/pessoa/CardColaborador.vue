@@ -17,6 +17,9 @@ import SelectFilial from '@components/MgSelectFilial.vue'
 import MgInputData from '@components/MgInputData.vue'
 import CardHorarioPadrao from 'components/escala/CardHorarioPadrao.vue'
 import CardAfastamentos from 'components/escala/CardAfastamentos.vue'
+import CardAtestados from 'components/ponto/CardAtestados.vue'
+import CardGestacoes from 'components/ponto/CardGestacoes.vue'
+import CardBancoHoras from 'components/ponto/CardBancoHoras.vue'
 
 const $q = useQuasar()
 const sColaborador = colaboradorStore()
@@ -284,6 +287,7 @@ const editarColaborador = (
   observacoes,
   valordiaria,
   bateponto,
+  bancohoras,
 ) => {
   dialogNovoColaborador.value = true
   editColaborador.value = true
@@ -301,6 +305,7 @@ const editarColaborador = (
     observacoes,
     valordiaria,
     bateponto,
+    bancohoras,
   }
 
   if (contratacao && experiencia) {
@@ -421,6 +426,7 @@ const abrirNovoColaborador = () => {
     diasExperiencia: DIAS_EXPERIENCIA,
     diasRenovacao: DIAS_EXPERIENCIA,
     bateponto: true,
+    bancohoras: false,
   }
   preencheExperiencia()
   dialogNovoColaborador.value = true
@@ -513,6 +519,7 @@ watch(
               colaborador.observacoes,
               colaborador.valordiaria,
               colaborador.bateponto,
+              colaborador.bancohoras,
             )
           "
         />
@@ -635,6 +642,17 @@ watch(
             <q-item-label caption>A folga se confirma à mão na escala</q-item-label>
           </q-item-section>
         </q-item>
+        <q-item class="col-xs-12 col-sm-6" v-if="colaborador.bancohoras">
+          <q-item-section avatar>
+            <q-icon name="savings" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Tem acordo de banco de horas</q-item-label>
+            <q-item-label caption
+              >Sem acordo, o saldo do dia vira hora extra ou desconto</q-item-label
+            >
+          </q-item-section>
+        </q-item>
         <q-item class="col-xs-12 col-sm-6" v-if="colaborador.valordiaria">
           <q-item-section avatar>
             <q-icon name="payments" color="grey-6" />
@@ -692,6 +710,12 @@ watch(
       <card-horario-padrao :codcolaborador="colaborador.codcolaborador" />
 
       <card-afastamentos :codcolaborador="colaborador.codcolaborador" />
+
+      <card-atestados :codcolaborador="colaborador.codcolaborador" />
+
+      <card-gestacoes :codcolaborador="colaborador.codcolaborador" />
+
+      <card-banco-horas :codcolaborador="colaborador.codcolaborador" />
 
       <q-item-label header>Folhas pagas</q-item-label>
 
@@ -845,6 +869,15 @@ watch(
               <q-toggle v-model="modelColaborador.bateponto" label="Bate ponto no relógio" />
               <div class="text-caption text-grey-7">
                 Desligado, a folga não se confirma pelas batidas
+              </div>
+            </div>
+            <div class="col-6">
+              <q-toggle
+                v-model="modelColaborador.bancohoras"
+                label="Tem acordo de banco de horas"
+              />
+              <div class="text-caption text-grey-7">
+                O acordo individual assinado, por até 6 meses (convenção)
               </div>
             </div>
 

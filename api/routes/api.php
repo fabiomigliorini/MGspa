@@ -1621,6 +1621,61 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::delete('{codrelogioponto}/inativo', "{$c}@ativar")->whereNumber('codrelogioponto');
     });
 
+    // Ponto: apuracao, ajustes, fechamento do mes, relatorio, espelho e AEJ (TASK-312)
+    Route::prefix('ponto')->group(function () {
+        $c = '\\Mg\\Ponto\\PontoController';
+        Route::get('{ano}/{mes}', "{$c}@mes")->whereNumber(['ano', 'mes']);
+        Route::post('{ano}/{mes}/fechado', "{$c}@fechar")->whereNumber(['ano', 'mes']);
+        Route::delete('{ano}/{mes}/fechado', "{$c}@reabrir")->whereNumber(['ano', 'mes']);
+        Route::get('{ano}/{mes}/relatorio', "{$c}@relatorioFiliais")->whereNumber(['ano', 'mes']);
+        Route::get('{ano}/{mes}/relatorio/{codfilial}', "{$c}@relatorioContador")
+            ->whereNumber(['ano', 'mes', 'codfilial']);
+        Route::get('{ano}/{mes}/aej/{codfilial}', "{$c}@aej")->whereNumber(['ano', 'mes', 'codfilial']);
+        Route::get('{ano}/{mes}/colaborador/{codcolaborador}/rescisao', "{$c}@relatorioRescisao")
+            ->whereNumber(['ano', 'mes', 'codcolaborador']);
+        Route::get('{ano}/{mes}/colaborador/{codcolaborador}', "{$c}@colaborador")
+            ->whereNumber(['ano', 'mes', 'codcolaborador']);
+        Route::get('meu/{ano}/{mes}', "{$c}@meu")->whereNumber(['ano', 'mes']);
+
+        // espelho em PDF e o ciente do espelho, com a assinatura
+        Route::get('{ano}/{mes}/colaborador/{codcolaborador}/espelho', "{$c}@espelho")
+            ->whereNumber(['ano', 'mes', 'codcolaborador']);
+        Route::get('meu/{ano}/{mes}/espelho', "{$c}@meuEspelho")->whereNumber(['ano', 'mes']);
+        Route::get('ciente/{codpontociente}', "{$c}@ciente")->whereNumber('codpontociente');
+        Route::post('ciente/{codpontociente}/assinatura', "{$c}@assinarCiente")->whereNumber('codpontociente');
+
+        Route::post('batida', "{$c}@incluirBatida");
+        Route::delete('batida/{codbatida}', "{$c}@excluirBatida")->whereNumber('codbatida');
+        Route::put('batida/{codbatida}/tratamento', "{$c}@tratarBatida")->whereNumber('codbatida');
+
+        // decisões do dia: Paga ou Folga, folga a mais, diária de CLT e DSR
+        Route::put('escala-dia/{codescaladia}/compensacao', "{$c}@compensacao")->whereNumber('codescaladia');
+        Route::put('escala-dia/{codescaladia}/compensada', "{$c}@compensada")->whereNumber('codescaladia');
+        Route::put('diaria/{coddiaria}/ponto', "{$c}@diaria")->whereNumber('coddiaria');
+        Route::put('dsr', "{$c}@dsr");
+        Route::delete('dsr/{codcolaborador}/{semana}', "{$c}@desfazerDsr")
+            ->whereNumber('codcolaborador')->where('semana', '\\d{4}-\\d{2}-\\d{2}');
+
+        // banco de horas: saldo do semestre, saldo inicial e o negativo do fim do semestre
+        Route::get('colaborador/{codcolaborador}/banco', "{$c}@banco")->whereNumber('codcolaborador');
+        Route::post('banco', "{$c}@lancarBanco");
+        Route::delete('banco/{codbancohoras}', "{$c}@excluirBanco")->whereNumber('codbancohoras');
+        Route::put('banco/semestre', "{$c}@decidirBanco");
+        Route::delete('banco/semestre/{codcolaborador}/{fim}', "{$c}@desfazerBanco")
+            ->whereNumber('codcolaborador')->where('fim', '\\d{4}-\\d{2}-\\d{2}');
+
+        // atestados e abonos (com a foto do documento) e gestações
+        Route::get('colaborador/{codcolaborador}/atestado', "{$c}@atestados")->whereNumber('codcolaborador');
+        Route::post('atestado', "{$c}@criarAtestado");
+        Route::post('atestado/{codatestado}', "{$c}@alterarAtestado")->whereNumber('codatestado');
+        Route::delete('atestado/{codatestado}', "{$c}@excluirAtestado")->whereNumber('codatestado');
+        Route::get('atestado/{codatestado}/arquivo', "{$c}@arquivoAtestado")->whereNumber('codatestado');
+        Route::get('colaborador/{codcolaborador}/gestacao', "{$c}@gestacoes")->whereNumber('codcolaborador');
+        Route::post('gestacao', "{$c}@criarGestacao");
+        Route::put('gestacao/{codgestacao}', "{$c}@alterarGestacao")->whereNumber('codgestacao');
+        Route::delete('gestacao/{codgestacao}', "{$c}@excluirGestacao")->whereNumber('codgestacao');
+    });
+
     // RH
     Route::prefix('rh')->group(function () {
         Route::get('meu-painel/periodos', '\Mg\Rh\MeuPainelController@periodos');

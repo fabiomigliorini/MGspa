@@ -221,6 +221,18 @@ const routes = [
         component: () => import('pages/relogioponto/RelogioPontoDia.vue'),
       },
 
+      // Ponto: o mês vai do dia 26 ao 25 (TASK-312). /ponto sozinho abre no mês de hoje.
+      {
+        path: '/ponto/:ano(\\d{4})?/:mes(\\d{2})?',
+        name: 'pontoMes',
+        component: () => import('pages/ponto/PontoMes.vue'),
+      },
+      {
+        path: '/ponto/:ano(\\d{4})/:mes(\\d{2})/:codcolaborador(\\d+)',
+        name: 'pontoColaborador',
+        component: () => import('pages/ponto/PontoColaborador.vue'),
+      },
+
       // RH — Catálogo de Rubricas (admin)
       {
         path: '/rubrica',

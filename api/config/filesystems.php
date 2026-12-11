@@ -116,6 +116,18 @@ return [
             ],
         ],
 
+        // Foto ou PDF do atestado, um arquivo por atestado ({codatestado}.jpg).
+        // Dado de saúde: só o RH abre, pela API (TASK-312).
+        'atestado' => [
+            'driver' => 'local',
+            'root' => env('ATESTADO_PATH', storage_path('app/atestado')),
+            'visibility' => 'private',
+            'permissions' => [
+                'file' => ['public' => 0664, 'private' => 0664],
+                'dir' => ['public' => 0775, 'private' => 0775],
+            ],
+        ],
+
         // PDFs do escritório guardados no lote da folha de pagamento (TASK-291):
         // uma pasta por lote, com ativos/, inativos/ (lixeira) e indice.json.
         'folha-pagamento' => [

@@ -35,7 +35,8 @@ class Colaborador extends MgModel
         'rescisao',
         'vinculo',
         'valordiaria',
-        'bateponto'
+        'bateponto',
+        'bancohoras'
     ];
 
     protected $casts = [
@@ -52,7 +53,8 @@ class Colaborador extends MgModel
         'rescisao' => 'date',
         'vinculo' => 'integer',
         'valordiaria' => 'float',
-        'bateponto' => 'boolean'
+        'bateponto' => 'boolean',
+        'bancohoras' => 'boolean'
     ];
 
 

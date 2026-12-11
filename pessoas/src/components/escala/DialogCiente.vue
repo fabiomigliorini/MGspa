@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
 import { formataData, formataTimestamp } from '@components/formatters'
 import { textoRetrato } from 'src/utils/escala'
+import QuadroAssinatura from 'components/escala/QuadroAssinatura.vue'
 
 // Ciente da escala (doc-10): o colaborador confere a semana publicada, ou o que
 // mudou nela, e assina com o dedo. A assinatura vai como SVG.
@@ -16,95 +17,26 @@ const emit = defineEmits(['update:modelValue', 'assinou'])
 const sEscala = escalaStore()
 
 const ciente = ref(null)
-const canvas = ref(null)
-const tracos = ref([])
-let tracoAtual = null
+const quadro = ref(null)
+const vazio = ref(true)
 
 const aberto = computed({
   get: () => props.modelValue,
   set: (v) => emit('update:modelValue', v),
 })
 
-const prepararQuadro = async () => {
-  await nextTick()
-  const c = canvas.value
-  if (!c) return
-  c.width = c.clientWidth
-  c.height = c.clientHeight
-  desenhar()
-}
-
 watch(
   () => props.modelValue,
   async (v) => {
     if (!v || !props.codescalaciente) return
     ciente.value = null
-    tracos.value = []
+    vazio.value = true
     ciente.value = await sEscala.ciente(props.codescalaciente)
-    if (ciente.value && !ciente.value.assinado) prepararQuadro()
   },
 )
 
-const ponto = (e) => {
-  const r = canvas.value.getBoundingClientRect()
-  return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]
-}
-
-const desenhar = () => {
-  const c = canvas.value
-  if (!c) return
-  const ctx = c.getContext('2d')
-  ctx.clearRect(0, 0, c.width, c.height)
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = '#212121'
-  for (const t of tracos.value) {
-    ctx.beginPath()
-    t.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-    if (t.length === 1) ctx.lineTo(t[0][0] + 0.5, t[0][1] + 0.5)
-    ctx.stroke()
-  }
-}
-
-const inicio = (e) => {
-  canvas.value.setPointerCapture(e.pointerId)
-  tracoAtual = [ponto(e)]
-  tracos.value.push(tracoAtual)
-  desenhar()
-}
-
-const move = (e) => {
-  if (!tracoAtual) return
-  tracoAtual.push(ponto(e))
-  desenhar()
-}
-
-const fim = () => {
-  tracoAtual = null
-}
-
-const limpar = () => {
-  tracos.value = []
-  desenhar()
-}
-
-const svg = () => {
-  const c = canvas.value
-  const caminhos = tracos.value
-    .map((t) => 'M' + t.map(([x, y]) => `${x} ${y}`).join(' L'))
-    .map((d) => `<path d="${d}"/>`)
-    .join('')
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c.width} ${c.height}">` +
-    `<g fill="none" stroke="#212121" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
-    caminhos +
-    '</g></svg>'
-  )
-}
-
 const assinar = async () => {
-  const ret = await sEscala.assinar(props.codescalaciente, svg())
+  const ret = await sEscala.assinar(props.codescalaciente, quadro.value.svg())
   if (ret) {
     aberto.value = false
     emit('assinou', ret)
@@ -168,23 +100,7 @@ const assinar = async () => {
         </q-card-section>
 
         <q-card-section v-else>
-          <div class="row items-center q-mb-xs">
-            <div class="text-caption text-grey-7">Assine com o dedo no quadro</div>
-            <q-space />
-            <q-btn flat dense round size="sm" color="grey-7" icon="backspace" @click="limpar()">
-              <q-tooltip>Limpar</q-tooltip>
-            </q-btn>
-          </div>
-          <canvas
-            ref="canvas"
-            class="full-width rounded-borders bg-grey-1"
-            style="height: 180px; touch-action: none"
-            @pointerdown.prevent="inicio"
-            @pointermove.prevent="move"
-            @pointerup="fim"
-            @pointercancel="fim"
-            @pointerleave="fim"
-          />
+          <QuadroAssinatura ref="quadro" v-model:vazio="vazio" />
         </q-card-section>
       </template>
 
@@ -195,7 +111,7 @@ const assinar = async () => {
           v-if="ciente && !ciente.assinado"
           flat
           label="Assinar"
-          :disable="!tracos.length || sEscala.salvando"
+          :disable="vazio || sEscala.salvando"
           :loading="sEscala.salvando"
           @click="assinar()"
         />

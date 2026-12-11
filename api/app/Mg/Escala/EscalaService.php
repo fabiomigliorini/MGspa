@@ -245,9 +245,18 @@ class EscalaService
             SELECT codcolaborador, inicio, fim, motivo
             FROM tblafastamento
             WHERE codcolaborador IN ({$in}) AND inicio <= :fim2 AND fim >= :ini2
+            UNION ALL
+            -- atestado e abono de dia inteiro (TASK-312); o de horas e a amamentação só o ponto lê
+            SELECT codcolaborador, inicio, fim,
+                CASE tipo WHEN 'atestado' THEN 'Atestado médico' WHEN 'filho' THEN 'Consulta de filho'
+                    WHEN 'vestibular' THEN 'Vestibular' ELSE 'Abono' END
+            FROM tblatestado
+            WHERE codcolaborador IN ({$in}) AND inicio <= :fim3 AND fim >= :ini3
+              AND horainicio IS NULL AND tipo <> 'amamentacao'
         ", [
             'ini1' => $ini->toDateString(), 'fim1' => $fim->toDateString(),
             'ini2' => $ini->toDateString(), 'fim2' => $fim->toDateString(),
+            'ini3' => $ini->toDateString(), 'fim3' => $fim->toDateString(),
         ]);
         $ret = [];
         foreach ($linhas as $l) {
@@ -384,12 +393,14 @@ class EscalaService
             SELECT p.codpessoa, b.batida::date AS data,
                 -- bateu duas vezes no mesmo minuto, por garantia: conta uma (senão vira ímpar)
                 json_agg(DISTINCT to_char(b.batida, 'HH24:MI') ORDER BY to_char(b.batida, 'HH24:MI')) AS horas,
-                json_agg(DISTINCT r.relogioponto) AS relogios
+                -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312)
+                COALESCE(json_agg(DISTINCT r.relogioponto) FILTER (WHERE r.relogioponto IS NOT NULL), '[]') AS relogios
             FROM tblpessoa p
             JOIN tblbatida b ON b.pis = p.pispasep
-            JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
+            LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
             WHERE p.codpessoa IN ({$in})
               AND b.batida >= :ini AND b.batida < :fim
+              AND b.desconsiderada IS NOT TRUE
             GROUP BY p.codpessoa, b.batida::date
         ", ['ini' => $ini->toDateString(), 'fim' => $fim->copy()->addDay()->toDateString()]);
         $ret = [];

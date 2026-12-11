@@ -1,11 +1,11 @@
 ---
 id: TASK-311
 title: Planejar o ponto para desligar o Secullum
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 03:09'
-updated_date: '2026-12-11 14:10'
+updated_date: '2026-12-11 18:11'
 labels:
   - pessoas
 dependencies: []
@@ -24,7 +24,7 @@ Fase 6 da escala de folgas (doc-10): o ponto completo no sistema, para desligar 
 <!-- AC:BEGIN -->
 - [x] #1 Levantar o que o contador recebe hoje do Secullum para a folha
 - [x] #2 Levantar com o RH as regras da convenção: tolerância, extras, intervalo, DSR e banco de horas
-- [ ] #3 Plano aprovado pelo Fábio, para a TASK-312 (Controlar o ponto)
+- [x] #3 Plano aprovado pelo Fábio, para a TASK-312 (Controlar o ponto)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -139,4 +139,12 @@ Gaps da segunda rodada (11/12/2026):
 - Assinatura do AEJ, decidido em 11/12/2026: com o certificado A1 de cada filial empregadora, o mesmo da NF-e. O Fábio decidiu sabendo que o art. 86, parágrafo único, II, fala na assinatura do desenvolvedor.
 
 - Atestado técnico, decidido em 11/12/2026: o PDF é gerado no chat, com o Fábio como responsável técnico e como representante legal da FDF, e ele assina os dois com o e-CPF. Com isso não sobrou ponto em aberto no plano do doc-10.
+
+Gaps da terceira rodada (11/12/2026, revisando o plano do doc-10):
+18. Quem não tem banco e foi escalado abaixo da carga (ex.: sábado curto): o saldo negativo do dia vai à folha como atraso, e o colaborador seria descontado por horas que a empresa não escalou.
+19. Dia sem escala no AEJ e no espelho: o leiaute exige um horário contratual, com entrada e saída, na primeira entrada do dia (registro 04 e campo codHorContratual do 05), e sem escala não há horário.
+
+- Gap 18 decidido em 11/12/2026: para quem não tem banco também vale a conta contra a carga. O dia escalado abaixo da carga (sábado curto) é descontado na folha como atraso.
+
+- Gap 19 decidido em 11/12/2026: num dia sem escala, o espelho e o AEJ mostram o horário padrão do colaborador como horário contratual. A apuração do dia continua só pela carga, sem atraso nem tolerância.
 <!-- SECTION:NOTES:END -->

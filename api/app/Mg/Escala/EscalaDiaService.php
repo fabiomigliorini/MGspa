@@ -91,6 +91,8 @@ class EscalaDiaService
             'alteracoes' => $alteracoes,
             'ciente' => $ciente,
             'colegas' => static::colegasParaTroca($col, $c0),
+            // Paga ou Folga no domingo e no feriado, e a folga a mais que compensa (TASK-312)
+            'compensacao' => \Mg\Ponto\PontoDecisaoService::noDetalheDaEscala($codcolaborador, $data, $dia),
         ];
     }
 
@@ -323,6 +325,7 @@ class EscalaDiaService
                   WHERE b.pis = p.pispasep
                     AND b.batida >= d.data
                     AND b.batida < d.data + 1
+                    AND b.desconsiderada IS NOT TRUE
               )
         ", [
             'desde' => $cobertura->desde,

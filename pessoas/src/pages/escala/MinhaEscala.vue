@@ -7,6 +7,12 @@ import { diasEntre, hoje } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 import { NOMES_MES, segundaDaSemana, textoDia, textoHorario, textoSemana } from 'src/utils/escala'
 import DialogCiente from 'components/escala/DialogCiente.vue'
+import { abrirPdf } from '@components/abrirPdf'
+import { api } from 'src/services/api'
+import { pontoStore } from 'stores/ponto'
+import { mesDoPonto } from 'src/utils/ponto'
+import PontoColaborador from 'components/ponto/PontoColaborador.vue'
+import DialogCientePonto from 'components/ponto/DialogCientePonto.vue'
 
 // Minha escala (doc-10, fase 3): o colaborador vê as próximas semanas
 // publicadas e dá o ciente da publicação e de cada mudança.
@@ -22,9 +28,40 @@ const carregar = async () => {
   carregando.value = true
   painel.value = await sEscala.meuPainel()
   carregando.value = false
+  if (painel.value && !painel.value.semcolaborador) carregarPonto()
 }
 
+// --- meu ponto (TASK-312): o mês corrente, só leitura, e o ciente do espelho ---
+
+const sPonto = pontoStore()
+const ponto = ref(null)
+const mesPonto = mesDoPonto(hoje())
+const dialogCientePonto = ref(false)
+const codpontociente = ref(null)
+
+const carregarPonto = async () => {
+  ponto.value = await sPonto.carregarMeu(mesPonto.ano, String(mesPonto.mes).padStart(2, '0'))
+}
+
+const cientesPonto = computed(() => ponto.value?.cientespendentes || [])
+
+const assinarPonto = (cod) => {
+  codpontociente.value = cod
+  dialogCientePonto.value = true
+}
+
+const espelho = () =>
+  abrirPdf(
+    api,
+    `v1/ponto/meu/${ponto.value.mes.ano}/${String(ponto.value.mes.mes).padStart(2, '0')}/espelho`,
+    {},
+    { title: 'Meu espelho de ponto' },
+  )
+
 const pendentes = computed(() => (painel.value?.cientes || []).filter((c) => !c.assinado))
+
+// o card Ciente conta os da escala e os do espelho do ponto
+const faltaAssinar = computed(() => pendentes.value.length + cientesPonto.value.length)
 
 // O ciente é por semana: o botão de assinar fica no card da semana dele
 const cienteDaSemana = (s) => pendentes.value.find((c) => c.inicio === s.inicio)
@@ -122,11 +159,11 @@ onMounted(carregar)
               <div class="col-4">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Ciente</div>
-                  <div class="text-h6" :class="pendentes.length ? 'text-orange-8' : 'text-green-7'">
-                    {{ pendentes.length ? `Falta ${pendentes.length}` : 'Em dia' }}
+                  <div class="text-h6" :class="faltaAssinar ? 'text-orange-8' : 'text-green-7'">
+                    {{ faltaAssinar ? `Falta ${faltaAssinar}` : 'Em dia' }}
                   </div>
                   <div class="text-caption text-grey-7">
-                    {{ pendentes.length ? 'assinar' : 'tudo assinado' }}
+                    {{ faltaAssinar ? 'assinar' : 'tudo assinado' }}
                   </div>
                 </q-card>
               </div>
@@ -222,8 +259,62 @@ onMounted(carregar)
                 </q-item>
               </q-list>
             </q-card>
+
+            <!-- MEU PONTO: o mês corrente, só leitura -->
+            <template v-if="ponto?.colaborador.bateponto">
+              <div class="row items-center no-wrap q-mt-lg q-mb-md">
+                <div class="col">
+                  <div class="text-h6">Meu ponto</div>
+                  <div class="text-caption text-grey-7">
+                    de {{ formataData(ponto.mes.inicio, 0) }} a {{ formataData(ponto.mes.fim, 0) }}
+                  </div>
+                </div>
+                <q-btn flat dense round size="sm" color="grey-7" icon="print" @click="espelho()">
+                  <q-tooltip>Espelho de ponto em PDF</q-tooltip>
+                </q-btn>
+              </div>
+
+              <q-card v-if="cientesPonto.length" bordered flat class="q-mb-md">
+                <q-item-label header>Ciente do espelho</q-item-label>
+                <q-list separator>
+                  <q-item
+                    v-for="c in cientesPonto"
+                    :key="c.codpontociente"
+                    clickable
+                    @click="assinarPonto(c.codpontociente)"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="draw" color="orange-8" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ c.descricao }}</q-item-label>
+                      <q-item-label caption>Falta assinar</q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-btn
+                        unelevated
+                        no-caps
+                        size="sm"
+                        color="orange-8"
+                        icon="draw"
+                        label="Assinar"
+                      />
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-card>
+
+              <PontoColaborador :ponto="ponto" @ciente="assinarPonto" />
+            </template>
           </template>
         </div>
+
+        <DialogCientePonto
+          v-model="dialogCientePonto"
+          :codpontociente="codpontociente"
+          meu
+          @assinou="carregarPonto"
+        />
 
         <DialogCiente
           v-model="dialogCiente"

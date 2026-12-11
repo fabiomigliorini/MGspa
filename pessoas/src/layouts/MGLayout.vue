@@ -106,6 +106,13 @@ const menuGroups = computed(() => {
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
         },
         {
+          label: 'Ponto',
+          icon: 'schedule',
+          color: 'amber-8',
+          to: { name: 'pontoMes' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
+        },
+        {
           label: 'Relógios de Ponto',
           icon: 'fingerprint',
           color: 'amber-8',

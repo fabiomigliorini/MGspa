@@ -5,6 +5,7 @@ import MgSelectUnidadeNegocio from '@components/MgSelectUnidadeNegocio.vue'
 import MgSelectSetor from '@components/MgSelectSetor.vue'
 import { computed, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
+import { pontoStore } from 'stores/ponto'
 import { formataData, formataDiaSemana, formataTimestamp } from '@components/formatters'
 import { paraDate } from '@components/utils/datas'
 import { nomeCurto, textoHorario, textoRetrato } from 'src/utils/escala'
@@ -23,6 +24,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'alterou'])
 
 const sEscala = escalaStore()
+const sPonto = pontoStore()
 
 const det = ref(null)
 const modo = ref('ver')
@@ -188,6 +190,56 @@ const confirmar = async (confirmada) => {
   }
 }
 
+// --- Paga ou Folga no domingo e no feriado trabalhados (TASK-312) ---
+
+const comp = computed(() => det.value?.compensacao || {})
+
+// Trabalhou no domingo ou feriado: escalado para trabalhar ou bateu ponto
+const pedeCompensacao = computed(
+  () =>
+    !!det.value?.dia &&
+    !!comp.value.descanso &&
+    (det.value.dia.tipo === 'T' || !!det.value.batidas),
+)
+
+const textoCompensacao = computed(() => {
+  const c = comp.value
+  if (c.compensacao === 'P') {
+    return c.descanso === 'o feriado' ? 'Paga em dobro' : 'Paga com 110%'
+  }
+  if (c.compensacao === 'F') return 'Folga a mais'
+  return `Trabalhou ${c.descanso}: Paga ou Folga?`
+})
+
+const legendaCompensacao = computed(() => {
+  const c = comp.value
+  if (c.compensacao === 'F') {
+    return c.compensadapor
+      ? `Compensada na folga de ${formataData(c.compensadapor, 0)}`
+      : `A folga a mais vem até ${formataData(c.prazo, 0)}`
+  }
+  if (c.compensacao === 'P') return 'Todas as horas do dia na folha, nada no banco'
+  return 'O ponto espera a decisão para fechar o mês'
+})
+
+const marcarCompensacao = async (c) => {
+  if (await sPonto.compensacao(det.value.dia.codescaladia, c)) {
+    emit('alterou')
+    carregar()
+  }
+}
+
+// Na folga: qual domingo ou feriado trabalhado ela compensa
+const marcarCompensada = async (cod) => {
+  if (await sPonto.compensada(det.value.dia.codescaladia, cod)) {
+    emit('alterou')
+    carregar()
+  }
+}
+
+const textoDescanso = (o) =>
+  `${o.descanso === 'o feriado' ? 'feriado' : 'domingo'} ${formataData(o.data, 0)}`
+
 const assinou = () => {
   emit('alterou')
   carregar()
@@ -334,6 +386,104 @@ const motivoPublicada = (v) =>
               </q-btn>
             </q-item-section>
           </q-item>
+
+          <!-- PAGA OU FOLGA (TASK-312) -->
+          <q-item v-if="pedeCompensacao">
+            <q-item-section avatar>
+              <q-icon
+                :name="comp.compensacao ? 'event_repeat' : 'warning'"
+                :color="comp.compensacao ? 'grey-6' : 'orange-8'"
+              />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ textoCompensacao }}</q-item-label>
+              <q-item-label caption>{{ legendaCompensacao }}</q-item-label>
+            </q-item-section>
+          </q-item>
+          <div
+            v-if="pedeCompensacao && det.podeeditar"
+            class="row justify-end q-px-md q-pb-sm q-gutter-sm"
+          >
+            <q-btn
+              v-if="comp.compensacao"
+              flat
+              dense
+              no-caps
+              label="Desfazer"
+              color="grey-7"
+              :disable="sPonto.salvando"
+              @click="marcarCompensacao(null)"
+            />
+            <q-btn
+              v-if="comp.compensacao !== 'P'"
+              flat
+              dense
+              no-caps
+              label="Paga"
+              color="primary"
+              :disable="sPonto.salvando"
+              @click="marcarCompensacao('P')"
+            />
+            <q-btn
+              v-if="comp.compensacao !== 'F'"
+              flat
+              dense
+              no-caps
+              label="Folga"
+              color="primary"
+              :disable="sPonto.salvando"
+              @click="marcarCompensacao('F')"
+            />
+          </div>
+
+          <!-- A FOLGA A MAIS: compensa o domingo ou feriado de dd/mm -->
+          <q-item v-if="comp.compensa">
+            <q-item-section avatar>
+              <q-icon name="event_repeat" color="grey-6" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>Compensa o {{ textoDescanso(comp.compensa) }}</q-item-label>
+              <q-item-label caption>Folga a mais do domingo ou feriado trabalhado</q-item-label>
+            </q-item-section>
+            <q-item-section v-if="det.podeeditar" side>
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                icon="undo"
+                :disable="sPonto.salvando"
+                @click="marcarCompensada(null)"
+              >
+                <q-tooltip>Desfazer: esta folga não compensa</q-tooltip>
+              </q-btn>
+            </q-item-section>
+          </q-item>
+          <template v-else-if="comp.opcoes?.length && det.podeeditar">
+            <q-item>
+              <q-item-section avatar>
+                <q-icon name="event_repeat" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>É a folga a mais de um domingo ou feriado trabalhado?</q-item-label>
+                <q-item-label caption>Marcados como Folga nos 15 dias antes</q-item-label>
+              </q-item-section>
+            </q-item>
+            <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
+              <q-btn
+                v-for="o in comp.opcoes"
+                :key="o.codescaladia"
+                flat
+                dense
+                no-caps
+                color="primary"
+                :label="`Compensa o ${textoDescanso(o)}`"
+                :disable="sPonto.salvando"
+                @click="marcarCompensada(o.codescaladia)"
+              />
+            </div>
+          </template>
 
           <q-item v-if="podeConfirmar">
             <q-item-section avatar>

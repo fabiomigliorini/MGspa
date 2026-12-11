@@ -372,7 +372,8 @@ Vale para quem bate ponto (`tblcolaborador.bateponto`) e tem PIS. Quem não bate
   - Se houver perda do bebê até a 23ª semana, é aborto: o impedimento vai até 2 semanas depois.
     Da 23ª semana em diante, a perda conta como parto.
 - **Sem banco** (sem acordo, ou impedido): o saldo positivo do dia vai à folha do mês como hora
-  extra com 60%, e o saldo negativo vai como atraso a descontar.
+  extra com 60%, e o saldo negativo vai como atraso a descontar. Isso vale também para o dia
+  escalado abaixo da carga, como um sábado curto (decidido em 11/12).
 - **Com banco**: o saldo do dia entra no banco.
 - **Saldo inicial**: o RH lança, com motivo, a partir do controle manual dele.
 - **Fim do semestre** (os meses de 26/05 a 25/06 e de 26/11 a 25/12):
@@ -380,7 +381,8 @@ Vale para quem bate ponto (`tblcolaborador.bateponto`) e tem PIS. Quem não bate
   - para a negativa, o gerente ou o RH decide colaborador por colaborador: desconta na folha ou
     passa para o semestre seguinte.
 - **Rescisão**: a sobra positiva é paga com 60% (cl. 24 G). A negativa não é descontada (cl. 24 I).
-- O que não vem do dia vai para `tblbancohoras`: saldo inicial, pago, descontado e passado.
+- O que não vem do dia vai para `tblbancohoras`: saldo inicial, descontado e passado. A sobra
+  paga no fim do semestre e na rescisão sai da conta, não é lançada.
 
 ### DSR
 
@@ -408,14 +410,17 @@ sobra do banco. O relatório do mês não repete quem saiu.
 - O espelho do mês de cada colaborador traz o que o art. 84 pede:
   - o empregador, com nome e CNPJ;
   - o colaborador, com nome, CPF, data de admissão e cargo;
-  - o período e o horário contratual, que é o escalado de cada dia;
+  - o período e o horário contratual, que é o escalado de cada dia. Num dia sem escala, vai o
+    horário padrão do colaborador (`tblcolaboradorhorario`), só no documento: a apuração desse dia
+    continua só pela carga;
   - as batidas do relógio e as tratadas (incluídas e desconsideradas, com o motivo);
   - a duração das jornadas, com a hora noturna reduzida.
   - Além disso, os totais do mês e o saldo do banco.
 - O colaborador vê o espelho do mês corrente na **Minha escala**, a qualquer hora.
 - Quando o mês fecha, cada colaborador recebe o pedido de **ciente do espelho**, com a assinatura
-  desenhada, igual ao ciente da escala (`tblpontociente`). Se o mês for reaberto e fechado de novo,
-  sai outro pedido de ciente.
+  desenhada, igual ao ciente da escala (`tblpontociente`). Se o mês for reaberto, o pedido que ninguém
+  assinou cai; fechado de novo, sai outro pedido de ciente. O espelho em PDF traz a assinatura do
+  último pedido, quando assinado.
 
 ### AEJ
 
@@ -427,7 +432,7 @@ Os registros são:
 - 02, os relógios, com o número de fabricação do REP-C. Esse número é lido do cabeçalho do AFD e
   gravado em `tblrelogioponto`;
 - 03, os colaboradores, com CPF e nome;
-- 04, os horários contratuais, que são os escalados;
+- 04, os horários contratuais, que são os escalados; num dia sem escala, o horário padrão;
 - 05, as batidas: "O" do relógio, "I" incluída e "D" desconsiderada, com o motivo;
 - 07, DSR, falta, banco de horas e folga compensatória de feriado;
 - 08, o programa: MGspa, versão, e o CNPJ e o e-mail da FDF, a desenvolvedora;
@@ -453,13 +458,13 @@ Os registros são:
 
 ### Telas (pessoas)
 
-- **Ponto** (menu Recursos Humanos, para o RH e o gerente), `/ponto/:mes`, mostra o mês de 26 a 25.
+- **Ponto** (menu Recursos Humanos, para o RH e o gerente), `/ponto/:ano/:mes`, mostra o mês de 26 a 25.
   - No resumo, em cards: a situação (aberto ou fechado), as batidas ímpares, o que falta decidir
     (domingo ou feriado, diária, DSR) e quem bate ponto sem PIS.
-  - Embaixo, os colaboradores por filial, com os totais do mês e ⚠ no que precisa de decisão. O
-    gerente vê só as unidades da filial dele.
+  - Embaixo, os colaboradores por unidade, na ordem da escala, com os totais do mês e as
+    pendências. O gerente vê só as unidades da filial dele.
   - Botões: Fechar o mês (ou Reabrir), só para o RH; Relatório do contador; AEJ.
-- **Ponto do colaborador**, `/ponto/:mes/:codcolaborador`, é o espelho do mês, dia a dia: o
+- **Ponto do colaborador**, `/ponto/:ano/:mes/:codcolaborador`, é o espelho do mês, dia a dia: o
   escalado, as batidas, o trabalhado, o saldo e o ⚠.
   - É um **componente só** (`components/ponto/PontoColaborador.vue`), usado aqui e na Minha escala.
     Para o colaborador ele é só leitura.

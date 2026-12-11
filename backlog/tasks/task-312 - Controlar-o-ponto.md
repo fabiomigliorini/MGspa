@@ -1,10 +1,11 @@
 ---
 id: TASK-312
 title: Controlar o ponto
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@fabio'
 created_date: '2026-12-11 04:06'
-updated_date: '2026-12-11 13:14'
+updated_date: '2026-12-11 20:11'
 labels:
   - pessoas
 dependencies:
@@ -22,23 +23,55 @@ Fase 6 da escala de folgas (doc-10): o ponto inteiro no sistema, para desligar o
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Ordenar as batidas pelo horário e casar com o horário previsto da escala, nunca pela ordem de chegada
-- [ ] #2 Batida incluída pelo gerente ou pelo RH, com motivo, sem alterar a original
-- [ ] #3 Apurar o dia: atraso, falta, tolerância do art. 58, hora extra da convenção (60%, 110% no domingo, feriado em dobro ou folga em até 15 dias), indenização do almoço curto e adicional noturno
-- [ ] #4 Abono de falta e atraso pelo gerente ou pelo RH, com motivo
-- [ ] #5 DSR: mostrar a semana com falta ou atraso sem justificativa para o gerente ou o RH decidir
-- [ ] #6 Espelho do mês com a assinatura do ciente do colaborador
-- [ ] #7 Relatório de totais por pessoa para o contador
-- [ ] #8 AEJ da Portaria 671, e o PDF do atestado técnico feito fora do sistema
-- [ ] #9 Fechar e reabrir o mês do ponto, de 26 a 25
-- [ ] #10 Paga ou Folga no domingo e no feriado trabalhados, na janela do dia da escala
-- [ ] #11 Marcação de acordo de banco de horas e gestações do colaborador, com a perda do bebê
-- [ ] #12 Saldo inicial do banco lançado pelo RH
-- [ ] #13 Tabela de atestados com a foto do documento, lida pelo ponto e pela escala
-- [ ] #14 Lista de quem bate ponto e está sem PIS
-- [ ] #15 Banco de horas por semestre (26/12 a 25/06 e 26/06 a 25/12); saldo negativo decidido caso a caso
-- [ ] #16 Amamentação lançada na tabela do atestado, com outro tipo, contada como trabalhada
-- [ ] #17 Relatório da rescisão: só o colaborador, do dia 26 até a rescisão
-- [ ] #18 Batida repetida: na entrada vale a primeira, na saída a segunda; o gerente ou o RH pode trocar
-- [ ] #19 Ponto do colaborador num componente só: gerente e RH ajustam, o colaborador vê o dele só leitura na Minha escala
+- [x] #1 Ordenar as batidas pelo horário e casar com o horário previsto da escala, nunca pela ordem de chegada
+- [x] #2 Batida incluída pelo gerente ou pelo RH, com motivo, sem alterar a original
+- [x] #3 Apurar o dia: atraso, falta, tolerância do art. 58, hora extra da convenção (60%, 110% no domingo, feriado em dobro ou folga em até 15 dias), indenização do almoço curto e adicional noturno
+- [x] #4 Abono de falta e atraso pelo gerente ou pelo RH, com motivo
+- [x] #5 DSR: mostrar a semana com falta ou atraso sem justificativa para o gerente ou o RH decidir
+- [x] #6 Espelho do mês com a assinatura do ciente do colaborador
+- [x] #7 Relatório de totais por pessoa para o contador
+- [x] #8 AEJ da Portaria 671, e o PDF do atestado técnico feito fora do sistema
+- [x] #9 Fechar e reabrir o mês do ponto, de 26 a 25
+- [x] #10 Paga ou Folga no domingo e no feriado trabalhados, na janela do dia da escala
+- [x] #11 Marcação de acordo de banco de horas e gestações do colaborador, com a perda do bebê
+- [x] #12 Saldo inicial do banco lançado pelo RH
+- [x] #13 Tabela de atestados com a foto do documento, lida pelo ponto e pela escala
+- [x] #14 Lista de quem bate ponto e está sem PIS
+- [x] #15 Banco de horas por semestre (26/12 a 25/06 e 26/06 a 25/12); saldo negativo decidido caso a caso
+- [x] #16 Amamentação lançada na tabela do atestado, com outro tipo, contada como trabalhada
+- [x] #17 Relatório da rescisão: só o colaborador, do dia 26 até a rescisão
+- [x] #18 Batida repetida: na entrada vale a primeira, na saída a segunda; o gerente ou o RH pode trocar
+- [x] #19 Ponto do colaborador num componente só: gerente e RH ajustam, o colaborador vê o dele só leitura na Minha escala
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec: doc-10, seção Ponto (fase 6, TASK-312). Ordem do core para as beiradas; cada etapa fica na árvore e é conferida na tela da etapa anterior.
+
+1. Tabelas: api/database/ponto.sql com tudo o que está no doc-10 (tblbatida origem/tratamento, tblrelogioponto.numerofabricacao, tblcolaborador.bancohoras, tblgestacao, tblatestado, tblescaladia.compensacao e codescaladiacompensada, tbldiaria.ponto, tblpontomes, tblpontodia, tblpontodsr, tblbancohoras, tblpontociente). Roda no dev.
+2. Core, só leitura: apuração do dia (Mg\Ponto\PontoApuracaoService, cálculo puro) e o ponto do colaborador num componente só (pessoas/src/components/ponto/PontoColaborador.vue, rota /ponto/:mes/:codcolaborador). Batidas ordenadas em pares, batida repetida, carga, trabalhado, saldo, tolerância, atraso, falta, almoço curto, interjornada, adicional noturno e dia sem escala.
+3. Janela do dia com os ajustes: incluir, desconsiderar e trocar a batida que vale, com motivo. Permissão: RH em tudo, gerente nas unidades da filial dele.
+4. Tela do mês /ponto/:mes (menu Recursos Humanos, RH e gerente): resumo em cards, colaboradores por filial com os totais e o ⚠, lista de quem bate ponto sem PIS.
+5. Cadastros do colaborador (RH, tela da pessoa): marcação do acordo de banco, card Gestações e card Atestados (tipos, período, documento e foto no disco atestado; amamentação e abono). A apuração usa os atestados, e a escala os mostra em roxo no lugar do afastamento.
+6. Decisões do dia: Paga ou Folga no domingo e no feriado trabalhados (janela do dia da escala, com a folga que compensa), diária de CLT com batida, DSR da semana.
+7. Banco de horas: impedidos (menor de 18 e gestação), saldo do semestre, saldo inicial, fim do semestre (sobra paga com 60%, negativa decidida por colaborador).
+8. Fechar e reabrir o mês (só o RH): recusa com batida ímpar ou decisão pendente; grava tblpontodia.
+9. Relatório do contador (PDF por filial) e relatório da rescisão.
+10. Espelho em PDF, Minha escala com o componente só leitura, e ciente do espelho com a assinatura.
+11. AEJ (Anexo VI) por filial e período, com o número de fabricação lido do cabeçalho do AFD, assinado em .p7s com o A1 da filial.
+12. Atestado técnico: o PDF gerado no chat, fora do sistema, para o Fábio assinar com o e-CPF.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Etapas 1 a 12 feitas em 11/12, na árvore, sem commit. Decisões de implementação a conferir:
+- Sem escala, a carga do dia só conta no dia em que bateu ponto (o doc diz carga em todo dia sem escala).
+- Reabrir o mês apaga o pedido de ciente que ninguém assinou; o assinado fica. O espelho em PDF mostra a assinatura do último pedido.
+- AEJ: um zip por filial e mês do ponto (o .txt e o .txt.p7s), só o RH. O mês corrente vai até ontem. Recusa se o relógio ainda não tem o número de fabricação (lido do cabeçalho do AFD na importação), se alguém não tem horário contratual no mês ou não tem CPF.
+- AEJ, registro 04/05: o horário do dia é o escalado; sem escala, o padrão do dia da semana; no domingo ou na folga trabalhados, o do dia de trabalho anterior.
+- AEJ, registro 07: DSR (1) = dia de folga ou domingo sem batida; folga que compensa domingo/feriado = 4; falta sem justificativa = 2; banco = 3, só o movimento do dia (sem o saldo inicial nem a sobra paga do semestre).
+- AEJ, registro 08: MGspa 1.0, FDF Serviços Administrativos (filial 201), e-mail do cadastro da pessoa.
+- Atestado técnico: modelo do gov.br de 08/06/2022 (art. 89, § 1º, PAdES); 3 PDFs, um por empresa com gente batendo ponto (Migliorini & Migliorini, FDF Serviços, Vitorio Migliorini), Fábio como responsável legal e técnico. Fora do sistema.
+<!-- SECTION:NOTES:END -->

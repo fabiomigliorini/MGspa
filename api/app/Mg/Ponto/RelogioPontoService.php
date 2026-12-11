@@ -88,16 +88,28 @@ class RelogioPontoService
      * ficam de fora.
      *   tipo 3: NSR (9), "3", DDMMAAAA, HHMM, PIS (12) = 34 caracteres
      *   tipo 5: NSR (9), "5", DDMMAAAA, HHMM, operação (I, A ou E), PIS (12), nome (52)
+     * Do cabeçalho (tipo 1), o número de fabricação do relógio, para o AEJ (TASK-312):
+     *   Portaria 1510, 232 caracteres: "000000000", "1", tipo (1), CNPJ (14), CEI (12),
+     *   razão social (150), número de fabricação (17), ...
+     *   Portaria 671: o mesmo, com CNO/CAEPF de 14 no lugar do CEI.
      */
     public static function lerAfd(string $afd): array
     {
         $batidas = [];
         $empregados = [];
         $nsrs = [];
+        $numerofabricacao = null;
         foreach (preg_split('/\r\n|\n|\r/', $afd) as $linha) {
             $linha = trim($linha);
             if (preg_match('/^(\d{9})[1-9]/', $linha, $m)) {
                 $nsrs[(int) $m[1]] = true;
+            }
+            if (str_starts_with($linha, '0000000001')) {
+                $n = substr($linha, strlen($linha) === 232 ? 187 : 189, 17);
+                if (preg_match('/^\d{17}$/', $n) && (int) $n > 0) {
+                    $numerofabricacao = $n;
+                }
+                continue;
             }
             if (preg_match('/^(\d{9})3(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{12})$/', $linha, $m)) {
                 [, $nsr, $dia, $mes, $ano, $hora, $minuto, $pis] = $m;
@@ -126,6 +138,7 @@ class RelogioPontoService
         return [
             'batidas' => $batidas,
             'empregados' => array_values($empregados),
+            'numerofabricacao' => $numerofabricacao,
             'nsr' => $chaves
                 ? ['min' => min($chaves), 'max' => max($chaves), 'distintos' => count($chaves)]
                 : ['min' => null, 'max' => null, 'distintos' => 0],
@@ -174,6 +187,9 @@ class RelogioPontoService
         }
 
         $relogio->ultimaleitura = isset($afd['ate']) ? Carbon::parse($afd['ate']) : Carbon::now();
+        if (!empty($afd['numerofabricacao'])) {
+            $relogio->numerofabricacao = $afd['numerofabricacao'];
+        }
         $relogio->save();
 
         return [
@@ -260,6 +276,7 @@ class RelogioPontoService
                     json_agg(to_char(b.batida, 'HH24:MI') ORDER BY b.batida) AS horas
                 FROM tblbatida b
                 WHERE b.batida >= :ini AND b.batida < :fim
+                  AND b.codrelogioponto IS NOT NULL
                 GROUP BY b.codrelogioponto, b.pis
             )
             SELECT b.codrelogioponto, b.pis, b.horas,
