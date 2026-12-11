@@ -36,8 +36,11 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
   fila. Quem não está em grupo fica fora do rodízio e tem a folga posta à mão.
 - **A folga gira na ordem dos dias do grupo**, numa fila que continua a ordem da última semana,
   inclusive as trocas: cada um folga, na semana seguinte, no dia que vem depois do dia em que
-  folgou. Mais gente que dias = dia com dois. Quem entra, ou volta de férias ou afastamento, vai
-  para o dia com menos gente (o fim da fila).
+  folgou. A semana de sábado fechado não tem rodízio (o sábado é folga de todos) e não conta: a
+  fila continua da última semana em que a unidade abriu no sábado. Os dias ficam com a mesma
+  quantidade de gente (mais gente que dias = dia com dois): dois que folgaram no mesmo dia se
+  separam na semana seguinte. Quem entra, ou volta de férias ou afastamento, vai para o dia com
+  menos gente (o fim da fila).
 - **Feriado** (`tblferiado`) conta como folga só se cair no dia do rodízio da pessoa. Para os
   outros é "feriado", que não conta como folga. Mover folga para o feriado é destacado: não se
   queima a folga de todos no feriado.

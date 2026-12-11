@@ -12,9 +12,12 @@ use Mg\Escala\EscalaService as E;
  * - Unidade que não abre no sábado (sem abertura especial): sábado é folga de
  *   todos e não tem rodízio na semana.
  * - Grupo de rodízio: cada um folga no dia do grupo que vem depois do dia em
- *   que folgou na semana anterior (a fila continua, inclusive as trocas). Quem
- *   não folgou num dia do grupo na semana anterior (entrou, voltou de férias)
- *   vai para o dia com menos gente.
+ *   que folgou na semana anterior (a fila continua, inclusive as trocas). A
+ *   semana anterior é a última em que o grupo teve rodízio: a de sábado fechado
+ *   não conta. Quem não folgou num dia do grupo nessa semana (entrou, voltou de
+ *   férias) vai para o dia com menos gente. Os dias ficam com a mesma
+ *   quantidade de gente (mais gente que dias = dia com dois): dois que caíram no
+ *   mesmo dia se separam.
  * - Feriado: folga se for o dia do rodízio da pessoa; senão "feriado".
  * - Afastado ou fora do contrato: o dia não entra na escala.
  * - Quem não está em grupo fica sem a folga do dia útil (o gerente põe à mão).
@@ -140,6 +143,7 @@ class EscalaMontagemService
         foreach ($cols as $c) {
             if ($c->codescalagrupo && !empty($c->grupodias)) {
                 $grupos[$c->codescalagrupo]['dias'] = array_values(array_map('intval', $c->grupodias));
+                $grupos[$c->codescalagrupo]['codunidadenegocio'] = $c->codunidadenegocio;
                 $grupos[$c->codescalagrupo]['cols'][] = $c;
             }
         }
@@ -147,11 +151,23 @@ class EscalaMontagemService
             return [];
         }
 
-        $cods = array_map(fn($c) => $c->codcolaborador, $cols);
-        $anterior = E::diasGravados($cods, $ini->copy()->subWeek(), $ini->copy()->subDay());
+        $unidades = collect(E::unidades())->keyBy('codunidadenegocio');
+        $limite = $ini->copy()->subWeeks(52);
+        $aberturas = E::aberturas($limite, $ini);
 
         $ret = [];
         foreach ($grupos as $g) {
+            // semana de sábado fechado é folga de todos no sábado, sem rodízio: a
+            // fila continua da última semana em que a unidade abriu no sábado
+            $unidade = $unidades[$g['codunidadenegocio']] ?? null;
+            $ref = $ini->copy()->subWeek();
+            while ($unidade && $ref > $limite
+                && !E::abre($unidade, $ref->copy()->addDays(5)->toDateString(), $aberturas)) {
+                $ref->subWeek();
+            }
+            $cods = array_map(fn($c) => $c->codcolaborador, $g['cols']);
+            $anterior = E::diasGravados($cods, $ref, $ref->copy()->addDays(6));
+
             $dias = $g['dias'];
             $k = count($dias);
             $qtd = array_fill(0, $k, 0);
@@ -181,6 +197,16 @@ class EscalaMontagemService
                 $p = array_keys($qtd, min($qtd))[0];
                 $posicao[$c->codcolaborador] = $p;
                 $qtd[$p]++;
+            }
+            // mesma quantidade de gente em cada dia: quem folgou no mesmo dia que
+            // outro na semana anterior e caiu num dia cheio vai para o mais vazio
+            while (max($qtd) - min($qtd) > 1) {
+                $de = array_keys($qtd, max($qtd))[0];
+                $para = array_keys($qtd, min($qtd))[0];
+                $noDia = array_keys($posicao, $de, true);
+                $posicao[end($noDia)] = $para;
+                $qtd[$de]--;
+                $qtd[$para]++;
             }
             foreach ($posicao as $codcolaborador => $p) {
                 $data = $ini->copy()->addDays($dias[$p] - 1)->toDateString();
