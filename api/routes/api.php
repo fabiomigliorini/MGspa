@@ -1566,8 +1566,10 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::prefix('escala')->group(function () {
         $c = '\\Mg\\Escala\\EscalaController';
         Route::get('mes/{ano}/{mes}', "{$c}@mes")->whereNumber(['ano', 'mes']);
-        Route::post('mes/{ano}/{mes}/montar', "{$c}@montarMes")->whereNumber(['ano', 'mes']);
-        Route::post('mes/{ano}/{mes}/publicar', "{$c}@publicarMes")->whereNumber(['ano', 'mes']);
+        Route::post('mes/{ano}/{mes}/unidade/{codunidadenegocio}/montar', "{$c}@montarMes")
+            ->whereNumber(['ano', 'mes', 'codunidadenegocio']);
+        Route::post('mes/{ano}/{mes}/unidade/{codunidadenegocio}/publicar', "{$c}@publicarMes")
+            ->whereNumber(['ano', 'mes', 'codunidadenegocio']);
         Route::get('semana/{inicio}', "{$c}@semana")->where('inicio', '\\d{4}-\\d{2}-\\d{2}');
         Route::post('semana/montar', "{$c}@montarSemana");
         Route::post('semana/{codescalasemana}/publicar', "{$c}@publicarSemana")->whereNumber('codescalasemana');

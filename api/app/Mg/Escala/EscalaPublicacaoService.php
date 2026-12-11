@@ -37,14 +37,19 @@ class EscalaPublicacaoService
         return $semana->fresh();
     }
 
-    /** Publica as semanas em rascunho do mês, nas unidades que o usuário altera. */
-    public static function publicarMes(int $ano, int $mes): int
+    /** Publica as semanas em rascunho do mês, numa unidade. */
+    public static function publicarMes(int $codunidadenegocio, int $ano, int $mes): int
     {
+        E::autorizaEditar($codunidadenegocio);
         $segundas = array_map(fn($s) => $s->toDateString(), E::semanasDoMes($ano, $mes));
         $publicadas = 0;
-        $semanas = EscalaSemana::whereIn('inicio', $segundas)->where('status', 'R')->orderBy('inicio')->get();
+        $semanas = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)
+            ->whereIn('inicio', $segundas)
+            ->where('status', 'R')
+            ->orderBy('inicio')
+            ->get();
         foreach ($semanas as $semana) {
-            if (!E::podeEditar((int) $semana->codunidadenegocio) || !$semana->EscalaDiaS()->exists()) {
+            if (!$semana->EscalaDiaS()->exists()) {
                 continue;
             }
             static::publicar($semana);

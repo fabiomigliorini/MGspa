@@ -102,33 +102,29 @@ class EscalaMontagemService
     }
 
     /**
-     * Monta as semanas do mês que ainda não têm escala, nas unidades que o
-     * usuário altera, da semana de $inicio em diante. As anteriores ficam como estão.
+     * Monta as semanas do mês que ainda não têm escala, numa unidade, da semana
+     * de $inicio em diante. As anteriores ficam como estão.
      */
-    public static function montarMes(int $ano, int $mes, string $inicio): int
+    public static function montarMes(int $codunidadenegocio, int $ano, int $mes, string $inicio): int
     {
+        E::autorizaEditar($codunidadenegocio);
         $montadas = 0;
         foreach (E::semanasDoMes($ano, $mes) as $segunda) {
             if ($segunda->copy()->addDays(6)->toDateString() < $inicio) {
                 continue;
             }
-            foreach (E::unidades() as $u) {
-                if (!E::podeEditar((int) $u->codunidadenegocio)) {
-                    continue;
-                }
-                $semana = EscalaSemana::where('codunidadenegocio', $u->codunidadenegocio)
-                    ->where('inicio', $segunda->toDateString())
-                    ->first();
-                if ($semana && $semana->EscalaDiaS()->exists()) {
-                    continue;
-                }
-                $cols = E::colaboradores($segunda, $segunda->copy()->addDays(6), (int) $u->codunidadenegocio);
-                if (empty($cols)) {
-                    continue;
-                }
-                static::montarSemana((int) $u->codunidadenegocio, $segunda->toDateString());
-                $montadas++;
+            $semana = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)
+                ->where('inicio', $segunda->toDateString())
+                ->first();
+            if ($semana && $semana->EscalaDiaS()->exists()) {
+                continue;
             }
+            $cols = E::colaboradores($segunda, $segunda->copy()->addDays(6), $codunidadenegocio);
+            if (empty($cols)) {
+                continue;
+            }
+            static::montarSemana($codunidadenegocio, $segunda->toDateString());
+            $montadas++;
         }
         return $montadas;
     }

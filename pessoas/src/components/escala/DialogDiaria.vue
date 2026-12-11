@@ -150,18 +150,6 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
           >
             <q-tooltip>Recibo</q-tooltip>
           </q-btn>
-          <q-btn
-            v-if="atual && !executada"
-            flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="delete"
-            @click="excluir()"
-          >
-            <q-tooltip>Excluir</q-tooltip>
-          </q-btn>
         </q-item-label>
         <q-separator inset />
 
@@ -259,6 +247,14 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 
         <q-separator inset />
         <q-card-actions align="right" class="text-primary">
+          <q-btn
+            v-if="atual && !executada"
+            flat
+            label="Excluir"
+            color="grey-8"
+            tabindex="-1"
+            @click="excluir()"
+          />
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat

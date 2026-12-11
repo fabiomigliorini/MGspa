@@ -145,23 +145,11 @@ const naLoja = (u) => {
   })
 }
 
-const totalAfastados = computed(() =>
-  (dados.value?.unidades || []).reduce((t, u) => t + u.afastados.length, 0),
-)
-
 const textoPorUnidade = (campo) =>
   (dados.value?.unidades || [])
-    .filter((u) => (Array.isArray(u[campo]) ? u[campo].length : 0))
-    .map((u) => `${u.descricao} ${u[campo].length}`)
+    .filter((u) => u[campo])
+    .map((u) => `${u.descricao} ${u[campo]}`)
     .join(' · ')
-
-const trabalhamPorUnidade = computed(() =>
-  (dados.value?.unidades || [])
-    .map((u) => ({ u, n: u.setores.reduce((t, s) => t + s.pessoas.length, 0) }))
-    .filter((x) => x.n)
-    .map((x) => `${x.u.descricao} ${x.n}`)
-    .join(' · '),
-)
 
 const nomesDiarias = computed(() =>
   (dados.value?.unidades || [])
@@ -185,11 +173,6 @@ const abrir = (p) => {
     return
   }
   codcolaboradorAberto.value = p.codcolaborador
-  dialogDia.value = true
-}
-
-const abrirFolga = (f) => {
-  codcolaboradorAberto.value = f.codcolaborador
   dialogDia.value = true
 }
 
@@ -235,7 +218,7 @@ onMounted(carregar)
                   <div class="text-caption text-grey-7">Trabalham</div>
                   <div class="text-h6">{{ dados.resumo.trabalham }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ trabalhamPorUnidade || 'ninguém' }}
+                    {{ textoPorUnidade('trabalham') || 'ninguém' }}
                   </div>
                 </q-card>
               </div>
@@ -260,7 +243,7 @@ onMounted(carregar)
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Afastados</div>
-                  <div class="text-h6">{{ totalAfastados }}</div>
+                  <div class="text-h6">{{ dados.resumo.afastados }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
                     {{ textoPorUnidade('afastados') || 'ninguém' }}
                   </div>
@@ -328,7 +311,7 @@ onMounted(carregar)
                       </div>
                     </div>
                   </div>
-                  <div class="col-auto" style="width: 48px"></div>
+                  <div class="col-auto" style="width: 64px"></div>
                 </div>
 
                 <template v-for="s in u.setores" :key="s.codsetor">
@@ -343,7 +326,15 @@ onMounted(carregar)
                     @click="abrir(p)"
                   >
                     <div class="col-4 col-sm-3 overflow-hidden q-pr-sm">
-                      <div class="ellipsis">{{ p.nome }}</div>
+                      <div class="ellipsis">
+                        <router-link
+                          :to="{ name: 'pessoaView', params: { id: p.codpessoa } }"
+                          class="text-primary"
+                          @click.stop
+                        >
+                          {{ p.nome }}
+                        </router-link>
+                      </div>
                       <div class="text-caption text-grey-7 ellipsis">
                         {{ p.cargo }}
                         <template v-if="p.origem">· de {{ p.origem }}</template>
@@ -361,6 +352,9 @@ onMounted(carregar)
                           <q-tooltip>
                             {{ p.batidas.length }} batidas: falta uma entrada ou saída
                           </q-tooltip>
+                        </q-icon>
+                        <q-icon v-if="p.batidafolga" name="warning" color="orange-8" size="16px">
+                          <q-tooltip>Bateu ponto na folga: {{ p.batidas.join(' · ') }}</q-tooltip>
                         </q-icon>
                       </div>
                     </div>
@@ -384,43 +378,24 @@ onMounted(carregar)
                         :style="estiloBatida(b)"
                       />
                       <q-tooltip>
-                        <div>{{ textoHorario(p.trechos) }}</div>
+                        <div>{{ p.ausencia || textoHorario(p.trechos) }}</div>
                         <div v-if="p.batidas.length">Batidas: {{ p.batidas.join(' · ') }}</div>
                       </q-tooltip>
                     </div>
-                    <div class="col-auto text-right text-caption text-grey-8" style="width: 48px">
-                      {{ p.total }}
+                    <div
+                      class="col-auto text-right text-caption ellipsis"
+                      :class="p.ausencia ? 'text-grey-6' : 'text-grey-8'"
+                      style="width: 64px"
+                    >
+                      {{ p.ausencia || p.total }}
                     </div>
                   </div>
                 </template>
 
-                <q-separator
-                  v-if="u.folgam.length || u.fora.length || u.afastados.length"
-                  class="q-my-md"
-                />
-                <div v-if="u.folgam.length" class="text-body2">
-                  <span class="text-grey-7">Folgam: </span>
-                  <template v-for="(f, i) in u.folgam" :key="f.codescaladia">
-                    <span class="cursor-pointer" @click="abrirFolga(f)">
-                      {{ nomeCurto(f.nome) }} ({{ f.tipo === 'H' ? 'feriado' : f.setor }})<q-icon
-                        v-if="f.tipo === 'F' && f.batidas.length"
-                        name="warning"
-                        color="orange-8"
-                        size="16px"
-                        class="q-ml-xs"
-                      >
-                        <q-tooltip>Bateu ponto na folga: {{ f.batidas.join(' · ') }}</q-tooltip>
-                      </q-icon></span
-                    ><template v-if="i < u.folgam.length - 1">, </template>
-                  </template>
-                </div>
+                <q-separator v-if="u.fora.length" class="q-my-md" />
                 <div v-if="u.fora.length" class="text-body2">
                   <span class="text-grey-7">Em outra unidade:</span>
                   {{ u.fora.map((f) => `${nomeCurto(f.nome)}, no ${f.unidade}`).join('; ') }}
-                </div>
-                <div v-if="u.afastados.length" class="text-body2">
-                  <span class="text-grey-7">Afastados:</span>
-                  {{ u.afastados.map((a) => `${nomeCurto(a.nome)} (${a.motivo})`).join(', ') }}
                 </div>
               </div>
             </q-card>

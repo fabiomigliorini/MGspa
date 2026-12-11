@@ -97,9 +97,10 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    montarMes(ano, mes, inicio) {
+    montarMes(codunidadenegocio, ano, mes, inicio) {
       return this.pedir(
-        () => api.post(`v1/escala/mes/${ano}/${mes}/montar`, { inicio }),
+        () =>
+          api.post(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/montar`, { inicio }),
         'Erro ao montar o rascunho do mês',
       )
     },
@@ -112,9 +113,9 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    publicarMes(ano, mes) {
+    publicarMes(codunidadenegocio, ano, mes) {
       return this.pedir(
-        () => api.post(`v1/escala/mes/${ano}/${mes}/publicar`),
+        () => api.post(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/publicar`),
         'Erro ao publicar o mês',
       )
     },

@@ -40,13 +40,16 @@ const proximo = computed(() => ({
   params: { mes: somaMeses(mesAtual.value + '-01', 1).slice(0, 7) },
 }))
 
-const podeEditar = computed(() => dados.value?.unidades.some((u) => u.podeeditar))
-
 const carregar = () => sEscala.carregarMes(ano.value, mes.value)
 
-// --- montar e publicar ---
+// --- montar e publicar, por unidade ---
 
 const dialogMontar = ref(false)
+const unidadeMontar = ref(null)
+const montarUnidade = (u) => {
+  unidadeMontar.value = u
+  dialogMontar.value = true
+}
 
 const montado = (ret) => {
   $q.notify({
@@ -58,16 +61,16 @@ const montado = (ret) => {
   carregar()
 }
 
-const publicar = () => {
+const publicarUnidade = (u) => {
   $q.dialog({
     title: 'Publicar',
     message:
-      'Publica as semanas em rascunho do mês, nas unidades que você altera. Cada colaborador ' +
-      'passa a ver a escala no Meu Painel e é pedido o ciente dele.',
+      `Publica as semanas em rascunho do mês em ${u.descricao}. Cada colaborador passa a ver ` +
+      'a escala no Meu Painel e é pedido o ciente dele.',
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Publicar', flat: true },
   }).onOk(async () => {
-    const ret = await sEscala.publicarMes(ano.value, mes.value)
+    const ret = await sEscala.publicarMes(u.codunidadenegocio, ano.value, mes.value)
     if (ret) {
       $q.notify({
         color: 'green-5',
@@ -142,26 +145,7 @@ onMounted(carregar)
             :subtitulo="`Semanas com o sábado em ${NOMES_MES[mes - 1].toLowerCase()}`"
             :anterior="anterior"
             :proximo="proximo"
-          >
-            <template v-if="podeEditar">
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="auto_fix_high"
-                label="Montar rascunho"
-                @click="dialogMontar = true"
-              />
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="publish"
-                label="Publicar"
-                @click="publicar()"
-              />
-            </template>
-          </CabecalhoEscala>
+          />
 
           <div v-if="!dados && sEscala.carregando" class="q-pa-xl flex flex-center">
             <q-spinner color="primary" size="40px" />
@@ -230,11 +214,40 @@ onMounted(carregar)
               flat
               class="q-mb-md"
             >
-              <q-item-label header>
-                {{ u.descricao }}
-                <span class="text-caption text-grey-7 q-ml-sm">
-                  {{ u.abresabado ? 'abre sábado' : 'não abre sábado' }}
+              <q-item-label header class="row items-center no-wrap">
+                <span>
+                  {{ u.descricao }}
+                  <span class="text-caption text-grey-7 q-ml-sm">
+                    {{ u.abresabado ? 'abre sábado' : 'não abre sábado' }}
+                  </span>
                 </span>
+                <q-space />
+                <template v-if="u.podeeditar">
+                  <q-btn
+                    v-if="u.situacao.includes(null)"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="auto_fix_high"
+                    @click="montarUnidade(u)"
+                  >
+                    <q-tooltip>Montar rascunho</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="u.situacao.includes('R')"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="publish"
+                    @click="publicarUnidade(u)"
+                  >
+                    <q-tooltip>Publicar</q-tooltip>
+                  </q-btn>
+                </template>
               </q-item-label>
 
               <q-markup-table flat wrap-cells separator="cell">
@@ -276,7 +289,14 @@ onMounted(carregar)
                       <td>
                         <div class="row items-center no-wrap">
                           <div class="col">
-                            <div>{{ c.nome }}</div>
+                            <div>
+                              <router-link
+                                :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
+                                class="text-primary"
+                              >
+                                {{ c.nome }}
+                              </router-link>
+                            </div>
                             <div class="text-caption text-grey-7">{{ c.cargo }}</div>
                           </div>
                           <q-btn
@@ -338,7 +358,13 @@ onMounted(carregar)
           :semanas="dados?.semanas.map((s) => s.inicio) || []"
           @assinou="carregar"
         />
-        <DialogMontarMes v-model="dialogMontar" :ano="ano" :mes="mes" @montado="montado" />
+        <DialogMontarMes
+          v-model="dialogMontar"
+          :unidade="unidadeMontar"
+          :ano="ano"
+          :mes="mes"
+          @montado="montado"
+        />
       </q-page>
     </template>
   </MGLayout>

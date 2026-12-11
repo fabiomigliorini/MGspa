@@ -79,42 +79,13 @@ const subtitulo = computed(() => {
   return `Publicada em ${formataData(pub[0], 0)}`
 })
 
-const podeEditar = computed(() => dados.value?.unidades.some((u) => u.podeeditar))
-
 const textoNomes = (nomes) => {
   if (!nomes.length) return 'ninguém'
   if (nomes.length <= 3) return nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')
   return nomes.slice(0, 2).join(', ') + ` e mais ${nomes.length - 2}`
 }
 
-// --- montar e publicar ---
-
-const montarTodas = async () => {
-  const unidades = dados.value.unidades.filter((u) => u.podeeditar && !u.semana)
-  if (!unidades.length) {
-    $q.notify({ color: 'grey-7', message: 'Todas as unidades já têm escala nesta semana' })
-    return
-  }
-  for (const u of unidades) await sEscala.montarSemana(u.codunidadenegocio, inicio.value)
-  carregar()
-}
-
-const publicarTodas = () => {
-  const unidades = dados.value.unidades.filter((u) => u.podeeditar && u.semana?.status === 'R')
-  if (!unidades.length) {
-    $q.notify({ color: 'grey-7', message: 'Não há rascunho para publicar nesta semana' })
-    return
-  }
-  $q.dialog({
-    title: 'Publicar',
-    message: `Publicar a semana em ${unidades.map((u) => u.descricao).join(', ')}? Cada colaborador passa a ver a escala e é pedido o ciente dele.`,
-    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
-    ok: { label: 'Publicar', flat: true },
-  }).onOk(async () => {
-    for (const u of unidades) await sEscala.publicarSemana(u.semana.codescalasemana)
-    carregar()
-  })
-}
+// --- montar e publicar, por unidade ---
 
 const montarUnidade = (u) => {
   if (!u.semana) {
@@ -219,26 +190,7 @@ onMounted(carregar)
             :subtitulo="subtitulo"
             :anterior="anterior"
             :proximo="proximo"
-          >
-            <template v-if="podeEditar">
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="auto_fix_high"
-                label="Montar rascunho"
-                @click="montarTodas()"
-              />
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="publish"
-                label="Publicar"
-                @click="publicarTodas()"
-              />
-            </template>
-          </CabecalhoEscala>
+          />
 
           <div v-if="!dados && sEscala.carregando" class="q-pa-xl flex flex-center">
             <q-spinner color="primary" size="40px" />
@@ -415,7 +367,14 @@ onMounted(carregar)
                       <td>
                         <div class="row items-center no-wrap">
                           <div class="col">
-                            <div>{{ c.nome }}</div>
+                            <div>
+                              <router-link
+                                :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
+                                class="text-primary"
+                              >
+                                {{ c.nome }}
+                              </router-link>
+                            </div>
                             <div class="text-caption text-grey-7">{{ c.cargo }}</div>
                           </div>
                           <q-btn
@@ -517,7 +476,14 @@ onMounted(carregar)
                     </tr>
                     <tr v-for="d in u.diarias" :key="d.coddiaria">
                       <td>
-                        <div>{{ d.nome }}</div>
+                        <div>
+                          <router-link
+                            :to="{ name: 'pessoaView', params: { id: d.codpessoa } }"
+                            class="text-primary"
+                          >
+                            {{ d.nome }}
+                          </router-link>
+                        </div>
                         <div class="text-caption text-grey-7">
                           Diária<template v-if="d.setor"> · {{ d.setor }}</template>
                           <q-icon

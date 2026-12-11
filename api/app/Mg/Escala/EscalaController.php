@@ -66,12 +66,12 @@ class EscalaController extends Controller
         ));
     }
 
-    public function montarMes(int $ano, int $mes, EscalaMontarMesRequest $request)
+    public function montarMes(int $ano, int $mes, int $codunidadenegocio, EscalaMontarMesRequest $request)
     {
-        E::autorizaVer();
+        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         $inicio = $request->validated()['inicio'];
         return $this->transacao(fn() => response()->json(['data' => [
-            'montadas' => EscalaMontagemService::montarMes($ano, $mes, $inicio),
+            'montadas' => EscalaMontagemService::montarMes($codunidadenegocio, $ano, $mes, $inicio),
         ]]));
     }
 
@@ -81,11 +81,11 @@ class EscalaController extends Controller
         return $this->transacao(fn() => new EscalaSemanaResource(EscalaPublicacaoService::publicar($semana)));
     }
 
-    public function publicarMes(int $ano, int $mes)
+    public function publicarMes(int $ano, int $mes, int $codunidadenegocio)
     {
-        E::autorizaVer();
+        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         return $this->transacao(fn() => response()->json(['data' => [
-            'publicadas' => EscalaPublicacaoService::publicarMes($ano, $mes),
+            'publicadas' => EscalaPublicacaoService::publicarMes($codunidadenegocio, $ano, $mes),
         ]]));
     }
 

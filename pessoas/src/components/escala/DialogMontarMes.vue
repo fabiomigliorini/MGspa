@@ -1,13 +1,14 @@
 <script setup>
 import { ref, watch } from 'vue'
 import MgInputData from '@components/MgInputData.vue'
-import { hoje } from '@components/utils/datas'
+import { fimMes, hoje } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 
-// Montar o rascunho do mês (doc-10): da semana do dia escolhido até o fim do
-// mês, só nas semanas sem escala. As semanas anteriores ficam como estão.
+// Montar o rascunho do mês de uma unidade (doc-10): da semana do dia escolhido
+// até o fim do mês, só nas semanas sem escala. As semanas anteriores ficam como estão.
 
 const props = defineProps({
+  unidade: { type: Object, default: null },
   ano: { type: Number, required: true },
   mes: { type: Number, required: true },
 })
@@ -18,14 +19,26 @@ const sEscala = escalaStore()
 
 const inicio = ref(null)
 
+// Hoje, se cai no mês aberto na tela; senão o dia 1º, que monta o mês inteiro.
+const inicioPadrao = () => {
+  const primeiro = `${props.ano}-${String(props.mes).padStart(2, '0')}-01`
+  const h = hoje()
+  return h >= primeiro && h <= fimMes(primeiro) ? h : primeiro
+}
+
 watch(dialog, (aberto) => {
-  if (aberto) inicio.value = hoje()
+  if (aberto) inicio.value = inicioPadrao()
 })
 
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 
 const montar = async () => {
-  const ret = await sEscala.montarMes(props.ano, props.mes, inicio.value)
+  const ret = await sEscala.montarMes(
+    props.unidade.codunidadenegocio,
+    props.ano,
+    props.mes,
+    inicio.value,
+  )
   if (!ret) return
   dialog.value = false
   emit('montado', ret)
@@ -40,8 +53,8 @@ const montar = async () => {
         <q-separator inset />
         <q-card-section>
           <div class="text-body2 q-mb-md">
-            Monta, nas unidades que você altera, as semanas do mês que ainda não têm escala: domingo
-            de folga, a folga da semana pelo rodízio e o horário padrão de cada um.
+            Monta as semanas do mês que ainda não têm escala em {{ unidade?.descricao }}: domingo de
+            folga, a folga da semana pelo rodízio e o horário padrão de cada um.
           </div>
           <MgInputData
             v-model="inicio"
