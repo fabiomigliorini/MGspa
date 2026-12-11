@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-11 20:20'
+updated_date: '2026-12-11 20:40'
 labels:
   - pessoas
 dependencies: []
@@ -30,6 +30,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #6 Janela do horário padrão com um dia por linha, sem rolagem
 - [x] #7 Toda contagem e todo texto de folga da escala contam o domingo: a linha do setor no mês soma as folgas da semana com o domingo (como a coluna Folgas), a célula do mês mostra o domingo junto da folga do rodízio e a Próxima folga do Meu Painel pode ser o domingo
 - [x] #8 No Minha escala, o botão de assinar o ciente fica no card da semana a que ele se refere, no lugar do aviso no topo da tela
+- [x] #9 Montar rascunho sugere o primeiro dia da tela (a segunda da primeira semana: 30/11 em dezembro, 28/12 em janeiro), não o dia 1º do mês, e a dica diz até que dia monta
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -50,4 +51,6 @@ AC #8 (11/12/2026): a Gardenia tinha os quatro cientes das semanas de dezembro (
 AC #6, refeito (11/12/2026): a linha do dia ainda quebrava (os trechos um embaixo do outro) e as horas de cada trecho iam num texto embaixo. Ele pediu grade: uma linha por dia e os trechos em colunas, Entrada 1 | Saída 1 | Total 1 | Entrada 2 | Saída 2 | Total 2 | … | + | Total dia | Copiar. O EditorHorario virou uma linha de grade com colunas de largura fixa e sem quebra, com cabeçalho (Entrada 1, Saída 1, Total 1…, Total dia) na primeira linha; o Total de cada trecho é um campo desabilitado ao lado da saída. O dia com menos trechos mostra os que faltam vazios, então as colunas batem em todos os dias; o + abre mais uma coluna e a janela alarga junto (290 + 208 px por trecho: 706 px com dois trechos). A linha de baixo (2h30 + 5h54 · intervalo de 2h) saiu; os avisos viraram um ⚠ laranja no fim da linha, com o texto no tooltip. A janela do dia alarga para 600 px ao editar e a da diária ficou como estava; nas duas a grade aparece sem o nome do dia, com o cabeçalho. Teste: pessoa 13777 > Horário padrão > lápis: seis linhas, uma por dia; segunda com saída 2 às 20:00 mostra Total 2 6h30, Total dia 10h30 e o ⚠ (Mais de 10 h no dia, Mais de 5h30 sem intervalo); o + da terça abre Entrada 3/Saída 3/Total 3 em todos os dias.
 
 AC #6, erro sem mexer na linha (11/12/2026): hora inválida ou faltando mostrava "Hora inválida" embaixo do campo, a linha aumentava, e o ícone vermelho cobria a hora. As regras do EditorHorario devolvem false, sem texto, e os campos têm no-error-icon: o erro fica só na borda vermelha e o Salvar continua barrado. Teste: pessoa 13777 > Horário padrão > lápis: apagar a Saída 1 da segunda ou digitar só "1": borda vermelha, a linha não muda de altura.
+
+AC #9 (11/12/2026): a janela Montar rascunho sugeria o dia 1º do mês (ou hoje, se caía no mês do calendário), mas a tela vai da segunda da primeira semana ao domingo da última (as semanas com o sábado no mês): em janeiro, 28/12 a 31/01. O resultado já era o mesmo, porque o servidor pega a semana inteira do dia, mas o campo mostrava 01/01. O DialogMontarMes recebe as semanas da tela (dados.semanas da EscalaMes) e sugere a primeira; a dica diz 'Da semana deste dia até 31/01' no lugar de 'até o fim do mês'. Só front. Teste: Escala > janeiro de 2027 > Imperial > varinha: o campo vem 28/12/2026 e a dica diz até 31/01; em dezembro, 30/11/2026 e até 27/12; em abril, 29/03/2027 e até 25/04.
 <!-- SECTION:NOTES:END -->

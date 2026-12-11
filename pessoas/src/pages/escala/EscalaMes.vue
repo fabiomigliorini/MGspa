@@ -387,6 +387,7 @@ onMounted(carregar)
           :unidade="unidadeMontar"
           :ano="ano"
           :mes="mes"
+          :semanas="dados?.semanas.map((s) => s.inicio) || []"
           @montado="montado"
         />
       </q-page>

@@ -1,17 +1,20 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MgInputData from '@components/MgInputData.vue'
-import { fimMes, hoje } from '@components/utils/datas'
+import { formataData } from '@components/formatters'
+import { somaDias } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 
 // Montar o rascunho do mês de uma unidade (doc-10): da semana do dia escolhido
-// até o fim do mês, a semana sem escala é montada e a em rascunho, montada de novo.
-// A publicada e as anteriores ficam como estão.
+// até o último dia da tela, a semana sem escala é montada e a em rascunho, montada
+// de novo. A publicada e as anteriores ficam como estão.
 
 const props = defineProps({
   unidade: { type: Object, default: null },
   ano: { type: Number, required: true },
   mes: { type: Number, required: true },
+  // segundas das semanas da tela (as com o sábado no mês)
+  semanas: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['montado'])
 const dialog = defineModel({ type: Boolean, default: false })
@@ -20,15 +23,14 @@ const sEscala = escalaStore()
 
 const inicio = ref(null)
 
-// Hoje, se cai no mês aberto na tela; senão o dia 1º, que monta o mês inteiro.
-const inicioPadrao = () => {
-  const primeiro = `${props.ano}-${String(props.mes).padStart(2, '0')}-01`
-  const h = hoje()
-  return h >= primeiro && h <= fimMes(primeiro) ? h : primeiro
-}
+// A tela vai da segunda da primeira semana ao domingo da última, não do dia 1º ao
+// fim do mês: o padrão é o primeiro dia da tela, que monta todas as semanas dela.
+const ultimoDia = computed(() =>
+  props.semanas.length ? somaDias(props.semanas[props.semanas.length - 1], 6) : null,
+)
 
 watch(dialog, (aberto) => {
-  if (aberto) inicio.value = inicioPadrao()
+  if (aberto) inicio.value = props.semanas[0] || null
 })
 
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
@@ -65,7 +67,7 @@ const montar = async () => {
             v-model="inicio"
             type="date"
             label="Montar a partir de"
-            hint="Da semana deste dia até o fim do mês; as anteriores ficam como estão"
+            :hint="`Da semana deste dia até ${formataData(ultimoDia, 0)}; as anteriores ficam como estão`"
             autofocus
             :rules="[obrigatorio]"
           />
