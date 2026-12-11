@@ -56,7 +56,7 @@ const montado = (ret) => {
     color: 'green-5',
     message: ret.montadas
       ? `${ret.montadas} ${ret.montadas === 1 ? 'semana montada' : 'semanas montadas'}`
-      : 'Nenhuma semana sem escala a partir desse dia',
+      : 'Nenhuma semana para montar a partir desse dia',
   })
   carregar()
 }
@@ -224,7 +224,6 @@ onMounted(carregar)
                 <q-space />
                 <template v-if="u.podeeditar">
                   <q-btn
-                    v-if="u.situacao.includes(null)"
                     flat
                     dense
                     round
@@ -236,7 +235,6 @@ onMounted(carregar)
                     <q-tooltip>Montar rascunho</q-tooltip>
                   </q-btn>
                   <q-btn
-                    v-if="u.situacao.includes('R')"
                     flat
                     dense
                     round

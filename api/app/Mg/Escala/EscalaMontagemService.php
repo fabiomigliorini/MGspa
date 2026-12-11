@@ -102,8 +102,9 @@ class EscalaMontagemService
     }
 
     /**
-     * Monta as semanas do mês que ainda não têm escala, numa unidade, da semana
-     * de $inicio em diante. As anteriores ficam como estão.
+     * Monta o rascunho do mês numa unidade, da semana de $inicio em diante: a
+     * semana sem escala é montada e a em rascunho é montada de novo do zero. A
+     * publicada e as anteriores a $inicio ficam como estão.
      */
     public static function montarMes(int $codunidadenegocio, int $ano, int $mes, string $inicio): int
     {
@@ -116,14 +117,14 @@ class EscalaMontagemService
             $semana = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)
                 ->where('inicio', $segunda->toDateString())
                 ->first();
-            if ($semana && $semana->EscalaDiaS()->exists()) {
+            if ($semana && $semana->status === 'P') {
                 continue;
             }
             $cols = E::colaboradores($segunda, $segunda->copy()->addDays(6), $codunidadenegocio);
             if (empty($cols)) {
                 continue;
             }
-            static::montarSemana($codunidadenegocio, $segunda->toDateString());
+            static::montarSemana($codunidadenegocio, $segunda->toDateString(), true);
             $montadas++;
         }
         return $montadas;

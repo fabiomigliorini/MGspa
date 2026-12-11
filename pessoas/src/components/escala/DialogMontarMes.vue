@@ -5,7 +5,8 @@ import { fimMes, hoje } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 
 // Montar o rascunho do mês de uma unidade (doc-10): da semana do dia escolhido
-// até o fim do mês, só nas semanas sem escala. As semanas anteriores ficam como estão.
+// até o fim do mês, a semana sem escala é montada e a em rascunho, montada de novo.
+// A publicada e as anteriores ficam como estão.
 
 const props = defineProps({
   unidade: { type: Object, default: null },
@@ -53,8 +54,12 @@ const montar = async () => {
         <q-separator inset />
         <q-card-section>
           <div class="text-body2 q-mb-md">
-            Monta as semanas do mês que ainda não têm escala em {{ unidade?.descricao }}: domingo de
-            folga, a folga da semana pelo rodízio e o horário padrão de cada um.
+            Monta a escala de {{ unidade?.descricao }} pelo rodízio: domingo de folga, a folga da
+            semana pela fila do grupo e o horário padrão de cada um.
+          </div>
+          <div v-if="unidade?.situacao.includes('R')" class="text-body2 text-orange-8 q-mb-md">
+            As semanas em rascunho desse dia em diante são montadas de novo: o que foi mudado à mão
+            nelas se perde. Semana publicada fica como está.
           </div>
           <MgInputData
             v-model="inicio"

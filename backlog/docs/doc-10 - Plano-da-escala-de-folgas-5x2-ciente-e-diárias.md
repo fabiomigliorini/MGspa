@@ -74,7 +74,9 @@ Botão "Montar rascunho" (pedido do Fábio): **só segue a fila de cada grupo**.
 aplica feriado e unidade sem sábado. Furo de cobertura só fica destacado (o gerente resolve). Sem
 IA, sem resolvedor, sem mínimo de cobertura. **É por unidade** (botão no card da unidade, nunca
 geral no cabeçalho): na semana, refaz a semana em rascunho (pede confirmação se já tem algo); no
-mês, monta as semanas do mês que ainda não têm escala. Semana publicada não se remonta.
+mês, da semana do dia escolhido em diante, monta a semana sem escala e refaz a em rascunho
+(avisa que o feito à mão se perde). Os dois botões ficam sempre no card. Semana publicada não se
+remonta.
 
 **Ponto de partida**: o gerente monta a primeira semana à mão, olhando a planilha; ela dá a ordem
 da fila.
