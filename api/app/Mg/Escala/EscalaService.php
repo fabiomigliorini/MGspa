@@ -428,7 +428,10 @@ class EscalaService
     // Regras do dia
     // ------------------------------------------------------------------
 
-    /** Avisos da CLT no horário do dia (não bloqueiam). */
+    /**
+     * Avisos da CLT no horário do dia (não bloqueiam). O pessoas repete a regra no avisosHorario
+     * de src/utils/escala.js, para avisar enquanto se digita: mudou aqui, muda lá.
+     */
     public static function avisosDia(?array $horario): array
     {
         $avisos = [];

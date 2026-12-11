@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
-import { formataMinutos, textoHorario } from 'src/utils/escala'
+import { avisosHorario, formataMinutos, textoHorario } from 'src/utils/escala'
 import EditorHorario from 'components/escala/EditorHorario.vue'
 
 // Horário padrão do colaborador (doc-10): o que o rascunho da escala usa em
@@ -16,6 +16,10 @@ const sEscala = escalaStore()
 const horario = ref(null)
 const dialog = ref(false)
 const model = ref({ semana: [], sabado: [] })
+
+// Os mesmos avisos da célula da escala (almoço, mais de 10 h)
+const avisosSemana = computed(() => avisosHorario(horario.value?.semana))
+const avisosSabado = computed(() => avisosHorario(horario.value?.sabado))
 
 const carregar = async () => {
   horario.value = await sEscala.horario(props.codcolaborador)
@@ -72,7 +76,10 @@ watch(() => props.codcolaborador, carregar)
   <q-list v-if="horario" class="row">
     <q-item class="col-xs-12 col-sm-6">
       <q-item-section avatar>
-        <q-icon name="schedule" color="grey-6" />
+        <q-icon
+          :name="avisosSemana.length ? 'warning' : 'schedule'"
+          :color="avisosSemana.length ? 'orange-8' : 'grey-6'"
+        />
       </q-item-section>
       <q-item-section>
         <q-item-label>
@@ -87,11 +94,17 @@ watch(() => props.codcolaborador, carregar)
             · {{ formataMinutos(horario.minutossemana) }} por dia
           </template>
         </q-item-label>
+        <q-item-label v-for="a in avisosSemana" :key="a" caption class="text-orange-8">
+          {{ a }}
+        </q-item-label>
       </q-item-section>
     </q-item>
     <q-item class="col-xs-12 col-sm-6">
       <q-item-section avatar>
-        <q-icon name="weekend" color="grey-6" />
+        <q-icon
+          :name="avisosSabado.length ? 'warning' : 'weekend'"
+          :color="avisosSabado.length ? 'orange-8' : 'grey-6'"
+        />
       </q-item-section>
       <q-item-section>
         <q-item-label>
@@ -103,6 +116,9 @@ watch(() => props.codcolaborador, carregar)
           <template v-if="horario.minutossabado">
             · {{ formataMinutos(horario.minutossabado) }}
           </template>
+        </q-item-label>
+        <q-item-label v-for="a in avisosSabado" :key="a" caption class="text-orange-8">
+          {{ a }}
         </q-item-label>
       </q-item-section>
     </q-item>

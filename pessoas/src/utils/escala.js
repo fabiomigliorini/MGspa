@@ -41,6 +41,30 @@ export const minutosHorario = (horario) =>
     return total + m
   }, 0)
 
+// Minutos de intervalo entre cada trecho e o seguinte: [150] para 07:36–11:00 e 13:30–18:30.
+// Intervalo que vira a meia-noite conta até o dia seguinte, como o trecho.
+export const intervalosHorario = (horario) =>
+  (horario || []).slice(1).map(([ini], i) => {
+    let m = paraMinutos(ini) - paraMinutos(horario[i][1])
+    if (m < 0) m += 1440
+    return m
+  })
+
+// Avisos da CLT no horário de um dia, que não bloqueiam. É a regra do EscalaService::avisosDia da
+// API, que põe o ⚠ na célula da escala: mudou lá, muda aqui.
+export const avisosHorario = (horario) => {
+  const avisos = []
+  if (!horario?.length) return avisos
+  const total = minutosHorario(horario)
+  if (total > 600) avisos.push('Mais de 10 h no dia')
+  if (total > 360) {
+    const maior = Math.max(0, ...intervalosHorario(horario))
+    if (maior < 60) avisos.push('Almoço menor que 1 h')
+    else if (maior > 120) avisos.push('Almoço maior que 2 h')
+  }
+  return avisos
+}
+
 // 504 → "8h24"; 2520 → "42h"
 export const formataMinutos = (minutos) => {
   const h = Math.floor(minutos / 60)
