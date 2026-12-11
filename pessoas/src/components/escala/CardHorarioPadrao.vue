@@ -128,29 +128,36 @@ watch(() => props.codcolaborador, carregar)
   </q-list>
 
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 400px; max-width: 95vw">
+    <q-card flat style="width: 600px; max-width: 95vw">
       <q-form @submit.prevent="salvar()">
         <q-item-label header class="text-h6">Horário padrão</q-item-label>
         <q-separator inset />
-        <q-card-section class="scroll" style="max-height: 65vh">
-          <template v-for="(d, i) in DIAS_GRUPO" :key="d.value">
-            <q-separator v-if="i" class="q-my-md" />
-            <EditorHorario v-model="model[d.value]" :label="d.label" :autofocus="i === 0">
-              <template v-if="i" #acoes>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="content_copy"
-                  @click="copiarAnterior(d.value)"
+        <q-card-section>
+          <EditorHorario
+            v-for="(d, i) in DIAS_GRUPO"
+            :key="d.value"
+            v-model="model[d.value]"
+            :label="d.label"
+            :autofocus="i === 0"
+          >
+            <template #acoes>
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                color="grey-7"
+                icon="content_copy"
+                tabindex="-1"
+                :disable="!i"
+                @click="copiarAnterior(d.value)"
+              >
+                <q-tooltip v-if="i"
+                  >Copiar de {{ DIAS_GRUPO[i - 1].label.toLowerCase() }}</q-tooltip
                 >
-                  <q-tooltip>Copiar de {{ DIAS_GRUPO[i - 1].label.toLowerCase() }}</q-tooltip>
-                </q-btn>
-              </template>
-            </EditorHorario>
-          </template>
+              </q-btn>
+            </template>
+          </EditorHorario>
         </q-card-section>
         <q-separator inset />
         <q-card-actions align="right" class="text-primary">

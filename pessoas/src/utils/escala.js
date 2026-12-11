@@ -57,6 +57,7 @@ export const avisosHorario = (horario) => {
   if (!horario?.length) return avisos
   const total = minutosHorario(horario)
   if (total > 600) avisos.push('Mais de 10 h no dia')
+  if (horario.some((t) => minutosHorario([t]) > 330)) avisos.push('Mais de 5h30 sem intervalo')
   if (total > 360) {
     const maior = Math.max(0, ...intervalosHorario(horario))
     if (maior < 60) avisos.push('Almoço menor que 1 h')

@@ -452,6 +452,12 @@ class EscalaService
         if ($total > 600) {
             $avisos[] = 'Mais de 10 h no dia';
         }
+        foreach ($horario as $t) {
+            if (static::minutos([$t]) > 330) {
+                $avisos[] = 'Mais de 5h30 sem intervalo';
+                break;
+            }
+        }
         if ($total > 360) {
             $maiorIntervalo = 0;
             for ($i = 1; $i < count($horario); $i++) {

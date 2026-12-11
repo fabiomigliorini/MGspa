@@ -3,8 +3,9 @@ import MgInput from '@components/MgInput.vue'
 import { computed } from 'vue'
 import { avisosHorario, formataMinutos, intervalosHorario, minutosHorario } from 'src/utils/escala'
 
-// Trechos do horário: [['08:00', '12:00'], ['13:30', '17:54']]. Cada linha é
-// entrada e saída; o intervalo entre as linhas é o almoço.
+// Horário de um dia numa linha: [['08:00', '12:00'], ['13:30', '17:54']], cada trecho com a
+// entrada e a saída lado a lado; o intervalo entre os trechos é o almoço. Embaixo, as horas de
+// cada trecho, o intervalo e os avisos. Trecho com as duas horas apagadas some ao salvar.
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
@@ -15,122 +16,113 @@ const emit = defineEmits(['update:modelValue'])
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 
-const validaHora = (v) => !v || HORA.test(v) || 'Hora inválida'
-const obrigatorio = (v) => !!v || 'Informe a hora'
-
 const hora = (v) => HORA.test(v || '')
 const completo = ([ini, fim]) => hora(ini) && hora(fim)
 
-const completos = computed(() => props.modelValue.filter(completo))
+const validaHora = (v) => !v || HORA.test(v) || 'Hora inválida'
+const informe = (outra) => (v) => !!v || !outra || 'Informe a hora'
 
-const total = computed(() => formataMinutos(minutosHorario(completos.value)))
+// Dia sem horário mostra um trecho vazio para digitar
+const trechos = computed(() => (props.modelValue.length ? props.modelValue : [['', '']]))
 
-// Horas do trecho, quando entrada e saída estão digitadas
-const horasTrecho = (trecho) => (completo(trecho) ? formataMinutos(minutosHorario([trecho])) : '')
+const preenchidos = computed(() => trechos.value.filter(([ini, fim]) => ini || fim))
 
-// Intervalo depois do trecho i, embaixo da saída dele, quando a saída e a entrada do seguinte
-// estão digitadas
-const intervaloDepois = (i) => {
-  const trecho = props.modelValue[i]
-  const seguinte = props.modelValue[i + 1]
-  if (!hora(trecho[1]) || !hora(seguinte?.[0])) return undefined
-  return `Intervalo ${formataMinutos(intervalosHorario([trecho, seguinte])[0])}`
-}
+const total = computed(() => {
+  const minutos = minutosHorario(trechos.value.filter(completo))
+  return minutos ? formataMinutos(minutos) : ''
+})
 
-// Os mesmos avisos da célula da escala, quando todos os trechos estão digitados. Ficam ao lado
-// do total, na linha que já existe, para a janela não mudar de tamanho enquanto se digita.
+// "2h30 + 5h54 · intervalo de 2h", quando todos os trechos digitados estão completos
+const resumo = computed(() => {
+  const lista = preenchidos.value
+  if (lista.length < 2 || !lista.every(completo)) return ''
+  const horas = lista.map((t) => formataMinutos(minutosHorario([t]))).join(' + ')
+  const intervalos = intervalosHorario(lista).map(formataMinutos)
+  const texto = intervalos.length === 1 ? 'intervalo de' : 'intervalos de'
+  return `${horas} · ${texto} ${intervalos.join(' e ')}`
+})
+
+// Os mesmos avisos da célula da escala
 const avisos = computed(() =>
-  props.modelValue.every(completo) ? avisosHorario(props.modelValue) : [],
+  preenchidos.value.every(completo) ? avisosHorario(preenchidos.value) : [],
 )
 
 const altera = (i, j, valor) => {
-  const novo = props.modelValue.map((t) => [...t])
-  novo[i][j] = valor
+  const novo = trechos.value.map((t) => [...t])
+  novo[i][j] = valor || ''
   emit('update:modelValue', novo)
 }
 
 const adiciona = () => {
-  const ultimo = props.modelValue[props.modelValue.length - 1]
-  emit('update:modelValue', [...props.modelValue.map((t) => [...t]), [ultimo?.[1] || '', '']])
-}
-
-const remove = (i) => {
-  emit(
-    'update:modelValue',
-    props.modelValue.filter((_, k) => k !== i),
-  )
+  const ultimo = trechos.value[trechos.value.length - 1]
+  emit('update:modelValue', [...trechos.value.map((t) => [...t]), [ultimo?.[1] || '', '']])
 }
 </script>
 
 <template>
   <div>
-    <div class="row items-center q-mb-sm">
-      <div class="text-caption text-grey-7">{{ label }}</div>
-      <q-space />
+    <div class="row items-center no-wrap">
+      <div class="text-body2 q-mr-sm" style="width: 72px">{{ label }}</div>
+      <div class="col row items-center">
+        <div
+          v-for="(trecho, i) in trechos"
+          :key="i"
+          class="row items-center no-wrap q-mr-md q-my-xs"
+        >
+          <MgInput
+            :model-value="trecho[0]"
+            placeholder="Entrada"
+            mask="##:##"
+            input-class="text-center"
+            hide-bottom-space
+            style="width: 76px"
+            :autofocus="autofocus && i === 0"
+            :rules="[validaHora, informe(trecho[1])]"
+            @update:model-value="altera(i, 0, $event)"
+          />
+          <span class="q-mx-xs text-grey-6">–</span>
+          <MgInput
+            :model-value="trecho[1]"
+            placeholder="Saída"
+            mask="##:##"
+            input-class="text-center"
+            hide-bottom-space
+            style="width: 76px"
+            :rules="[validaHora, informe(trecho[0])]"
+            @update:model-value="altera(i, 1, $event)"
+          />
+        </div>
+      </div>
+      <MgInput
+        :model-value="total"
+        input-class="text-center"
+        disable
+        class="q-mr-sm"
+        style="width: 64px"
+      />
       <slot name="acoes" />
-      <q-btn flat dense round size="sm" color="primary" icon="add" @click="adiciona()">
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="primary"
+        icon="add"
+        tabindex="-1"
+        @click="adiciona()"
+      >
         <q-tooltip>Adicionar trecho</q-tooltip>
       </q-btn>
     </div>
-    <div v-if="!modelValue.length" class="text-caption text-grey-6 q-mb-sm">Sem horário</div>
-    <div v-for="(trecho, i) in modelValue" :key="i" class="row q-col-gutter-sm items-start no-wrap">
+    <div class="row no-wrap text-caption q-mb-xs">
+      <div style="width: 80px" />
       <div class="col">
-        <MgInput
-          :model-value="trecho[0]"
-          label="Entrada"
-          mask="##:##"
-          input-class="text-center"
-          :autofocus="autofocus && i === 0"
-          :rules="[obrigatorio, validaHora]"
-          @update:model-value="altera(i, 0, $event)"
-        />
-      </div>
-      <div class="col">
-        <MgInput
-          :model-value="trecho[1]"
-          label="Saída"
-          mask="##:##"
-          input-class="text-center"
-          :hint="intervaloDepois(i)"
-          :rules="[obrigatorio, validaHora]"
-          @update:model-value="altera(i, 1, $event)"
-        />
-      </div>
-      <div class="col-3">
-        <MgInput
-          :model-value="horasTrecho(trecho)"
-          label="Horas"
-          input-class="text-center"
-          disable
-        />
-      </div>
-      <div class="col-auto q-pt-md">
-        <q-btn
-          flat
-          dense
-          round
-          size="sm"
-          color="grey-7"
-          icon="close"
-          tabindex="-1"
-          @click="remove(i)"
-        >
-          <q-tooltip>Remover trecho</q-tooltip>
-        </q-btn>
-      </div>
-    </div>
-    <div v-if="modelValue.length" class="row q-col-gutter-sm items-center no-wrap">
-      <div class="col text-orange-8">
-        <div v-for="a in avisos" :key="a" class="row items-center no-wrap">
-          <q-icon name="warning" size="20px" class="q-mr-sm" />
+        <span class="text-grey-7">{{ resumo }}</span>
+        <span v-for="a in avisos" :key="a" class="text-orange-8 q-ml-sm text-no-wrap">
+          <q-icon name="warning" size="16px" />
           {{ a }}
-        </div>
-      </div>
-      <div class="col-3">
-        <MgInput :model-value="total" label="Total" input-class="text-center" disable />
-      </div>
-      <div class="col-auto">
-        <q-btn flat dense round size="sm" icon="close" class="invisible" disable tabindex="-1" />
+        </span>
+        &nbsp;
       </div>
     </div>
   </div>
