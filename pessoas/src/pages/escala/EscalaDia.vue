@@ -20,26 +20,25 @@ import DialogDiaria from 'components/escala/DialogDiaria.vue'
 const route = useRoute()
 const sEscala = escalaStore()
 
-const data = computed(() => String(route.params.data || ''))
+// /escala/{codunidade}/{ano}/{mes}/{dia}/dia
+const data = computed(() => `${route.params.ano}-${route.params.mes}-${route.params.dia}`)
 
 const dados = computed(() => (sEscala.dia?.data === data.value ? sEscala.dia : null))
 
-const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+const { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia } = useUnidadeEscala(
+  () => dados.value?.unidades,
+  'dia',
+  data,
+)
 
 const titulo = computed(() => {
   const dia = formataDiaSemana(data.value, false)
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${formataData(data.value, 0)}`
 })
 
-const anterior = computed(() =>
-  comUnidade({ name: 'escalaDia', params: { data: somaDias(data.value, -1) } }),
-)
-const proximo = computed(() =>
-  comUnidade({ name: 'escalaDia', params: { data: somaDias(data.value, 1) } }),
-)
-const voltar = computed(() =>
-  comUnidade({ name: 'escalaSemana', params: { inicio: segundaDaSemana(data.value) } }),
-)
+const anterior = computed(() => rotaDia(somaDias(data.value, -1)))
+const proximo = computed(() => rotaDia(somaDias(data.value, 1)))
+const voltar = computed(() => rotaSemana(segundaDaSemana(data.value)))
 // a semana é do mês do seu sábado
 const trilha = computed(() => {
   const segunda = segundaDaSemana(data.value)
@@ -47,7 +46,7 @@ const trilha = computed(() => {
   return [
     {
       label: `${NOMES_MES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`,
-      to: comUnidade({ name: 'escalaMes', params: { mes } }),
+      to: rotaMes(mes),
     },
     { label: textoSemana(segunda), to: voltar.value },
   ]

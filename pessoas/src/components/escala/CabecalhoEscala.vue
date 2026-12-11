@@ -25,7 +25,8 @@ defineProps({
         <div class="text-caption text-grey-7 ellipsis">
           <template v-for="(t, i) in trilha" :key="i">
             <span v-if="i" class="q-mx-xs">›</span>
-            <router-link :to="t.to" class="text-primary">{{ t.label }}</router-link>
+            <router-link v-if="t.to" :to="t.to" class="text-primary">{{ t.label }}</router-link>
+            <span v-else>{{ t.label }}</span>
           </template>
           <template v-if="trilha.length && subtitulo"> · </template>
           {{ subtitulo }}

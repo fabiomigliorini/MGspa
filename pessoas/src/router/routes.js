@@ -191,19 +191,20 @@ const routes = [
         ],
       },
 
-      // Escala de folgas (doc-10): mês → semana → dia, e a do colaborador no Meu Painel
+      // Escala de folgas (doc-10): mês → semana → dia, sempre de uma unidade, e a do
+      // colaborador no Meu Painel. /escala sozinho abre na última unidade olhada, no mês de hoje.
       {
-        path: '/escala/:mes(\\d{4}-\\d{2})?',
+        path: '/escala/:codunidade(\\d+)?/:ano(\\d{4})?/:mes(\\d{2})?',
         name: 'escalaMes',
         component: () => import('pages/escala/EscalaMes.vue'),
       },
       {
-        path: '/escala/semana/:inicio',
+        path: '/escala/:codunidade(\\d+)/:ano(\\d{4})/:mes(\\d{2})/:dia(\\d{2})/semana',
         name: 'escalaSemana',
         component: () => import('pages/escala/EscalaSemana.vue'),
       },
       {
-        path: '/escala/dia/:data',
+        path: '/escala/:codunidade(\\d+)/:ano(\\d{4})/:mes(\\d{2})/:dia(\\d{2})/dia',
         name: 'escalaDia',
         component: () => import('pages/escala/EscalaDia.vue'),
       },

@@ -1,18 +1,25 @@
 import { computed, toValue, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-// A aba da unidade nas telas da escala (mês, semana e dia). A unidade vai no endereço
-// (?unidade=), para seguir junto ao entrar na semana e no dia e ao voltar; sem ela no
-// endereço, a tela abre na última unidade que a pessoa olhou neste navegador.
+// A aba da unidade nas telas da escala. A unidade vai no endereço e segue junto nos links
+// entre o mês, a semana e o dia:
+//   /escala/{codunidade}/{ano}/{mes}
+//   /escala/{codunidade}/{ano}/{mes}/{dia}/semana
+//   /escala/{codunidade}/{ano}/{mes}/{dia}/dia
+// /escala sozinho abre na última unidade que a pessoa olhou neste navegador, no mês de hoje.
+//
+// pagina: 'mes', 'semana' ou 'dia'; data: o 'YYYY-MM' do mês ou o 'YYYY-MM-DD' da semana e do dia
 
 const CHAVE = 'escalaUnidade'
 
-export function useUnidadeEscala(unidades) {
+const partes = (data) => ({ ano: data.slice(0, 4), mes: data.slice(5, 7), dia: data.slice(8, 10) })
+
+export function useUnidadeEscala(unidades, pagina, data) {
   const route = useRoute()
   const router = useRouter()
 
   const codunidade = computed(() => {
-    const daRota = Number(route.query.unidade) || null
+    const daRota = Number(route.params.codunidade) || null
     const ultima = Number(localStorage.getItem(CHAVE)) || null
     const cods = (toValue(unidades) || []).map((u) => u.codunidadenegocio)
     // carregando: segue a do endereço, para os links não perderem a aba
@@ -26,13 +33,36 @@ export function useUnidadeEscala(unidades) {
     () => (toValue(unidades) || []).find((u) => u.codunidadenegocio === codunidade.value) || null,
   )
 
-  const escolher = (cod) => router.replace({ query: { ...route.query, unidade: cod } })
+  // Os endereços das telas na unidade da aba; antes de saber a unidade, nenhum
+  const rotaMes = (mes, cod = codunidade.value) =>
+    cod
+      ? {
+          name: 'escalaMes',
+          params: { codunidade: cod, ano: mes.slice(0, 4), mes: mes.slice(5, 7) },
+        }
+      : null
+  const rotaSemana = (dataSemana, cod = codunidade.value) =>
+    cod ? { name: 'escalaSemana', params: { codunidade: cod, ...partes(dataSemana) } } : null
+  const rotaDia = (dataDia, cod = codunidade.value) =>
+    cod ? { name: 'escalaDia', params: { codunidade: cod, ...partes(dataDia) } } : null
 
-  watch(unidade, (u) => u && localStorage.setItem(CHAVE, u.codunidadenegocio), { immediate: true })
+  const aqui = (cod) =>
+    ({ mes: rotaMes, semana: rotaSemana, dia: rotaDia })[pagina](toValue(data), cod)
 
-  // A rota com a aba junto, para os links entre o mês, a semana e o dia
-  const comUnidade = (rota) =>
-    codunidade.value ? { ...rota, query: { unidade: codunidade.value } } : rota
+  const escolher = (cod) => router.replace(aqui(cod))
 
-  return { codunidade, unidade, escolher, comUnidade }
+  // O endereço fica sempre inteiro e com a unidade da aba: /escala sozinho, a unidade que
+  // não tem ninguém no período ou a semana aberta por um dia do meio dela
+  watch(
+    unidade,
+    (u) => {
+      if (!u) return
+      localStorage.setItem(CHAVE, u.codunidadenegocio)
+      const certo = router.resolve(aqui(u.codunidadenegocio))
+      if (certo.fullPath !== route.fullPath) router.replace(certo)
+    },
+    { immediate: true },
+  )
+
+  return { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia }
 }

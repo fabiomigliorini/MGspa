@@ -23,30 +23,25 @@ const route = useRoute()
 const $q = useQuasar()
 const sEscala = escalaStore()
 
+// /escala/{codunidade}/{ano}/{mes}; sem o mês no endereço, o de hoje
 const mesAtual = computed(() => {
-  const m = String(route.params.mes || '')
-  return /^\d{4}-\d{2}$/.test(m) ? m : hoje().slice(0, 7)
+  const m = `${route.params.ano || ''}-${route.params.mes || ''}`
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : hoje().slice(0, 7)
 })
 const ano = computed(() => Number(mesAtual.value.slice(0, 4)))
 const mes = computed(() => Number(mesAtual.value.slice(5, 7)))
 
 const dados = computed(() => (sEscala.mes?.mes === mesAtual.value ? sEscala.mes : null))
 
-const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+const { codunidade, unidade, escolher, rotaMes, rotaSemana } = useUnidadeEscala(
+  () => dados.value?.unidades,
+  'mes',
+  mesAtual,
+)
 
 const titulo = computed(() => `${NOMES_MES[mes.value - 1]} de ${ano.value}`)
-const anterior = computed(() =>
-  comUnidade({
-    name: 'escalaMes',
-    params: { mes: somaMeses(mesAtual.value + '-01', -1).slice(0, 7) },
-  }),
-)
-const proximo = computed(() =>
-  comUnidade({
-    name: 'escalaMes',
-    params: { mes: somaMeses(mesAtual.value + '-01', 1).slice(0, 7) },
-  }),
-)
+const anterior = computed(() => rotaMes(somaMeses(mesAtual.value + '-01', -1).slice(0, 7)))
+const proximo = computed(() => rotaMes(somaMeses(mesAtual.value + '-01', 1).slice(0, 7)))
 
 const carregar = () => sEscala.carregarMes(ano.value, mes.value)
 
@@ -134,8 +129,6 @@ const corCelula = (cel) => {
   if (cel.folgas.some((f) => f.passou && f.confirmada === false)) return 'text-red-6'
   return ''
 }
-
-const rotaSemana = (inicio) => comUnidade({ name: 'escalaSemana', params: { inicio } })
 
 const dialogRodizio = ref(false)
 const codcolaboradorRodizio = ref(null)

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
@@ -28,26 +28,28 @@ import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue
 // dia a dia, de segunda a domingo. Cada célula abre o dia do colaborador.
 
 const route = useRoute()
-const router = useRouter()
 const $q = useQuasar()
 const sEscala = escalaStore()
 
-const inicio = computed(() => String(route.params.inicio || ''))
+// /escala/{codunidade}/{ano}/{mes}/{dia}/semana: a semana do dia, de segunda a domingo
+const inicio = computed(
+  () => segundaDaSemana(`${route.params.ano}-${route.params.mes}-${route.params.dia}`) || '',
+)
 
 const dados = computed(() => (sEscala.semana?.inicio === inicio.value ? sEscala.semana : null))
 
-const { codunidade, unidade, escolher, comUnidade } = useUnidadeEscala(() => dados.value?.unidades)
+const { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia } = useUnidadeEscala(
+  () => dados.value?.unidades,
+  'semana',
+  inicio,
+)
 
 const titulo = computed(() => `Semana de ${textoSemana(inicio.value)}`)
-const anterior = computed(() =>
-  comUnidade({ name: 'escalaSemana', params: { inicio: somaDias(inicio.value, -7) } }),
-)
-const proximo = computed(() =>
-  comUnidade({ name: 'escalaSemana', params: { inicio: somaDias(inicio.value, 7) } }),
-)
+const anterior = computed(() => rotaSemana(somaDias(inicio.value, -7)))
+const proximo = computed(() => rotaSemana(somaDias(inicio.value, 7)))
 // a semana é do mês do seu sábado
 const mesDaSemana = computed(() => somaDias(inicio.value, 5).slice(0, 7))
-const voltar = computed(() => comUnidade({ name: 'escalaMes', params: { mes: mesDaSemana.value } }))
+const voltar = computed(() => rotaMes(mesDaSemana.value))
 const trilha = computed(() => [
   {
     label: `${NOMES_MES[Number(mesDaSemana.value.slice(5, 7)) - 1]} de ${mesDaSemana.value.slice(0, 4)}`,
@@ -55,15 +57,7 @@ const trilha = computed(() => [
   },
 ])
 
-const carregar = () => {
-  const segunda = segundaDaSemana(inicio.value)
-  if (!segunda) return
-  if (segunda !== inicio.value) {
-    router.replace({ name: 'escalaSemana', params: { inicio: segunda }, query: route.query })
-    return
-  }
-  sEscala.carregarSemana(inicio.value)
-}
+const carregar = () => inicio.value && sEscala.carregarSemana(inicio.value)
 
 // --- resumo, da unidade da aba ---
 
@@ -332,10 +326,7 @@ onMounted(carregar)
                   <tr>
                     <th class="text-left">Colaborador</th>
                     <th v-for="(data, i) in dados.datas" :key="data" class="text-center">
-                      <router-link
-                        :to="comUnidade({ name: 'escalaDia', params: { data } })"
-                        class="text-primary text-no-wrap"
-                      >
+                      <router-link :to="rotaDia(data)" class="text-primary text-no-wrap">
                         {{ formataDiaSemana(data) }} {{ data.slice(8, 10) }}
                         <q-icon name="chevron_right" />
                       </router-link>
