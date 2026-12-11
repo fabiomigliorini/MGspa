@@ -24,7 +24,7 @@ use Mpdf\Mpdf;
  */
 class DiariaService
 {
-    const CODCONTACONTABIL = 1001;              // "Diárias" (api/database/escala.sql)
+    const CODCONTACONTABIL = 1002;              // "Diárias" (api/database/escala.sql)
     const CODTIPOTITULO = TituloService::TIPO_DUPLICATA_PAGAR;
     // Diarista sem vínculo: acima disto no mês, a tela destaca (doc-10).
     const LIMITE_DIARIAS_MES = 8;

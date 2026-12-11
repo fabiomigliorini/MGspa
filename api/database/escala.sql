@@ -19,7 +19,7 @@
 --   4. tblescalaalteracao: alteracao de dia ja' publicado (antes, depois, motivo,
 --      troca com quem). tblescalaciente: ciente pedido e assinado.
 --   5. tbldiaria: diaria prevista e executada (percentual), com o titulo a pagar.
---      Conta contabil "Diarias" com codigo FIXO 1001
+--      Conta contabil "Diarias" com codigo FIXO 1002
 --      (DiariaService::CODCONTACONTABIL).
 --
 -- Idempotente (IF NOT EXISTS + guards). Transacional.
@@ -251,14 +251,14 @@ CREATE INDEX IF NOT EXISTS idx_tbldiaria_codpessoa ON tbldiaria (codpessoa, data
 
 -- Conta contabil das diarias, codigo FIXO (DiariaService::CODCONTACONTABIL).
 INSERT INTO tblcontacontabil (codcontacontabil, contacontabil)
-VALUES (1001, 'Diárias')
+VALUES (1002, 'Diárias')
 ON CONFLICT (codcontacontabil) DO NOTHING;
 
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM tblcontacontabil
-                 WHERE codcontacontabil = 1001 AND contacontabil = 'Diárias') THEN
-    RAISE EXCEPTION 'Conta contabil 1001 ja existe com outro nome: escolha outro codigo (e a constante DiariaService::CODCONTACONTABIL)';
+                 WHERE codcontacontabil = 1002 AND contacontabil = 'Diárias') THEN
+    RAISE EXCEPTION 'Conta contabil 1002 ja existe com outro nome: escolha outro codigo (e a constante DiariaService::CODCONTACONTABIL)';
   END IF;
 END $$;
 
@@ -269,5 +269,5 @@ SELECT setval('tblcontacontabil_codcontacontabil_seq',
 COMMIT;
 
 -- Conferencia
-SELECT codcontacontabil, contacontabil FROM tblcontacontabil WHERE codcontacontabil = 1001;
+SELECT codcontacontabil, contacontabil FROM tblcontacontabil WHERE codcontacontabil = 1002;
 SELECT codunidadenegocio, descricao, abresabado FROM tblunidadenegocio ORDER BY 1;
