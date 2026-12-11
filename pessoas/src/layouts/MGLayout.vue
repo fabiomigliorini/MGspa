@@ -106,6 +106,13 @@ const menuGroups = computed(() => {
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
         },
         {
+          label: 'Horário Padrão',
+          icon: 'view_timeline',
+          color: 'amber-8',
+          to: { name: 'escalaHorario' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
+        },
+        {
           label: 'Ponto',
           icon: 'schedule',
           color: 'amber-8',

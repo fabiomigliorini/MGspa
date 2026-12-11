@@ -37,6 +37,12 @@ class EscalaCadastroService
     public static function salvarHorario(int $codcolaborador, array $dias): array
     {
         static::autorizaColaborador($codcolaborador);
+        static::gravarHorario($codcolaborador, $dias);
+        return static::horario($codcolaborador);
+    }
+
+    private static function gravarHorario(int $codcolaborador, array $dias): void
+    {
         ColaboradorHorario::where('codcolaborador', $codcolaborador)->delete();
         foreach (range(1, 6) as $diasemana) {
             foreach (EscalaDiaService::normalizaHorario($dias[$diasemana] ?? []) as $t) {
@@ -48,7 +54,91 @@ class EscalaCadastroService
                 ]))->save();
             }
         }
-        return static::horario($codcolaborador);
+    }
+
+    /**
+     * A tela dos horários padrão: cada unidade (uma aba) com os setores e os colaboradores de hoje,
+     * cada um com o horário padrão dos seis dias; a tela escolhe o dia da semana.
+     */
+    public static function horarios(): array
+    {
+        E::autorizaVer();
+        $hoje = Carbon::today();
+        $porUnidade = [];
+        foreach (E::colaboradores($hoje, $hoje) as $c) {
+            $s = &$porUnidade[$c->codunidadenegocio][$c->codsetor];
+            $s['setor'] = $s['setor'] ?? $c->setor;
+            $s['cor'] = $s['cor'] ?? (E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6');
+            $s['pessoas'][] = [
+                'codcolaborador' => $c->codcolaborador,
+                'codpessoa' => (int) $c->codpessoa,
+                'nome' => $c->pessoa,
+                'cargo' => $c->cargo,
+                'dias' => $c->horario,
+            ];
+            unset($s);
+        }
+        $unidades = [];
+        foreach (E::unidades() as $u) {
+            $cod = (int) $u->codunidadenegocio;
+            if (empty($porUnidade[$cod])) {
+                continue;
+            }
+            $setores = [];
+            foreach ($porUnidade[$cod] as $codsetor => $s) {
+                $setores[] = ['codsetor' => $codsetor] + $s;
+            }
+            $unidades[] = [
+                'codunidadenegocio' => $cod,
+                'descricao' => $u->descricao,
+                'abresabado' => (bool) $u->abresabado,
+                'podeeditar' => E::podeEditar($cod),
+                'setores' => $setores,
+            ];
+        }
+        return ['unidades' => $unidades];
+    }
+
+    /**
+     * Os colegas da unidade do colaborador (a do setor de hoje), com o horário padrão de cada um:
+     * para quem copiar o horário dele.
+     */
+    public static function colegasHorario(int $codcolaborador): array
+    {
+        static::autorizaColaborador($codcolaborador);
+        $hoje = Carbon::today();
+        $col = collect(E::colaboradores($hoje, $hoje))->firstWhere('codcolaborador', $codcolaborador);
+        if (!$col) {
+            return ['nome' => null, 'colegas' => []];
+        }
+        $colegas = [];
+        foreach (E::colaboradores($hoje, $hoje, $col->codunidadenegocio) as $c) {
+            if ($c->codcolaborador === $codcolaborador) {
+                continue;
+            }
+            $colegas[] = [
+                'codcolaborador' => $c->codcolaborador,
+                'nome' => $c->pessoa,
+                'cargo' => $c->cargo,
+                'codsetor' => $c->codsetor,
+                'setor' => $c->setor,
+                'dias' => $c->horario,
+            ];
+        }
+        return ['nome' => $col->pessoa, 'colegas' => $colegas];
+    }
+
+    /** Troca o horário padrão de cada um de $codcolaboradores pelo do colaborador. */
+    public static function copiarHorario(int $codcolaborador, array $codcolaboradores): int
+    {
+        static::autorizaColaborador($codcolaborador);
+        $dias = E::horariosPadrao([$codcolaborador])[$codcolaborador] ?? E::horarioVazio();
+        $para = array_values(array_diff(array_unique(array_map('intval', $codcolaboradores)), [$codcolaborador]));
+        foreach ($para as $cod) {
+            static::autorizaColaborador($cod);
+            static::gravarHorario($cod, $dias);
+        }
+        return count($para);
     }
 
     // ------------------------------------------------------------------

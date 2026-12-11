@@ -50,6 +50,35 @@ export const intervalosHorario = (horario) =>
     return m
   })
 
+// "Segunda a sexta", "Segunda e terça", "Sábado"
+const nomeDias = (dias) => {
+  if (dias.length === 1) return dias[0]
+  const ultimo = dias[dias.length - 1].toLowerCase()
+  return dias.length === 2 ? `${dias[0]} e ${ultimo}` : `${dias[0]} a ${ultimo}`
+}
+
+// Horário padrão ({ 1: [...], …, 6: [...] }) com os dias seguidos de mesmo horário juntos:
+// [{ nome: 'Segunda a sexta', dias: [...], horario: [...] }, { nome: 'Sábado', … }]
+export const gruposHorario = (dias) => {
+  const ret = []
+  DIAS_GRUPO.forEach((d) => {
+    const trechos = dias?.[d.value] || []
+    const anterior = ret[ret.length - 1]
+    if (anterior && JSON.stringify(anterior.horario) === JSON.stringify(trechos)) {
+      anterior.dias.push(d.label)
+    } else {
+      ret.push({ dias: [d.label], horario: trechos })
+    }
+  })
+  return ret.map((g) => ({ ...g, nome: nomeDias(g.dias) }))
+}
+
+// "Segunda a sexta 07:30–10:00 e 12:00–17:54 · Sábado sem horário"
+export const textoHorarioPadrao = (dias) =>
+  gruposHorario(dias)
+    .map((g) => `${g.nome} ${g.horario.length ? textoHorario(g.horario) : 'sem horário'}`)
+    .join(' · ')
+
 // Horas cheias onde cabem os trechos, para a régua: 07:30–17:54 → { ini: 7, fim: 18 }. Trecho
 // que vira a meia-noite estica o fim para depois das 24h. Sem trecho, das 7h às 19h.
 export const faixaHorario = (horario) => {

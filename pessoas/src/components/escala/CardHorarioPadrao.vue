@@ -3,13 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
 import {
   avisosHorario,
-  DIAS_GRUPO,
-  faixaHorario,
   formataMinutos,
+  gruposHorario,
   minutosHorario,
   textoHorario,
 } from 'src/utils/escala'
-import EditorHorario from 'components/escala/EditorHorario.vue'
+import DialogHorarioPadrao from 'components/escala/DialogHorarioPadrao.vue'
+import DialogCopiarHorario from 'components/escala/DialogCopiarHorario.vue'
 
 // Horário padrão do colaborador (doc-10): o que o rascunho da escala usa em
 // cada dia de trabalho. Cada dia de segunda (1) a sábado (6) tem o seu.
@@ -22,64 +22,16 @@ const sEscala = escalaStore()
 
 const horario = ref(null)
 const dialog = ref(false)
-const model = ref({})
+const dialogCopiar = ref(false)
 
 // Dias seguidos com o mesmo horário numa linha só ("Segunda a sexta", "Sábado"), com os mesmos
 // avisos da célula da escala (almoço, mais de 10 h)
-const nomeDias = (dias) => {
-  if (dias.length === 1) return dias[0]
-  const ultimo = dias[dias.length - 1].toLowerCase()
-  return dias.length === 2 ? `${dias[0]} e ${ultimo}` : `${dias[0]} a ${ultimo}`
-}
-
-const grupos = computed(() => {
-  const ret = []
-  DIAS_GRUPO.forEach((d) => {
-    const trechos = horario.value?.dias?.[d.value] || []
-    const anterior = ret[ret.length - 1]
-    if (anterior && JSON.stringify(anterior.horario) === JSON.stringify(trechos)) {
-      anterior.dias.push(d.label)
-    } else {
-      ret.push({ dias: [d.label], horario: trechos })
-    }
-  })
-  return ret.map((g) => ({ ...g, nome: nomeDias(g.dias), avisos: avisosHorario(g.horario) }))
-})
+const grupos = computed(() =>
+  gruposHorario(horario.value?.dias).map((g) => ({ ...g, avisos: avisosHorario(g.horario) })),
+)
 
 const carregar = async () => {
   horario.value = await sEscala.horario(props.codcolaborador)
-}
-
-const editar = () => {
-  const dias = horario.value?.dias || {}
-  const vazio = DIAS_GRUPO.every((d) => !dias[d.value]?.length)
-  model.value = Object.fromEntries(
-    DIAS_GRUPO.map((d) => [
-      d.value,
-      vazio
-        ? [
-            ['08:00', '12:00'],
-            ['13:30', '17:54'],
-          ]
-        : (dias[d.value] || []).map((t) => [...t]),
-    ]),
-  )
-  dialog.value = true
-}
-
-// A mesma escala de horas nas réguas dos seis dias
-const faixa = computed(() => faixaHorario(DIAS_GRUPO.flatMap((d) => model.value[d.value] || [])))
-
-const copiarAnterior = (dia) => {
-  model.value[dia] = model.value[dia - 1].map((t) => [...t])
-}
-
-const salvar = async () => {
-  const ret = await sEscala.salvarHorario(props.codcolaborador, model.value)
-  if (ret) {
-    horario.value = ret
-    dialog.value = false
-  }
 }
 
 onMounted(carregar)
@@ -97,8 +49,20 @@ watch(() => props.codcolaborador, carregar)
       round
       size="sm"
       color="grey-7"
+      icon="content_copy"
+      @click="dialogCopiar = true"
+    >
+      <q-tooltip>Copiar para outros colaboradores</q-tooltip>
+    </q-btn>
+    <q-btn
+      v-if="horario?.podeeditar"
+      flat
+      dense
+      round
+      size="sm"
+      color="grey-7"
       icon="edit"
-      @click="editar()"
+      @click="dialog = true"
     >
       <q-tooltip>Alterar o horário padrão</q-tooltip>
     </q-btn>
@@ -131,51 +95,16 @@ watch(() => props.codcolaborador, carregar)
     </q-item>
   </q-list>
 
-  <q-dialog v-model="dialog">
-    <q-card flat style="width: 800px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
-        <q-item-label header class="text-h6">Horário padrão</q-item-label>
-        <q-separator inset />
-        <q-card-section>
-          <EditorHorario
-            v-for="(d, i) in DIAS_GRUPO"
-            :key="d.value"
-            v-model="model[d.value]"
-            :label="d.label"
-            :faixa="faixa"
-            :cabecalho="i === 0"
-          >
-            <template #acoes>
-              <q-btn
-                flat
-                dense
-                round
-                size="sm"
-                color="grey-7"
-                icon="content_copy"
-                tabindex="-1"
-                :disable="!i"
-                @click="copiarAnterior(d.value)"
-              >
-                <q-tooltip v-if="i"
-                  >Copiar de {{ DIAS_GRUPO[i - 1].label.toLowerCase() }}</q-tooltip
-                >
-              </q-btn>
-            </template>
-          </EditorHorario>
-        </q-card-section>
-        <q-separator inset />
-        <q-card-actions align="right" class="text-primary">
-          <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
-          <q-btn
-            flat
-            label="Salvar"
-            type="submit"
-            :loading="sEscala.salvando"
-            :disable="sEscala.salvando"
-          />
-        </q-card-actions>
-      </q-form>
-    </q-card>
-  </q-dialog>
+  <DialogCopiarHorario
+    v-model="dialogCopiar"
+    :codcolaborador="codcolaborador"
+    :dias="horario?.dias"
+  />
+
+  <DialogHorarioPadrao
+    v-model="dialog"
+    :codcolaborador="codcolaborador"
+    :dias="horario?.dias"
+    @salvou="(ret) => (horario = ret)"
+  />
 </template>

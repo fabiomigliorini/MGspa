@@ -1598,8 +1598,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('abertura', "{$c}@abrir");
         Route::delete('abertura/{codunidadenegocio}/{data}', "{$c}@fechar")->whereNumber('codunidadenegocio');
 
+        Route::get('horario', "{$c}@horarios");
         Route::get('colaborador/{codcolaborador}/horario', "{$c}@horario")->whereNumber('codcolaborador');
         Route::put('colaborador/{codcolaborador}/horario', "{$c}@salvarHorario")->whereNumber('codcolaborador');
+        Route::get('colaborador/{codcolaborador}/horario/colegas', "{$c}@colegasHorario")->whereNumber('codcolaborador');
+        Route::post('colaborador/{codcolaborador}/horario/copia', "{$c}@copiarHorario")->whereNumber('codcolaborador');
         Route::get('colaborador/{codcolaborador}/afastamento', "{$c}@afastamentos")->whereNumber('codcolaborador');
         Route::post('afastamento', "{$c}@criarAfastamento");
         Route::put('afastamento/{codafastamento}', "{$c}@alterarAfastamento")->whereNumber('codafastamento');

@@ -6,9 +6,11 @@ import { useRoute, useRouter } from 'vue-router'
 //   /escala/{codunidade}/{ano}/{mes}
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/semana
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/dia
+//   /escala/{codunidade}/horario/{diasemana}
 // /escala sozinho abre na última unidade que a pessoa olhou neste navegador, no mês de hoje.
 //
-// pagina: 'mes', 'semana' ou 'dia'; data: o 'YYYY-MM' do mês ou o 'YYYY-MM-DD' da semana e do dia
+// pagina: 'mes', 'semana', 'dia' ou 'horario'; data: o 'YYYY-MM' do mês, o 'YYYY-MM-DD' da semana
+// e do dia, ou o dia da semana (1 segunda … 6 sábado) do horário padrão
 
 const CHAVE = 'escalaUnidade'
 
@@ -46,8 +48,14 @@ export function useUnidadeEscala(unidades, pagina, data) {
   const rotaDia = (dataDia, cod = codunidade.value) =>
     cod ? { name: 'escalaDia', params: { codunidade: cod, ...partes(dataDia) } } : null
 
+  const rotaHorario = (diasemana, cod = codunidade.value) =>
+    cod ? { name: 'escalaHorario', params: { codunidade: cod, diasemana } } : null
+
   const aqui = (cod) =>
-    ({ mes: rotaMes, semana: rotaSemana, dia: rotaDia })[pagina](toValue(data), cod)
+    ({ mes: rotaMes, semana: rotaSemana, dia: rotaDia, horario: rotaHorario })[pagina](
+      toValue(data),
+      cod,
+    )
 
   const escolher = (cod) => router.replace(aqui(cod))
 
@@ -64,5 +72,5 @@ export function useUnidadeEscala(unidades, pagina, data) {
     { immediate: true },
   )
 
-  return { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia }
+  return { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia, rotaHorario }
 }

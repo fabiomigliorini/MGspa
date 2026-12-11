@@ -259,6 +259,11 @@ export const escalaStore = defineStore('escala', {
 
     // --- cadastros do colaborador ---
 
+    // A tela dos horários padrão: { unidades: [{ …, setores: [{ …, pessoas: [{ …, dias }] }] }] }
+    horarios() {
+      return this.ler(() => api.get('v1/escala/horario'), 'Erro ao carregar os horários padrão')
+    },
+
     horario(codcolaborador) {
       return this.ler(
         () => api.get(`v1/escala/colaborador/${codcolaborador}/horario`),
@@ -272,6 +277,24 @@ export const escalaStore = defineStore('escala', {
         () => api.put(`v1/escala/colaborador/${codcolaborador}/horario`, { dias }),
         'Erro ao salvar o horário padrão',
         'Horário padrão salvo',
+      )
+    },
+
+    // Os colegas da unidade, com o horário de cada um: { nome, colegas: [...] }
+    colegasHorario(codcolaborador) {
+      return this.ler(
+        () => api.get(`v1/escala/colaborador/${codcolaborador}/horario/colegas`),
+        'Erro ao carregar os colegas',
+      )
+    },
+
+    copiarHorario(codcolaborador, codcolaboradores) {
+      const n = codcolaboradores.length
+      return this.pedir(
+        () =>
+          api.post(`v1/escala/colaborador/${codcolaborador}/horario/copia`, { codcolaboradores }),
+        'Erro ao copiar o horário padrão',
+        `Horário padrão copiado para ${n} ${n === 1 ? 'colaborador' : 'colaboradores'}`,
       )
     },
 

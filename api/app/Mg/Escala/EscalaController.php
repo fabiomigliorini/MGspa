@@ -247,6 +247,24 @@ class EscalaController extends Controller
         )]));
     }
 
+    public function horarios()
+    {
+        return response()->json(['data' => EscalaCadastroService::horarios()]);
+    }
+
+    public function colegasHorario(int $codcolaborador)
+    {
+        return response()->json(['data' => EscalaCadastroService::colegasHorario($codcolaborador)]);
+    }
+
+    public function copiarHorario(int $codcolaborador, CopiarHorarioRequest $request)
+    {
+        $d = $request->validated();
+        return $this->transacao(fn() => response()->json(['data' => [
+            'copiados' => EscalaCadastroService::copiarHorario($codcolaborador, $d['codcolaboradores']),
+        ]]));
+    }
+
     public function afastamentos(int $codcolaborador)
     {
         return AfastamentoResource::collection(EscalaCadastroService::afastamentos($codcolaborador));

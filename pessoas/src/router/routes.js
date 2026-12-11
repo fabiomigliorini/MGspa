@@ -209,6 +209,12 @@ const routes = [
         component: () => import('pages/escala/EscalaDia.vue'),
       },
       {
+        // O horário padrão de cada colaborador da unidade num dia da semana, 1 (segunda) a 6 (sábado)
+        path: '/escala/:codunidade(\\d+)?/horario/:diasemana([1-6])?',
+        name: 'escalaHorario',
+        component: () => import('pages/escala/EscalaHorario.vue'),
+      },
+      {
         path: '/minha-escala',
         name: 'minhaEscala',
         component: () => import('pages/escala/MinhaEscala.vue'),
