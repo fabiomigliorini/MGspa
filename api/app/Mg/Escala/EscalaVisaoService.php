@@ -206,12 +206,49 @@ class EscalaVisaoService
         $batidas = E::batidas(array_map(fn($c) => $c->codpessoa, $cols), $ini, $fim);
 
         $unidades = [];
+        $nomeUnidade = [];
+        foreach (E::unidades() as $u) {
+            $nomeUnidade[$u->codunidadenegocio] = $u->descricao;
+        }
+
+        // quem trabalha numa unidade que não é a dele aparece também na aba de lá, nos dias
+        // em que está lá: [codunidadenegocio => [codcolaborador => linha]]
+        $visitas = [];
+        foreach ($cols as $c) {
+            foreach ($datas as $i => $data) {
+                $dia = $dias[$c->codcolaborador][$data] ?? null;
+                if (!$dia || $dia->tipo !== 'T' || !$dia->codunidadenegocio
+                    || $dia->codunidadenegocio == $c->codunidadenegocio
+                    || E::afastamentoNoDia($afast[$c->codcolaborador] ?? [], $data)) {
+                    continue;
+                }
+                $cu = (int) $dia->codunidadenegocio;
+                if (!isset($visitas[$cu][$c->codcolaborador])) {
+                    $visitas[$cu][$c->codcolaborador] = [
+                        'codcolaborador' => $c->codcolaborador,
+                        'codpessoa' => (int) $c->codpessoa,
+                        'nome' => $c->pessoa,
+                        'cargo' => $c->cargo,
+                        'origem' => $nomeUnidade[$c->codunidadenegocio] ?? null,
+                        'dias' => array_fill(0, 7, null),
+                        'minutos' => 0,
+                    ];
+                }
+                $visitas[$cu][$c->codcolaborador]['dias'][$i] = [
+                    'data' => $data,
+                    'horario' => $dia->horario,
+                    'setor' => $dia->setor,
+                ];
+                $visitas[$cu][$c->codcolaborador]['minutos'] += E::minutos($dia->horario);
+            }
+        }
 
         // cada unidade é uma aba da tela, com o resumo dela
         foreach (E::unidades() as $u) {
             $colsU = array_values(array_filter($cols, fn($c) => $c->codunidadenegocio == $u->codunidadenegocio));
             $diariasU = array_values(array_filter($diarias, fn($d) => $d->codunidadenegocio == $u->codunidadenegocio));
-            if (empty($colsU) && empty($diariasU)) {
+            $visitasU = array_values($visitas[$u->codunidadenegocio] ?? []);
+            if (empty($colsU) && empty($diariasU) && empty($visitasU)) {
                 continue;
             }
             $resumo = ['cientependente' => [], 'diarias' => 0, 'diariasvalor' => 0.0, 'abaixocarga' => []];
@@ -263,7 +300,9 @@ class EscalaVisaoService
                     }
                     if ($dia && $dia->tipo === 'T') {
                         $minutos += E::minutos($dia->horario);
-                        if ($dia->codunidadenegocio && $dia->codunidadenegocio != $c->codunidadenegocio) {
+                        // em outra unidade: conta no Trabalham de lá
+                        $fora = $dia->codunidadenegocio && $dia->codunidadenegocio != $c->codunidadenegocio;
+                        if ($fora) {
                             $cel['onde'] = 'no ' . $dia->unidade;
                         } elseif ($dia->codsetor && $dia->codsetor != $c->codsetor) {
                             $cel['onde'] = $dia->setor;
@@ -273,7 +312,9 @@ class EscalaVisaoService
                             $cel['avisos'][] = $a;
                         }
                         $horarioOntem = $dia->horario;
-                        $trabalham[$i]++;
+                        if (!$fora) {
+                            $trabalham[$i]++;
+                        }
                     } else {
                         $horarioOntem = null;
                         if ($dia) {
@@ -323,6 +364,17 @@ class EscalaVisaoService
                 $resumo['diarias']++;
                 $resumo['diariasvalor'] += $d->valorpagar;
             }
+            $visitantes = [];
+            foreach ($visitasU as $v) {
+                foreach ($v['dias'] as $i => $cel) {
+                    if ($cel) {
+                        $trabalham[$i]++;
+                    }
+                }
+                $v['horas'] = E::formataMinutos($v['minutos']);
+                unset($v['minutos']);
+                $visitantes[] = $v;
+            }
             $g = $semanasGravadas[$u->codunidadenegocio][$ini->toDateString()] ?? null;
             $unidades[] = [
                 'codunidadenegocio' => (int) $u->codunidadenegocio,
@@ -333,6 +385,7 @@ class EscalaVisaoService
                 'podeeditar' => E::podeEditar((int) $u->codunidadenegocio),
                 'semana' => $g,
                 'setores' => array_values($setores),
+                'visitantes' => $visitantes,
                 'diarias' => array_map(fn($d) => static::diariaJson($d), $diariasU),
                 'folgam' => $folgam,
                 'trabalham' => $trabalham,

@@ -476,6 +476,45 @@ onMounted(carregar)
                     </tr>
                   </template>
 
+                  <template v-if="u.visitantes.length">
+                    <tr class="bg-grey-1">
+                      <td colspan="10" class="text-weight-medium">
+                        <q-icon name="circle" size="10px" color="grey-5" class="q-mr-xs" />
+                        De outras unidades
+                      </td>
+                    </tr>
+                    <tr v-for="v in u.visitantes" :key="v.codcolaborador">
+                      <td>
+                        <div>
+                          <router-link
+                            :to="{ name: 'pessoaView', params: { id: v.codpessoa } }"
+                            class="text-primary"
+                          >
+                            {{ v.nome }}
+                          </router-link>
+                        </div>
+                        <div class="text-caption text-grey-7">
+                          {{ v.cargo }} · de {{ v.origem }}
+                        </div>
+                      </td>
+                      <td
+                        v-for="(cel, i) in v.dias"
+                        :key="dados.datas[i]"
+                        class="text-center"
+                        :class="cel ? 'cursor-pointer' : ''"
+                        @click="cel && abrirDia(v.codcolaborador, cel.data)"
+                      >
+                        <template v-if="cel">
+                          <span class="text-no-wrap">{{ textoHorarioCurto(cel.horario) }}</span>
+                          <q-tooltip>{{ textoHorario(cel.horario) }}</q-tooltip>
+                          <div v-if="cel.setor" class="text-caption">{{ cel.setor }}</div>
+                        </template>
+                      </td>
+                      <td class="text-center text-no-wrap">{{ v.horas }}</td>
+                      <td></td>
+                    </tr>
+                  </template>
+
                   <template v-if="u.diarias.length">
                     <tr class="bg-grey-1">
                       <td colspan="10" class="text-weight-medium">

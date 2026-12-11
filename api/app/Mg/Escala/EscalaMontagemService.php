@@ -55,7 +55,18 @@ class EscalaMontagemService
         $afast = E::afastamentos($cods, $ini, $fim);
         $feriados = E::feriados($ini, $fim);
         $aberturas = E::aberturas($ini, $fim);
-        // quem já está escalado nesta semana por outra unidade fica de fora
+        // quem mudou para esta unidade no RH depois de a escala da unidade antiga ser montada:
+        // o rascunho de lá solta a pessoa, e ela é montada aqui
+        if ($cods) {
+            EscalaDia::whereIn('codcolaborador', $cods)
+                ->whereBetween('data', [$ini->toDateString(), $fim->toDateString()])
+                ->whereHas('EscalaSemana', fn($q) => $q
+                    ->where('status', 'R')
+                    ->where('codunidadenegocio', '<>', $codunidadenegocio))
+                ->delete();
+        }
+        // quem já está escalado nesta semana numa semana publicada de outra unidade fica de fora
+        // (lá se altera dia a dia)
         $jaGravados = E::diasGravados($cods, $ini, $fim);
         $sabado = $ini->copy()->addDays(5)->toDateString();
         $abreSabado = E::abre($unidade, $sabado, $aberturas);
