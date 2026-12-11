@@ -75,6 +75,7 @@ class EscalaCadastroService
                 'nome' => $c->pessoa,
                 'cargo' => $c->cargo,
                 'grupo' => $c->grupo,
+                'grupodias' => array_values(array_map('intval', $c->grupodias)),
                 'dias' => $c->horario,
             ];
             unset($s);

@@ -204,6 +204,13 @@ const copiar = (p) => {
 }
 
 // O mesmo rodízio da semana e do mês: o grupo, a fila e o botão de criar ou alterar o grupo
+// O dia da aba é dia de folga do grupo de rodízio da pessoa: o botão do rodízio fica azul
+const diaRodizio = (p) => (p.grupodias || []).includes(diasemana.value)
+const tooltipRodizio = (p) => {
+  if (!p.grupo) return 'Rodízio'
+  if (!diaRodizio(p)) return `Rodízio · ${p.grupo}`
+  return `Rodízio · ${p.grupo} · ${titulo.value.toLowerCase()} é dia de folga do grupo`
+}
 const rodizio = (p) => {
   aberta.value = p
   dialogRodizio.value = true
@@ -339,7 +346,7 @@ onMounted(carregar)
                       </div>
                     </div>
                   </div>
-                  <div v-if="!celular" class="col-auto" style="width: 128px"></div>
+                  <div v-if="!celular" class="col-auto" style="width: 64px"></div>
                 </div>
 
                 <template v-for="s in u.setores" :key="s.codsetor">
@@ -355,46 +362,74 @@ onMounted(carregar)
                     @click="editar(p)"
                   >
                     <div
-                      class="overflow-hidden q-pr-sm"
-                      :class="celular ? 'col row items-center no-wrap' : 'col-3'"
+                      class="row items-center no-wrap q-pr-sm"
+                      :class="celular ? 'col' : 'col-3'"
                     >
-                      <div class="ellipsis" :class="celular ? 'col-shrink' : ''">
-                        <router-link
-                          :to="{ name: 'pessoaView', params: { id: p.codpessoa } }"
-                          class="text-primary"
-                          @click.stop
+                      <div class="col" :class="celular ? 'row items-center no-wrap' : ''">
+                        <div class="ellipsis" :class="celular ? 'col-shrink' : ''">
+                          <router-link
+                            :to="{ name: 'pessoaView', params: { id: p.codpessoa } }"
+                            class="text-primary"
+                            @click.stop
+                          >
+                            {{ p.nome }}
+                          </router-link>
+                        </div>
+                        <div
+                          class="text-caption text-grey-7 ellipsis"
+                          :class="celular ? 'col q-ml-sm' : ''"
                         >
-                          {{ p.nome }}
-                        </router-link>
-                      </div>
-                      <div
-                        class="text-caption text-grey-7 ellipsis"
-                        :class="celular ? 'col q-ml-sm' : ''"
-                      >
-                        {{ p.cargo }}
+                          {{ p.cargo }}
+                          <q-icon
+                            v-if="!celular && avisos(p).length"
+                            name="warning"
+                            color="orange-8"
+                            size="16px"
+                          >
+                            <q-tooltip>
+                              <div v-for="a in avisos(p)" :key="a">{{ a }}</div>
+                            </q-tooltip>
+                          </q-icon>
+                        </div>
+                        <!-- no celular o cargo é cortado: o aviso fica fora dele, para não sumir -->
                         <q-icon
-                          v-if="!celular && avisos(p).length"
+                          v-if="celular && avisos(p).length"
                           name="warning"
                           color="orange-8"
                           size="16px"
+                          class="col-auto q-ml-xs"
                         >
                           <q-tooltip>
                             <div v-for="a in avisos(p)" :key="a">{{ a }}</div>
                           </q-tooltip>
                         </q-icon>
                       </div>
-                      <!-- no celular o cargo é cortado: o aviso fica fora dele, para não sumir -->
-                      <q-icon
-                        v-if="celular && avisos(p).length"
-                        name="warning"
-                        color="orange-8"
-                        size="16px"
-                        class="col-auto q-ml-xs"
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        :color="diaRodizio(p) ? 'primary' : 'grey-7'"
+                        icon="sync"
+                        @click.stop="rodizio(p)"
                       >
-                        <q-tooltip>
-                          <div v-for="a in avisos(p)" :key="a">{{ a }}</div>
-                        </q-tooltip>
-                      </q-icon>
+                        <q-tooltip>{{ tooltipRodizio(p) }}</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        v-if="u.podeeditar"
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="content_copy"
+                        :disable="semNenhum(p)"
+                        @click.stop="copiar(p)"
+                      >
+                        <q-tooltip
+                          >Copiar o horário de {{ nomeCurto(p.nome) }} para colegas</q-tooltip
+                        >
+                      </q-btn>
                     </div>
                     <div
                       class="relative-position bg-grey-1 rounded-borders"
@@ -440,36 +475,6 @@ onMounted(carregar)
                       style="width: 64px"
                     >
                       {{ total(p) }}
-                    </div>
-                    <div class="col-auto flex flex-center" style="width: 32px">
-                      <q-btn
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="sync"
-                        @click.stop="rodizio(p)"
-                      >
-                        <q-tooltip>Rodízio{{ p.grupo ? ' · ' + p.grupo : '' }}</q-tooltip>
-                      </q-btn>
-                    </div>
-                    <div class="col-auto flex flex-center" style="width: 32px">
-                      <q-btn
-                        v-if="u.podeeditar"
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="content_copy"
-                        :disable="semNenhum(p)"
-                        @click.stop="copiar(p)"
-                      >
-                        <q-tooltip
-                          >Copiar o horário de {{ nomeCurto(p.nome) }} para colegas</q-tooltip
-                        >
-                      </q-btn>
                     </div>
                   </div>
                 </template>
