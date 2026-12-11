@@ -21,6 +21,7 @@ import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogHorarioPadrao from 'components/escala/DialogHorarioPadrao.vue'
 import DialogCopiarHorario from 'components/escala/DialogCopiarHorario.vue'
+import DialogRodizio from 'components/escala/DialogRodizio.vue'
 
 // Horário padrão (doc-10): o que o rascunho da escala usa, colaborador por colaborador, numa
 // unidade (uma aba) e num dia da semana, na régua da tela do dia. Clicar na pessoa abre a janela
@@ -186,6 +187,7 @@ const comAviso = computed(() => nomes((p) => avisos(p).length))
 const aberta = ref(null)
 const dialogHorario = ref(false)
 const dialogCopiar = ref(false)
+const dialogRodizio = ref(false)
 
 const editar = (p) => {
   if (!unidade.value?.podeeditar) return
@@ -199,6 +201,12 @@ const semNenhum = (p) => DIAS_GRUPO.every((d) => !p.dias?.[d.value]?.length)
 const copiar = (p) => {
   aberta.value = p
   dialogCopiar.value = true
+}
+
+// O mesmo rodízio da semana e do mês: o grupo, a fila e o botão de criar ou alterar o grupo
+const rodizio = (p) => {
+  aberta.value = p
+  dialogRodizio.value = true
 }
 
 onMounted(carregar)
@@ -331,7 +339,7 @@ onMounted(carregar)
                       </div>
                     </div>
                   </div>
-                  <div v-if="!celular" class="col-auto" style="width: 96px"></div>
+                  <div v-if="!celular" class="col-auto" style="width: 128px"></div>
                 </div>
 
                 <template v-for="s in u.setores" :key="s.codsetor">
@@ -435,6 +443,19 @@ onMounted(carregar)
                     </div>
                     <div class="col-auto flex flex-center" style="width: 32px">
                       <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="sync"
+                        @click.stop="rodizio(p)"
+                      >
+                        <q-tooltip>Rodízio{{ p.grupo ? ' · ' + p.grupo : '' }}</q-tooltip>
+                      </q-btn>
+                    </div>
+                    <div class="col-auto flex flex-center" style="width: 32px">
+                      <q-btn
                         v-if="u.podeeditar"
                         flat
                         dense
@@ -469,6 +490,11 @@ onMounted(carregar)
           :codcolaborador="aberta?.codcolaborador || 0"
           :dias="aberta?.dias"
           @copiou="carregar"
+        />
+        <DialogRodizio
+          v-model="dialogRodizio"
+          :codcolaborador="aberta?.codcolaborador || null"
+          @alterou="carregar"
         />
       </q-page>
     </template>

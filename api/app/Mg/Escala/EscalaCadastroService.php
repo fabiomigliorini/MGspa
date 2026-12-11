@@ -74,6 +74,7 @@ class EscalaCadastroService
                 'codpessoa' => (int) $c->codpessoa,
                 'nome' => $c->pessoa,
                 'cargo' => $c->cargo,
+                'grupo' => $c->grupo,
                 'dias' => $c->horario,
             ];
             unset($s);
