@@ -37,13 +37,23 @@ watch(
     if (!v || !props.codescalaciente) return
     cientes.value = null
     vazio.value = true
+    // não carregou: a loja já avisou o erro, a janela fecha em vez de girar para
+    // sempre ou mostrar só parte do que falta
     const ciente = await sEscala.ciente(props.codescalaciente)
-    if (!ciente) return
+    if (!ciente) {
+      aberto.value = false
+      return
+    }
     if (ciente.assinado) {
       cientes.value = [ciente]
       return
     }
-    cientes.value = (await sEscala.cientesDoColaborador(ciente.codcolaborador)) ?? [ciente]
+    const lista = await sEscala.cientesDoColaborador(ciente.codcolaborador)
+    if (!lista) {
+      aberto.value = false
+      return
+    }
+    cientes.value = lista
   },
 )
 
