@@ -8,6 +8,8 @@ use Exception;
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
  * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data ou por NSR e sai.
+ * O número de fabricação sai da página de Configurações: o AFD filtrado vem sem o
+ * cabeçalho, e só o inteiro (3 MB, quase 1 minuto) traz o número.
  *
  * A sessão do relógio é pelo IP de quem entrou, sem cookie. O download volta em
  * HTTP/0.9 (sem cabeçalho nenhum), que o cliente HTTP do Laravel não aceita; por
@@ -53,8 +55,36 @@ class HenrySuperFacil
         ]);
     }
 
+    /** O número de fabricação do relógio (17 dígitos), da página de Configurações. */
+    public function numeroFabricacao(): string
+    {
+        $html = $this->sessao(fn() => $this->get(['pgCode' => 4, 'opType' => 0, 'lblId' => 0]));
+        if (!preg_match('/mero do REP\s*<\/td>\s*<td>\s*(\d{17})\s*<\/td>/i', $html, $m) || (int) $m[1] === 0) {
+            throw new Exception('O relógio não mostrou o número de fabricação na página de Configurações.');
+        }
+        return $m[1];
+    }
+
     /** Entra, baixa o AFD com o filtro e sai. */
     private function download(array $filtro): string
+    {
+        $afd = $this->sessao(fn() => $this->get([
+            'pgCode' => 8,
+            'opType' => 5,
+            'visibleDiv' => 'communication',
+        ] + $filtro));
+        if (stripos($afd, '<html') !== false) {
+            throw new Exception('O relógio respondeu uma página em vez do arquivo de batidas.');
+        }
+        // todo arquivo do relógio termina em quebra de linha; sem ela, a conexão caiu no meio
+        if ($afd === '' || !str_ends_with($afd, "\n")) {
+            throw new Exception('O arquivo de batidas veio cortado. A próxima leitura tenta de novo.');
+        }
+        return $afd;
+    }
+
+    /** Entra com usuário e senha, faz o pedido e sai. */
+    private function sessao(callable $pedido): string
     {
         $login = $this->get([
             'pgCode' => 7,
@@ -67,11 +97,7 @@ class HenrySuperFacil
             throw new Exception('O relógio recusou o usuário e a senha.');
         }
         try {
-            $afd = $this->get([
-                'pgCode' => 8,
-                'opType' => 5,
-                'visibleDiv' => 'communication',
-            ] + $filtro);
+            return $pedido();
         } finally {
             try {
                 $this->get(['pgCode' => 7, 'opType' => 2, 'lblId' => 0]);
@@ -79,14 +105,6 @@ class HenrySuperFacil
                 // sair é cortesia; a sessão do relógio expira sozinha
             }
         }
-        if (stripos($afd, '<html') !== false) {
-            throw new Exception('O relógio respondeu uma página em vez do arquivo de batidas.');
-        }
-        // todo arquivo do relógio termina em quebra de linha; sem ela, a conexão caiu no meio
-        if ($afd === '' || !str_ends_with($afd, "\n")) {
-            throw new Exception('O arquivo de batidas veio cortado. A próxima leitura tenta de novo.');
-        }
-        return $afd;
     }
 
     private function get(array $params): string

@@ -119,6 +119,7 @@ class PontoApuracaoService
                 'hora' => $t->format('H:i'),
                 'min' => $min,
                 'origem' => $b->origem,
+                'codrelogioponto' => $b->codrelogioponto !== null ? (int) $b->codrelogioponto : null,
                 'relogio' => $b->relogioponto,
                 'nsr' => $b->nsr !== null ? (int) $b->nsr : null,
                 'motivo' => $b->motivo,

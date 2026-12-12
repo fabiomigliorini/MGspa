@@ -493,8 +493,10 @@ sobra do banco. O relatório do mês não repete quem saiu.
 em 11/12, sabendo que o art. 86, parágrafo único, II, fala na assinatura do desenvolvedor.
 Os registros são:
 - 01, o cabeçalho;
-- 02, os relógios, com o número de fabricação do REP-C. Esse número é lido do cabeçalho do AFD e
-  gravado em `tblrelogioponto`;
+- 02, os relógios, com o número de fabricação do REP-C. Toda importação lê esse número da página
+  de Configurações do relógio e grava em `tblrelogioponto`. Número diferente do gravado é outro
+  aparelho: o relógio antigo fica inativo e a importação cria um novo, com o mesmo nome, unidade,
+  endereço e senha, lido desde o NSR 1;
 - 03, os colaboradores, com CPF e nome;
 - 04, os horários contratuais, que são os escalados; num dia sem escala, o horário padrão;
 - 05, as batidas: "O" do relógio, "I" incluída e "D" desconsiderada, com o motivo;

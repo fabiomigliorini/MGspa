@@ -56,6 +56,8 @@ class RelogioPontoController extends Controller
         set_time_limit(300);
 
         try {
+            $numero = RelogioPontoService::driver($relogio)->numeroFabricacao();
+            $relogio = DB::transaction(fn() => RelogioPontoService::aparelho($relogio, $numero));
             $batidas = RelogioPontoService::baixar($relogio, $request->input('desde'));
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);

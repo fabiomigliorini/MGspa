@@ -10,7 +10,8 @@ use Mg\Escala\EscalaDiaService;
 /**
  * Importação agendada dos relógios de ponto (TASK-309): lê cada relógio ativo
  * do NSR seguinte ao último gravado e confirma como tirada a folga que passou
- * sem batida.
+ * sem batida. Antes, confere o número de fabricação: aparelho trocado vira
+ * relógio novo (RelogioPontoService::aparelho).
  * Um relógio que não responde não segura os outros; enquanto ele não for lido,
  * a confirmação não avança (ou o RH inativa o relógio).
  */
@@ -24,8 +25,15 @@ class RelogioPontoImportarCommand extends Command
     {
         $erros = 0;
         foreach (RelogioPonto::ativo()->orderBy('codrelogioponto')->get() as $relogio) {
-            $nsr = RelogioPontoService::nsrDaLeitura($relogio);
             try {
+                $numero = RelogioPontoService::driver($relogio)->numeroFabricacao();
+                $antes = $relogio->codrelogioponto;
+                $relogio = DB::transaction(fn() => RelogioPontoService::aparelho($relogio, $numero));
+                if ($relogio->codrelogioponto !== $antes) {
+                    $this->warn("{$relogio->relogioponto}: outro aparelho ({$numero}); o relógio {$antes} ficou "
+                        . "inativo e o novo é o {$relogio->codrelogioponto}");
+                }
+                $nsr = RelogioPontoService::nsrDaLeitura($relogio);
                 $afd = RelogioPontoService::baixarNovos($relogio, $nsr);
                 $r = DB::transaction(fn() => RelogioPontoService::gravar($relogio, $afd));
                 $this->info("{$relogio->relogioponto}: do NSR {$nsr}, {$r['lidas']} batidas lidas, "

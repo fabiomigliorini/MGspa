@@ -13,8 +13,8 @@ use Mg\Filial\Filial;
  * um arquivo por filial (o empregador) e por mês do ponto, assinado num .p7s à parte
  * com o certificado A1 da filial empregadora, o mesmo da NF-e (decidido em 11/12).
  *
- * Registros: 01 cabeçalho; 02 os relógios (REP-C, com o número de fabricação lido do
- * cabeçalho do AFD); 03 os colaboradores; 04 os horários contratuais (o escalado do
+ * Registros: 01 cabeçalho; 02 os relógios (REP-C, com o número de fabricação lido da
+ * página do relógio na importação); 03 os colaboradores; 04 os horários contratuais (o escalado do
  * dia; sem escala, o padrão); 05 as marcações (O do relógio, I incluída, D
  * desconsiderada, com o motivo); 07 DSR, falta, banco de horas e folga compensatória
  * de feriado; 08 o programa e a desenvolvedora (FDF); 99 a contagem.
@@ -71,11 +71,11 @@ class PontoAejService
         $padroes = E::horariosPadrao($cods);
         $relogios = [];
         foreach (DB::select('SELECT codrelogioponto, relogioponto, numerofabricacao FROM tblrelogioponto') as $r) {
-            $relogios[$r->relogioponto] = $r;
+            $relogios[(int) $r->codrelogioponto] = $r;
         }
         $compensatorias = static::folgasCompensatorias($cods, $ini, $fim);
 
-        $reps = [];          // relogioponto => idRepAej
+        $reps = [];          // codrelogioponto => idRepAej
         $horarios = [];      // chave => [codigo, linha]
         $r03 = [];
         $r05 = [];
@@ -133,12 +133,12 @@ class PontoAejService
                     }
                     $idRep = '';
                     if ($b['origem'] === 'O') {
-                        $rel = $relogios[$b['relogio']] ?? null;
+                        $rel = $relogios[$b['codrelogioponto']] ?? null;
                         if (!$rel || !preg_match('/^\d{17}$/', (string) $rel->numerofabricacao)) {
                             $semNumero[$b['relogio']] = true;
                             continue;
                         }
-                        $idRep = $reps[$b['relogio']] ??= count($reps) + 1;
+                        $idRep = $reps[$b['codrelogioponto']] ??= count($reps) + 1;
                     }
                     $motivo = '';
                     if ($b['repetida'] ?? false) {
@@ -176,9 +176,9 @@ class PontoAejService
         }
 
         if ($semNumero) {
-            abort(422, 'O AEJ leva o número de fabricação do relógio, lido do cabeçalho do AFD, e ele '
+            abort(422, 'O AEJ leva o número de fabricação do relógio, lido na importação, e ele '
                 . 'ainda não veio de: ' . implode(', ', array_keys($semNumero))
-                . '. Importe o AFD desse relógio de novo.');
+                . '. Importe as batidas desse relógio de novo.');
         }
         if ($semHorario) {
             abort(422, 'Sem horário contratual no mês (nem escala com horário, nem horário padrão): '
@@ -197,8 +197,8 @@ class PontoAejService
         $linhas = [];
         $linhas[] = ['01', strlen($cnpj) === 11 ? 2 : 1, $cnpj, '', '', static::limpa($emp->razao ?? $emp->filial, 150),
             $ini->toDateString(), $fim->toDateString(), static::dh(Carbon::now()), static::VERSAO_LEIAUTE];
-        foreach ($reps as $nome => $id) {
-            $linhas[] = ['02', $id, 1, $relogios[$nome]->numerofabricacao];
+        foreach ($reps as $cod => $id) {
+            $linhas[] = ['02', $id, 1, $relogios[$cod]->numerofabricacao];
         }
         array_push($linhas, ...$r03);
         foreach ($horarios as $h) {

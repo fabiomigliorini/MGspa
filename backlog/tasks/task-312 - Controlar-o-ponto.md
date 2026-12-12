@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 04:06'
-updated_date: '2026-12-12 20:18'
+updated_date: '2026-12-12 20:39'
 labels:
   - pessoas
 dependencies:
@@ -42,6 +42,7 @@ Fase 6 da escala de folgas (doc-10): o ponto inteiro no sistema, para desligar o
 - [x] #17 Relatório da rescisão: só o colaborador, do dia 26 até a rescisão
 - [x] #18 Batida repetida: na entrada vale a primeira, na saída a segunda; o gerente ou o RH pode trocar
 - [x] #19 Ponto do colaborador num componente só: gerente e RH ajustam, o colaborador vê o dele só leitura na Minha escala
+- [x] #20 Número de fabricação do relógio lido da página de Configurações em toda importação; aparelho trocado vira relógio novo
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,4 +79,6 @@ Etapas 1 a 12 feitas em 11/12, na árvore, sem commit. Decisões de implementaç
 Testes de 12/12 (API ponta a ponta em transação desfeita, AEJ conferido com openssl, telas no headless): corrigidos a folga a mais que mudava em mês fechado, o saldo negativo do banco que pedia decisão antes de o semestre acabar, a decisão do banco que ficava velha quando o saldo mudava depois (volta a pedir), o cadeado de fechar o mês que abria a confirmação com pendência ou antes do dia 25 (agora desabilitado com o motivo) e o plural de 'colaborador que bate ponto'.
 
 Corte em 14/12/2026 (decidido em 12/12, PontoService::INICIO): o ponto só conta a partir do dia em que a escala começou; antes disso tudo fica de fora. Dezembro de 2026 vai de 14/12 a 25/12, o primeiro semestre do banco também começa em 14/12, os meses anteriores recusam ('O ponto conta a partir de 14/12/2026') e a seta do mês anterior fica desabilitada. Batida, tratamento, DSR, Paga ou Folga, diária e saldo inicial de antes do corte recusam; atestado que atravessa o corte grava e só conta do corte em diante. Motivo: sem escala o sistema supunha 8h24 em todo dia batido e o sábado de meio período virava 4h24 de atraso.
+
+12/12/2026, número de fabricação do relógio (para o registro 02 do AEJ): o AFD filtrado por NSR ou por data vem sem o cabeçalho, e só o inteiro (3 MB, quase 1 minuto) traz o número; por isso ele nunca era gravado. Agora toda importação (a agendada e o botão Importar) entra no relógio e lê o 'Número do REP' da página de Configurações (rep.html?pgCode=4&opType=0, 4 KB, 0,1 s), HenrySuperFacil::numeroFabricacao. RelogioPontoService::aparelho: sem número, grava; igual, segue; diferente é outro aparelho (decidido pelo Fábio em 12/12): o relógio antigo fica inativo com as batidas dele e nasce um novo com o mesmo nome, unidade, modelo, endereço, usuário e senha, lido desde o NSR 1. O AEJ passou a ligar a batida ao relógio pelo codrelogioponto (antes era pelo nome, e dois 'Depósito' dariam o número errado). Lidos no dev: Depósito 00004001900072290, Botânico 00004001900052405, Imperial 00004001900045189.
 <!-- SECTION:NOTES:END -->
