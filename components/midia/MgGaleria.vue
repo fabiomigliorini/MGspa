@@ -15,7 +15,7 @@ import { temCamera } from '@components/midia/camera'
 // funções que falam com a API; cada uma devolve uma Promise, e a galeria só fecha o editor ou a
 // janela quando ela resolve (no erro, quem chamou avisa e a galeria fica como estava).
 // Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao }
-// Slots: `marca` (ícone no canto da miniatura) e `acoes` (botão a mais na janela da foto, como o
+// Slots: `marca` (ícone no canto da miniatura, ao lado da estrela) e `acoes` (botão a mais na janela da foto, como o
 // rosto), os dois com { imagem }; `cabecalho` (botão a mais no título do card, antes do +).
 // O app que usa precisa do `sortablejs` e do `cropperjs` no package.json e do alias no
 // quasar.config.js.
@@ -269,10 +269,14 @@ defineExpose({ abrirPrincipal, adicionar })
               class="rounded-borders cursor-pointer bg-grey-3"
               @click="abrir(i)"
             >
-              <div v-if="img.principal" class="absolute-top-left bg-transparent q-pa-xs">
-                <q-avatar size="22px" color="white" text-color="amber-8" icon="star" />
-              </div>
-              <div class="absolute-bottom-left bg-transparent q-pa-xs">
+              <div class="absolute-top-left bg-transparent q-pa-xs row q-gutter-xs">
+                <q-avatar
+                  v-if="img.principal"
+                  size="22px"
+                  color="white"
+                  text-color="amber-8"
+                  icon="star"
+                />
                 <slot name="marca" :imagem="img" />
               </div>
             </q-img>
