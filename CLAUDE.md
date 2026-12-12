@@ -1,5 +1,12 @@
 # MGspa
 
+## Lei do projeto
+
+> **"PIOR COISA DO MUNDO É UM IGNORANTE COM INICIATIVA"** (Fábio)
+
+Faça só o que foi pedido. Se o pedido for amplo ("faz tudo", "todo o resto") e houver dúvida sobre
+o que entra, **pergunte antes**: não deduza o escopo, não puxe trabalho de outra task nem de outro chat.
+
 ## Commits — sempre esperar autorização
 
 **Nunca commitar sem o OK explícito de quem pediu.** Ao terminar uma alteração:
