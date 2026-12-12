@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-11 22:17'
+updated_date: '2026-12-12 20:10'
 labels:
   - pessoas
 dependencies: []
@@ -35,6 +35,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #11 Copiar o horário padrão de um colaborador para outros da mesma unidade, escolhendo quem recebe
 - [x] #12 Tela de horários padrão no estilo da tela do dia: por unidade e por dia da semana, uma régua por colaborador, quantos ficam na loja em cada hora, e clicar na pessoa abre a janela dos seis dias
 - [x] #13 Grupo de rodízio com colaborador de outro setor ou de outra unidade: a janela do grupo lista os colegas do setor e tem uma busca para incluir os demais; o rascunho e a janela do rodízio contam o grupo inteiro, de qualquer unidade
+- [x] #18 No Minha escala, dia de trabalho sem horário gravado mostra Trabalha, sem horário, em vez da linha em branco
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -75,4 +76,6 @@ AC #12, celular (11/12/2026): ele pediu a linha da pessoa em duas linhas no celu
 AC #12, rodízio (11/12/2026): ele pediu o botão de definir o grupo de rodízio na tela do horário padrão. Cada linha ganhou o mesmo botão da semana e do mês (sync, tooltip Rodízio · nome do grupo): abre a janela do rodízio (DialogRodizio), com Criar grupo / Alterar o grupo para quem pode alterar; ao salvar o grupo, a tela recarrega. A API da tela (EscalaCadastroService::horarios) passou a devolver o grupo de cada colaborador. Teste: menu Horário Padrão > aba de uma unidade > botão sync de uma pessoa > Criar grupo. Primeira versão (1e6dbda30) com o rodízio e o copiar no fim da linha; ele pediu no mesmo lugar da semana: os dois botões passaram para a direita da coluna do nome, e o total ficou sozinho no fim da linha. No celular ficam na linha de cima, depois do nome e do cargo. Depois ele pediu marcar quem tem rodízio no dia da aba: quando o dia (terça, por exemplo) está nos dias de folga do grupo da pessoa (tblescalagrupo.dias), o botão do rodízio fica azul (primary) e o tooltip diz Rodízio · grupo · terça-feira é dia de folga do grupo; a API da tela passou a devolver grupodias. Teste: criar um grupo com folga na terça e na quinta para três pessoas; na aba Ter e na Qui o botão delas fica azul, na Seg, Qua, Sex e Sáb fica cinza. No dev não há grupo de rodízio: o teste criou um por SQL e apagou no fim.
 
 AC #13 (11/12/2026): ele precisava pôr a Thaynara (Xerox Imperial) num grupo com alguém de outro setor; a janela do grupo só listava os colegas do setor (era o desenho do doc-10, rodízio dentro do setor), mas desde o início a folga podia ser coberta por gente de outro setor e de outra unidade. Escolheu a lista do setor com uma busca embaixo. O grupo continua do setor de quem o criou (tblescalagrupo.codsetor, sem DDL). Janela do grupo (DialogGrupo): lista os colegas do setor do grupo e, depois, os membros de fora (com o setor, e a unidade quando o nome do setor não diz); o campo Incluir de outro setor ou unidade busca por nome, setor ou unidade (todas as palavras, sem acento) e põe a pessoa na lista já marcada. A API do rodízio devolve colaboradores (todos, com setor e unidade) no lugar de colegas (EscalaGrupoService::colaboradoresParaGrupo). Rascunho: cada unidade montava a fila só com os membros do grupo que são dela; EscalaMontagemService::colsDosGrupos passa o grupo inteiro, de qualquer unidade, ao rodizio, então a fila sai igual na montagem de cada unidade; a semana (EscalaVisaoService::semana, folga movida para o feriado) calcula o rodízio uma vez com todos; a Fila da próxima semana da janela do rodízio não filtra mais a unidade. O sábado fechado que suspende o rodízio é o da unidade do setor do grupo (colaboradores() traz grupounidade). Permissão como já era. doc-10 atualizado. Teste: Escala > dezembro > Imperial > rodízio da Thaynara > Criar grupo: a lista traz ela; na busca, digitar o nome de alguém de Vendas Imperial ou do Centro, ela entra marcada com o setor embaixo; marcar os dias, salvar; abrir o rodízio dessa pessoa mostra o mesmo grupo e os dois na Fila da próxima semana. Montar o rascunho da semana de 14/12 nas duas unidades: as folgas dos dois não caem no mesmo dia.
+
+AC #18 (12/12/2026): achado no teste do ciente por semana (AC #8), com a Edjane no dev, que não tem horário padrão: a montagem grava o dia de trabalho sem horário e o Minha escala mostrava a linha principal em branco, só com o setor e a unidade embaixo. Agora mostra Trabalha, sem horário. Só front: pessoas/src/pages/escala/MinhaEscala.vue. Teste: Minha escala de quem tem semana publicada e dia de trabalho sem horário.
 <!-- SECTION:NOTES:END -->

@@ -217,7 +217,7 @@ onMounted(carregar)
                       Feriado
                     </q-item-label>
                     <q-item-label v-else-if="d.tipo === 'T'">{{
-                      textoHorario(d.horario)
+                      textoHorario(d.horario) || 'Trabalha, sem horário'
                     }}</q-item-label>
                     <q-item-label v-else class="text-grey-6">Sem escala</q-item-label>
                     <q-item-label caption v-if="d.motivo || (d.tipo === 'T' && d.onde)">
