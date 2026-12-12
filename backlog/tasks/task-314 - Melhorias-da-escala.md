@@ -1,11 +1,11 @@
 ---
 id: TASK-314
 title: Melhorias da escala
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-12 20:51'
+updated_date: '2026-12-12 20:54'
 labels:
   - pessoas
 dependencies: []
