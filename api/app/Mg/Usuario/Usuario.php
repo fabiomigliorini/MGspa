@@ -12,7 +12,6 @@ use Illuminate\Foundation\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Passport\HasApiTokens;
 use Mg\Filial\Filial;
-use Mg\Imagem\Imagem;
 use Mg\Pessoa\Pessoa;
 use Mg\Portador\Portador;
 use Mg\Usuario\GrupoUsuarioUsuario;
@@ -52,7 +51,6 @@ class Usuario extends Model implements AuthenticatableContract, CanResetPassword
     protected $fillable = [
         'codecf',
         'codfilial',
-        'codimagem',
         'codoperacao',
         'codpessoa',
         'codportador',
@@ -65,7 +63,6 @@ class Usuario extends Model implements AuthenticatableContract, CanResetPassword
     protected $casts = [
         'codecf' => 'integer',
         'codfilial' => 'integer',
-        'codimagem' => 'integer',
         'codoperacao' => 'integer',
         'codpessoa' => 'integer',
         'codportador' => 'integer',
@@ -144,11 +141,6 @@ class Usuario extends Model implements AuthenticatableContract, CanResetPassword
     public function Filial()
     {
         return $this->belongsTo(Filial::class, 'codfilial', 'codfilial');
-    }
-
-    public function Imagem()
-    {
-        return $this->belongsTo(Imagem::class, 'codimagem', 'codimagem');
     }
 
     public function Pessoa()

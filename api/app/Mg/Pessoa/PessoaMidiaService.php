@@ -1,0 +1,185 @@
+<?php
+
+namespace Mg\Pessoa;
+
+use Mg\Midia\Midia;
+use Mg\Midia\MidiaService;
+use Mg\Midia\MidiaTamanho;
+use Mg\Midia\MidiaTipo;
+use Mg\Usuario\Autorizador;
+
+/**
+ * Galeria de fotos da pessoa (TASK-82). Regras decididas com o Fabio em
+ * 12/12/2026:
+ *  - ver: qualquer usuario logado;
+ *  - mexer (incluir, ordenar, principal, girar ou cortar, excluir): se a pessoa
+ *    tem colaborador vinculado, o grupo Recursos Humanos; senao, o Financeiro;
+ *  - a primeira foto de quem nao tem avatar vira a principal;
+ *  - a principal excluida passa para a primeira da ordem;
+ *  - girar ou cortar grava uma imagem nova no lugar da velha, que vai para a
+ *    lixeira;
+ *  - excluir a pessoa nunca e' impedido pelas fotos: elas vao para a lixeira.
+ */
+class PessoaMidiaService
+{
+    public static function grupos(Pessoa $pessoa): array
+    {
+        return $pessoa->ColaboradorS()->exists() ? ['Recursos Humanos'] : ['Financeiro'];
+    }
+
+    public static function pode(Pessoa $pessoa): bool
+    {
+        return Autorizador::pode(static::grupos($pessoa));
+    }
+
+    public static function autoriza(Pessoa $pessoa): void
+    {
+        Autorizador::autoriza(static::grupos($pessoa));
+    }
+
+    /**
+     * Pessoa fisica tem foto (privada); juridica, logotipo (publico).
+     */
+    public static function tipo(Pessoa $pessoa): MidiaTipo
+    {
+        return $pessoa->fisica ? MidiaTipo::PESSOA : MidiaTipo::LOGOTIPO;
+    }
+
+    /**
+     * As fotos que estao na galeria (fora da lixeira), na ordem.
+     */
+    public static function galeria(Pessoa $pessoa)
+    {
+        return PessoaMidia::with('Midia')
+            ->where('codpessoa', $pessoa->codpessoa)
+            ->whereHas('Midia', fn ($q) => $q->whereNull('inativo'))
+            ->orderBy('ordem')
+            ->orderBy('codpessoamidia')
+            ->get();
+    }
+
+    public static function incluir(Pessoa $pessoa, string $arquivo): PessoaMidia
+    {
+        $midia = MidiaService::criar($arquivo, static::tipo($pessoa));
+        $ultima = static::galeria($pessoa)->last();
+        $pm = PessoaMidia::create([
+            'codpessoa' => $pessoa->codpessoa,
+            'codmidia' => $midia->codmidia,
+            // entra no fim da ordem
+            'ordem' => $ultima ? $ultima->ordem + 1 : 1,
+        ]);
+        if (empty($pessoa->codpessoamidia)) {
+            static::principal($pessoa, $pm);
+        }
+        return $pm;
+    }
+
+    /**
+     * Girar ou cortar: a imagem salva nunca muda, entao a editada e' uma
+     * imagem nova, na posicao da velha. A velha vai para a lixeira.
+     */
+    public static function substituir(PessoaMidia $velha, string $arquivo): PessoaMidia
+    {
+        $pessoa = $velha->Pessoa;
+        $midia = MidiaService::criar($arquivo, static::tipo($pessoa));
+        $nova = PessoaMidia::create([
+            'codpessoa' => $pessoa->codpessoa,
+            'codmidia' => $midia->codmidia,
+            'ordem' => $velha->ordem,
+        ]);
+        if ($pessoa->codpessoamidia == $velha->codpessoamidia) {
+            static::principal($pessoa, $nova);
+        }
+        MidiaService::excluir($velha->Midia);
+        return $nova;
+    }
+
+    public static function principal(Pessoa $pessoa, ?PessoaMidia $pm): Pessoa
+    {
+        $pessoa->forceFill(['codpessoamidia' => $pm?->codpessoamidia])->save();
+        return $pessoa;
+    }
+
+    /**
+     * Excluir = lixeira. Se era a principal, o avatar passa para a primeira
+     * da ordem (ou a pessoa fica sem avatar, se a galeria esvaziou).
+     */
+    public static function excluir(PessoaMidia $pm): void
+    {
+        $pessoa = $pm->Pessoa;
+        MidiaService::excluir($pm->Midia);
+        if ($pessoa->codpessoamidia == $pm->codpessoamidia) {
+            static::principal($pessoa, static::galeria($pessoa)->first());
+        }
+    }
+
+    /**
+     * Restaurar da lixeira (so o Administrador, na tela da lixeira). Volta
+     * para a posicao que tinha; se a pessoa esta sem avatar, vira a principal.
+     */
+    public static function restaurar(Midia $midia): void
+    {
+        $pm = $midia->PessoaMidia;
+        if (!$pm) {
+            abort(409, 'A pessoa desta foto foi excluída.');
+        }
+        MidiaService::restaurar($midia);
+        $pessoa = $pm->Pessoa;
+        if (empty($pessoa->codpessoamidia)) {
+            static::principal($pessoa, $pm);
+        }
+    }
+
+    /**
+     * Nova ordem: a lista dos codpessoamidia na ordem da tela.
+     */
+    public static function ordenar(Pessoa $pessoa, array $codpessoamidias): void
+    {
+        $ordem = 1;
+        foreach ($codpessoamidias as $cod) {
+            PessoaMidia::where('codpessoa', $pessoa->codpessoa)
+                ->where('codpessoamidia', $cod)
+                ->update(['ordem' => $ordem++]);
+        }
+    }
+
+    /**
+     * Antes de excluir a pessoa: as fotos ativas vao para a lixeira e a
+     * ligacao sai. A midia fica na lixeira sem dono ate ser apagada.
+     */
+    public static function desligar(Pessoa $pessoa): void
+    {
+        static::principal($pessoa, null);
+        $pms = PessoaMidia::with('Midia')->where('codpessoa', $pessoa->codpessoa)->get();
+        foreach ($pms as $pm) {
+            MidiaService::excluir($pm->Midia);
+            $pm->delete();
+        }
+    }
+
+    /**
+     * O avatar, para o MgAvatarPessoa: as URLs prontas (ou nulas, sem foto),
+     * a fantasia para a inicial e se e' fisica, para o icone.
+     */
+    public static function avatar(Pessoa $pessoa): array
+    {
+        $url = null;
+        if (!empty($pessoa->codpessoamidia)) {
+            $pm = PessoaMidia::with('Midia')->find($pessoa->codpessoamidia);
+            if ($pm && $pm->Midia && empty($pm->Midia->inativo)) {
+                $url = [
+                    MidiaTamanho::THUMB->value => MidiaService::url($pm->Midia, MidiaTamanho::THUMB),
+                    MidiaTamanho::CARD->value => MidiaService::url($pm->Midia, MidiaTamanho::CARD),
+                ];
+            }
+        }
+        return [
+            'codpessoa' => $pessoa->codpessoa,
+            'fantasia' => $pessoa->fantasia,
+            'fisica' => (bool) $pessoa->fisica,
+            'url' => $url,
+            // o MgAvatarPessoa guarda em cache ate aqui
+            'expira' => MidiaService::expiracao()->toIso8601String(),
+        ];
+    }
+}

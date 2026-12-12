@@ -1,0 +1,122 @@
+<script setup>
+import { ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
+import { api } from 'src/services/api'
+import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
+import MgGaleria from '@components/midia/MgGaleria.vue'
+
+// Galeria de fotos da pessoa (TASK-82), com vida própria: recebe só o codpessoa e faz tudo pela
+// API (v1/pessoa/{codpessoa}/midia): lista, sobe, gira ou corta, marca a principal, ordena e
+// exclui. Quem pode mexer a API responde em `pode` (RH se a pessoa tem colaborador, senão
+// Financeiro); ver, todo usuário logado. A principal é o avatar: depois de mexer, avisa o
+// avatarPessoaStore, e todo MgAvatarPessoa da pessoa se atualiza.
+// Os slots `marca` e `acoes` passam direto para o MgGaleria (o rosto da TASK-313).
+const props = defineProps({
+  codpessoa: { type: [Number, String], required: true },
+})
+
+const $q = useQuasar()
+const avatar = useAvatarPessoaStore()
+
+const galeria = ref(null)
+const imagens = ref([])
+const pode = ref(false)
+const carregando = ref(false)
+
+// Sem o multipart, o Content-Type json padrão da instância faz o axios converter o FormData em
+// JSON e a foto não chega. E upload de foto no celular passa fácil dos 15 s do padrão.
+const UPLOAD = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }
+
+const url = (resto = '') => `v1/pessoa/${props.codpessoa}/midia${resto}`
+
+function aplicar(ret) {
+  imagens.value = (ret.data.data || []).map((r) => ({
+    id: r.codpessoamidia,
+    codmidia: r.codmidia,
+    url: r.url,
+    principal: r.principal,
+    largura: r.largura,
+    altura: r.altura,
+    bytes: r.bytes,
+    criacao: r.criacao,
+  }))
+  pode.value = !!ret.data.pode
+}
+
+async function carregar() {
+  if (!props.codpessoa) return
+  carregando.value = true
+  try {
+    aplicar(await api.get(url()))
+  } catch {
+    $q.notify({ color: 'red-5', message: 'Não consegui carregar as fotos.' })
+  } finally {
+    carregando.value = false
+  }
+}
+
+watch(() => props.codpessoa, carregar, { immediate: true })
+
+// cada ação devolve a galeria inteira; no erro, avisa e repassa para a MgGaleria não fechar nada
+async function chamar(requisicao, { sucesso = null, mudaAvatar = true } = {}) {
+  try {
+    aplicar(await requisicao)
+  } catch (e) {
+    $q.notify({
+      color: 'red-5',
+      message: e.response?.data?.message || 'Não consegui salvar a foto.',
+    })
+    throw e
+  }
+  if (mudaAvatar) avatar.recarregar(props.codpessoa)
+  if (sucesso) $q.notify({ color: 'green-5', message: sucesso })
+}
+
+const EXTENSAO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+function formulario(blob) {
+  const fd = new FormData()
+  fd.append('imagem', blob, `foto.${EXTENSAO[blob.type] || 'jpg'}`)
+  return fd
+}
+
+const incluir = (blob) =>
+  chamar(api.post(url(), formulario(blob), UPLOAD), {
+    sucesso: 'Foto incluída.',
+  })
+
+const substituir = (img, blob) =>
+  chamar(api.post(url(`/${img.id}/substituir`), formulario(blob), UPLOAD), {
+    sucesso: 'Foto salva.',
+  })
+
+const principal = (img) => chamar(api.post(url(`/${img.id}/principal`)))
+
+const ordenar = (ids) =>
+  chamar(api.put(url('/ordem'), { codpessoamidia: ids }), { mudaAvatar: false })
+
+const excluir = (img) => chamar(api.post(url(`/${img.id}/inativo`)), { sucesso: 'Foto excluída.' })
+
+defineExpose({
+  carregar,
+  abrirPrincipal: () => galeria.value?.abrirPrincipal(),
+})
+</script>
+
+<template>
+  <MgGaleria
+    ref="galeria"
+    :imagens="imagens"
+    :pode-editar="pode"
+    :carregando="carregando"
+    :incluir="incluir"
+    :substituir="substituir"
+    :principal="principal"
+    :ordenar="ordenar"
+    :excluir="excluir"
+  >
+    <template v-for="(_, nome) in $slots" #[nome]="dados">
+      <slot :name="nome" v-bind="dados || {}" />
+    </template>
+  </MgGaleria>
+</template>

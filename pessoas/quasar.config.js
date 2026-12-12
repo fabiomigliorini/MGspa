@@ -92,6 +92,9 @@ export default defineConfig((/* ctx */) => {
         // Shared stores in ../components importam 'pinia'; como estão fora da raiz do
         // app, o resolver do build (Rolldown) não acha o pinia. Aliasa pro local.
         pinia: path.resolve(import.meta.dirname, 'node_modules/pinia'),
+        // idem para o editor e a galeria de fotos (@components/midia, TASK-82)
+        cropperjs: path.resolve(import.meta.dirname, 'node_modules/cropperjs'),
+        sortablejs: path.resolve(import.meta.dirname, 'node_modules/sortablejs'),
       },
 
       vueRouterMode: 'history',

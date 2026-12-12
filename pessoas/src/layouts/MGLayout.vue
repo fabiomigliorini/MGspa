@@ -86,6 +86,13 @@ const menuGroups = computed(() => {
           hide: !user.temPermissao('Administrador'),
         },
         {
+          label: 'Lixeira de Fotos',
+          icon: 'delete_outline',
+          color: 'indigo-7',
+          to: { name: 'midiaLixeira' },
+          hide: !user.temPermissao('Administrador'),
+        },
+        {
           label: 'Empresas e Setores',
           icon: 'business',
           color: 'indigo-7',

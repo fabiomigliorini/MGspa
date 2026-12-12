@@ -49,6 +49,14 @@ export function formataReal(valor, casas = 2) {
   return "R$ " + (s === "" ? "—" : s);
 }
 
+// Tamanho de arquivo: "412 KB", "1,8 MB". Vazio vira "".
+export function formataBytes(bytes) {
+  if (bytes === null || bytes === undefined || bytes === "") return "";
+  return bytes >= 1048576
+    ? formataNumero(bytes / 1048576, 1) + " MB"
+    : formataNumero(Math.max(1, Math.round(bytes / 1024)), 0) + " KB";
+}
+
 export function arredonda(valor, casas = 2) {
   const factor = Math.pow(10, casas);
   return Math.round((valor || 0) * factor) / factor;

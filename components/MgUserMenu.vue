@@ -3,6 +3,7 @@ import { computed, unref } from 'vue'
 import { Dialog, Notify } from 'quasar'
 import { tempoRelativo } from './formatters'
 import { forcarAtualizacao } from './pwaAtualizacao'
+import MgAvatarPessoa from './midia/MgAvatarPessoa.vue'
 
 const props = defineProps({
   auth: { type: Object, required: true },
@@ -22,6 +23,10 @@ const nome = computed(() => usuario.value?.usuario || '')
 const inicial = computed(() => nome.value.charAt(0).toUpperCase())
 const pessoa = computed(
   () => usuario.value?.Pessoa?.pessoa || usuario.value?.pessoa?.pessoa || null,
+)
+// o avatar do usuário é a foto principal da pessoa dele (TASK-82)
+const codpessoa = computed(
+  () => usuario.value?.codpessoa || usuario.value?.Pessoa?.codpessoa || null,
 )
 
 function confirmarLogout() {
@@ -60,13 +65,22 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
 </script>
 
 <template>
-  <q-btn v-if="usuario" flat dense round icon="person" aria-label="Usuário">
+  <q-btn v-if="usuario" flat dense round aria-label="Usuário">
+    <MgAvatarPessoa v-if="codpessoa" :codpessoa="codpessoa" size="28px">
+      <q-icon name="person" size="24px" />
+    </MgAvatarPessoa>
+    <q-icon v-else name="person" size="24px" />
     <q-menu>
       <q-card flat bordered style="width: 320px; max-width: 65vw">
         <!-- NOME -->
         <q-item :href="perfilUrl" class="q-pa-lg">
           <q-item-section avatar>
-            <q-avatar color="primary" text-color="white" size="50px">
+            <MgAvatarPessoa v-if="codpessoa" :codpessoa="codpessoa" size="50px">
+              <q-avatar color="primary" text-color="white" size="50px">
+                {{ inicial }}
+              </q-avatar>
+            </MgAvatarPessoa>
+            <q-avatar v-else color="primary" text-color="white" size="50px">
               {{ inicial }}
             </q-avatar>
           </q-item-section>

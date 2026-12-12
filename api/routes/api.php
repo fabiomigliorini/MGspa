@@ -1100,6 +1100,22 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::delete('pessoa/{codpessoa}/anexo/inativo/{nome}', '\Mg\Pessoa\PessoaAnexoController@delete');
     Route::patch('pessoa/{codpessoa}/anexo/inativo/{nome}', '\Mg\Pessoa\PessoaAnexoController@ativar');
 
+    // Fotos da pessoa (motor midia, TASK-82)
+    Route::get('pessoa/{codpessoa}/avatar', '\Mg\Pessoa\PessoaMidiaController@avatar');
+    Route::get('pessoa/{codpessoa}/midia', '\Mg\Pessoa\PessoaMidiaController@index');
+    Route::post('pessoa/{codpessoa}/midia', '\Mg\Pessoa\PessoaMidiaController@store');
+    Route::put('pessoa/{codpessoa}/midia/ordem', '\Mg\Pessoa\PessoaMidiaController@ordem');
+    Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/principal', '\Mg\Pessoa\PessoaMidiaController@principal');
+    Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/substituir', '\Mg\Pessoa\PessoaMidiaController@substituir');
+    Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/inativo', '\Mg\Pessoa\PessoaMidiaController@inativar');
+
+    // Lixeira da midia (so o Administrador)
+    Route::get('midia/lixeira', '\Mg\Midia\MidiaLixeiraController@index');
+    Route::get('midia/{codmidia}/lixeira/{tamanho}', '\Mg\Midia\MidiaLixeiraController@imagem')
+        ->where('tamanho', 'thumb|card|detalhe|full');
+    Route::delete('midia/{codmidia}/inativo', '\Mg\Midia\MidiaLixeiraController@restaurar');
+    Route::delete('midia/{codmidia}', '\Mg\Midia\MidiaLixeiraController@apagar');
+
     // Pessoa Telefone / Email / Endereco
     Route::get('pessoa/{codpessoa}/telefone/', '\Mg\Pessoa\PessoaTelefoneController@index');
     Route::post('pessoa/{codpessoa}/telefone/', '\Mg\Pessoa\PessoaTelefoneController@create');

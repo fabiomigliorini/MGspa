@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-12 20:13'
+updated_date: '2026-12-12 22:02'
 labels:
   - pessoas
 dependencies:
@@ -96,4 +96,14 @@ Em discussão (12/12/2026): o Fábio quer também o logotipo da pessoa jurídica
 Decidido em 12/12/2026: as fotos do rosto ficam no motor de imagens da TASK-82, como tipo privado. A TASK-313 depende dela.
 
 Decidido em 12/12/2026: o rosto da autenticação é uma ou mais imagens da galeria da pessoa (TASK-82), marcadas como rosto. A pessoa tem várias imagens (N:1); a principal, o avatar, pode ser uma delas ou outra.
+
+Decidido em 12/12/2026 (muda o gap 6): a foto da batida reconhecida pelo rosto serve só para identificar e é jogada fora. Só a foto da batida feita com senha (sem reconhecimento) fica guardada, na ocorrência, para o RH conferir; é o tipo batida da midia (TASK-82).
+
+Decidido em 12/12/2026 (muda o gap 6): a foto da batida feita com senha fica guardada até 60 dias depois de o RH conferir a ocorrência; aí o colaborador já assinou o ponto. Depois disso, um agendamento apaga a foto. A localização da batida continua com os 5 anos do gap 6.
+
+Decidido em 12/12/2026: a foto da batida feita com senha fica na tblbatida.codmidia (midia tipo batida, TASK-82). A ocorrência aponta para a batida.
+
+Decidido em 12/12/2026 (escopo): marcar o rosto na galeria com a Human (assinatura do rosto na tblpessoamidia), o termo da LGPD (tblpessoaconsentimento) e a foto da batida (tblbatida.codmidia) são desta task. O motor, a galeria, o avatar, o editor e a lixeira são da TASK-82.
+
+Decidido em 12/12/2026: o rosto se marca na janela da foto da galeria (TASK-82), num botão com o ícone de rosto ao lado da estrela da principal. Tocar marca ou desmarca. Se a pessoa ainda não assinou o termo da LGPD, o termo abre para ela assinar com o dedo antes de marcar. A Human confere que a foto tem um rosto só; senão, recusa e explica o motivo. Só aparece para pessoa física.
 <!-- SECTION:NOTES:END -->

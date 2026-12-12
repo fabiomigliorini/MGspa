@@ -88,13 +88,11 @@ class UsuarioController extends MgController
             'codusuario' => $model->codusuario,
             'usuario' => $model->usuario,
             'pessoa' => null,
-            'imagem' => null,
+            // a foto do autor e' o avatar da pessoa (midia, TASK-82): o MgAvatarPessoa busca pelo codpessoa
+            'codpessoa' => $model->codpessoa,
         ];
         if (!empty($model->codpessoa)) {
             $res['pessoa'] = $model->Pessoa->pessoa ?? null;
-        }
-        if (!empty($model->codimagem)) {
-            $res['imagem'] = $model->Imagem->url ?? null;
         }
 
         return response()->json($res, 200);

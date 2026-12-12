@@ -12,6 +12,24 @@ Route::redirect('/', 'login');
 
 /*
 |--------------------------------------------------------------------------
+| Motor de imagens midia (TASK-82)
+|--------------------------------------------------------------------------
+| Sem o prefixo /api: a URL e' /midia/{publico|privado}/{uuid}/{tamanho}.webp.
+| A publica o nginx entrega do disco; cai aqui so quando o tamanho ainda nao foi
+| gerado. A privada passa sempre por aqui, com o link assinado. Sem o grupo web
+| (sessao e cookie nao servem para imagem e atrapalham o cache).
+*/
+Route::get('/midia/publico/{uuid}/{arquivo}', [\Mg\Midia\MidiaController::class, 'publico'])
+    ->name('midia.publico')
+    ->where(['uuid' => '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'arquivo' => \Mg\Midia\MidiaTamanho::regexArquivo()])
+    ->withoutMiddleware('web');
+Route::get('/midia/privado/{uuid}/{arquivo}', [\Mg\Midia\MidiaController::class, 'privado'])
+    ->name('midia.privado')
+    ->where(['uuid' => '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'arquivo' => \Mg\Midia\MidiaTamanho::regexArquivo()])
+    ->withoutMiddleware('web');
+
+/*
+|--------------------------------------------------------------------------
 | GET /login — página HTML (UX, não spec)
 |--------------------------------------------------------------------------
 | Se já tem cookie access_token válido, redireciona pra redirect_uri.

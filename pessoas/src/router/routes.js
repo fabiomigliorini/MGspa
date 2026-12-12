@@ -69,6 +69,13 @@ const routes = [
         component: () => import('pages/usuarios/novo.vue'),
       },
 
+      // Lixeira de fotos: as excluídas de todas as pessoas, só o Administrador (TASK-82)
+      {
+        path: '/midia/lixeira',
+        name: 'midiaLixeira',
+        component: () => import('pages/midia/MidiaLixeira.vue'),
+      },
+
       {
         path: '/grupo-usuarios',
         name: 'grupousuarios',

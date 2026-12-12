@@ -26,6 +26,10 @@ Schedule::command('nfe-php:resolver-pendentes')->everyTenMinutes();
 // de documento fiscal ficam para sempre.
 Schedule::command('nfe-php:limpar-conversas')->dailyAt('03:20');
 Schedule::command('nfe-php:dist-dfe')->everyThirtyMinutes();
+// Motor de imagens midia (TASK-82): a lixeira apaga de vez depois de 30 dias e os
+// tamanhos gerados sem uso ha 30 dias saem do disco
+Schedule::command('midia:esvaziar-lixeira')->dailyAt('03:40')->withoutOverlapping();
+Schedule::command('midia:limpar-tamanhos')->dailyAt('03:50')->withoutOverlapping();
 // Caixa de DF-e da NFS-e no ADN (TASK-279)
 Schedule::command('nfse:dist-dfe')->everyThirtyMinutes();
 Schedule::command('estoque:calcular-minimo-maximo --enviar-mail-faltando')->dailyAt('00:01');

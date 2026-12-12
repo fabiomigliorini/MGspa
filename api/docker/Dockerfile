@@ -14,6 +14,7 @@ RUN apk upgrade --update --no-cache && \
         libpng \
         libpng-dev \
         jpeg-dev \
+        libwebp-dev \
         libzip-dev \
         icu-dev \
         zip \
@@ -31,7 +32,8 @@ RUN curl -sS https://getcomposer.org/installer | php -- \
     --install-dir=/usr/local/bin --filename=composer
 
 # Extensões PHP
-RUN docker-php-ext-configure gd --with-jpeg && \
+# WebP: os tamanhos da midia saem em webp (TASK-82)
+RUN docker-php-ext-configure gd --with-jpeg --with-webp && \
     docker-php-ext-install pdo pdo_pgsql pgsql gd zip intl bcmath soap
 
 # Extensão Redis (phpredis) — usada por SESSION_DRIVER=redis e CACHE_STORE=redis

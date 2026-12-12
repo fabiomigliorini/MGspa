@@ -445,6 +445,8 @@ class PessoaService
 
     public static function delete(Pessoa $pessoa)
     {
+        // as fotos nunca impedem a exclusao: vao para a lixeira (TASK-82)
+        PessoaMidiaService::desligar($pessoa);
         return $pessoa->delete();
     }
 

@@ -113,7 +113,7 @@ class PessoaController extends MgController
     {
         Autorizador::autoriza(['Publico']);
         $pessoa = Pessoa::findOrFail($codpessoa);
-        $res = PessoaService::delete($pessoa);
+        $res = DB::transaction(fn () => PessoaService::delete($pessoa));
         return response()->json(['result' => $res], 200);
     }
 

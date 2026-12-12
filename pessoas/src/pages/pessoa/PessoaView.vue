@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
 import CardDetalhesPessoa from 'components/pessoa/CardDetalhesPessoa.vue'
@@ -16,11 +16,16 @@ import CardArquivos from 'components/pessoa/CardArquivos.vue'
 import CardRegistroSpc from 'components/pessoa/CardRegistroSpc.vue'
 import CardCertidoes from 'components/pessoa/CardCertidoes.vue'
 import MGLayout from 'layouts/MGLayout.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
+import MgGaleriaPessoa from '@components/midia/MgGaleriaPessoa.vue'
 import { tempoRelativo, formataNumero, formataData } from '@components/formatters'
 import { verificaPassadoFuturo } from '@components/utils/datas'
 
 const route = useRoute()
 const sPessoa = pessoaStore()
+
+// o avatar do cabeçalho abre a principal na janela da galeria (sem foto, escolhe uma)
+const galeria = ref(null)
 
 // Quanto do limite de crédito o em aberto já usa, em %. Sem limite, não tem o que medir.
 const usoCredito = computed(() => {
@@ -60,11 +65,14 @@ watch(
     <template #content>
       <q-page>
         <div v-if="sPessoa.item" class="q-pa-md" style="max-width: 1086px; margin: auto">
-          <!-- Cabeçalho: inicial, nome e razão social -->
+          <!-- Cabeçalho: avatar (a foto principal), nome e razão social -->
           <div class="row items-center no-wrap q-mb-md">
-            <q-avatar color="grey-8" text-color="grey-4" v-if="sPessoa.item.fantasia">
-              {{ sPessoa.item.fantasia.slice(0, 1) }}
-            </q-avatar>
+            <MgAvatarPessoa
+              :codpessoa="sPessoa.item.codpessoa"
+              :size="$q.screen.lt.sm ? '72px' : '96px'"
+              class="cursor-pointer"
+              @click="galeria?.abrirPrincipal()"
+            />
             <div class="col q-ml-md overflow-hidden">
               <div class="text-h5 ellipsis">{{ sPessoa.item.fantasia }}</div>
               <div class="text-caption text-grey-7 ellipsis">
@@ -169,6 +177,11 @@ watch(
                 <!-- CARD PESSOA -->
                 <div class="col-12">
                   <card-detalhes-pessoa />
+                </div>
+
+                <!-- FOTOS -->
+                <div class="col-12">
+                  <MgGaleriaPessoa ref="galeria" :codpessoa="sPessoa.item.codpessoa" />
                 </div>
 
                 <!-- CLIENTE -->

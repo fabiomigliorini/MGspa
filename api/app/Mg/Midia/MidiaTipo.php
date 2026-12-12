@@ -1,0 +1,46 @@
+<?php
+
+namespace Mg\Midia;
+
+/**
+ * Tipo da midia (tblmidia.tipo). Lista fixa: o banco nao tem CHECK, a fonte
+ * unica e' aqui (TASK-82).
+ *
+ * O tipo decide se a imagem e' publica (sai direto do nginx, cache de 1 ano)
+ * ou privada (link assinado que vence a meia-noite do dia seguinte), e o
+ * teto do lado maior do original.
+ */
+enum MidiaTipo: string
+{
+    // foto da galeria da pessoa fisica: avatar e rosto
+    case PESSOA = 'pessoa';
+    // imagem da galeria da pessoa juridica: logotipo de empresa nao e' dado pessoal
+    case LOGOTIPO = 'logotipo';
+    // foto da batida feita com senha (TASK-313)
+    case BATIDA = 'batida';
+
+    public function publico(): bool
+    {
+        return $this === self::LOGOTIPO;
+    }
+
+    /**
+     * A palavra do endereco: /midia/publico/... ou /midia/privado/...
+     */
+    public function palavra(): string
+    {
+        return $this->publico() ? 'publico' : 'privado';
+    }
+
+    /**
+     * Teto do lado maior do original, em pixels.
+     */
+    public function teto(): int
+    {
+        return match ($this) {
+            self::PESSOA => 2048,
+            self::LOGOTIPO => 1024,
+            self::BATIDA => 1024,
+        };
+    }
+}

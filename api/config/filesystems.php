@@ -116,6 +116,19 @@ return [
             ],
         ],
 
+        // Motor de imagens midia (TASK-82): original/, publico/ (o nginx entrega
+        // direto) e privado/, em subpastas ab/cd do uuid. O MidiaService le o
+        // root e grava com 0664/0775.
+        'midia' => [
+            'driver' => 'local',
+            'root' => env('MIDIA_PATH', '/opt/www/Arquivos/Midia'),
+            'visibility' => 'private',
+            'permissions' => [
+                'file' => ['public' => 0664, 'private' => 0664],
+                'dir' => ['public' => 0775, 'private' => 0775],
+            ],
+        ],
+
         // Foto ou PDF do atestado, um arquivo por atestado ({codatestado}.jpg).
         // Dado de saúde: só o RH abre, pela API (TASK-312).
         'atestado' => [

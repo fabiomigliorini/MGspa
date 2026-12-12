@@ -4,6 +4,7 @@ import { api } from 'src/services/api'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 import { formataCnpjCpf } from '@components/formatters'
 import MgSelect from '@components/MgSelect.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 
 // ===== REFERÊNCIA do padrão REMOTE (entidade grande) =====
 // Busca no backend (?busca=, debounce) com PAGINAÇÃO 20/20 via scroll infinito
@@ -310,10 +311,14 @@ const handleUpdate = (value) => {
       </q-item>
       <q-item v-else v-bind="scope.itemProps">
         <q-item-section avatar>
-          <q-icon
-            :name="scope.opt.fisica ? 'person' : 'business'"
-            :color="scope.opt.fisica ? 'blue' : 'purple'"
-          />
+          <!-- a foto principal da pessoa; sem foto, o ícone de física ou jurídica (TASK-82) -->
+          <MgAvatarPessoa :codpessoa="scope.opt.value" size="32px">
+            <q-icon
+              :name="scope.opt.fisica ? 'person' : 'business'"
+              :color="scope.opt.fisica ? 'blue' : 'purple'"
+              size="24px"
+            />
+          </MgAvatarPessoa>
         </q-item-section>
         <q-item-section>
           <q-item-label :class="scope.opt.inativo ? 'text-strike text-grey-6' : ''">

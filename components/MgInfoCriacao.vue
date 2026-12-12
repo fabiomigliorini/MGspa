@@ -2,7 +2,8 @@
 import { reactive } from 'vue'
 import { api } from 'src/services/api'
 
-// Cache singleton em memória (módulo carregado 1x): codusuario -> { nome, imagem } | null.
+// Cache singleton em memória (módulo carregado 1x): codusuario -> { nome, pessoa, codpessoa } | null.
+// A foto do autor é o avatar da pessoa do usuário (MgAvatarPessoa, TASK-82).
 // Compartilhado entre todas as instâncias de MgInfoCriacao (recarrega sob demanda).
 const cache = reactive({})
 // Requisições em voo, para deduplicar (N linhas com o mesmo codusuario = 1 request).
@@ -20,7 +21,11 @@ async function carregarUsuario(cod) {
     .get(`v1/usuario/${cod}/autor`)
     .then(({ data }) => {
       cache[cod] = data
-        ? { nome: data.usuario ?? null, pessoa: data.pessoa ?? null, imagem: data.imagem ?? null }
+        ? {
+            nome: data.usuario ?? null,
+            pessoa: data.pessoa ?? null,
+            codpessoa: data.codpessoa ?? null,
+          }
         : null
     })
     .catch(() => {
@@ -36,6 +41,7 @@ async function carregarUsuario(cod) {
 <script setup>
 import { computed, watch } from 'vue'
 import { formataTimestamp } from '@components/formatters'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 
 const props = defineProps({
   registro: { type: Object, default: null },
@@ -66,9 +72,13 @@ watch(
         <q-list separator>
           <q-item v-if="criacao">
             <q-item-section avatar>
-              <q-avatar color="grey-5" text-color="white" icon="person">
-                <img v-if="usuarioCriacao?.imagem" :src="usuarioCriacao.imagem" />
-              </q-avatar>
+              <MgAvatarPessoa
+                v-if="usuarioCriacao?.codpessoa"
+                :codpessoa="usuarioCriacao.codpessoa"
+              >
+                <q-avatar color="grey-5" text-color="white" icon="person" />
+              </MgAvatarPessoa>
+              <q-avatar v-else color="grey-5" text-color="white" icon="person" />
             </q-item-section>
             <q-item-section>
               <q-item-label overline>Criado por</q-item-label>
@@ -83,9 +93,13 @@ watch(
           </q-item>
           <q-item v-if="alteracao">
             <q-item-section avatar>
-              <q-avatar color="grey-5" text-color="white" icon="person">
-                <img v-if="usuarioAlteracao?.imagem" :src="usuarioAlteracao.imagem" />
-              </q-avatar>
+              <MgAvatarPessoa
+                v-if="usuarioAlteracao?.codpessoa"
+                :codpessoa="usuarioAlteracao.codpessoa"
+              >
+                <q-avatar color="grey-5" text-color="white" icon="person" />
+              </MgAvatarPessoa>
+              <q-avatar v-else color="grey-5" text-color="white" icon="person" />
             </q-item-section>
             <q-item-section>
               <q-item-label overline>Alterado por</q-item-label>
