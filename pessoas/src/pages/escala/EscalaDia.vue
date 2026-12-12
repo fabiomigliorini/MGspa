@@ -256,7 +256,7 @@ onMounted(carregar)
                   <div class="text-caption text-grey-7">Trabalham</div>
                   <div class="text-h6">{{ unidade?.trabalham || 0 }}</div>
                   <div class="text-caption text-grey-7 ellipsis q-px-sm">
-                    {{ textoNomes(nomes((p) => p.trechos.length)) }}
+                    {{ textoNomes(nomes((p) => !p.ausencia && !p.afastamento)) }}
                   </div>
                 </q-card>
               </div>
