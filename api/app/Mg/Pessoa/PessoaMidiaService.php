@@ -18,7 +18,10 @@ use Mg\Usuario\Autorizador;
  *  - a principal excluida passa para a primeira da ordem;
  *  - girar ou cortar grava uma imagem nova no lugar da velha, que vai para a
  *    lixeira;
- *  - excluir a pessoa nunca e' impedido pelas fotos: elas vao para a lixeira.
+ *  - excluir a pessoa nunca e' impedido pelas fotos: elas vao para a lixeira;
+ *  - rosto (so pessoa fisica, com o termo da LGPD assinado): a foto guarda a
+ *    assinatura do rosto que a Human gerou no navegador; na lixeira continua
+ *    com ela, mas nao autentica; girar ou cortar recalcula na foto nova.
  */
 class PessoaMidiaService
 {
@@ -78,7 +81,7 @@ class PessoaMidiaService
      * Girar ou cortar: a imagem salva nunca muda, entao a editada e' uma
      * imagem nova, na posicao da velha. A velha vai para a lixeira.
      */
-    public static function substituir(PessoaMidia $velha, string $arquivo): PessoaMidia
+    public static function substituir(PessoaMidia $velha, string $arquivo, ?array $rosto = null): PessoaMidia
     {
         $pessoa = $velha->Pessoa;
         $midia = MidiaService::criar($arquivo, static::tipo($pessoa));
@@ -90,8 +93,55 @@ class PessoaMidiaService
         if ($pessoa->codpessoamidia == $velha->codpessoamidia) {
             static::principal($pessoa, $nova);
         }
+        // a velha era rosto: a nova fica rosto com a assinatura recalculada
+        // pelo navegador; sem ela (a foto nova nao tem um rosto so), nao fica
+        if (!is_null($velha->assinaturarosto) && $rosto) {
+            static::marcarRosto($nova, $rosto['assinatura'] ?? [], $rosto['modelo'] ?? '');
+        }
         MidiaService::excluir($velha->Midia);
         return $nova;
+    }
+
+    /**
+     * A assinatura do rosto no formato do real[] do Postgres. Recusa a que
+     * nao veio da Human: 1024 numeros de norma 1.
+     */
+    private static function assinaturaPg(array $assinatura, string $modelo): string
+    {
+        $soma = 0;
+        foreach ($assinatura as $v) {
+            if (!is_numeric($v) || !is_finite((float) $v)) {
+                abort(422, 'Assinatura do rosto inválida.');
+            }
+            $soma += $v * $v;
+        }
+        if (count($assinatura) !== 1024 || abs(sqrt($soma) - 1) > 0.01 || $modelo === '' || strlen($modelo) > 30) {
+            abort(422, 'Assinatura do rosto inválida.');
+        }
+        return '{' . implode(',', array_map(fn ($v) => (string) (float) $v, $assinatura)) . '}';
+    }
+
+    /**
+     * Marca a foto como rosto: so pessoa fisica, com o termo da LGPD assinado.
+     */
+    public static function marcarRosto(PessoaMidia $pm, array $assinatura, string $modelo): void
+    {
+        $pessoa = $pm->Pessoa;
+        if (!$pessoa->fisica) {
+            abort(422, 'Rosto é só para pessoa física.');
+        }
+        if (!PessoaConsentimentoService::ativo($pessoa)) {
+            abort(422, 'A pessoa ainda não assinou o termo do rosto.');
+        }
+        $pm->update([
+            'assinaturarosto' => static::assinaturaPg($assinatura, $modelo),
+            'modelorosto' => $modelo,
+        ]);
+    }
+
+    public static function desmarcarRosto(PessoaMidia $pm): void
+    {
+        $pm->update(['assinaturarosto' => null, 'modelorosto' => null]);
     }
 
     public static function principal(Pessoa $pessoa, ?PessoaMidia $pm): Pessoa

@@ -23,6 +23,7 @@ class PessoaMidiaResource extends JsonResource
             'codmidia' => $this->codmidia,
             'ordem' => $this->ordem,
             'principal' => $this->codpessoamidia === static::$codpessoamidiaPrincipal,
+            'rosto' => !is_null($this->assinaturarosto),
             'largura' => $midia->largura,
             'altura' => $midia->altura,
             'bytes' => $midia->bytes,

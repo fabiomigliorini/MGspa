@@ -8,6 +8,8 @@ use Mg\Midia\Midia;
 /**
  * Uma foto da galeria da pessoa (TASK-82): a pessoa tem varias, cada midia e'
  * de uma pessoa so. A principal (avatar) e' a tblpessoa.codpessoamidia.
+ * Rosto: assinaturarosto preenchida (a assinatura da Human, que reconhece a
+ * pessoa no ponto); nunca sai na resposta da API.
  */
 class PessoaMidia extends MgModel
 {
@@ -18,6 +20,12 @@ class PessoaMidia extends MgModel
         'codpessoa',
         'codmidia',
         'ordem',
+        'assinaturarosto',
+        'modelorosto',
+    ];
+
+    protected $hidden = [
+        'assinaturarosto',
     ];
 
     protected $casts = [

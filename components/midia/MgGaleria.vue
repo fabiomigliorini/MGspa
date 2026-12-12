@@ -16,7 +16,7 @@ import { temCamera } from '@components/midia/camera'
 // janela quando ela resolve (no erro, quem chamou avisa e a galeria fica como estava).
 // Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao }
 // Slots: `marca` (ícone no canto da miniatura) e `acoes` (botão a mais na janela da foto, como o
-// rosto da TASK-313), os dois com { imagem }.
+// rosto), os dois com { imagem }; `cabecalho` (botão a mais no título do card, antes do +).
 // O app que usa precisa do `sortablejs` e do `cropperjs` no package.json e do alias no
 // quasar.config.js.
 const props = defineProps({
@@ -237,6 +237,7 @@ defineExpose({ abrirPrincipal, adicionar })
       {{ titulo }}
       <q-badge v-if="lista.length" rounded color="grey-6" :label="lista.length" class="q-ml-xs" />
       <q-space />
+      <slot name="cabecalho" />
       <q-btn
         v-if="podeEditar && incluir"
         flat

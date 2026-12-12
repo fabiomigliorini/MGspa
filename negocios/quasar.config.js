@@ -94,6 +94,8 @@ export default defineConfig((/* ctx */) => {
         pinia: path.resolve(import.meta.dirname, 'node_modules/pinia'),
         // idem para o QR do PIX (@components/cobranca/PixCobDialog.vue)
         qrcode: path.resolve(import.meta.dirname, 'node_modules/qrcode'),
+        // idem para a Human do rosto (@components/midia/rosto.js)
+        '@vladmandic/human': path.resolve(import.meta.dirname, 'node_modules/@vladmandic/human'),
       },
 
       vueRouterMode: 'history',

@@ -20,7 +20,12 @@ class PessoaMidiaController extends MgController
         $pessoa->refresh();
         PessoaMidiaResource::$codpessoamidiaPrincipal = $pessoa->codpessoamidia;
         return PessoaMidiaResource::collection(PessoaMidiaService::galeria($pessoa))
-            ->additional(['pode' => PessoaMidiaService::pode($pessoa)]);
+            ->additional([
+                'pode' => PessoaMidiaService::pode($pessoa),
+                // rosto: so pessoa fisica, e marcar pede o termo da LGPD assinado
+                'fisica' => (bool) $pessoa->fisica,
+                'codpessoaconsentimento' => PessoaConsentimentoService::ativo($pessoa)?->codpessoaconsentimento,
+            ]);
     }
 
     private static function pessoaMidia(Pessoa $pessoa, $codpessoamidia): PessoaMidia
@@ -50,9 +55,35 @@ class PessoaMidiaController extends MgController
         $pessoa = Pessoa::findOrFail($codpessoa);
         PessoaMidiaService::autoriza($pessoa);
         $pm = static::pessoaMidia($pessoa, $codpessoamidia);
-        DB::transaction(function () use ($pm, $request) {
-            PessoaMidiaService::substituir($pm, $request->file('imagem')->getRealPath());
+        $rosto = $request->rosto ? json_decode($request->rosto, true) : null;
+        DB::transaction(function () use ($pm, $request, $rosto) {
+            PessoaMidiaService::substituir($pm, $request->file('imagem')->getRealPath(), $rosto);
         });
+        return static::galeria($pessoa);
+    }
+
+    /**
+     * Marcar como rosto: a assinatura vem da Human, gerada no navegador.
+     */
+    public function rosto(Request $request, $codpessoa, $codpessoamidia)
+    {
+        $request->validate([
+            'assinatura' => 'required|array',
+            'modelo' => 'required|string|max:30',
+        ]);
+        $pessoa = Pessoa::findOrFail($codpessoa);
+        PessoaMidiaService::autoriza($pessoa);
+        $pm = static::pessoaMidia($pessoa, $codpessoamidia);
+        PessoaMidiaService::marcarRosto($pm, $request->assinatura, $request->modelo);
+        return static::galeria($pessoa);
+    }
+
+    public function desmarcarRosto(Request $request, $codpessoa, $codpessoamidia)
+    {
+        $pessoa = Pessoa::findOrFail($codpessoa);
+        PessoaMidiaService::autoriza($pessoa);
+        $pm = static::pessoaMidia($pessoa, $codpessoamidia);
+        PessoaMidiaService::desmarcarRosto($pm);
         return static::galeria($pessoa);
     }
 

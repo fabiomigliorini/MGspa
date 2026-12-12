@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:56'
-updated_date: '2026-12-12 23:17'
+updated_date: '2026-12-12 23:38'
 labels:
   - estoque
   - api
@@ -38,6 +38,7 @@ Origem: estoque/docs/BLUEPRINT_MIGRACAO_MGLARA.md — Fase C.7; levantamento e d
 - [x] #7 Avatar da pessoa no select de pessoa e no ícone do usuário
 - [x] #8 Lixeira da midia no Pessoas, só para o Administrador: fotos excluídas com filtro e Restaurar (desabilitado, com o motivo, quando a pessoa foi excluída)
 - [ ] #9 Produto, marca, hierarquia e prancheta migram da tblimagem para a midia (MgGaleriaProduto; jpg quando uma integração pedir), sem URL de imagem montada fora do motor (ex-TASK-64) e sem a pasta e o symlink velhos
+- [x] #10 Rosto e termo da LGPD na galeria da pessoa física: botão de rosto na janela da foto (a Human confere um rosto só e gera a assinatura; sem o termo, o termo abre antes), termo assinado com o dedo, PDF e Retirar (as fotos deixam de ser rosto); girar ou cortar recalcula o rosto; components/midia/rosto.js compartilhado com a TASK-313
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -178,4 +179,15 @@ Decidido em 12/12/2026: o Adicionar foto abre direto a câmera (a webcam no comp
 Decidido em 12/12/2026: no editor, os botões de girar continuam virando 90° e uma barra de endireitar acerta o ângulo grau a grau, de -45° a +45°.
 
 Decidido em 12/12/2026: a lixeira de fotos é uma grade de cards com as fotos. O clique abre uma janela com a foto maior, os detalhes (pessoa, tipo, tamanho, incluída e excluída em/por, quando apaga de vez) e as ações Ir para a pessoa, Restaurar e Eliminar. Eliminar apaga de vez na hora, sem esperar os 30 dias, com confirmação; só o Administrador.
+
+Decidido em 12/12/2026 (muda o escopo): o rosto com a Human e o termo da LGPD passam da TASK-313 para esta task. A TASK-313 fica com o reconhecimento no ponto e a foto da batida, e usa o components/midia/rosto.js daqui. A AC #9 (produto, marca, hierarquia) fica para depois.
+
+Feito em 12/12/2026, escolhas de implementação sem pergunta (o Fábio estava fora):
+- O termo também abre pelo botão no título do card Fotos (ícone de política), para ver, tirar o PDF e retirar. Só aparece para pessoa física.
+- Pessoa física sem CPF: o termo recusa com 'Cadastre o CPF da pessoa antes do termo.'
+- Retirar o consentimento zera o rosto de todas as fotos da pessoa, inclusive as da lixeira, para nenhuma voltar como rosto ao ser restaurada.
+- Girar ou cortar uma foto de rosto: se a foto nova não tem um rosto só (a Human não acha rosto de lado, por exemplo), ela é salva assim mesmo e deixa de ser rosto, com o aviso.
+- Human 3.3.6, com os modelos do jsdelivr na mesma versão; o modelorosto gravado é human-faceres-3.3.6. Trocar a versão obriga a marcar os rostos de novo.
+- O quadro de assinar dos cientes foi para @components (MgQuadroAssinatura) para servir ao termo.
+- O texto do termo é guardado sem negrito e com a data por extenso; a primeira linha é o título.
 <!-- SECTION:NOTES:END -->

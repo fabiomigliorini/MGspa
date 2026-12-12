@@ -4,7 +4,7 @@ import { abrirPdf } from '@components/abrirPdf'
 import { formataData } from '@components/formatters'
 import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
-import QuadroAssinatura from 'components/escala/QuadroAssinatura.vue'
+import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 
 // Ciente do espelho do ponto (TASK-312): o colaborador confere o espelho do mês
 // fechado e assina com o dedo, como no ciente da escala. meu: quem assina é quem
@@ -89,7 +89,7 @@ const assinar = async () => {
         </q-card-section>
 
         <q-card-section v-else>
-          <QuadroAssinatura ref="quadro" v-model:vazio="vazio" />
+          <MgQuadroAssinatura ref="quadro" v-model:vazio="vazio" />
         </q-card-section>
       </template>
 

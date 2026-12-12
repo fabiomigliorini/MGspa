@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { escalaStore } from 'stores/escala'
 import { formataData, formataTimestamp } from '@components/formatters'
 import { textoRetrato } from 'src/utils/escala'
-import QuadroAssinatura from 'components/escala/QuadroAssinatura.vue'
+import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
 
 // Ciente da escala (doc-10): o colaborador confere a semana publicada, ou o que
@@ -147,7 +147,7 @@ const assinar = async () => {
           <div v-if="pendentes.length > 1" class="text-caption text-grey-7 q-mb-sm">
             A assinatura vale para os {{ pendentes.length }} cientes acima.
           </div>
-          <QuadroAssinatura ref="quadro" v-model:vazio="vazio" />
+          <MgQuadroAssinatura ref="quadro" v-model:vazio="vazio" />
         </q-card-section>
       </div>
 

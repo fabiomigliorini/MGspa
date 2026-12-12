@@ -1108,6 +1108,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/principal', '\Mg\Pessoa\PessoaMidiaController@principal');
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/substituir', '\Mg\Pessoa\PessoaMidiaController@substituir');
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/inativo', '\Mg\Pessoa\PessoaMidiaController@inativar');
+    Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@rosto');
+    Route::delete('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@desmarcarRosto');
+
+    // Termo da LGPD do rosto (TASK-82)
+    Route::get('pessoa/{codpessoa}/consentimento', '\Mg\Pessoa\PessoaConsentimentoController@show');
+    Route::post('pessoa/{codpessoa}/consentimento', '\Mg\Pessoa\PessoaConsentimentoController@store');
+    Route::post('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/retirada', '\Mg\Pessoa\PessoaConsentimentoController@retirada');
+    Route::get('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/pdf', '\Mg\Pessoa\PessoaConsentimentoController@pdf');
 
     // Lixeira da midia (so o Administrador)
     Route::get('midia/lixeira', '\Mg\Midia\MidiaLixeiraController@index');

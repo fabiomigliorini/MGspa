@@ -1,5 +1,6 @@
 -- =====================================================================
--- Motor de imagens "midia" (TASK-82), primeira fase: as fotos da pessoa
+-- Motor de imagens "midia" (TASK-82), primeira fase: as fotos da pessoa,
+-- o rosto e o termo da LGPD
 --
 -- O QUE MUDA:
 --   tblmidia          um arquivo de imagem: uuid (o nome no disco e na URL),
@@ -14,6 +15,14 @@
 --                     pessoa juridica, o logotipo).
 --   tblusuario        sai o codimagem: nunca foi usado (vazio em todos os
 --                     usuarios); o icone do usuario e' o avatar da pessoa.
+--   tblpessoamidia    assinaturarosto + modelorosto: a foto marcada como rosto
+--                     (assinatura do rosto da Human, 1024 numeros de norma 1),
+--                     usada para reconhecer a pessoa no ponto (TASK-313). Nula =
+--                     a foto nao e' rosto. Na lixeira, o rosto nao autentica.
+--   tblpessoaconsentimento  o termo da LGPD do rosto, assinado com o dedo:
+--                     o texto como foi assinado, a versao, a filial da empresa
+--                     do termo e a assinatura em SVG. Retirado = retirada
+--                     preenchida (as fotos deixam de ser rosto).
 --
 -- Os arquivos ficam em /opt/www/Arquivos/Midia (env MIDIA_PATH), fora do
 -- banco: original/ab/cd/{uuid}.{ext}, publico|privado/ab/cd/{uuid}/{tamanho}.webp
@@ -88,5 +97,45 @@ ALTER TABLE tblpessoa ADD CONSTRAINT fk_tblpessoa_tblpessoamidia
 -- 4) A foto do usuario, que nunca foi usada
 -- ---------------------------------------------------------------------
 ALTER TABLE tblusuario DROP COLUMN IF EXISTS codimagem;
+
+-- ---------------------------------------------------------------------
+-- 5) O rosto: a assinatura da Human na foto marcada como rosto
+-- ---------------------------------------------------------------------
+ALTER TABLE tblpessoamidia ADD COLUMN IF NOT EXISTS assinaturarosto real[];
+ALTER TABLE tblpessoamidia ADD COLUMN IF NOT EXISTS modelorosto varchar(30);
+CREATE INDEX IF NOT EXISTS idx_tblpessoamidia_rosto
+  ON tblpessoamidia (codpessoa) WHERE assinaturarosto IS NOT NULL;
+
+-- ---------------------------------------------------------------------
+-- 6) O termo da LGPD do rosto (um ativo por pessoa)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tblpessoaconsentimento (
+  codpessoaconsentimento bigserial PRIMARY KEY,
+  codpessoa           bigint NOT NULL,
+  versao              smallint NOT NULL,                -- versao do texto do termo
+  codfilial           bigint NOT NULL,                  -- a empresa do termo
+  texto               text NOT NULL,                    -- o texto como foi assinado
+  assinatura          text NOT NULL,                    -- SVG desenhado com o dedo
+  retirada            timestamp(0) without time zone,   -- consentimento retirado em
+  codusuarioretirada  bigint,
+  criacao             timestamp(0) without time zone DEFAULT now(),
+  codusuariocriacao   bigint,
+  alteracao           timestamp(0) without time zone DEFAULT now(),
+  codusuarioalteracao bigint,
+  CONSTRAINT fk_tblpessoaconsentimento_tblpessoa
+    FOREIGN KEY (codpessoa) REFERENCES tblpessoa(codpessoa) ON UPDATE CASCADE,
+  CONSTRAINT fk_tblpessoaconsentimento_tblfilial
+    FOREIGN KEY (codfilial) REFERENCES tblfilial(codfilial) ON UPDATE CASCADE,
+  CONSTRAINT fk_tblpessoaconsentimento_tblusuario_retirada
+    FOREIGN KEY (codusuarioretirada) REFERENCES tblusuario(codusuario) ON UPDATE CASCADE,
+  CONSTRAINT fk_tblpessoaconsentimento_tblusuario_criacao
+    FOREIGN KEY (codusuariocriacao) REFERENCES tblusuario(codusuario) ON UPDATE CASCADE,
+  CONSTRAINT fk_tblpessoaconsentimento_tblusuario_alteracao
+    FOREIGN KEY (codusuarioalteracao) REFERENCES tblusuario(codusuario) ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_tblpessoaconsentimento_codpessoa
+  ON tblpessoaconsentimento (codpessoa);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_tblpessoaconsentimento_ativo
+  ON tblpessoaconsentimento (codpessoa) WHERE retirada IS NULL;
 
 COMMIT;

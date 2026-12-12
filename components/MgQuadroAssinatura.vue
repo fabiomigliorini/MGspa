@@ -1,7 +1,8 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
 
-// Quadro da assinatura desenhada com o dedo, dos cientes da escala e do ponto (doc-10).
+// Quadro da assinatura desenhada com o dedo: cientes da escala e do ponto (doc-10) e o termo da
+// LGPD do rosto (TASK-82).
 // O pai lê a assinatura em SVG com svg(); vazio diz se já tem traço.
 
 const vazio = defineModel('vazio', { type: Boolean, default: true })

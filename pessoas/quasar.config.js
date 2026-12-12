@@ -95,6 +95,8 @@ export default defineConfig((/* ctx */) => {
         // idem para o editor e a galeria de fotos (@components/midia, TASK-82)
         cropperjs: path.resolve(import.meta.dirname, 'node_modules/cropperjs'),
         sortablejs: path.resolve(import.meta.dirname, 'node_modules/sortablejs'),
+        // idem para a Human do rosto (@components/midia/rosto.js)
+        '@vladmandic/human': path.resolve(import.meta.dirname, 'node_modules/@vladmandic/human'),
       },
 
       vueRouterMode: 'history',

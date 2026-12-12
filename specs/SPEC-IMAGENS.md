@@ -37,7 +37,7 @@ imagem, 162 marcas, 85 registros com `arquivo` nulo.
 | Pessoa excluída | As fotos nunca impedem a exclusão: vão para a lixeira, a ligação sai com a pessoa e a lixeira mostra o Restaurar desabilitado com o motivo. |
 | Foto nova | O Adicionar foto abre a câmera (com Carregar foto para escolher arquivo); sem câmera, vai direto para o arquivo. Tudo passa pelo editor (Cropper.js v2: cortar, girar, zoom, quadrada ou livre). |
 | Avatar | Uma chamada própria por pessoa (`GET v1/pessoa/{codpessoa}/avatar`), guardada até o link vencer. As outras respostas não carregam o avatar. |
-| Escopo | A TASK-82 entrega motor, galeria da pessoa, avatar, editor e lixeira. Rosto (Human), termo da LGPD e foto da batida são da TASK-313. |
+| Escopo | A TASK-82 entrega motor, galeria da pessoa, avatar, editor, lixeira, o rosto marcado com a Human e o termo da LGPD. O reconhecimento no ponto e a foto da batida são da TASK-313. |
 
 ## Disco
 
@@ -59,6 +59,12 @@ caminho. Pastas 0775 e arquivos 0664, do usuário do php-fpm (uid 82). Gravaçã
   `ordem` e a auditoria. FK para a `tblmidia` com ON DELETE CASCADE.
 - `tblpessoa.codpessoamidia`: a principal (o avatar), ON DELETE SET NULL.
 - Sai a `tblusuario.codimagem` (nunca usada): o ícone do usuário é o avatar da pessoa dele.
+- `tblpessoamidia.assinaturarosto real[]` + `modelorosto varchar(30)`: a foto marcada como rosto
+  guarda a assinatura da Human (1024 números de norma 1) e o modelo. Nula = não é rosto. Na lixeira
+  continua com ela, mas não autentica (o reconhecer da TASK-313 filtra `tblmidia.inativo`).
+- `tblpessoaconsentimento`: o termo da LGPD do rosto (versão, filial da empresa, o texto como foi
+  assinado, a assinatura em SVG). Retirado = `retirada` preenchida; um ativo por pessoa (unique
+  parcial).
 
 ## API
 
@@ -81,7 +87,15 @@ caminho. Pastas 0775 e arquivos 0664, do usuário do php-fpm (uid 82). Gravaçã
 - `PessoaMidiaService`: `grupos`/`pode`/`autoriza`, `galeria`, `incluir`, `substituir`, `principal`,
   `excluir`, `restaurar`, `ordenar`, `desligar` (excluir a pessoa) e `avatar`.
 - `PessoaMidiaController` + `PessoaMidiaResource` + `PessoaMidiaStoreRequest` (jpg, png ou webp, até
-  20 MB). Toda ação devolve a galeria inteira, com `pode`.
+  20 MB). Toda ação devolve a galeria inteira, com `pode`, `fisica` e `codpessoaconsentimento`.
+  `marcarRosto`/`desmarcarRosto`: só pessoa física com o termo assinado; a assinatura vem do
+  navegador e é recusada se não tiver 1024 números de norma 1. No `substituir`, a foto de rosto
+  manda `rosto` ({assinatura, modelo}) da foto nova; sem ele, a nova não fica rosto.
+- `PessoaConsentimentoService` + `PessoaConsentimentoController` + a view `pessoa/consentimento`
+  (o PDF, mPDF): o texto da versão 1, aprovado pelo Fábio, preenchido com nome, CPF, a razão social
+  da filial (a do colaborador ativo; senão a do usuário que cadastra) e a data. Recusa pessoa
+  jurídica e pessoa física sem CPF. Retirar zera o rosto de todas as fotos da pessoa, inclusive as
+  da lixeira. Assinar e retirar seguem a regra da galeria; ver, todo logado.
 
 **Rotas**
 
@@ -93,6 +107,12 @@ PUT    v1/pessoa/{codpessoa}/midia/ordem                            (codpessoami
 POST   v1/pessoa/{codpessoa}/midia/{codpessoamidia}/principal
 POST   v1/pessoa/{codpessoa}/midia/{codpessoamidia}/substituir      (imagem)
 POST   v1/pessoa/{codpessoa}/midia/{codpessoamidia}/inativo         (excluir = lixeira)
+POST   v1/pessoa/{codpessoa}/midia/{codpessoamidia}/rosto           (assinatura[1024], modelo)
+DELETE v1/pessoa/{codpessoa}/midia/{codpessoamidia}/rosto
+GET    v1/pessoa/{codpessoa}/consentimento                          (ativo, ou o texto para assinar)
+POST   v1/pessoa/{codpessoa}/consentimento                          (assinatura SVG)
+POST   v1/pessoa/{codpessoa}/consentimento/{cod}/retirada
+GET    v1/pessoa/{codpessoa}/consentimento/{cod}/pdf
 GET    v1/midia/lixeira                                             (Administrador)
 GET    v1/midia/{codmidia}/lixeira/{tamanho}                        (Administrador)
 DELETE v1/midia/{codmidia}/inativo                                  (restaurar; Administrador)
@@ -117,13 +137,23 @@ Os da base não sabem de API nem de permissão; os de contexto têm vida própri
 - `MgCamera`: a janela da câmera, com Tirar, Trocar de câmera e Carregar foto; `camera.js` diz se o
   aparelho tem câmera.
 - `MgGaleria`: o card com a grade de arrastar (SortableJS), a janela da foto (principal, girar ou
-  cortar, excluir) e o editor. Slots `marca` e `acoes` (o rosto da TASK-313).
+  cortar, excluir) e o editor. Slots `marca` e `acoes` (o rosto) e `cabecalho` (o termo).
 - `MgAvatarPessoa :codpessoa`: o avatar, pelo `@components/stores/avatarPessoaStore` (uma chamada
   por pessoa, até o link vencer; quem mexe na galeria chama `recarregar`).
-- `MgGaleriaPessoa :codpessoa`: a galeria da pessoa inteira pela API.
+- `MgGaleriaPessoa :codpessoa`: a galeria da pessoa inteira pela API. Na pessoa física, o botão de
+  rosto na janela da foto (marca ou desmarca; sem o termo, o termo abre antes e, assinado, marca) e o
+  botão do termo no título do card.
+- `MgTermoRosto :codpessoa`: a janela do termo: o texto preenchido e o quadro de assinar com o dedo
+  (`@components/MgQuadroAssinatura`, o mesmo dos cientes); assinado, o texto, a assinatura, o PDF e
+  o Retirar.
+- `rosto.js`: a Human (`@vladmandic/human` 3.3.6, modelos do jsdelivr na mesma versão), carregada só
+  no primeiro uso. `MODELO` (`human-faceres-3.3.6`), `carregarHuman()` e `assinaturaDoRosto(entrada)`
+  → `{ rostos, assinatura, real, vivo, caixa }`. Marcar exige um rosto só na foto. O aparelho do
+  ponto (TASK-313, no Negócios) usa o mesmo arquivo.
 
 O app que usa o editor ou a galeria precisa de `cropperjs` e `sortablejs` no `package.json` e do alias
-no `quasar.config.js` (o `components/` não tem `node_modules`); hoje só o Pessoas.
+no `quasar.config.js` (o `components/` não tem `node_modules`); hoje só o Pessoas. O `rosto.js` pede o
+`@vladmandic/human` do mesmo jeito: Pessoas e Negócios.
 
 Onde aparece:
 

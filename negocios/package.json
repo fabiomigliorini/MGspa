@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@quasar/extras": "^1.16.4",
+    "@vladmandic/human": "^3.3.6",
     "axios": "^1.9.0",
     "dexie": "^3.2.4",
     "jsbarcode": "^3.11.6",

@@ -18,6 +18,8 @@ class PessoaMidiaStoreRequest extends FormRequest
     {
         return [
             'imagem' => 'required|file|mimes:jpeg,png,webp|max:20480',
+            // no girar ou cortar de uma foto de rosto: {assinatura, modelo} da foto nova
+            'rosto' => 'nullable|json',
         ];
     }
 
