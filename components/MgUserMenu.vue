@@ -1,8 +1,9 @@
 <script setup>
-import { computed, unref } from 'vue'
+import { computed, ref, unref, watch } from 'vue'
 import { Dialog, Notify } from 'quasar'
 import { tempoRelativo } from './formatters'
 import { forcarAtualizacao } from './pwaAtualizacao'
+import { useAvatarPessoaStore } from './stores/avatarPessoaStore'
 import MgAvatarPessoa from './midia/MgAvatarPessoa.vue'
 
 const props = defineProps({
@@ -27,6 +28,21 @@ const pessoa = computed(
 // o avatar do usuário é a foto principal da pessoa dele (TASK-82)
 const codpessoa = computed(
   () => usuario.value?.codpessoa || usuario.value?.Pessoa?.codpessoa || null,
+)
+
+// no menu, a foto vai grande no topo, na largura do card; quem busca é o MgAvatarPessoa do
+// botão, e aqui só se lê a mesma resposta guardada na store
+const avatarStore = useAvatarPessoaStore()
+const fotoFalhou = ref(false)
+const foto = computed(() => {
+  if (fotoFalhou.value) return null
+  return avatarStore.pessoas[codpessoa.value]?.dados?.url?.card || null
+})
+watch(
+  () => avatarStore.pessoas[codpessoa.value]?.dados?.url?.card,
+  () => {
+    fotoFalhou.value = false
+  },
 )
 
 function confirmarLogout() {
@@ -72,15 +88,24 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
     <q-icon v-else name="person" size="24px" />
     <q-menu>
       <q-card flat bordered style="width: 320px; max-width: 65vw">
-        <!-- NOME -->
-        <q-item :href="perfilUrl" class="q-pa-lg">
+        <!-- FOTO, COM O NOME POR CIMA -->
+        <a v-if="foto" :href="perfilUrl" class="block q-link">
+          <q-img :src="foto" :ratio="1" fit="cover" no-spinner @error="fotoFalhou = true">
+            <div class="absolute-bottom">
+              <div class="text-subtitle1 text-weight-bold">{{ nome }}</div>
+              <div v-if="pessoa" class="text-caption">{{ pessoa }}</div>
+              <div v-if="ehAdmin" class="text-caption">
+                Administrador
+                <q-icon name="star" size="xs" color="amber" />
+              </div>
+            </div>
+          </q-img>
+        </a>
+
+        <!-- NOME, SEM FOTO -->
+        <q-item v-else :href="perfilUrl">
           <q-item-section avatar>
-            <MgAvatarPessoa v-if="codpessoa" :codpessoa="codpessoa" size="50px">
-              <q-avatar color="primary" text-color="white" size="50px">
-                {{ inicial }}
-              </q-avatar>
-            </MgAvatarPessoa>
-            <q-avatar v-else color="primary" text-color="white" size="50px">
+            <q-avatar color="primary" text-color="white" size="50px">
               {{ inicial }}
             </q-avatar>
           </q-item-section>
@@ -97,7 +122,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
         <!-- GRUPOS -->
         <template v-if="permissoes.length">
           <q-separator />
-          <q-card-section class="q-pa-md">
+          <q-card-section class="q-pa-sm">
             <q-chip
               v-for="perm in permissoes"
               :key="perm"
@@ -110,44 +135,36 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
           </q-card-section>
         </template>
 
-        <!-- EXPIRA -->
-        <q-separator />
-        <q-card-section class="q-pa-sm">
+        <!-- PDV (negocios) -->
+        <template v-if="pdv">
+          <q-separator />
           <q-item>
             <q-item-section>
-              <q-item-label v-if="expiresAt" caption class="text-grey-7">
-                Expira {{ tempoRelativo(expiresAt) }}
-                <q-btn flat dense size="sm" @click="renovar" icon="refresh"></q-btn>
-              </q-item-label>
-              <q-item-label v-if="pdv" caption class="text-grey-7 ellipsis">
-                PDV {{ pdv }}
-              </q-item-label>
+              <q-item-label caption class="text-grey-7 ellipsis">PDV {{ pdv }}</q-item-label>
             </q-item-section>
           </q-item>
-        </q-card-section>
+        </template>
 
-        <!-- FORÇAR ATUALIZAÇÃO -->
+        <!-- AÇÕES -->
         <q-separator />
-        <q-item clickable v-close-popup @click="forcarAtualizacao" class="q-pa-lg">
-          <q-item-section avatar>
-            <q-icon name="system_update" color="primary" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label>Forçar atualização</q-item-label>
-            <q-item-label caption>Baixar a versão mais recente</q-item-label>
-          </q-item-section>
-        </q-item>
-
-        <!-- SAIR -->
-        <q-separator />
-        <q-item clickable v-close-popup @click="confirmarLogout" class="q-pa-lg">
-          <q-item-section avatar>
-            <q-icon name="logout" color="negative" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label>Sair</q-item-label>
-          </q-item-section>
-        </q-item>
+        <q-card-actions align="around">
+          <q-btn v-if="expiresAt" flat round color="positive" icon="refresh" @click="renovar">
+            <q-tooltip>Renovar a sessão (expira {{ tempoRelativo(expiresAt) }})</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            round
+            color="primary"
+            icon="system_update"
+            v-close-popup
+            @click="forcarAtualizacao"
+          >
+            <q-tooltip>Forçar atualização</q-tooltip>
+          </q-btn>
+          <q-btn flat round color="negative" icon="logout" v-close-popup @click="confirmarLogout">
+            <q-tooltip>Sair</q-tooltip>
+          </q-btn>
+        </q-card-actions>
       </q-card>
     </q-menu>
   </q-btn>
