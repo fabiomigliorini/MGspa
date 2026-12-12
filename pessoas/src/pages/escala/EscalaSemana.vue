@@ -425,7 +425,9 @@ onMounted(carregar)
                         <template v-else-if="cel.tipo === 'H'">Feriado</template>
                         <template v-else>
                           <span class="text-no-wrap">{{ textoHorarioCurto(cel.horario) }}</span>
-                          <q-tooltip>{{ textoHorario(cel.horario) }}</q-tooltip>
+                          <q-tooltip v-if="cel.horario?.length">{{
+                            textoHorario(cel.horario)
+                          }}</q-tooltip>
                           <div v-if="cel.onde" class="text-caption">{{ cel.onde }}</div>
                         </template>
                         <div v-if="cel.alterado || cel.avisos.length">
@@ -500,7 +502,9 @@ onMounted(carregar)
                       >
                         <template v-if="cel">
                           <span class="text-no-wrap">{{ textoHorarioCurto(cel.horario) }}</span>
-                          <q-tooltip>{{ textoHorario(cel.horario) }}</q-tooltip>
+                          <q-tooltip v-if="cel.horario?.length">{{
+                            textoHorario(cel.horario)
+                          }}</q-tooltip>
                           <div v-if="cel.setor" class="text-caption">{{ cel.setor }}</div>
                         </template>
                       </td>

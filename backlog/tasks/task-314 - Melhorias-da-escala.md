@@ -1,11 +1,11 @@
 ---
 id: TASK-314
 title: Melhorias da escala
-status: Done
+status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-12 20:30'
+updated_date: '2026-12-12 20:43'
 labels:
   - pessoas
 dependencies: []
@@ -42,6 +42,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #18 No Minha escala, dia de trabalho sem horário gravado mostra Trabalha, sem horário, em vez da linha em branco
 - [x] #19 Na tela do dia, os nomes do card Trabalham são os mesmos que o número conta: quem trabalha no dia, com ou sem horário gravado (hoje quem está sem horário some da lista e aparece 9 · ninguém)
 - [x] #20 No Minha escala, todos os cientes que faltam (inclusive de semana que não aparece na tela) se conferem numa janela só, uma pendência embaixo da outra com os dias da semana e as mudanças, e se assinam com uma assinatura só; o card da semana mostra o selo falta assinar
+- [x] #22 Na semana, o dia de trabalho sem horário gravado mostra sem horário, em vez da célula em branco
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -102,4 +103,6 @@ AC #7, pendências decididas em 12/12/2026: (1) na semana, a folga do domingo ap
 AC #20 (12/12/2026): ele não quis botão por semana (AC #8) depois de ver que a semana fora da tela ficava sem botão (a de 30/11 da Gardenia). Decidido: uma janela com tudo o que falta e uma assinatura só, sem caixa para desmarcar nem wizard (ciente é "vi", não "concordo"; quatro assinaturas iguais não provam mais que uma). API: GET v1/escala/colaborador/{codcolaborador}/ciente/pendente (EscalaCienteService::pendentesDoColaborador: o próprio colaborador vê todos, quem altera a escala os das unidades que altera, na ordem das semanas) e POST v1/escala/ciente/assinatura {cientes: [...], assinatura} no lugar do POST ciente/{cod}/assinatura (EscalaCienteService::assinar com lockForUpdate: só cientes de um colaborador, ou assina todos ou nenhum, cada um grava a mesma assinatura, hora, aparelho e IP). O detalhe do ciente traz os dias da semana (dias), montados pelo MeuPainelEscalaService::linha, o mesmo do Minha escala. Front: DialogCiente aberto num ciente que falta carrega tudo o que falta à pessoa, um card por semana (descrição, mudanças com antes e motivo, os dias pelo componente novo DiasDaSemana), o quadro no fim com "A assinatura vale para os N cientes acima" e o botão Assinar os N; tela cheia no celular, só o meio rola; aberto num assinado, mostra ele e a assinatura. Como a janela é a mesma, vale também na lista de cientes pendentes da escala e na janela do dia (assinatura no celular do gerente). Minha escala: volta o aviso no topo (Você tem N cientes para assinar + Conferir e assinar) e o card da semana troca o botão pelo selo falta assinar. doc-10 atualizado. Teste: publicar uma unidade em que a pessoa tem mais de uma semana; no Minha escala dela, Conferir e assinar mostra todas as semanas (inclusive a passada), desenhar e Assinar os N: aviso e selos somem, Meus cientes mostra todos assinados na mesma hora.
 
 AC #19, teste (12/12): os quatro cards da tela do dia conferidos contra o servidor em 181 dias (01/09/2026 a 28/02/2027) de todas as unidades, sem diferença; e, numa transação desfeita, o 14/12 com uma afastada, uma emprestada do Botânico para a Imperial e duas diárias (uma sem horário): Imperial 11 no número e 11 nomes (antes saía 1 nome), Botânico 11 e 11 nomes, sem quem foi emprestado.
+
+AC #22 (12/12/2026): achado no teste do AC #7 (domingo em verde na semana): na semana, o dia de trabalho de quem não tem horário padrão ficava com a célula em branco e Horas 0h, o mesmo caso do AC #18 no Minha escala. Ele escolheu corrigir aqui, reabrindo a TASK-314. O textoHorarioCurto (pessoas/src/utils/escala.js, só a célula da semana usa) devolve sem horário quando não há trecho; vale para o colaborador, para a linha De outras unidades e para a diária sem horário; a dica do horário só aparece quando há horário. Teste: Escala > uma semana montada de alguém sem horário padrão (no dev, quase todos): a célula diz sem horário.
 <!-- SECTION:NOTES:END -->

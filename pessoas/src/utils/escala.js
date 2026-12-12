@@ -170,9 +170,10 @@ export const textoHorario = (horario) => {
   return trechos.slice(0, -1).join(', ') + ' e ' + trechos[trechos.length - 1]
 }
 
-// "08:00–17:54": da entrada à saída, para a célula da semana
+// "08:00–17:54": da entrada à saída, para a célula da semana; o dia de trabalho sem horário
+// gravado (quem não tem horário padrão) diz "sem horário", em vez da célula em branco
 export const textoHorarioCurto = (horario) => {
-  if (!horario?.length) return ''
+  if (!horario?.length) return 'sem horário'
   return `${horario[0][0]}–${horario[horario.length - 1][1]}`
 }
 
