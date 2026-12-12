@@ -5,10 +5,11 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-11 14:11'
+updated_date: '2026-12-12 20:13'
 labels:
   - pessoas
-dependencies: []
+dependencies:
+  - TASK-82
 priority: high
 type: feature
 ordinal: 324000
@@ -41,4 +42,58 @@ Decidido em 11/12/2026: o ponto se bate num aparelho fixo da loja (modo quiosque
 Decidido em 11/12/2026: identificação por reconhecimento facial, comparando com a foto de referência do RH (a mesma peça da TASK-310). Biometria é dado sensível na LGPD: precisa do consentimento de cada colaborador.
 
 Decidido em 11/12/2026: reconhecimento facial com a biblioteca Human (github.com/vladmandic/human, MIT), rodando no navegador do aparelho: acha o rosto, reconhece e faz a prova de vida. Ficaram de fora: OpenCV YuNet + SFace (prova de vida à parte), CompreFace (servidor em Docker, manutenção incerta), DeepFace (cada modelo com uma licença), face-api.js (parada desde 2020) e InsightFace (modelos só para uso não comercial).
+
+Decidido em 11/12/2026: no Centro o aparelho é um tablet; no André Maggi, o celular da loja. Os 3 relógios Henry (Depósito/Administrativo, Botânico/Sinopel, Imperial) serão trocados por tablet ou celular quando derem problema, então o app vale para qualquer unidade.
+
+Decidido em 11/12/2026: a foto de referência é tirada pelo RH, na tela da pessoa, com o termo de consentimento da LGPD (como na TASK-310).
+
+Decidido em 11/12/2026: se o rosto não for reconhecido, o colaborador escolhe o nome, digita a senha e bate. A batida entra com a foto e o destaque "sem reconhecimento", para o gerente ou o RH conferir. Nunca impede a batida: a portaria proíbe exigir autorização prévia.
+
+Decidido em 11/12/2026: o comprovante de cada batida (PDF assinado) fica no Meu Painel do colaborador e também vai por e-mail. O aparelho da loja mostra na tela o nome, o horário e o número da batida.
+
+Confirmado em 11/12/2026: o comprovante é assinado com o A1 da FDF, a desenvolvedora, como diz a FAQ do MTE (pergunta 44), e não com o da filial do registro.
+
+Decidido em 11/12/2026: o aparelho só bate com internet. Sem internet, ele avisa, e o gerente ou o RH inclui a batida depois, com motivo (TASK-312). A FAQ do MTE (pergunta 52) diz que a batida offline não é obrigatória no REP-P.
+
+Decidido em 11/12/2026: no aparelho, a câmera fica ligada esperando um rosto. Quando reconhece, mostra a foto e o nome, com os botões "Bater o ponto" e "Não sou eu"; a batida só entra no toque. "Não sou eu" leva para a batida com senha.
+
+Gaps em aberto (11/12/2026):
+1. Transição: até a TASK-312 (Controlar o ponto) existir, o RH apura o ponto do Centro e do André Maggi no Secullum, com as batidas do app da Secullum. Trocando pelo nosso, o Secullum fica sem essas batidas.
+2. Senha da batida sem reconhecimento: a do usuário do sistema (a inicial é fácil de deduzir) ou um PIN só do ponto.
+3. Onde o gerente ou o RH confere a batida "sem reconhecimento" enquanto a tela do ponto (TASK-312) não existe.
+4. Cadastro do aparelho: em Relógios de Ponto, como mais um relógio da unidade, ligado uma vez pelo gerente ou pelo RH logado, para ninguém bater de casa.
+5. Registro do programa no INPI: fica fora do sistema, como o atestado técnico; o número vai no AFD e no comprovante.
+6. Por quanto tempo guardar a foto e a localização de cada batida (LGPD).
+Técnico, sem decisão: a escala casa as batidas pelo PIS (tblbatida.pis NOT NULL); a batida do app já sabe quem é e entra pela pessoa (o AFD do REP-P usa o CPF). A hora é a do servidor, não a do aparelho.
+
+Gap 1 (11/12/2026): quando o aparelho entra no Centro e no André Maggi é decisão do Fábio. Fica fora do plano.
+
+Gap 2 decidido em 11/12/2026: sem reconhecimento, o colaborador digita o usuário e a senha do sistema (os mesmos do Meu Painel), em vez de escolher o nome numa lista. Não tem PIN do ponto.
+
+Gap 3 decidido em 11/12/2026: a batida que entrou com senha vira um tipo novo no Livro de ocorrências (tblocorrencia, TASK-205), com a foto. O RH confere numa tela Ocorrências do pessoas, que mostra só as do ponto, com o Conferir (com observação) e o Reabrir que já existem.
+
+Gap 4 decidido em 11/12/2026: o aparelho da loja entra no cadastro de Dispositivos (PDV, tblpdv), com a autorização pelo uuid no cabeçalho X-Pdv e a localização que o PDV já usa. Não entra em Relógios de Ponto.
+
+Gap 5 decidido em 11/12/2026: o registro no INPI vira a TASK-315 (Registrar o programa de ponto no INPI), feita depois do go-live, fora do sistema (R$ 210,00, código 730 do e-Software). O sistema só precisa do campo do número do INPI, que vai no AFD e no comprovante.
+
+Gap 6 decidido em 11/12/2026: a foto e a localização de cada batida ficam guardadas por 5 anos, o prazo para reclamar na Justiça do Trabalho, e servem de defesa se o colaborador disser que a batida não foi dele. Depois disso, um agendamento apaga as duas; a batida continua.
+
+Decidido em 11/12/2026: a base de rostos conhecidos fica no servidor. Na foto de referência do RH, a Human gera a assinatura do rosto (embedding), e a API guarda a foto e a assinatura. No aparelho da loja, a Human gera a assinatura de quem está na frente da câmera e manda a assinatura e a foto para a API (com o X-Pdv). A API compara com as assinaturas de todos e devolve quem é. A assinatura só se compara com outra do mesmo modelo: a foto de referência fica guardada para recalcular as assinaturas se o modelo mudar.
+
+Ideia do Fábio em 11/12/2026, para depois: usar o mesmo reconhecimento facial para autenticar quem está autorizado a comprar no cadastro de um cliente (hoje o sistema não tem lista de autorizados). Proposta: a tabela das referências fica ligada à pessoa (tblpessoa), não ao colaborador, para servir também aos autorizados.
+
+Complemento da ideia (11/12/2026): uma pessoa pode estar autorizada a comprar em vários cadastros (o Fábio compra pelo dele, pelo da esposa, pelo da FDF e pelos das Migliorini). A foto de referência é uma só, da pessoa; a autorização é outra ligação, pessoa × cadastro (N:N).
+
+Decidido em 11/12/2026: a foto de referência e a assinatura do rosto ficam ligadas à pessoa (tblpessoa), e só pessoa física (tblpessoa.fisica) pode ter. Para pessoa jurídica, o sistema recusa e diz o motivo.
+
+Consequência (11/12/2026): qualquer pessoa física pode ter o rosto cadastrado. No aparelho do ponto, a API compara só com os rostos dos colaboradores ativos; cliente com rosto cadastrado não é reconhecido no ponto.
+
+Decidido em 12/12/2026: a tela de bater o ponto é uma página do app Negócios, onde o aparelho já é dispositivo do PDV (X-Pdv, localização). A foto de referência continua no Pessoas, na tela da pessoa.
+
+Decidido em 12/12/2026: o rosto é genérico, da pessoa, e não do RH. Um card Rosto na tela da pessoa, para qualquer pessoa física: tira as fotos e a pessoa assina o termo da LGPD com o dedo na tela (como no ciente da escala); sem o termo, a foto não é salva. É um componente compartilhado (@components), para servir depois aos autorizados do cliente no Negócios. Quem cadastra ou troca o rosto: se a pessoa tem colaborador vinculado, só o grupo Recursos Humanos; senão, o grupo Financeiro.
+Em discussão (12/12/2026): o Fábio quer também o logotipo da pessoa jurídica e sugeriu a mesma estrutura de imagens da pessoa, marcando qual imagem é o rosto da autenticação.
+
+Decidido em 12/12/2026: as fotos do rosto ficam no motor de imagens da TASK-82, como tipo privado. A TASK-313 depende dela.
+
+Decidido em 12/12/2026: o rosto da autenticação é uma ou mais imagens da galeria da pessoa (TASK-82), marcadas como rosto. A pessoa tem várias imagens (N:1); a principal, o avatar, pode ser uma delas ou outra.
 <!-- SECTION:NOTES:END -->
