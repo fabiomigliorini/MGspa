@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-12 20:43'
+updated_date: '2026-12-12 20:51'
 labels:
   - pessoas
 dependencies: []
@@ -45,6 +45,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #21 Janela do grupo recusa números que não fecham com quem está no grupo: vir todo mundo num dia, ou não sobrar ninguém para folgar nos dias sem número
 - [x] #22 Na semana, o dia de trabalho sem horário gravado mostra sem horário, em vez da célula em branco
 - [x] #23 Na lista Ciente pendente da escala (celular do gerente), cada pessoa aparece numa linha só, com as semanas que faltam; tocar abre a janela com tudo o que falta a ela
+- [x] #24 Na tela Relógios de Ponto, clicar no colaborador abre o cartão ponto dele no mês da batida; o cadastro da pessoa fica num botão da linha
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -117,4 +118,6 @@ AC #22 (12/12/2026): achado no teste do AC #7 (domingo em verde na semana): na s
 AC #23 (12/12/2026): com a janela juntando tudo o que falta à pessoa (AC #20), a lista Ciente pendente do mês e da semana mostrava uma linha por ciente (12 pessoas do Botânico com 3 semanas = 36 linhas), e tocar em qualquer uma já abria as três. Ele escolheu uma linha por pessoa. DialogCientesPendentes agrupa por colaborador, em ordem de nome: as unidades, as semanas que faltam (semanas de 30/11 a 06/12, 14 a 20/12 e 21 a 27/12) e o pedido mais antigo; tocar abre a janela pelo primeiro ciente que o gerente pode assinar, e ela junta os outros. Só front. Teste: como gerente, Escala > mês com semana publicada > card Ciente pendente: uma linha por pessoa; tocar, assinar, e a linha some.
 
 AC #20, teste (12/12/2026, a pedido dele): API em transação desfeita com a Edjane com cientes no Botânico (filial 102) e no Centro (103) e o gustavo, gerente da 102: ele vê e assina só os do Botânico; com o do Centro na lista, recusa (403) e não assina nenhum; id repetido, não numérico, lista vazia e colaborador que não existe tratados; a lista do que falta responde em 24 a 57 ms. Tela (headless): pela janela do dia do gerente, pela lista Meus cientes, celular de 320 px (janela e quadro cabem) e toque duplo em Assinar os 3 (um POST só). Achado e corrigido: se o ciente ou a lista do que falta não carregava, a janela ficava girando para sempre (ou mostrava só o ciente aberto); agora fecha e fica o aviso de erro. Assinatura recusada (outro aparelho assinou antes) mantém a janela aberta com o aviso.
+
+AC #24 (12/12/2026): ele pediu que a linha da tela Relógios de Ponto levasse ao cartão ponto do colaborador, onde a batida aparece, em vez do cadastro da pessoa. A linha do colaborador abre pontoColaborador no mês do ponto em que cai a data da tela (mesDoPonto: depois do dia 25 já é o mês seguinte); o cadastro virou o botão person (Cadastro da pessoa) no fim da linha, o mesmo do cabeçalho do cartão. PIS que casou só com a pessoa, sem colaborador, continua indo ao cadastro; PIS sem pessoa segue sem link. Só front: pessoas/src/pages/relogioponto/RelogioPontoDia.vue (a API já mandava o codcolaborador). Antes de 14/12 o cartão mostra o dia como Antes do início do ponto, sem as batidas. Teste: /relogio-ponto/2026-12-14 ou depois > clicar na linha: cartão de dezembro com a batida no dia; o ícone de pessoa abre o cadastro.
 <!-- SECTION:NOTES:END -->

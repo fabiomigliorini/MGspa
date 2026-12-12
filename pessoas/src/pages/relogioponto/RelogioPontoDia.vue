@@ -11,6 +11,7 @@ import {
 } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
 import { relogioPontoStore } from 'stores/relogioPonto'
+import { mesDoPonto, mesVizinho } from 'src/utils/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
@@ -62,6 +63,28 @@ const corEscala = (p) => {
   if (!p.codcolaborador) return 'text-orange-8'
   if (p.folgacombatida) return 'text-negative'
   return 'text-grey-7'
+}
+
+// --- para onde a linha leva ---
+
+// O mês do ponto (26 a 25) em que cai o dia, com o mês em dois dígitos para o endereço
+const mesPonto = computed(() => {
+  if (!data.value) return null
+  const m = mesDoPonto(data.value)
+  return mesVizinho(m.ano, m.mes, 0)
+})
+
+// Colaborador: o cartão ponto do mês, onde a batida aparece. PIS que casou só com a
+// pessoa, sem colaborador: o cadastro dela.
+const rotaLinha = (p) => {
+  if (p.codcolaborador) {
+    return {
+      name: 'pontoColaborador',
+      params: { ...mesPonto.value, codcolaborador: p.codcolaborador },
+    }
+  }
+  if (p.codpessoa) return { name: 'pessoaView', params: { id: p.codpessoa } }
+  return undefined
 }
 
 // --- janelas ---
@@ -245,13 +268,7 @@ onMounted(carregar)
               </div>
 
               <q-list v-else separator>
-                <q-item
-                  v-for="p in r.pessoas"
-                  :key="p.pis"
-                  :to="
-                    p.codpessoa ? { name: 'pessoaView', params: { id: p.codpessoa } } : undefined
-                  "
-                >
+                <q-item v-for="p in r.pessoas" :key="p.pis" :to="rotaLinha(p)">
                   <q-item-section>
                     <q-item-label class="ellipsis">
                       {{ p.pessoa || p.nomerelogio || `PIS ${formataPisPasep(p.pis)}` }}
@@ -265,6 +282,19 @@ onMounted(carregar)
                   </q-item-section>
                   <q-item-section side class="text-body2 text-grey-9">
                     {{ p.horas.join(' · ') }}
+                  </q-item-section>
+                  <q-item-section v-if="p.codcolaborador" side>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="person"
+                      :to="{ name: 'pessoaView', params: { id: p.codpessoa } }"
+                    >
+                      <q-tooltip>Cadastro da pessoa</q-tooltip>
+                    </q-btn>
                   </q-item-section>
                 </q-item>
               </q-list>
