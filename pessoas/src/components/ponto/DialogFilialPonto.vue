@@ -41,8 +41,11 @@ watch(dialog, async (aberto) => {
           <q-item-section>
             <q-item-label>{{ f.filial }}</q-item-label>
             <q-item-label caption>
-              {{ f.colaboradores === 1 ? '1 colaborador' : `${f.colaboradores} colaboradores` }}
-              que batem ponto
+              {{
+                f.colaboradores === 1
+                  ? '1 colaborador que bate ponto'
+                  : `${f.colaboradores} colaboradores que batem ponto`
+              }}
             </q-item-label>
           </q-item-section>
         </q-item>

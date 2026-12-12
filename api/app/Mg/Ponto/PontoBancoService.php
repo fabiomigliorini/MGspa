@@ -87,6 +87,12 @@ class PontoBancoService
             }
             $saldo = $dias + $lanc;
             $fimSemestre = $ateC->toDateString() === $sFim->toDateString();
+            // o saldo negativo só se decide depois que o semestre acaba
+            $encerrado = $fimSemestre && $sFim->lt(Carbon::today());
+            // a decisão cobre o saldo de quando foi tomada: se o saldo mudou depois, decide de novo
+            $antes = $saldo - ($fimSemestre && $decisao && $decisao->tipo === 'D' ? (int) $decisao->minutos : 0);
+            $desatualizada = $fimSemestre && $decisao
+                && (int) $decisao->minutos !== ($decisao->tipo === 'D' ? -$antes : $antes);
             $ret[$cod] = [
                 'inicio' => $sIni->toDateString(),
                 'fim' => $sFim->toDateString(),
@@ -94,10 +100,11 @@ class PontoBancoService
                 'lancamentos' => $lista,
                 'saldo' => $saldo,
                 'fimsemestre' => $fimSemestre,
+                'encerrado' => $encerrado,
                 // no fim do semestre a sobra positiva vai à folha com 60%
                 'pagar' => $fimSemestre && $saldo > 0 ? $saldo : 0,
-                'decisao' => $decisao ? static::lancamento($decisao) : null,
-                'pendente' => $fimSemestre && $saldo < 0 && !$decisao,
+                'decisao' => $decisao ? static::lancamento($decisao) + ['desatualizada' => $desatualizada] : null,
+                'pendente' => $encerrado && (($antes < 0 && !$decisao) || $desatualizada),
             ];
         }
         return $ret;
@@ -157,6 +164,8 @@ class PontoBancoService
     {
         [, $sFim] = PontoService::semestre($fim);
         abort_unless($sFim->toDateString() === $fim, 422, 'O semestre termina em 25/06 ou 25/12.');
+        abort_unless($sFim->lt(Carbon::today()), 422, 'O semestre do banco vai até ' . $sFim->format('d/m/Y')
+            . ': o saldo negativo se decide depois.');
         PontoService::autorizaAjustar($codcolaborador, $fim);
         PontoService::recusaMesFechado($fim);
         $b = static::semestre([$codcolaborador], $fim)[$codcolaborador] ?? null;

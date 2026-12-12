@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 04:06'
-updated_date: '2026-12-11 20:11'
+updated_date: '2026-12-12 18:57'
 labels:
   - pessoas
 dependencies:
@@ -74,4 +74,6 @@ Etapas 1 a 12 feitas em 11/12, na árvore, sem commit. Decisões de implementaç
 - AEJ, registro 07: DSR (1) = dia de folga ou domingo sem batida; folga que compensa domingo/feriado = 4; falta sem justificativa = 2; banco = 3, só o movimento do dia (sem o saldo inicial nem a sobra paga do semestre).
 - AEJ, registro 08: MGspa 1.0, FDF Serviços Administrativos (filial 201), e-mail do cadastro da pessoa.
 - Atestado técnico: modelo do gov.br de 08/06/2022 (art. 89, § 1º, PAdES); 3 PDFs, um por empresa com gente batendo ponto (Migliorini & Migliorini, FDF Serviços, Vitorio Migliorini), Fábio como responsável legal e técnico. Fora do sistema.
+
+Testes de 12/12 (API ponta a ponta em transação desfeita, AEJ conferido com openssl, telas no headless): corrigidos a folga a mais que mudava em mês fechado, o saldo negativo do banco que pedia decisão antes de o semestre acabar, a decisão do banco que ficava velha quando o saldo mudava depois (volta a pedir), o cadeado de fechar o mês que abria a confirmação com pendência ou antes do dia 25 (agora desabilitado com o motivo) e o plural de 'colaborador que bate ponto'.
 <!-- SECTION:NOTES:END -->

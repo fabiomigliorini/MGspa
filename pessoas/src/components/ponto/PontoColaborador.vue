@@ -28,6 +28,7 @@ const fimSemestre = computed(
 
 const textoFimSemestre = computed(() => {
   const b = banco.value
+  if (b.decisao?.desatualizada) return 'O saldo mudou depois da decisão: desfaça e decida de novo'
   if (b.decisao?.tipo === 'D') {
     return `Saldo negativo de ${formataSaldo(-b.decisao.minutos)} descontado na folha`
   }
@@ -35,6 +36,9 @@ const textoFimSemestre = computed(() => {
     return `Saldo negativo de ${formataSaldo(b.decisao.minutos)} passa para o semestre seguinte`
   }
   if (b.saldo > 0) return `Sobra de ${formataSaldo(b.saldo)} vai à folha com 60%, e o banco zera`
+  if (!b.encerrado) {
+    return `Saldo negativo de ${formataSaldo(b.saldo)} até agora: decide depois de ${formataData(b.fim, 0)}`
+  }
   return `Saldo negativo de ${formataSaldo(b.saldo)}: desconta na folha ou passa para o seguinte?`
 })
 const col = computed(() => props.ponto.colaborador)
@@ -239,10 +243,7 @@ const abrirPendencia = (p) => {
     <q-card v-if="fimSemestre" bordered flat class="q-mb-md">
       <q-item>
         <q-item-section avatar>
-          <q-icon
-            name="savings"
-            :color="banco.saldo < 0 && !banco.decisao ? 'orange-8' : 'grey-6'"
-          />
+          <q-icon name="savings" :color="banco.pendente ? 'orange-8' : 'grey-6'" />
         </q-item-section>
         <q-item-section>
           <q-item-label>{{ textoFimSemestre }}</q-item-label>
@@ -253,7 +254,7 @@ const abrirPendencia = (p) => {
         </q-item-section>
       </q-item>
       <div
-        v-if="ponto.ajusta && (banco.decisao || banco.saldo < 0)"
+        v-if="ponto.ajusta && (banco.decisao || (banco.encerrado && banco.saldo < 0))"
         class="row justify-end q-px-md q-pb-sm q-gutter-sm"
       >
         <q-btn

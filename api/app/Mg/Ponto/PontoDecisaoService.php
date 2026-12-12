@@ -63,6 +63,7 @@ class PontoDecisaoService
     {
         $d = static::escalaDia($codescaladia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
+        PontoService::recusaMesFechado($d->data);
         abort_unless($d->tipo === 'F', 422, 'Só a folga compensa o domingo ou o feriado.');
         if ($codcompensada) {
             $ok = collect(static::compensaveis((int) $d->codcolaborador, $d->data, $codescaladia))

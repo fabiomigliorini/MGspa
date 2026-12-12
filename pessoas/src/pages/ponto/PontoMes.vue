@@ -58,6 +58,16 @@ const decidir = computed(
 )
 const semPis = computed(() => colaboradores.value.filter((c) => c.sempis))
 
+// Por que o mês ainda não fecha; null quando fecha
+const naoFecha = computed(() => {
+  if (!dados.value) return null
+  if (dados.value.mes.fim >= hoje()) {
+    return `O mês só fecha depois do dia ${formataData(dados.value.mes.fim, 0)}`
+  }
+  if (impares.value || decidir.value) return 'O mês tem batida ímpar ou decisão pendente'
+  return null
+})
+
 // --- por unidade, na ordem da escala ---
 
 const unidades = computed(() => {
@@ -219,10 +229,10 @@ onMounted(carregar)
                 size="sm"
                 color="grey-7"
                 icon="lock"
-                :disable="sPonto.salvando"
+                :disable="sPonto.salvando || !!naoFecha"
                 @click="fechar()"
               >
-                <q-tooltip>Fechar o mês</q-tooltip>
+                <q-tooltip>{{ naoFecha || 'Fechar o mês' }}</q-tooltip>
               </q-btn>
             </template>
           </CabecalhoEscala>
