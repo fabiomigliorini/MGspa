@@ -5,7 +5,7 @@ namespace Mg\Escala;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Assinatura desenhada do ciente (SVG). As regras de negócio ficam nos services da escala (doc-10).
+ * Assinatura desenhada (SVG) dos cientes de um colaborador, todos de uma vez. As regras de negócio ficam nos services da escala (doc-10).
  */
 class EscalaAssinaturaRequest extends FormRequest
 {
@@ -17,6 +17,8 @@ class EscalaAssinaturaRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'cientes' => 'required|array|min:1|max:60',
+            'cientes.*' => 'integer',
             'assinatura' => 'required|string|max:200000',
         ];
     }

@@ -47,22 +47,9 @@ class MeuPainelEscalaService
                     $publicada = true;
                 }
                 $mot = E::afastamentoNoDia($afast, $data);
-                $linha = [
-                    'data' => $data,
-                    'tipo' => $dia->tipo ?? null,
-                    'horario' => $dia->horario ?? null,
-                    'onde' => null,
-                    'afastamento' => $mot,
-                    'motivo' => null,
-                    'mudou' => false,
-                ];
+                $linha = static::linha($data, $dia, $mot, $dados, $nomeUnidade, $nomeSetor);
                 if ($dia && $dia->status === 'P') {
-                    $ondeU = $dia->codunidadenegocio ?: ($dados->codunidadenegocio ?? null);
-                    $ondeS = $dia->codsetor ?: ($dados->codsetor ?? null);
-                    $linha['onde'] = trim(($nomeSetor[$ondeS] ?? '') . ' · ' . ($nomeUnidade[$ondeU] ?? ''), ' ·');
                     if ($dia->alteracoes > 0) {
-                        $linha['mudou'] = true;
-                        $linha['motivo'] = $dia->motivo;
                         $ultima = DB::table('tblescalaalteracao')->where('codescaladia', $dia->codescaladia)->max('criacao');
                         if ($ultima && (!$mudou || $ultima > $mudou)) {
                             $mudou = $ultima;
@@ -140,5 +127,33 @@ class MeuPainelEscalaService
                 'inicio' => $c->inicio,
             ], $cientes),
         ];
+    }
+
+    /**
+     * Um dia da escala como o colaborador vê, no Minha escala e na janela do
+     * ciente: o onde, o motivo e o selo de mudou só na semana publicada.
+     * $dia é a linha do E::diasGravados.
+     */
+    public static function linha(string $data, ?object $dia, ?string $afastamento, ?object $dados, array $nomeUnidade, array $nomeSetor): array
+    {
+        $linha = [
+            'data' => $data,
+            'tipo' => $dia->tipo ?? null,
+            'horario' => $dia->horario ?? null,
+            'onde' => null,
+            'afastamento' => $afastamento,
+            'motivo' => null,
+            'mudou' => false,
+        ];
+        if ($dia && $dia->status === 'P') {
+            $ondeU = $dia->codunidadenegocio ?: ($dados->codunidadenegocio ?? null);
+            $ondeS = $dia->codsetor ?: ($dados->codsetor ?? null);
+            $linha['onde'] = trim(($nomeSetor[$ondeS] ?? '') . ' · ' . ($nomeUnidade[$ondeU] ?? ''), ' ·');
+            if ($dia->alteracoes > 0) {
+                $linha['mudou'] = true;
+                $linha['motivo'] = $dia->motivo;
+            }
+        }
+        return $linha;
     }
 }

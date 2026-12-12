@@ -227,11 +227,20 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    assinar(codescalaciente, assinatura) {
+    // o que falta o colaborador assinar, para conferir e assinar de uma vez
+    cientesDoColaborador(codcolaborador) {
+      return this.ler(
+        () => api.get(`v1/escala/colaborador/${codcolaborador}/ciente/pendente`),
+        'Erro ao carregar os cientes',
+      )
+    },
+
+    // uma assinatura só para os cientes de um colaborador
+    assinar(cientes, assinatura) {
       return this.pedir(
-        () => api.post(`v1/escala/ciente/${codescalaciente}/assinatura`, { assinatura }),
+        () => api.post('v1/escala/ciente/assinatura', { cientes, assinatura }),
         'Erro ao assinar',
-        'Ciente assinado',
+        cientes.length === 1 ? 'Ciente assinado' : `${cientes.length} cientes assinados`,
       )
     },
 

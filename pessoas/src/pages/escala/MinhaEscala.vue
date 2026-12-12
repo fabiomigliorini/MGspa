@@ -2,11 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
-import { formataData, formataDiaSemana, formataTimestamp } from '@components/formatters'
+import { formataData, formataTimestamp } from '@components/formatters'
 import { diasEntre, hoje } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
-import { NOMES_MES, segundaDaSemana, textoDia, textoHorario, textoSemana } from 'src/utils/escala'
+import { NOMES_MES, segundaDaSemana, textoDia, textoSemana } from 'src/utils/escala'
 import DialogCiente from 'components/escala/DialogCiente.vue'
+import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
 import { abrirPdf } from '@components/abrirPdf'
 import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
@@ -15,7 +16,8 @@ import PontoColaborador from 'components/ponto/PontoColaborador.vue'
 import DialogCientePonto from 'components/ponto/DialogCientePonto.vue'
 
 // Minha escala (doc-10, fase 3): o colaborador vê as próximas semanas
-// publicadas e dá o ciente da publicação e de cada mudança.
+// publicadas e dá o ciente da publicação e de cada mudança. Tudo o que falta
+// assinar se confere numa janela só e se assina de uma vez.
 
 const sEscala = escalaStore()
 
@@ -63,8 +65,8 @@ const pendentes = computed(() => (painel.value?.cientes || []).filter((c) => !c.
 // o card Ciente conta os da escala e os do espelho do ponto
 const faltaAssinar = computed(() => pendentes.value.length + cientesPonto.value.length)
 
-// O ciente é por semana: o botão de assinar fica no card da semana dele
-const cienteDaSemana = (s) => pendentes.value.find((c) => c.inicio === s.inicio)
+// o card da semana mostra que falta o ciente dela; assinar é pelo aviso do topo
+const faltaNaSemana = (s) => pendentes.value.some((c) => c.inicio === s.inicio)
 
 const esta = segundaDaSemana(hoje())
 
@@ -96,12 +98,6 @@ const diasAteFolga = computed(() => {
 const assinar = (cod) => {
   codescalaciente.value = cod
   dialogCiente.value = true
-}
-
-const classeDia = (d) => {
-  if (d.afastamento) return 'bg-purple-1'
-  if (d.tipo === 'F' || d.tipo === 'H') return 'bg-green-1'
-  return ''
 }
 
 onMounted(carregar)
@@ -137,6 +133,35 @@ onMounted(carregar)
                 </div>
               </div>
             </div>
+
+            <!-- AVISO DE CIENTE: abre a janela com tudo o que falta -->
+            <q-card v-if="pendentes.length" flat class="bg-orange-1 q-mb-md">
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="notifications_active" color="orange-8" size="32px" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-weight-medium">
+                    {{
+                      pendentes.length === 1
+                        ? 'Você tem 1 ciente para assinar'
+                        : `Você tem ${pendentes.length} cientes para assinar`
+                    }}
+                  </q-item-label>
+                  <q-item-label caption>Confira e assine tudo de uma vez</q-item-label>
+                </q-item-section>
+              </q-item>
+              <div class="row justify-end q-px-md q-pb-md">
+                <q-btn
+                  unelevated
+                  no-caps
+                  color="orange-8"
+                  icon="draw"
+                  label="Conferir e assinar"
+                  @click="assinar(pendentes[0].codescalaciente)"
+                />
+              </div>
+            </q-card>
 
             <!-- RESUMO -->
             <div class="row q-col-gutter-md q-mb-md">
@@ -179,56 +204,18 @@ onMounted(carregar)
                   color="orange-8"
                   :label="`mudou em ${formataData(s.mudou, 0)}`"
                 />
-                <q-btn
-                  v-if="cienteDaSemana(s)"
-                  unelevated
-                  no-caps
-                  size="sm"
+                <q-badge
+                  v-if="faltaNaSemana(s)"
+                  outline
                   color="orange-8"
-                  icon="draw"
-                  label="Assinar"
+                  label="falta assinar"
                   class="q-ml-sm"
-                  @click="assinar(cienteDaSemana(s).codescalaciente)"
                 />
               </q-item-label>
               <div v-if="!s.publicada" class="q-px-md q-pb-md text-grey-7">
                 Ainda não publicada.
               </div>
-              <q-list v-else separator>
-                <q-item v-for="d in s.dias" :key="d.data" :class="classeDia(d)">
-                  <q-item-section avatar style="min-width: 48px">
-                    <div class="text-caption text-grey-7">{{ formataDiaSemana(d.data) }}</div>
-                    <div class="text-h6">{{ d.data.slice(8, 10) }}</div>
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label v-if="d.afastamento" class="text-purple-8">
-                      {{ d.afastamento }}
-                    </q-item-label>
-                    <q-item-label
-                      v-else-if="d.tipo === 'F'"
-                      class="text-green-8 text-weight-medium"
-                    >
-                      Folga
-                    </q-item-label>
-                    <q-item-label
-                      v-else-if="d.tipo === 'H'"
-                      class="text-green-8 text-weight-medium"
-                    >
-                      Feriado
-                    </q-item-label>
-                    <q-item-label v-else-if="d.tipo === 'T'">{{
-                      textoHorario(d.horario) || 'Trabalha, sem horário'
-                    }}</q-item-label>
-                    <q-item-label v-else class="text-grey-6">Sem escala</q-item-label>
-                    <q-item-label caption v-if="d.motivo || (d.tipo === 'T' && d.onde)">
-                      {{ d.motivo || d.onde }}
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section side v-if="d.mudou">
-                    <q-badge color="orange-8" label="mudou" />
-                  </q-item-section>
-                </q-item>
-              </q-list>
+              <DiasDaSemana v-else :dias="s.dias" />
             </q-card>
 
             <!-- CIENTES -->

@@ -142,8 +142,11 @@ da fila.
   futura (TASK-310, Selfie no ciente da escala): selfie com validação própria (foto de referência
   do RH, consentimento LGPD, biblioteca aberta, prova de vida simples).
 - Pendentes: aviso no Meu Painel, lista de pendentes na escala e assinatura no celular do gerente
-  (o gerente abre o ciente do colaborador e ele assina ali). Notificação no celular (web push):
-  descartada em 10/12.
+  (o gerente abre o ciente do colaborador e ele assina ali). Aberto um ciente que falta, a janela
+  traz **tudo o que falta àquela pessoa**, uma semana embaixo da outra, com os dias e as mudanças, e
+  **uma assinatura só vale para todos** (cada ciente grava a mesma assinatura, hora, aparelho e IP;
+  ou assina todos, ou nenhum). Sem caixa para desmarcar nem uma etapa por ciente: ciente é "vi",
+  não "concordo" (12/12). Notificação no celular (web push): descartada em 10/12.
 - **Quem altera**: gerente (grupo Gerente na filial da unidade) e RH (grupo Recursos Humanos, todas).
   Todos os dois grupos veem tudo.
 
@@ -267,9 +270,10 @@ foge da regra.
   semana (pela data da folga, com "vem no sábado" de quem vem no dia em que vêm poucos) e as trocas do
   período. A seta volta para a
   escala do mês, na unidade do grupo.
-- **Minha escala** (`/minha-escala`, no menu junto do Meu Painel): aviso com "Conferir e assinar",
-  cards (próxima folga, folgas no mês, cientes), uma lista por semana com o selo "mudou", a
-  semana não publicada, e "Meus cientes".
+- **Minha escala** (`/minha-escala`, no menu junto do Meu Painel): aviso "Você tem N cientes para
+  assinar" com "Conferir e assinar" (abre a janela com tudo o que falta, inclusive semana que não
+  está na tela), cards (próxima folga, folgas no mês, cientes), uma lista por semana com os selos
+  "mudou" e "falta assinar", a semana não publicada, e "Meus cientes".
 
 ## Modelo de dados (`api/database/escala.sql`)
 

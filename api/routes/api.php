@@ -1593,7 +1593,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
         Route::get('ciente/pendentes', "{$c}@cientesPendentes");
         Route::get('ciente/{codescalaciente}', "{$c}@ciente")->whereNumber('codescalaciente');
-        Route::post('ciente/{codescalaciente}/assinatura', "{$c}@assinar")->whereNumber('codescalaciente');
+        Route::post('ciente/assinatura', "{$c}@assinar");
+        Route::get('colaborador/{codcolaborador}/ciente/pendente', "{$c}@cientesDoColaborador")->whereNumber('codcolaborador');
         Route::get('meu-painel', "{$c}@meuPainel");
 
         Route::post('abertura', "{$c}@abrir");

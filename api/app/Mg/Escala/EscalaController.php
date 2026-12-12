@@ -196,12 +196,18 @@ class EscalaController extends Controller
         return response()->json(['data' => EscalaCienteService::detalhe($ciente)]);
     }
 
-    public function assinar(int $codescalaciente, EscalaAssinaturaRequest $request)
+    /** O que falta o colaborador assinar, para conferir e assinar de uma vez. */
+    public function cientesDoColaborador(int $codcolaborador)
     {
-        $ciente = EscalaCiente::findOrFail($codescalaciente);
-        return $this->transacao(fn() => new EscalaCienteResource(EscalaCienteService::assinar(
-            $ciente,
-            $request->validated()['assinatura'],
+        return response()->json(['data' => EscalaCienteService::pendentesDoColaborador($codcolaborador)]);
+    }
+
+    public function assinar(EscalaAssinaturaRequest $request)
+    {
+        $d = $request->validated();
+        return $this->transacao(fn() => EscalaCienteResource::collection(EscalaCienteService::assinar(
+            $d['cientes'],
+            $d['assinatura'],
             $request->userAgent(),
             $request->ip()
         )));

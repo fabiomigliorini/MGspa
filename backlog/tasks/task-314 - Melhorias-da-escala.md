@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 14:55'
-updated_date: '2026-12-12 20:19'
+updated_date: '2026-12-12 20:30'
 labels:
   - pessoas
 dependencies: []
@@ -40,6 +40,7 @@ Task guarda-chuva dos ajustes pedidos na escala de folgas (doc-10) depois de ela
 - [x] #16 Tela do grupo de rodízio (/escalagrupo/{codescalagrupo}), aberta pela janela do rodízio: extrato de duas voltas para trás e até duas para frente, fila da próxima semana, trocas autorizadas e as configurações do grupo, que saem da janela; a janela fica com os dias, a fila e o botão da tela
 - [x] #17 Horário padrão da loja na tela Horário Padrão, de segunda a sábado com turnos, com o abre sábado (sai da janela da unidade); horário próprio da loja numa data (volta às aulas, Natal, domingo aberto) na tela do dia, e o ícone de abrir a unidade sai da semana
 - [x] #18 No Minha escala, dia de trabalho sem horário gravado mostra Trabalha, sem horário, em vez da linha em branco
+- [x] #20 No Minha escala, todos os cientes que faltam (inclusive de semana que não aparece na tela) se conferem numa janela só, uma pendência embaixo da outra com os dias da semana e as mudanças, e se assinam com uma assinatura só; o card da semana mostra o selo falta assinar
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -96,4 +97,6 @@ AC #13, teste (12/12/2026, a pedido dele): script em transação desfeita, com g
 Testes do horário da loja (12/12): cenários no servidor (salvar padrão, data em dia útil, sábado fechado, domingo, abertura antiga sem horário, semana e dia), validações da API e telas (mês, semana, dia no computador e no celular, horário padrão nos 6 dias, janela do colaborador com os avisos, salvar unidade sem o abre sábado). Corrigido: salvar o padrão de unidade inexistente dava erro de banco em vez de 404; o dia aberto sem horário dizia "fechada" na legenda da Loja; a janela da data dizia "O padrão é null" no dia sem padrão e "abre com este horário" na data antiga sem horário.
 
 AC #7, pendências decididas em 12/12/2026: (1) na semana, a folga do domingo aparece como Folga em verde, igual às outras (era folga pequena em cinza); o ✓ de tirou continua só de segunda a sábado. Só front: EscalaSemana.vue. (2) Folgas no mês do Minha escala não conta como tirada a folga em dia de afastamento, como a coluna Folgas do mês (MeuPainelEscalaService); antes, com atestado lançado depois da escala no dia da folga, podia mostrar 3 de 2. Teste: Escala > qualquer semana montada, coluna do domingo em verde; lançar um atestado no dia da folga de alguém com semana publicada: o Minha escala dele e a coluna Folgas do mês mostram o mesmo número.
+
+AC #20 (12/12/2026): ele não quis botão por semana (AC #8) depois de ver que a semana fora da tela ficava sem botão (a de 30/11 da Gardenia). Decidido: uma janela com tudo o que falta e uma assinatura só, sem caixa para desmarcar nem wizard (ciente é "vi", não "concordo"; quatro assinaturas iguais não provam mais que uma). API: GET v1/escala/colaborador/{codcolaborador}/ciente/pendente (EscalaCienteService::pendentesDoColaborador: o próprio colaborador vê todos, quem altera a escala os das unidades que altera, na ordem das semanas) e POST v1/escala/ciente/assinatura {cientes: [...], assinatura} no lugar do POST ciente/{cod}/assinatura (EscalaCienteService::assinar com lockForUpdate: só cientes de um colaborador, ou assina todos ou nenhum, cada um grava a mesma assinatura, hora, aparelho e IP). O detalhe do ciente traz os dias da semana (dias), montados pelo MeuPainelEscalaService::linha, o mesmo do Minha escala. Front: DialogCiente aberto num ciente que falta carrega tudo o que falta à pessoa, um card por semana (descrição, mudanças com antes e motivo, os dias pelo componente novo DiasDaSemana), o quadro no fim com "A assinatura vale para os N cientes acima" e o botão Assinar os N; tela cheia no celular, só o meio rola; aberto num assinado, mostra ele e a assinatura. Como a janela é a mesma, vale também na lista de cientes pendentes da escala e na janela do dia (assinatura no celular do gerente). Minha escala: volta o aviso no topo (Você tem N cientes para assinar + Conferir e assinar) e o card da semana troca o botão pelo selo falta assinar. doc-10 atualizado. Teste: publicar uma unidade em que a pessoa tem mais de uma semana; no Minha escala dela, Conferir e assinar mostra todas as semanas (inclusive a passada), desenhar e Assinar os N: aviso e selos somem, Meus cientes mostra todos assinados na mesma hora.
 <!-- SECTION:NOTES:END -->
