@@ -153,6 +153,12 @@ class EscalaController extends Controller
         return EscalaGrupoResource::collection(EscalaGrupoService::listar($codsetor ? (int) $codsetor : null));
     }
 
+    public function grupo(int $codescalagrupo)
+    {
+        $grupo = EscalaGrupo::findOrFail($codescalagrupo);
+        return response()->json(['data' => EscalaGrupoService::painel($grupo)]);
+    }
+
     public function rodizio(int $codcolaborador)
     {
         return response()->json(['data' => EscalaGrupoService::rodizio($codcolaborador)]);
@@ -207,15 +213,28 @@ class EscalaController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Abertura especial
+    // Horário da loja: o padrão e o de uma data
     // ------------------------------------------------------------------
+
+    public function salvarHorarioLoja(int $codunidadenegocio, HorarioLojaRequest $request)
+    {
+        $d = $request->validated();
+        return $this->transacao(fn() => response()->json(['data' => EscalaLojaService::salvarPadrao(
+            $codunidadenegocio,
+            $d['dias'] ?? [],
+            (bool) $d['abresabado']
+        )]));
+    }
 
     public function abrir(EscalaAberturaRequest $request)
     {
         $d = $request->validated();
-        return $this->transacao(fn() => new EscalaAberturaResource(
-            EscalaCadastroService::abrir((int) $d['codunidadenegocio'], $d['data'], $d['observacao'] ?? null)
-        ));
+        return $this->transacao(fn() => new EscalaAberturaResource(EscalaCadastroService::abrir(
+            (int) $d['codunidadenegocio'],
+            $d['data'],
+            $d['horario'],
+            $d['observacao'] ?? null
+        )));
     }
 
     public function fechar(int $codunidadenegocio, string $data)

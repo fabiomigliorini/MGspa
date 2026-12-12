@@ -22,6 +22,7 @@ import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogHorarioPadrao from 'components/escala/DialogHorarioPadrao.vue'
 import DialogCopiarHorario from 'components/escala/DialogCopiarHorario.vue'
 import DialogRodizio from 'components/escala/DialogRodizio.vue'
+import DialogHorarioLoja from 'components/escala/DialogHorarioLoja.vue'
 
 // Horário padrão (doc-10): o que o rascunho da escala usa, colaborador por colaborador, numa
 // unidade (uma aba) e num dia da semana, na régua da tela do dia. Clicar na pessoa abre a janela
@@ -81,8 +82,17 @@ const trechos = (p) => p.dias?.[diasemana.value] || []
 
 const pessoasDaAba = computed(() => (unidade.value?.setores || []).flatMap((s) => s.pessoas))
 
+// O horário padrão da loja tem o formato do da pessoa ({ 1: [...], …, 6: [...] }): a linha da loja
+// usa as mesmas barras, intervalos e total
+const loja = computed(() => ({ dias: unidade.value?.loja || {} }))
+
+// Sábado de quem não abre todo sábado: o horário vale quando abrir, na tela do dia
+const lojaFechada = computed(() => diasemana.value === 6 && !unidade.value?.abresabado)
+
 // Da hora cheia do primeiro horário do dia à hora cheia depois do último, na unidade
-const faixa = computed(() => faixaHorario(pessoasDaAba.value.flatMap(trechos)))
+const faixa = computed(() =>
+  faixaHorario([...trechos(loja.value), ...pessoasDaAba.value.flatMap(trechos)]),
+)
 
 const horas = computed(() => {
   const lista = []
@@ -188,6 +198,11 @@ const aberta = ref(null)
 const dialogHorario = ref(false)
 const dialogCopiar = ref(false)
 const dialogRodizio = ref(false)
+const dialogLoja = ref(false)
+
+const editarLoja = () => {
+  if (unidade.value?.podeeditar) dialogLoja.value = true
+}
 
 const editar = (p) => {
   if (!unidade.value?.podeeditar) return
@@ -310,12 +325,7 @@ onMounted(carregar)
               flat
               class="q-mb-md"
             >
-              <q-item-label header>
-                {{ u.descricao }}
-                <span v-if="diasemana === 6 && !u.abresabado" class="text-caption q-ml-sm">
-                  não abre aos sábados
-                </span>
-              </q-item-label>
+              <q-item-label header>{{ u.descricao }}</q-item-label>
 
               <div class="q-px-md q-pb-md">
                 <!-- horas e quantos estão na loja -->
@@ -347,6 +357,61 @@ onMounted(carregar)
                     </div>
                   </div>
                   <div v-if="!celular" class="col-auto" style="width: 64px"></div>
+                </div>
+
+                <!-- o horário padrão da loja no dia da semana -->
+                <div
+                  class="row items-center q-py-xs"
+                  :class="[celular ? '' : 'no-wrap', u.podeeditar ? 'cursor-pointer' : '']"
+                  @click="editarLoja()"
+                >
+                  <div class="q-pr-sm overflow-hidden" :class="celular ? 'col' : 'col-3'">
+                    <div class="text-weight-medium">Loja</div>
+                    <div class="text-caption text-grey-7 ellipsis">
+                      <template v-if="lojaFechada">não abre todo sábado</template>
+                      <template v-else-if="diasemana === 6">abre todo sábado</template>
+                      <template v-else>horário padrão</template>
+                    </div>
+                  </div>
+                  <div
+                    class="relative-position bg-grey-1 rounded-borders"
+                    :class="celular ? 'col-12 q-mt-xs' : 'col'"
+                    :style="{ height: '32px', order: celular ? 1 : 0 }"
+                  >
+                    <div
+                      v-if="!trechos(loja).length"
+                      class="absolute-full flex flex-center text-caption text-grey-6"
+                    >
+                      Sem horário
+                    </div>
+                    <div
+                      v-for="iv in intervalos(loja)"
+                      :key="'i' + iv.i"
+                      class="absolute rounded-borders text-caption text-center ellipsis text-grey-7"
+                      :style="estiloFaixa(iv.a, iv.b)"
+                    >
+                      {{ iv.texto }}
+                    </div>
+                    <div
+                      v-for="(t, i) in trechos(loja)"
+                      :key="i"
+                      class="absolute rounded-borders text-caption text-center ellipsis"
+                      :class="lojaFechada ? 'bg-grey-4 text-grey-8' : 'bg-grey-8 text-white'"
+                      :style="estiloTrecho(t)"
+                    >
+                      {{ textoTrecho(t) }}
+                    </div>
+                    <q-tooltip v-if="trechos(loja).length">
+                      {{ textoHorario(trechos(loja)) }}
+                      <template v-if="lojaFechada">· vale no sábado em que a loja abrir</template>
+                    </q-tooltip>
+                  </div>
+                  <div
+                    class="col-auto text-right text-caption text-grey-8 ellipsis"
+                    style="width: 64px"
+                  >
+                    {{ total(loja) }}
+                  </div>
                 </div>
 
                 <template v-for="s in u.setores" :key="s.codsetor">
@@ -495,6 +560,15 @@ onMounted(carregar)
           :codcolaborador="aberta?.codcolaborador || 0"
           :dias="aberta?.dias"
           @copiou="carregar"
+        />
+        <DialogHorarioLoja
+          v-if="unidade"
+          v-model="dialogLoja"
+          :codunidadenegocio="unidade.codunidadenegocio"
+          :descricao="unidade.descricao"
+          :dias="unidade.loja"
+          :abresabado="unidade.abresabado"
+          @salvou="carregar"
         />
         <DialogRodizio
           v-model="dialogRodizio"

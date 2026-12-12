@@ -1,12 +1,20 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
-import { formataData, formataTimestamp } from '@components/formatters'
-import { DIAS_GRUPO, nomeCurto, textoDia, textoSemana } from 'src/utils/escala'
+import {
+  diasDeVinda,
+  nomeCurto,
+  textoDia,
+  textoDiasGrupo,
+  textoNosDias,
+  textoSemana,
+  textoVem,
+} from 'src/utils/escala'
 import DialogGrupo from 'components/escala/DialogGrupo.vue'
 
-// Rodízio do colaborador (doc-10): os dias do grupo, quem folga em que dia na
-// próxima semana, como girou nas últimas e as trocas autorizadas.
+// Rodízio do colaborador (doc-10): os dias do grupo e quem folga em que dia na próxima
+// semana. O extrato, as trocas e as configurações ficam na tela do grupo
+// (/escalagrupo/{codescalagrupo}, TASK-314); daqui só se cria o grupo de quem não tem.
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -41,14 +49,16 @@ watch(
   },
 )
 
-const textoDias = computed(() => {
-  const nomes = (rod.value?.grupo?.dias || []).map(
-    (d) => DIAS_GRUPO.find((x) => x.value === d)?.label.toLowerCase() ?? d,
+// "vem no sábado" só no dia em que vêm poucos
+const vemNaFila = (f) =>
+  (f.vem || []).filter((d) =>
+    diasDeVinda(rod.value?.grupo?.vem, rod.value?.fila.length ?? 0).includes(d),
   )
-  if (nomes.length <= 1) return nomes.join('')
-  const texto = nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1]
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
-})
+const textoFila = (f) => {
+  if (vemNaFila(f).length) return `vem ${textoNosDias(vemNaFila(f))} · folga ${textoDia(f.data)}`
+  if (f.data) return `folga ${textoDia(f.data)}`
+  return f.afastamento || 'sem folga'
+}
 
 const salvouGrupo = () => {
   carregar()
@@ -58,7 +68,7 @@ const salvouGrupo = () => {
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 600px; max-width: 95vw">
+    <q-card flat style="width: 400px; max-width: 95vw">
       <q-item-label header class="text-h6">
         Rodízio · {{ rod?.grupo?.grupo || nomeCurto(rod?.nome) || '' }}
       </q-item-label>
@@ -82,8 +92,14 @@ const salvouGrupo = () => {
               <q-icon name="event" color="grey-6" />
             </q-item-section>
             <q-item-section>
-              <q-item-label>{{ textoDias }}</q-item-label>
-              <q-item-label caption>Dias de folga do grupo · {{ rod.grupo.setor }}</q-item-label>
+              <q-item-label>{{ textoDiasGrupo(rod.grupo.dias) }}</q-item-label>
+              <q-item-label caption>
+                Dias de folga do grupo
+                <template v-if="textoVem(rod.grupo.vem)">
+                  · {{ textoVem(rod.grupo.vem, true) }}
+                </template>
+                · {{ rod.grupo.setor }}
+              </q-item-label>
             </q-item-section>
           </q-item>
         </q-list>
@@ -98,72 +114,27 @@ const salvouGrupo = () => {
             </q-item-section>
             <q-item-section>
               <q-item-label>{{ f.nome }}</q-item-label>
-              <q-item-label caption>folga {{ textoDia(f.data) }}</q-item-label>
+              <q-item-label caption :class="vemNaFila(f).length ? 'text-primary' : ''">
+                {{ textoFila(f) }}
+              </q-item-label>
             </q-item-section>
           </q-item>
         </q-list>
-
-        <q-item-label header>Como girou</q-item-label>
-        <div class="q-px-md">
-          <q-markup-table flat bordered dense separator="cell">
-            <thead>
-              <tr>
-                <th class="text-left"></th>
-                <th
-                  v-for="s in rod.semanas"
-                  :key="s.inicio"
-                  class="text-left"
-                  :class="s.situacao === 'R' ? 'text-grey-6' : ''"
-                >
-                  {{ formataData(s.inicio, 0) }}
-                  <div v-if="s.situacao === 'R'" class="text-caption">rascunho</div>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="l in rod.linhas" :key="l.codcolaborador">
-                <td>{{ nomeCurto(l.nome) }}</td>
-                <td
-                  v-for="(folga, i) in l.folgas"
-                  :key="i"
-                  :class="rod.semanas[i]?.situacao === 'R' ? 'text-grey-6' : ''"
-                >
-                  {{ folga || '—' }}
-                </td>
-              </tr>
-            </tbody>
-          </q-markup-table>
-        </div>
-
-        <template v-if="rod.trocas.length">
-          <q-item-label header>Trocas autorizadas</q-item-label>
-          <q-list>
-            <q-item v-for="(t, i) in rod.trocas" :key="i">
-              <q-item-section avatar>
-                <q-icon name="swap_horiz" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>
-                  {{ nomeCurto(t.nome) }} e {{ nomeCurto(t.troca) }} trocaram a folga na semana de
-                  {{ textoSemana(t.semana) }}
-                </q-item-label>
-                <q-item-label caption>
-                  {{ t.usuario }}, em {{ formataTimestamp(t.criacao) }}
-                  <template v-if="t.motivo">· motivo: {{ t.motivo }}</template>
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </template>
       </template>
 
       <q-separator inset />
       <q-card-actions align="right" class="text-primary">
         <q-btn flat label="Fechar" color="grey-8" v-close-popup />
         <q-btn
-          v-if="rod?.podeeditar && rod?.codsetor"
+          v-if="rod?.grupo"
           flat
-          :label="rod.grupo ? 'Alterar o grupo' : 'Criar grupo'"
+          label="Abrir o grupo"
+          :to="{ name: 'escalaGrupo', params: { codescalagrupo: rod.grupo.codescalagrupo } }"
+        />
+        <q-btn
+          v-else-if="rod?.podeeditar && rod?.codsetor"
+          flat
+          label="Criar grupo"
           @click="dialogGrupo = true"
         />
       </q-card-actions>
@@ -172,7 +143,6 @@ const salvouGrupo = () => {
 
   <DialogGrupo
     v-model="dialogGrupo"
-    :grupo="rod?.grupo"
     :codsetor="rod?.codsetor"
     :setor="rod?.setor"
     :colaboradores="rod?.colaboradores || []"

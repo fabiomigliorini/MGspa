@@ -200,6 +200,7 @@ class EscalaVisaoService
         $afast = E::afastamentos($cods, $ini, $fim);
         $feriados = E::feriados($ini, $fim);
         $aberturas = E::aberturas($ini, $fim);
+        $horariosData = EscalaLojaService::horariosData($ini, $fim);
         $semanasGravadas = E::semanasGravadas($ini, $ini);
         $cientes = E::cientes($cods, $ini, $ini);
         $diarias = E::diarias($ini, $fim);
@@ -384,6 +385,11 @@ class EscalaVisaoService
                 'abresabado' => (bool) $u->abresabado,
                 'abre' => $abre,
                 'aberturas' => array_keys($aberturas[$u->codunidadenegocio] ?? []),
+                // o horário da loja nas datas que têm horário próprio; nas outras, null
+                'horarioloja' => array_map(
+                    fn($data) => $horariosData[$u->codunidadenegocio][$data] ?? null,
+                    $datas
+                ),
                 'podeeditar' => E::podeEditar((int) $u->codunidadenegocio),
                 'semana' => $g,
                 'setores' => array_values($setores),
@@ -451,6 +457,8 @@ class EscalaVisaoService
         $afast = E::afastamentos($cods, $c0, $c0);
         $feriados = E::feriados($c0, $c0);
         $aberturas = E::aberturas($c0, $c0);
+        $horariosData = EscalaLojaService::horariosData($c0, $c0);
+        $padroes = EscalaLojaService::padroes();
         $diarias = E::diarias($c0, $c0);
         $semanasGravadas = E::semanasGravadas($ini, $ini);
         $batidas = E::batidas(
@@ -565,6 +573,7 @@ class EscalaVisaoService
                 'codunidadenegocio' => $cod,
                 'descricao' => $u->descricao,
                 'abre' => E::abre($u, $data, $aberturas),
+                'loja' => EscalaLojaService::naData($u, $data, $aberturas, $horariosData, $padroes),
                 'podeeditar' => E::podeEditar($cod),
                 'semana' => $g,
                 'setores' => $setores,

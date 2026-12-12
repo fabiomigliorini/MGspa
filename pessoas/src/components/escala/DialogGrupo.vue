@@ -10,10 +10,14 @@ import { DIAS_GRUPO } from 'src/utils/escala'
 // setor de quem o criou, mas pode ter gente de outro setor ou de outra unidade:
 // a lista traz os colegas do setor e a busca inclui os demais.
 // Quem entra num grupo sai do grupo em que estava.
+// Vêm (TASK-314): quantos do grupo trabalham num dia de folga do grupo; nesse dia folgam os
+// outros, e os dias sem número dividem por igual quem sobra (um dia ao menos fica sem número).
+// Quem está no grupo fica na ordem do rodízio (setas), que desempata a fila; quem é marcado
+// entra no fim.
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  // { codescalagrupo, grupo, dias, codsetor, membros } ou null para criar
+  // { codescalagrupo, grupo, dias, vem {dia: quantos}, codsetor, membros (na ordem) } ou null para criar
   grupo: { type: Object, default: null },
   codsetor: { type: Number, default: null },
   setor: { type: String, default: null },
@@ -28,7 +32,7 @@ const emit = defineEmits(['update:modelValue', 'salvou'])
 const $q = useQuasar()
 const sEscala = escalaStore()
 
-const model = ref({ grupo: '', dias: [], colaboradores: [] })
+const model = ref({ grupo: '', dias: [], vem: {}, colaboradores: [] })
 // quem aparece na lista sem ser do setor do grupo: os membros de fora e os incluídos pela busca
 const deFora = ref([])
 const termo = ref('')
@@ -50,11 +54,13 @@ watch(
       ? {
           grupo: props.grupo.grupo,
           dias: [...props.grupo.dias],
+          vem: { ...(props.grupo.vem || {}) },
           colaboradores: [...props.grupo.membros],
         }
       : {
           grupo: '',
           dias: [],
+          vem: {},
           colaboradores: props.codcolaborador ? [props.codcolaborador] : [],
         }
     deFora.value = props.colaboradores
@@ -71,6 +77,31 @@ const lista = computed(() => [
     .map((cod) => props.colaboradores.find((c) => c.codcolaborador === cod))
     .filter(Boolean),
 ])
+
+// quem está no grupo, na ordem do rodízio; embaixo, quem pode entrar
+const noGrupo = computed(() =>
+  model.value.colaboradores
+    .map((cod) => props.colaboradores.find((c) => c.codcolaborador === cod))
+    .filter(Boolean),
+)
+const foraDoGrupo = computed(() =>
+  lista.value.filter((c) => !model.value.colaboradores.includes(c.codcolaborador)),
+)
+
+const mover = (i, passo) => {
+  const cods = model.value.colaboradores
+  const a = cods.indexOf(noGrupo.value[i].codcolaborador)
+  const b = cods.indexOf(noGrupo.value[i + passo].codcolaborador)
+  ;[cods[a], cods[b]] = [cods[b], cods[a]]
+}
+
+// quantos vêm, só dos dias marcados: {6: 1}
+const vemMarcados = computed(() =>
+  Object.fromEntries(
+    model.value.dias.filter((d) => model.value.vem[d]).map((d) => [d, Number(model.value.vem[d])]),
+  ),
+)
+const comNumero = computed(() => Object.keys(vemMarcados.value).length > 0)
 
 // "Repositor" existe em mais de uma unidade; "Vendas Imperial" já diz a unidade
 const setorUnidade = (c) =>
@@ -119,10 +150,18 @@ const salvar = async () => {
     $q.notify({ color: 'red-5', message: 'Marque ao menos um dia de folga do grupo' })
     return
   }
+  if (comNumero.value && Object.keys(vemMarcados.value).length >= model.value.dias.length) {
+    $q.notify({
+      color: 'red-5',
+      message: 'Deixe ao menos um dia sem número: é nele que folga quem vem nos outros dias',
+    })
+    return
+  }
   const ret = await sEscala.salvarGrupo(props.grupo?.codescalagrupo, {
     codsetor: props.grupo?.codsetor ?? props.codsetor,
     grupo: model.value.grupo,
     dias: [...model.value.dias].sort(),
+    vem: vemMarcados.value,
     colaboradores: model.value.colaboradores,
   })
   if (ret) {
@@ -146,6 +185,7 @@ const inativar = () => {
 }
 
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
+const regrasVem = [(v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1) || 'De 1 para cima']
 </script>
 
 <template>
@@ -168,21 +208,103 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
             autofocus
             :rules="[obrigatorio]"
           />
-          <div class="text-caption text-grey-7 q-mt-md">Dias de folga do grupo</div>
-          <q-option-group v-model="model.dias" :options="DIAS_GRUPO" type="checkbox" inline />
-          <div class="text-caption text-grey-7 q-mt-md">Quem revezam</div>
+          <div class="text-caption text-grey-7 q-mt-md">
+            Dias de folga do grupo. Vêm: quantos do grupo trabalham no dia, e os outros folgam; nos
+            dias sem número, quem sobra folga dividido por igual.
+          </div>
+          <div
+            v-for="d in DIAS_GRUPO"
+            :key="d.value"
+            class="row items-center no-wrap q-mb-xs"
+            style="min-height: 56px"
+          >
+            <q-checkbox v-model="model.dias" :val="d.value" :label="d.label" class="col" />
+            <MgInput
+              v-if="model.dias.includes(d.value)"
+              v-model="model.vem[d.value]"
+              type="number"
+              min="1"
+              label="Vêm"
+              hide-bottom-space
+              style="width: 100px"
+              :rules="regrasVem"
+            />
+          </div>
         </q-card-section>
+
+        <q-item-label header class="q-pb-sm">
+          No grupo, na ordem do rodízio
+          <div class="text-caption q-mt-xs">
+            <template v-if="comNumero">
+              No dia com número, vem quem veio há mais tempo; no empate, como no começo do grupo,
+              vale esta ordem.
+            </template>
+            <template v-else>Quem ainda não tem folga no rodízio entra nesta ordem.</template>
+            Quem é marcado entra no fim.
+          </div>
+        </q-item-label>
         <q-list>
-          <q-item v-for="c in lista" :key="c.codcolaborador" v-ripple tag="label">
+          <q-item v-for="(c, i) in noGrupo" :key="c.codcolaborador">
             <q-item-section side top>
               <q-checkbox v-model="model.colaboradores" :val="c.codcolaborador" />
+            </q-item-section>
+            <q-item-section avatar>
+              <q-avatar size="24px" color="grey-3" text-color="grey-8">{{ i + 1 }}</q-avatar>
             </q-item-section>
             <q-item-section>
               <q-item-label>{{ c.nome }}</q-item-label>
               <q-item-label v-if="legenda(c)" caption>{{ legenda(c) }}</q-item-label>
             </q-item-section>
+            <q-item-section side>
+              <div class="row items-center no-wrap">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="arrow_upward"
+                  :disable="i === 0"
+                  tabindex="-1"
+                  @click="mover(i, -1)"
+                >
+                  <q-tooltip>Subir</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="arrow_downward"
+                  :disable="i === noGrupo.length - 1"
+                  tabindex="-1"
+                  @click="mover(i, 1)"
+                >
+                  <q-tooltip>Descer</q-tooltip>
+                </q-btn>
+              </div>
+            </q-item-section>
+          </q-item>
+          <q-item v-if="!noGrupo.length">
+            <q-item-section class="text-grey-7">Ninguém marcado</q-item-section>
           </q-item>
         </q-list>
+
+        <template v-if="foraDoGrupo.length">
+          <q-item-label header class="q-pb-sm">Colegas do setor</q-item-label>
+          <q-list>
+            <q-item v-for="c in foraDoGrupo" :key="c.codcolaborador" v-ripple tag="label">
+              <q-item-section side top>
+                <q-checkbox v-model="model.colaboradores" :val="c.codcolaborador" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ c.nome }}</q-item-label>
+                <q-item-label v-if="legenda(c)" caption>{{ legenda(c) }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </template>
         <q-card-section class="q-pt-sm">
           <MgSelect
             :model-value="null"

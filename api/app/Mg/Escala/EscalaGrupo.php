@@ -6,6 +6,8 @@ use Mg\MgModel;
 
 /**
  * Grupo de rodízio dentro do setor: os dias de folga, na ordem do giro (1 seg ... 6 sáb), e quem está nele.
+ * vem: quantos do grupo vêm (trabalham) em cada dia de folga, {dia: quantos}; no dia com número folgam os
+ * outros, e os dias sem número dividem por igual quem sobra. Vazio = folgas divididas por igual.
  */
 class EscalaGrupo extends MgModel
 {
@@ -16,6 +18,7 @@ class EscalaGrupo extends MgModel
         'codsetor',
         'grupo',
         'dias',
+        'vem',
         'inativo',
     ];
 
@@ -23,6 +26,7 @@ class EscalaGrupo extends MgModel
         'codescalagrupo' => 'integer',
         'codsetor' => 'integer',
         'dias' => 'array',
+        'vem' => 'array',
         'inativo' => 'datetime',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',

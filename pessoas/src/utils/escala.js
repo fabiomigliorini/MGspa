@@ -28,6 +28,52 @@ export const DIAS_GRUPO = [
   { value: 6, label: 'Sábado' },
 ]
 
+// Dias de folga de um grupo de rodízio: "Quarta, quinta e sábado"
+export const textoDiasGrupo = (dias) => {
+  const nomes = (dias || []).map(
+    (d) => DIAS_GRUPO.find((x) => x.value === d)?.label.toLowerCase() ?? d,
+  )
+  if (nomes.length <= 1) return nomes.join('').replace(/^./, (c) => c.toUpperCase())
+  const texto = nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1]
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+const noDia = (d) => {
+  const nome = DIAS_GRUPO.find((x) => x.value === Number(d))?.label.toLowerCase() ?? d
+  return `${Number(d) === 6 ? 'no' : 'na'} ${nome}`
+}
+
+const juntaComE = (lista) =>
+  lista.length <= 1 ? lista.join('') : `${lista.slice(0, -1).join(', ')} e ${lista.at(-1)}`
+
+// "seg" … "sáb", pelo dia da semana (1 segunda … 6 sábado)
+export const siglaDiaSemana = (d) =>
+  DIAS_GRUPO.find((x) => x.value === Number(d))
+    ?.label.slice(0, 3)
+    .toLowerCase() ?? ''
+
+// Quantos do grupo vêm em cada dia ({3: 5, 6: 1}): "5 na quarta e 1 no sábado"; com o verbo,
+// "vem 1 no sábado" ou "vêm 5 na quarta e 1 no sábado"
+export const textoVem = (vem, comVerbo = false) => {
+  const partes = Object.entries(vem || {})
+    .filter(([, qtd]) => qtd)
+    .sort(([a], [b]) => Number(a) - Number(b))
+  const texto = juntaComE(partes.map(([d, qtd]) => `${qtd} ${noDia(d)}`))
+  if (!texto || !comVerbo) return texto
+  return `${partes.length === 1 && Number(partes[0][1]) === 1 ? 'vem' : 'vêm'} ${texto}`
+}
+
+// Dias com número em que vêm poucos (até metade de quem reveza): neles, quem vem é a notícia
+// ("veio sáb", "vem no sábado"); no dia em que folgam poucos, a folga já aparece
+export const diasDeVinda = (vem, pessoas) =>
+  Object.entries(vem || {})
+    .filter(([, qtd]) => qtd * 2 <= pessoas)
+    .map(([d]) => Number(d))
+    .sort((a, b) => a - b)
+
+// Dias em que a pessoa vem ([3, 6]): "na quarta e no sábado"
+export const textoNosDias = (dias) => juntaComE([...(dias || [])].sort((a, b) => a - b).map(noDia))
+
 const paraMinutos = (hhmm) => {
   const [h, m] = String(hhmm).split(':').map(Number)
   return h * 60 + m

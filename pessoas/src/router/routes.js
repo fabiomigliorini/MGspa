@@ -215,6 +215,13 @@ const routes = [
         component: () => import('pages/escala/EscalaHorario.vue'),
       },
       {
+        // O grupo de rodízio: o extrato das semanas, a fila, as trocas e as configurações.
+        // Abre pela janela do rodízio; não tem item no menu.
+        path: '/escalagrupo/:codescalagrupo(\\d+)',
+        name: 'escalaGrupo',
+        component: () => import('pages/escala/EscalaGrupo.vue'),
+      },
+      {
         path: '/minha-escala',
         name: 'minhaEscala',
         component: () => import('pages/escala/MinhaEscala.vue'),

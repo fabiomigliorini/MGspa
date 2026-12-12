@@ -5,7 +5,8 @@ namespace Mg\Escala;
 use Mg\MgModel;
 
 /**
- * Colaborador no grupo de rodízio (um grupo por colaborador).
+ * Colaborador no grupo de rodízio (um grupo por colaborador). ordem: a ordem do rodízio no grupo, que
+ * desempata a fila; criacao: quando entrou no grupo (quem entra vai para o fim da fila).
  */
 class EscalaGrupoColaborador extends MgModel
 {
@@ -15,12 +16,14 @@ class EscalaGrupoColaborador extends MgModel
     protected $fillable = [
         'codescalagrupo',
         'codcolaborador',
+        'ordem',
     ];
 
     protected $casts = [
         'codescalagrupocolaborador' => 'integer',
         'codescalagrupo' => 'integer',
         'codcolaborador' => 'integer',
+        'ordem' => 'integer',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',

@@ -1586,6 +1586,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
         Route::get('grupo', "{$c}@grupos");
         Route::post('grupo', "{$c}@criarGrupo");
+        Route::get('grupo/{codescalagrupo}', "{$c}@grupo")->whereNumber('codescalagrupo');
         Route::put('grupo/{codescalagrupo}', "{$c}@alterarGrupo")->whereNumber('codescalagrupo');
         Route::post('grupo/{codescalagrupo}/inativo', "{$c}@inativarGrupo")->whereNumber('codescalagrupo');
         Route::get('colaborador/{codcolaborador}/rodizio', "{$c}@rodizio")->whereNumber('codcolaborador');
@@ -1599,6 +1600,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::delete('abertura/{codunidadenegocio}/{data}', "{$c}@fechar")->whereNumber('codunidadenegocio');
 
         Route::get('horario', "{$c}@horarios");
+        Route::put('unidade/{codunidadenegocio}/horario', "{$c}@salvarHorarioLoja")->whereNumber('codunidadenegocio');
         Route::get('colaborador/{codcolaborador}/horario', "{$c}@horario")->whereNumber('codcolaborador');
         Route::put('colaborador/{codcolaborador}/horario', "{$c}@salvarHorario")->whereNumber('codcolaborador');
         Route::get('colaborador/{codcolaborador}/horario/colegas', "{$c}@colegasHorario")->whereNumber('codcolaborador');

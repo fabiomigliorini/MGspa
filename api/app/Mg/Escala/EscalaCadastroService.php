@@ -80,6 +80,7 @@ class EscalaCadastroService
             ];
             unset($s);
         }
+        $padroes = EscalaLojaService::padroes();
         $unidades = [];
         foreach (E::unidades() as $u) {
             $cod = (int) $u->codunidadenegocio;
@@ -94,6 +95,8 @@ class EscalaCadastroService
                 'codunidadenegocio' => $cod,
                 'descricao' => $u->descricao,
                 'abresabado' => (bool) $u->abresabado,
+                // o horário padrão da loja: {1: [...], ..., 6: [...]}
+                'loja' => $padroes[$cod] ?? E::horarioVazio(),
                 'podeeditar' => E::podeEditar($cod),
                 'setores' => $setores,
             ];
@@ -181,22 +184,28 @@ class EscalaCadastroService
     // Abertura especial
     // ------------------------------------------------------------------
 
-    public static function abrir(int $codunidadenegocio, string $data, ?string $observacao): EscalaAbertura
+    /**
+     * Grava o horário da loja na data, no lugar do padrão (volta às aulas, Natal até mais tarde); no
+     * sábado de quem não abre todo sábado e no domingo, isso abre a loja.
+     */
+    public static function abrir(int $codunidadenegocio, string $data, array $horario, ?string $observacao): EscalaAbertura
     {
         E::autorizaEditar($codunidadenegocio);
-        $dow = Carbon::parse($data)->dayOfWeekIso;
-        if ($dow < 6) {
-            throw new \Exception('Abertura especial é de sábado ou domingo.');
+        $trechos = EscalaDiaService::normalizaHorario($horario);
+        if (empty($trechos)) {
+            throw new \Exception('Informe o horário da loja neste dia.');
         }
         $abertura = EscalaAbertura::firstOrNew([
             'codunidadenegocio' => $codunidadenegocio,
             'data' => Carbon::parse($data)->toDateString(),
         ]);
+        $abertura->horario = $trechos;
         $abertura->observacao = $observacao;
         $abertura->save();
         return $abertura->fresh();
     }
 
+    /** Tira o horário da data: volta o padrão; no sábado fechado e no domingo, a loja fecha. */
     public static function fechar(EscalaAbertura $abertura): void
     {
         E::autorizaEditar((int) $abertura->codunidadenegocio);

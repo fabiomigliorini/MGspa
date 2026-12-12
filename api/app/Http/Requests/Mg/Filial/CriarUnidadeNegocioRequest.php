@@ -16,7 +16,6 @@ class CriarUnidadeNegocioRequest extends FormRequest
         return [
             'descricao' => ['required', 'string', 'max:100'],
             'codfilial' => ['nullable', 'integer', 'exists:tblfilial,codfilial'],
-            'abresabado' => ['nullable', 'boolean'],
         ];
     }
 

@@ -27,16 +27,21 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
 
 - **Domingo é folga fixa de todos.** A semana vai de segunda a domingo e conta no mês do
   **sábado** (a semana de 30/11 a 06/12 é de dezembro).
-- **A unidade de negócio diz se abre no sábado** (`tblunidadenegocio.abresabado`). Quem é de
-  unidade fechada folga sábado e domingo. **Abertura especial** por unidade e data
-  (`tblescalaabertura`): domingo de dezembro, sábado da volta às aulas. Domingo trabalhado é
-  caso a caso, como o feriado.
+- **A loja tem horário padrão** de segunda a sábado, com turnos como o do colaborador
+  (`tblunidadenegociohorario`), e diz se abre todo sábado (`tblunidadenegocio.abresabado`); os
+  dois se alteram na tela Horário Padrão (linha Loja). Quem é de unidade fechada folga sábado e
+  domingo. O domingo não tem padrão. **Horário da loja numa data** (`tblescalaabertura.horario`),
+  na tela do dia: horário diferente do padrão (volta às aulas, Natal até mais tarde) e, no sábado
+  fechado e no domingo, a loja aberta naquele dia, com o horário de sábado sugerido. Domingo
+  trabalhado é caso a caso, como o feriado (pedido em 11/12, TASK-314).
 - **Rodízio por grupo** (`tblescalagrupo`): por exemplo, os dois Caixa Júnior nunca folgam no
   mesmo sábado. O grupo tem os dias de folga (ex.: sábado, quarta e quinta) e a fila. Quem não
   está em grupo fica fora do rodízio e tem a folga posta à mão. O grupo é do setor de quem o
   criou, mas pode ter gente de outro setor e de outra unidade, para quem cobre a folga (pedido em
-  11/12): a fila conta o grupo inteiro na montagem de cada unidade, e o sábado fechado que
-  suspende o rodízio é o da unidade do setor do grupo.
+  11/12): a fila conta o grupo inteiro na montagem de cada unidade. Na semana em que uma unidade
+  do grupo abre no sábado e outra não, quem é da fechada folga no sábado, fora do rodízio, e os
+  outros revezam entre si; a semana sem rodízio é a de sábado fechado em todas as unidades do
+  grupo.
 - **A folga gira na ordem dos dias do grupo**, numa fila que continua a ordem da última semana,
   inclusive as trocas: cada um folga, na semana seguinte, no dia que vem depois do dia em que
   folgou. A semana de sábado fechado não tem rodízio (o sábado é folga de todos) e não conta: a
@@ -44,6 +49,36 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
   quantidade de gente (mais gente que dias = dia com dois): dois que folgaram no mesmo dia se
   separam na semana seguinte. Quem entra, ou volta de férias ou afastamento, vai para o dia com
   menos gente (o fim da fila).
+- **Ordem do grupo** (`tblescalagrupocolaborador.ordem`, TASK-314, 11/12/2026): a lista do grupo
+  tem uma ordem, com setas na janela do grupo; quem é marcado entra no fim. Ela desempata a fila:
+  quem ainda não tem folga no rodízio entra nessa ordem.
+- **Quantos vêm** (`tblescalagrupo.vem` = `{dia: quantos}`, TASK-314, 11/12/2026): o grupo pode
+  dizer, em qualquer dia dele, quantos **vêm** (trabalham) nesse dia; os outros folgam ali. No
+  depósito e no administrativo só um vem no sábado (os outros têm o horário de sábado preenchido
+  porque às vezes a equipe toda é convocada): segunda e sábado, 1 no sábado. Os dias sem número
+  dividem por igual quem sobra, e ao menos um dia fica sem número (é nele que folga quem vem nos
+  outros). Sem número em dia nenhum, a fila é a de cima (dia seguinte ao da semana anterior).
+  **Com número, as vagas da semana se distribuem de uma vez, pela espera**: cada dia com número
+  tem uma vaga por folga (os ativos no dia menos os que vêm), os dias sem número juntos ficam com
+  a sobra, e cada vaga vai para quem está há mais tempo sem folgar naquele dia (nos dias sem
+  número, em qualquer deles), **a maior espera atendida primeiro**: os pares (pessoa, dia) vão em
+  ordem de espera, e o par fica se ainda dá vaga para todo mundo. Não se troca a espera de um pela
+  de outro (a soma das esperas trocava: o teste achou a fila pulando quem voltou de atestado). No
+  depósito isso é a fila exata: vem no sábado quem veio há mais tempo; a convocação de todos (sem
+  a folga do dia útil) não conta, e a fila continua de quem era a vez; a troca põe na frente quem
+  cedeu o sábado. Com vários dias todos passam por cada um (teste: segunda a sábado, 3 na segunda
+  e 3 no sábado, 5 pessoas, 10 semanas: 1 terça e 1 quarta para cada um, e 4 ou 5 entre segunda e
+  sábado).
+  Quem vai para os dias sem número folga no que está há mais tempo sem folgar, e esses dias ficam
+  com a mesma quantidade de gente. Olha um ano, sem as semanas de sábado fechado. A entrada no
+  grupo conta como folga em todos os dias, então quem entra vai para o fim; no empate (o começo
+  do grupo), sai primeiro no dia mais disputado quem vem antes na ordem: para continuar a ordem de
+  hoje, o gerente põe em 1º quem vem no próximo sábado. Só conta quem está ativo na semana, e no
+  dia com número só os ativos no dia: com alguém afastado no sábado (atestado, férias que começam
+  no sábado), vem o próximo da fila. A semana em que a pessoa esteve afastada num dia do grupo não
+  conta para ela, então a vez dela continua: vem na semana seguinte. Os afastamentos de quem é do
+  grupo mas de outra unidade também contam na montagem. Convocação de todos: o gerente marca
+  "Trabalha" no sábado de cada um (o horário vem do padrão de sábado).
 - **Feriado** (`tblferiado`) conta como folga só se cair no dia do rodízio da pessoa. Para os
   outros é "feriado", que não conta como folga. Mover folga para o feriado é destacado: não se
   queima a folga de todos no feriado.
@@ -216,9 +251,22 @@ foge da regra.
   afastados.
 - **Janela do dia**: horário do dia (e o padrão), ⚠ por antecedência, quem alterou e o motivo,
   ciente; alterar o dia, trocar a folga, Tirou/Não tirou.
-- **Rodízio**: botão redondo ao lado do nome, no mês e na semana. Janela com os dias de folga do
-  grupo, a fila da próxima semana, "Como girou" (últimas semanas) e as trocas autorizadas;
-  botões Fechar e "Alterar o grupo".
+- **Rodízio**: botão redondo ao lado do nome, no mês, na semana e no horário padrão. Janela com os
+  dias de folga do grupo e a fila da próxima semana; botões Fechar e "Abrir o grupo" (ou "Criar
+  grupo", para quem não tem). Enxuta desde a TASK-314 (11/12/2026): o resto foi para a tela do
+  grupo.
+- **Tela do grupo** (`/escalagrupo/:codescalagrupo`, TASK-314, 11/12/2026, sem item no menu: abre
+  pela janela do rodízio): cabeçalho com o grupo, o setor e a unidade e o lápis que abre a janela
+  do grupo (dias, o Vêm em cada dia, a ordem com setas e quem reveza; só ali se altera o grupo);
+  resumo (dias de folga, quantos vêm, no grupo, uma volta); "Como girou", o extrato com até duas
+  voltas para trás (desde a primeira semana montada, ou desta) e até duas para frente, as já
+  montadas (uma volta = uma semana por pessoa com número, uma por dia do grupo sem; "veio sáb" no
+  dia com número em que vêm poucos, até metade do grupo, em azul, em cinza quando foi
+  convocação, sem a folga da semana; rascunho em cinza, esta
+  semana marcada, troca com ícone, afastamento em roxo; a semana abre a escala dela); a fila da próxima
+  semana (pela data da folga, com "vem no sábado" de quem vem no dia em que vêm poucos) e as trocas do
+  período. A seta volta para a
+  escala do mês, na unidade do grupo.
 - **Minha escala** (`/minha-escala`, no menu junto do Meu Painel): aviso com "Conferir e assinar",
   cards (próxima folga, folgas no mês, cientes), uma lista por semana com o selo "mudou", a
   semana não publicada, e "Meus cientes".
@@ -227,14 +275,15 @@ foge da regra.
 
 | Tabela / coluna | Para quê |
 |---|---|
-| `tblunidadenegocio.abresabado` | a unidade abre no sábado |
-| `tblescalaabertura` | abertura especial da unidade numa data |
+| `tblunidadenegocio.abresabado` | a unidade abre todo sábado |
+| `tblunidadenegociohorario` | horário padrão da loja: trechos de segunda (1) a sábado (6) (`escala_horario_loja.sql`) |
+| `tblescalaabertura` | horário da loja numa data (`horario`); no sábado fechado e no domingo, abre a loja |
 | `tblcolaboradorcargo.cargasemanal` | carga semanal em horas, com o histórico do cargo |
 | `tblcolaborador.valordiaria` | valor padrão da diária do colaborador |
 | `tblcolaboradorhorario` | trechos do horário padrão, por dia (`diasemana` 1 segunda … 6 sábado) |
 | `tblafastamento` | afastamentos fora as férias |
-| `tblescalagrupo` | grupo de rodízio do setor e os dias de folga |
-| `tblescalagrupocolaborador` | quem está no grupo (um grupo por colaborador) |
+| `tblescalagrupo` | grupo de rodízio do setor, os dias de folga e quantos vêm em cada dia (`vem`, `escala_grupo_vem.sql`) |
+| `tblescalagrupocolaborador` | quem está no grupo (um grupo por colaborador), na `ordem` do rodízio |
 | `tblescalasemana` | a semana de uma unidade: rascunho ou publicada |
 | `tblescaladia` | o dia de cada colaborador: trabalha, folga ou feriado; onde, horário, confirmação |
 | `tblescalaalteracao` | alteração de semana publicada: antes, depois, motivo, troca |

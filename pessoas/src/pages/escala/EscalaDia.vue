@@ -6,12 +6,21 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
 import { somaDias } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
-import { NOMES_MES, nomeCurto, segundaDaSemana, textoHorario, textoSemana } from 'src/utils/escala'
+import {
+  NOMES_MES,
+  formataMinutos,
+  minutosHorario,
+  nomeCurto,
+  segundaDaSemana,
+  textoHorario,
+  textoSemana,
+} from 'src/utils/escala'
 import { useUnidadeEscala } from 'src/composables/useUnidadeEscala'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import AbasUnidade from 'components/escala/AbasUnidade.vue'
 import DialogDia from 'components/escala/DialogDia.vue'
 import DialogDiaria from 'components/escala/DialogDiaria.vue'
+import DialogHorarioLojaData from 'components/escala/DialogHorarioLojaData.vue'
 
 // Escala de folgas — o dia (doc-10): uma aba por unidade, todos os colaboradores
 // dela hora a hora (quem folga, está afastado ou ainda não tem escala, sem horário).
@@ -76,9 +85,16 @@ const limites = (horarios) => {
   return { ini, fim: Math.max(fim, ini + 1) }
 }
 
-// O previsto na escala; a régua cresce para caber a batida fora dele
+// O horário da loja no dia: o da data ou o padrão; fechada, vazio
+const horarioLoja = computed(() => unidade.value?.loja?.horario || [])
+
+// O previsto na escala e o horário da loja; a régua cresce para caber a batida fora deles
 const faixa = computed(
-  () => limites([...todosTrechos.value.flat(), ...todasBatidas.value]) || { ini: 7, fim: 20 },
+  () =>
+    limites([...horarioLoja.value.flat(), ...todosTrechos.value.flat(), ...todasBatidas.value]) || {
+      ini: 7,
+      fim: 20,
+    },
 )
 
 const horas = computed(() => {
@@ -182,6 +198,12 @@ const abrir = (p) => {
   }
   codcolaboradorAberto.value = p.codcolaborador
   dialogDia.value = true
+}
+
+const dialogLoja = ref(false)
+
+const editarLoja = () => {
+  if (unidade.value?.podeeditar) dialogLoja.value = true
 }
 
 const novaDiaria = (u) => {
@@ -332,6 +354,58 @@ onMounted(carregar)
                   <div class="col-auto" style="width: 64px"></div>
                 </div>
 
+                <!-- o horário da loja no dia: o da data, o padrão ou fechada -->
+                <div
+                  class="row items-center no-wrap q-py-xs"
+                  :class="u.podeeditar ? 'cursor-pointer' : ''"
+                  @click="editarLoja()"
+                >
+                  <div class="col-4 col-sm-3 overflow-hidden q-pr-sm">
+                    <div class="text-weight-medium">Loja</div>
+                    <div class="text-caption text-grey-7 ellipsis">
+                      <template v-if="u.loja.especial">horário deste dia</template>
+                      <template v-else-if="!u.abre">fechada</template>
+                      <template v-else-if="u.loja.horario.length">horário padrão</template>
+                      <template v-else>sem horário padrão</template>
+                    </div>
+                  </div>
+                  <div class="col relative-position bg-grey-1 rounded-borders" style="height: 32px">
+                    <div
+                      v-for="(t, i) in u.loja.horario"
+                      :key="i"
+                      class="absolute rounded-borders text-white text-caption text-center ellipsis"
+                      :class="u.loja.especial ? 'bg-primary' : 'bg-grey-8'"
+                      :style="estiloTrecho(t)"
+                    >
+                      {{ textoTrecho(t) }}
+                    </div>
+                    <div
+                      v-if="!u.loja.horario.length"
+                      class="absolute rounded-borders bg-grey-5 text-grey-9 text-caption text-center ellipsis"
+                      :style="{
+                        left: 0,
+                        right: 0,
+                        top: '4px',
+                        height: '24px',
+                        lineHeight: '24px',
+                      }"
+                    >
+                      {{ u.abre ? 'Aberta, sem horário' : 'Fechada' }}
+                    </div>
+                    <q-tooltip v-if="u.loja.horario.length">
+                      {{ textoHorario(u.loja.horario) }}
+                    </q-tooltip>
+                  </div>
+                  <div
+                    class="col-auto text-right text-caption text-grey-8 ellipsis"
+                    style="width: 64px"
+                  >
+                    {{
+                      u.loja.horario.length ? formataMinutos(minutosHorario(u.loja.horario)) : ''
+                    }}
+                  </div>
+                </div>
+
                 <template v-for="s in u.setores" :key="s.codsetor">
                   <div class="text-weight-medium q-mt-sm">
                     <q-icon name="circle" size="10px" :color="s.cor" class="q-mr-xs" />
@@ -437,6 +511,15 @@ onMounted(carregar)
           v-model="dialogDia"
           :codcolaborador="codcolaboradorAberto"
           :data="data"
+          @alterou="carregar"
+        />
+        <DialogHorarioLojaData
+          v-if="unidade"
+          v-model="dialogLoja"
+          :codunidadenegocio="unidade.codunidadenegocio"
+          :data="data"
+          :descricao="unidade.descricao"
+          :loja="unidade.loja"
           @alterou="carregar"
         />
         <DialogDiaria

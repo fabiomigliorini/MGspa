@@ -22,6 +22,8 @@ const props = defineProps({
   label: { type: String, default: '' },
   faixa: { type: Object, default: null },
   cabecalho: { type: Boolean, default: false },
+  // Os avisos de jornada são do colaborador; o horário da loja não tem
+  avisar: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -137,7 +139,7 @@ const intervalos = computed(() =>
 // --- avisos ---
 
 // Os mesmos avisos da célula da escala
-const avisos = computed(() => avisosHorario(ordenados.value))
+const avisos = computed(() => (props.avisar ? avisosHorario(ordenados.value) : []))
 
 const trechoAmarelo = (t) =>
   avisos.value.includes('Mais de 5h30 sem intervalo') && minutosHorario([t]) > 330
@@ -188,7 +190,7 @@ const horasForm = computed(() =>
   completo(trechoForm.value) ? formataMinutos(minutosHorario([trechoForm.value])) : '',
 )
 const formAmarelo = computed(
-  () => completo(trechoForm.value) && minutosHorario([trechoForm.value]) > 330,
+  () => props.avisar && completo(trechoForm.value) && minutosHorario([trechoForm.value]) > 330,
 )
 
 // Os trechos ficam em ordem de entrada
@@ -229,7 +231,7 @@ const excluirTrecho = () => {
 
     <!-- Computador: nome, total, régua e botões numa linha. Celular: nome, total e botões numa
     linha, e embaixo as horas (no primeiro dia) e a régua, na largura toda -->
-    <div class="row items-center" :class="celular ? '' : 'no-wrap'">
+    <div class="row items-center" :class="[celular ? '' : 'no-wrap', avisar ? '' : 'q-mb-sm']">
       <div v-if="label" class="text-body2 q-mr-sm" style="width: 72px; min-width: 72px">
         {{ label }}
       </div>
@@ -399,6 +401,7 @@ const excluirTrecho = () => {
     <!-- Avisos do dia: a linha existe sempre, para a altura não mudar (no celular, quebra se
     não couber) -->
     <div
+      v-if="avisar"
       class="row items-center text-caption text-orange-9 q-mb-xs"
       :class="celular ? '' : 'no-wrap'"
       style="min-height: 22px"

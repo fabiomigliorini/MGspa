@@ -5,7 +5,8 @@ namespace Mg\Escala;
 use Mg\MgModel;
 
 /**
- * Abertura especial da unidade numa data (domingo de dezembro, sábado da volta às aulas).
+ * Horário da loja numa data (doc-10): o horário diferente do padrão (volta às aulas, Natal até mais
+ * tarde) e, no sábado de quem não abre todo sábado e no domingo, a loja aberta naquele dia.
  */
 class EscalaAbertura extends MgModel
 {
@@ -16,12 +17,15 @@ class EscalaAbertura extends MgModel
         'codunidadenegocio',
         'data',
         'observacao',
+        'horario',
     ];
 
     protected $casts = [
         'codescalaabertura' => 'integer',
         'codunidadenegocio' => 'integer',
         'data' => 'date',
+        // [["07:30", "12:00"], ...]
+        'horario' => 'array',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',

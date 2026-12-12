@@ -187,6 +187,14 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
+    // tela do grupo de rodízio: extrato, fila, trocas e o que a janela do grupo precisa
+    grupo(codescalagrupo) {
+      return this.ler(
+        () => api.get(`v1/escala/grupo/${codescalagrupo}`),
+        'Erro ao carregar o grupo de rodízio',
+      )
+    },
+
     salvarGrupo(codescalagrupo, payload) {
       return this.pedir(
         () =>
@@ -239,21 +247,31 @@ export const escalaStore = defineStore('escala', {
       }
     },
 
-    // --- abertura especial da unidade ---
+    // --- horário da loja: o padrão e o de uma data ---
 
-    abrir(codunidadenegocio, data, observacao = null) {
+    salvarHorarioLoja(codunidadenegocio, dias, abresabado) {
       return this.pedir(
-        () => api.post('v1/escala/abertura', { codunidadenegocio, data, observacao }),
-        'Erro ao abrir a unidade',
-        'Unidade aberta neste dia',
+        () => api.put(`v1/escala/unidade/${codunidadenegocio}/horario`, { dias, abresabado }),
+        'Erro ao salvar o horário da loja',
+        'Horário da loja salvo',
       )
     },
 
-    fechar(codunidadenegocio, data) {
+    // O horário da loja na data, no lugar do padrão; no sábado fechado e no domingo, abre a loja
+    salvarHorarioLojaData(codunidadenegocio, data, horario) {
+      return this.pedir(
+        () => api.post('v1/escala/abertura', { codunidadenegocio, data, horario }),
+        'Erro ao salvar o horário da loja neste dia',
+        'Horário da loja salvo neste dia',
+      )
+    },
+
+    // Tira o horário da data: volta o padrão; no sábado fechado e no domingo, a loja fecha
+    excluirHorarioLojaData(codunidadenegocio, data) {
       return this.pedir(
         () => api.delete(`v1/escala/abertura/${codunidadenegocio}/${data}`),
-        'Erro ao desfazer a abertura',
-        'Abertura desfeita',
+        'Erro ao tirar o horário da loja deste dia',
+        'Horário da loja deste dia tirado',
       )
     },
 

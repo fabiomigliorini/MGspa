@@ -129,17 +129,6 @@ const publicarUnidade = (u) => {
   })
 }
 
-// --- abertura especial (sábado de quem não abre, domingo) ---
-
-const fimDeSemanaFechado = (u, i) => (i === 5 && !u.abresabado) || i === 6
-
-const alternarAbertura = async (u, data) => {
-  const ret = u.aberturas.includes(data)
-    ? await sEscala.fechar(u.codunidadenegocio, data)
-    : await sEscala.abrir(u.codunidadenegocio, data)
-  if (ret) carregar()
-}
-
 // --- células ---
 
 const classeCelula = (cel, i) => {
@@ -356,22 +345,14 @@ onMounted(carregar)
                       <div v-if="dados.feriados[data]" class="text-caption text-red-6">
                         {{ dados.feriados[data] }}
                       </div>
-                      <div v-if="fimDeSemanaFechado(u, i)" class="text-caption">
-                        <span v-if="u.abre[i]" class="text-primary">abre neste dia</span>
-                        <q-btn
-                          v-if="u.podeeditar"
-                          flat
-                          dense
-                          round
-                          size="xs"
-                          color="grey-7"
-                          :icon="u.abre[i] ? 'lock' : 'storefront'"
-                          @click="alternarAbertura(u, data)"
-                        >
-                          <q-tooltip>
-                            {{ u.abre[i] ? 'Desfazer a abertura' : 'Abrir a unidade neste dia' }}
-                          </q-tooltip>
-                        </q-btn>
+                      <!-- horário da loja só deste dia: muda-se na tela do dia -->
+                      <div v-if="u.horarioloja?.[i]" class="text-caption text-primary">
+                        {{
+                          u.horarioloja[i].length ? textoHorarioCurto(u.horarioloja[i]) : 'aberta'
+                        }}
+                        <q-tooltip v-if="u.horarioloja[i].length">
+                          Horário da loja neste dia: {{ textoHorario(u.horarioloja[i]) }}
+                        </q-tooltip>
                       </div>
                     </th>
                     <th class="text-center">Horas</th>
