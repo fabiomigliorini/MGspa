@@ -4,7 +4,7 @@ import MgSelect from '@components/MgSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { escalaStore } from 'stores/escala'
-import { DIAS_GRUPO } from 'src/utils/escala'
+import { DIAS_GRUPO, textoNosDias } from 'src/utils/escala'
 
 // Grupo de rodízio (doc-10): quem reveza entre si os dias de folga. O grupo é do
 // setor de quem o criou, mas pode ter gente de outro setor ou de outra unidade:
@@ -103,6 +103,26 @@ const vemMarcados = computed(() =>
 )
 const comNumero = computed(() => Object.keys(vemMarcados.value).length > 0)
 
+// Os números fecham com quem está no grupo: cada dia com número deixa alguém de folga, e sobra
+// ao menos um para os dias sem número. Devolve o motivo da recusa, ou null.
+const numerosNaoFecham = () => {
+  const n = model.value.colaboradores.length
+  const vem = vemMarcados.value
+  const contados = Object.keys(vem).map(Number)
+  if (!contados.length || !n) return null
+  const cheio = contados.find((d) => vem[d] >= n)
+  if (cheio && n === 1)
+    return `Com 1 no grupo não cabe número: ele nunca folgaria ${textoNosDias([cheio])}`
+  if (cheio)
+    return `Com ${n} no grupo, ${n === 2 ? 'vem' : 'vêm'} no máximo ${n - 1} ${textoNosDias([cheio])}`
+  const folgas = contados.reduce((soma, d) => soma + n - vem[d], 0)
+  if (folgas > n - 1) {
+    const livres = model.value.dias.filter((d) => !contados.includes(d))
+    return `Com ${n} no grupo, com esses números todos já folgam ${textoNosDias(contados)}: ninguém folga ${textoNosDias(livres)}`
+  }
+  return null
+}
+
 // "Repositor" existe em mais de uma unidade; "Vendas Imperial" já diz a unidade
 const setorUnidade = (c) =>
   !c.unidade || c.setor.includes(c.unidade) ? c.setor : `${c.setor} · ${c.unidade}`
@@ -155,6 +175,11 @@ const salvar = async () => {
       color: 'red-5',
       message: 'Deixe ao menos um dia sem número: é nele que folga quem vem nos outros dias',
     })
+    return
+  }
+  const naoFecham = numerosNaoFecham()
+  if (naoFecham) {
+    $q.notify({ color: 'red-5', message: naoFecham })
     return
   }
   const ret = await sEscala.salvarGrupo(props.grupo?.codescalagrupo, {

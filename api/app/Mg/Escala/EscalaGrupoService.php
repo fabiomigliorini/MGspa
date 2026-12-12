@@ -59,6 +59,31 @@ class EscalaGrupoService
         if ($vem && count($vem) >= count($dias)) {
             throw new \Exception('Deixe ao menos um dia sem número: é nele que folga quem vem nos outros dias.');
         }
+        // os números fecham com quem está no grupo: cada dia com número deixa alguém de folga, e
+        // sobra ao menos um para os dias sem número
+        $n = count(array_unique(array_map('intval', $dados['colaboradores'] ?? [])));
+        $noDia = fn(array $ds) => static::juntaComE(array_map(
+            fn($d) => ($d === 6 ? 'no ' : 'na ') . ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][$d],
+            $ds
+        ));
+        if ($vem && $n > 0) {
+            foreach ($vem as $d => $qtd) {
+                if ($qtd < $n) {
+                    continue;
+                }
+                if ($n === 1) {
+                    throw new \Exception('Com 1 no grupo não cabe número: ele nunca folgaria ' . $noDia([$d]) . '.');
+                }
+                throw new \Exception("Com {$n} no grupo, " . ($n === 2 ? 'vem' : 'vêm') . ' no máximo ' . ($n - 1)
+                    . ' ' . $noDia([$d]) . '.');
+            }
+            if (array_sum(array_map(fn($qtd) => $n - $qtd, $vem)) > $n - 1) {
+                $livres = array_values(array_diff($dias, array_keys($vem)));
+                sort($livres);
+                throw new \Exception("Com {$n} no grupo, com esses números todos já folgam "
+                    . $noDia(array_keys($vem)) . ': ninguém folga ' . $noDia($livres) . '.');
+            }
+        }
         $grupo = $grupo ?: new EscalaGrupo();
         $grupo->fill([
             'codsetor' => (int) $dados['codsetor'],
@@ -386,5 +411,13 @@ class EscalaGrupoService
             'grupo' => $c->grupo,
             'codescalagrupo' => $c->codescalagrupo,
         ], E::colaboradores($data, $data));
+    }
+
+    /** "a", "a e b", "a, b e c" */
+    private static function juntaComE(array $partes): string
+    {
+        return count($partes) <= 1
+            ? implode('', $partes)
+            : implode(', ', array_slice($partes, 0, -1)) . ' e ' . end($partes);
     }
 }

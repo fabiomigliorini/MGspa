@@ -18,8 +18,9 @@
 --                               horario padrao, junto do horario da loja.
 --
 -- O padrao de todas as unidades: segunda a sexta das 07:30 as 18:00; sabado
--- das 07:30 as 12:30 e das 14:00 as 17:24. Abrem todo sabado so' o Botanico
--- (1) e o Centro (2); nas outras, o horario de sabado vale quando abrirem.
+-- das 07:30 as 12:30 e das 14:00 as 17:24. Abrem todo sabado o Botanico (1),
+-- o Centro (2), o Administrativo (6) e o Deposito (7), onde o rodizio diz
+-- quantos vem no sabado; nas outras, o horario de sabado vale quando abrirem.
 -- So' grava na primeira vez, com a tabela vazia.
 --
 -- Idempotente (IF NOT EXISTS + guards). Transacional.
@@ -70,8 +71,8 @@ BEGIN
     ) t
     WHERE u.inativo IS NULL;
 
-    -- abrem todo sabado: Botanico (1) e Centro (2)
-    UPDATE tblunidadenegocio SET abresabado = codunidadenegocio IN (1, 2);
+    -- abrem todo sabado: Botanico (1), Centro (2), Administrativo (6) e Deposito (7)
+    UPDATE tblunidadenegocio SET abresabado = codunidadenegocio IN (1, 2, 6, 7);
   END IF;
 END $$;
 

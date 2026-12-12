@@ -57,7 +57,9 @@ App: **pessoas**. Backend: `api/app/Mg/Escala/`. SQL: `api/database/escala.sql`.
   depósito e no administrativo só um vem no sábado (os outros têm o horário de sábado preenchido
   porque às vezes a equipe toda é convocada): segunda e sábado, 1 no sábado. Os dias sem número
   dividem por igual quem sobra, e ao menos um dia fica sem número (é nele que folga quem vem nos
-  outros). Sem número em dia nenhum, a fila é a de cima (dia seguinte ao da semana anterior).
+  outros). Salvar recusa número que não fecha com quem está no grupo: vêm no máximo todos menos
+  um, e as folgas dos dias com número deixam ao menos um para os dias sem número. Sem número em
+  dia nenhum, a fila é a de cima (dia seguinte ao da semana anterior).
   **Com número, as vagas da semana se distribuem de uma vez, pela espera**: cada dia com número
   tem uma vaga por folga (os ativos no dia menos os que vêm), os dias sem número juntos ficam com
   a sobra, e cada vaga vai para quem está há mais tempo sem folgar naquele dia (nos dias sem
