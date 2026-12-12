@@ -95,10 +95,12 @@ class MeuPainelEscalaService
             foreach ($segundas as $s) {
                 $tem = false;
                 for ($d = 0; $d < 7; $d++) {
-                    $dia = $diasMes[$s->copy()->addDays($d)->toDateString()] ?? null;
+                    $data = $s->copy()->addDays($d)->toDateString();
+                    $dia = $diasMes[$data] ?? null;
                     if ($dia && $dia->status === 'P') {
                         $tem = true;
-                        if ($dia->tipo === 'F' && $dia->confirmada !== false) {
+                        // a folga em dia de afastamento não conta, como na coluna Folgas do mês
+                        if ($dia->tipo === 'F' && $dia->confirmada !== false && !E::afastamentoNoDia($afMes, $data)) {
                             $tiradas++;
                         }
                     }

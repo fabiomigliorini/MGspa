@@ -131,11 +131,11 @@ const publicarUnidade = (u) => {
 
 // --- células ---
 
-const classeCelula = (cel, i) => {
+const classeCelula = (cel) => {
   if (cel.afastamento) return 'bg-purple-1 text-purple-8'
   if (!cel.codescaladia) return 'text-grey-5'
-  if (cel.tipo === 'F')
-    return i === 6 ? 'text-grey-5' : 'bg-green-1 text-green-8 text-weight-medium'
+  // o domingo é folga como as outras: 5x2 são duas
+  if (cel.tipo === 'F') return 'bg-green-1 text-green-8 text-weight-medium'
   if (cel.tipo === 'H') return 'bg-blue-grey-1 text-blue-grey-8'
   return ''
 }
@@ -398,14 +398,13 @@ onMounted(carregar)
                         v-for="(cel, i) in c.dias"
                         :key="cel.data"
                         class="text-center cursor-pointer"
-                        :class="classeCelula(cel, i)"
+                        :class="classeCelula(cel)"
                         @click="abrirDia(c.codcolaborador, cel.data)"
                       >
                         <template v-if="cel.afastamento">{{ cel.afastamento }}</template>
                         <template v-else-if="!cel.codescaladia">—</template>
                         <template v-else-if="cel.tipo === 'F'">
-                          <span v-if="i === 6" class="text-caption">folga</span>
-                          <span v-else>Folga</span>
+                          <span>Folga</span>
                           <template v-if="cel.passou && i < 6">
                             <q-icon
                               v-if="cel.confirmada === true"
