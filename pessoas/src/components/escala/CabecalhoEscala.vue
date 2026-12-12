@@ -17,7 +17,16 @@ defineProps({
 <template>
   <div class="row items-center q-mb-md">
     <div class="col-12 col-sm row items-center no-wrap">
-      <q-btn flat dense round size="sm" color="grey-7" icon="chevron_left" :to="anterior">
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="grey-7"
+        icon="chevron_left"
+        :to="anterior"
+        :disable="!anterior"
+      >
         <q-tooltip>Anterior</q-tooltip>
       </q-btn>
       <div class="col q-mx-sm overflow-hidden">
@@ -32,7 +41,16 @@ defineProps({
           {{ subtitulo }}
         </div>
       </div>
-      <q-btn flat dense round size="sm" color="grey-7" icon="chevron_right" :to="proximo">
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="grey-7"
+        icon="chevron_right"
+        :to="proximo"
+        :disable="!proximo"
+      >
         <q-tooltip>Seguinte</q-tooltip>
       </q-btn>
     </div>

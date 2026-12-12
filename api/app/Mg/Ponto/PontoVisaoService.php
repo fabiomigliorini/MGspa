@@ -39,6 +39,7 @@ class PontoVisaoService
                 'inicio' => $ini->toDateString(),
                 'fim' => $fim->toDateString(),
                 'fechado' => $pm->fechado ?? null,
+                'inicioponto' => PontoService::INICIO,
             ],
             'colaborador' => [
                 'codcolaborador' => (int) $col->codcolaborador,
@@ -152,6 +153,7 @@ class PontoVisaoService
                 'inicio' => $ini->toDateString(),
                 'fim' => $fim->toDateString(),
                 'fechado' => $pm->fechado ?? null,
+                'inicioponto' => PontoService::INICIO,
             ],
             'colaboradores' => $colaboradores,
             'rh' => PontoService::ehRh(),

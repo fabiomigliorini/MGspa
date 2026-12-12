@@ -265,6 +265,13 @@ class PontoApuracaoService
             'ultimasaida' => null,
         ];
 
+        // antes do início do ponto tudo fica de fora
+        if ($data < PontoService::INICIO) {
+            $dia['situacao'] = 'fora';
+            $dia['descricao'] = 'Antes do início do ponto';
+            return $dia;
+        }
+
         // fora do contrato
         if ($data < $col->contratacao || ($col->rescisao && $data > $col->rescisao)) {
             $dia['situacao'] = 'fora';

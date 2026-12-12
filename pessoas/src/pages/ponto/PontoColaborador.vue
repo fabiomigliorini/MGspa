@@ -7,7 +7,7 @@ import { abrirPdf } from '@components/abrirPdf'
 import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
 import { NOMES_MES } from 'src/utils/escala'
-import { mesVizinho } from 'src/utils/ponto'
+import { mesAntesDoPonto, mesVizinho } from 'src/utils/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import PontoColaborador from 'components/ponto/PontoColaborador.vue'
 import DialogDiaPonto from 'components/ponto/DialogDiaPonto.vue'
@@ -52,10 +52,12 @@ const subtitulo = computed(() => {
   return partes.filter(Boolean).join(' · ')
 })
 
-const vizinho = (n) => ({
-  name: 'pontoColaborador',
-  params: { ...mesVizinho(ano.value, mes.value, n), codcolaborador: codcolaborador.value },
-})
+// Antes do início do ponto não tem mês: a seta fica desabilitada
+const vizinho = (n) => {
+  const v = mesVizinho(ano.value, mes.value, n)
+  if (mesAntesDoPonto(v, ponto.value?.mes.inicioponto)) return null
+  return { name: 'pontoColaborador', params: { ...v, codcolaborador: codcolaborador.value } }
+}
 
 const carregar = () => sPonto.carregarColaborador(ano.value, mes.value, codcolaborador.value)
 

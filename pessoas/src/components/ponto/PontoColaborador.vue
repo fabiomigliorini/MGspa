@@ -145,8 +145,9 @@ const destinoSaldo = (d) => {
   return 'Desconta na folha'
 }
 
+// O dia fora (antes do início do ponto, fora do contrato) não tem o que ajustar
 const abrir = (d) => {
-  if (props.ponto.ajusta) emit('dia', d)
+  if (props.ponto.ajusta && d.situacao !== 'fora') emit('dia', d)
 }
 
 const abrirPendencia = (p) => {

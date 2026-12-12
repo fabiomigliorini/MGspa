@@ -8,7 +8,7 @@ import { formataData, formataTimestamp } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import { pontoStore } from 'stores/ponto'
 import { NOMES_MES, formataMinutos } from 'src/utils/escala'
-import { formataSaldo, mesDoPonto, mesVizinho } from 'src/utils/ponto'
+import { formataSaldo, mesAntesDoPonto, mesDoPonto, mesVizinho } from 'src/utils/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogFilialPonto from 'components/ponto/DialogFilialPonto.vue'
 import { abrirPdf } from '@components/abrirPdf'
@@ -44,8 +44,12 @@ const subtitulo = computed(() => {
   return partes.join(' · ')
 })
 
-const vizinho = (n) =>
-  ano.value ? { name: 'pontoMes', params: mesVizinho(ano.value, mes.value, n) } : null
+// Antes do início do ponto não tem mês: a seta fica desabilitada
+const vizinho = (n) => {
+  if (!ano.value) return null
+  const v = mesVizinho(ano.value, mes.value, n)
+  return mesAntesDoPonto(v, dados.value?.mes.inicioponto) ? null : { name: 'pontoMes', params: v }
+}
 
 // --- resumo ---
 

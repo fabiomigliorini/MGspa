@@ -16,17 +16,38 @@ use Mg\Escala\EscalaService as E;
  */
 class PontoService
 {
+    /**
+     * O ponto conta a partir de 14/12/2026, quando a escala começou (decidido em
+     * 12/12). Antes disso tudo fica de fora: dezembro de 2026 vai de 14/12 a 25/12,
+     * o primeiro semestre do banco também começa em 14/12 e os meses anteriores
+     * não existem para o ponto.
+     */
+    const INICIO = '2026-12-14';
+
     // ------------------------------------------------------------------
     // Mês e semestre
     // ------------------------------------------------------------------
 
-    /** [inicio, fim] do mês do ponto (o mês do dia 25). */
+    /** [inicio, fim] do mês do ponto (o mês do dia 25), nunca antes do início do ponto. */
     public static function periodo(int $ano, int $mes): array
     {
         abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         $fim = Carbon::create($ano, $mes, 25)->startOfDay();
+        abort_if($fim->toDateString() < static::INICIO, 422, static::textoInicio());
         $ini = $fim->copy()->subMonthNoOverflow()->addDay();
-        return [$ini, $fim];
+        return [static::depoisDoInicio($ini), $fim];
+    }
+
+    public static function textoInicio(): string
+    {
+        return 'O ponto conta a partir de ' . Carbon::parse(static::INICIO)->format('d/m/Y')
+            . ': antes disso fica de fora.';
+    }
+
+    private static function depoisDoInicio(Carbon $data): Carbon
+    {
+        $inicio = Carbon::parse(static::INICIO)->startOfDay();
+        return $data->lt($inicio) ? $inicio : $data;
     }
 
     /** Ano e mês do ponto a que a data pertence: depois do dia 25 é o mês seguinte. */
@@ -46,6 +67,9 @@ class PontoService
         $mesFim = $mes <= 6 ? 6 : 12;
         $fim = Carbon::create($ano, $mesFim, 25)->startOfDay();
         $ini = $fim->copy()->subMonthsNoOverflow(6)->addDay();
+        if ($fim->toDateString() >= static::INICIO) {
+            $ini = static::depoisDoInicio($ini);
+        }
         return [$ini, $fim];
     }
 
@@ -109,10 +133,10 @@ class PontoService
         return $cod ? (int) $cod->codunidadenegocio : null;
     }
 
-    /** O mês fechado não muda: recusa ajuste em dia de mês fechado. */
-    /** Recusa se algum dia de [ini, fim] cai num mês do ponto fechado. */
+    /** Recusa se algum dia de [ini, fim] cai num mês do ponto fechado, ou se tudo é antes do início do ponto. */
     public static function recusaPeriodoFechado(string $ini, string $fim): void
     {
+        abort_if($fim < static::INICIO, 422, static::textoInicio());
         $fechado = DB::selectOne('
             SELECT inicio FROM tblpontomes
             WHERE fechado IS NOT NULL AND inicio <= :fim AND fim >= :ini
@@ -121,8 +145,10 @@ class PontoService
         abort_if((bool) $fechado, 422, 'O período pega um mês do ponto fechado. O RH reabre para corrigir.');
     }
 
+    /** O mês fechado não muda: recusa ajuste em dia de mês fechado ou de antes do início do ponto. */
     public static function recusaMesFechado(string $data): void
     {
+        abort_if($data < static::INICIO, 422, static::textoInicio());
         [$ano, $mes] = static::mesDaData($data);
         [$ini] = static::periodo($ano, $mes);
         $pm = static::pontoMes($ini);

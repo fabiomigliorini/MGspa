@@ -31,6 +31,10 @@ export const mesVizinho = (ano, mes, n) => {
   return { ano: String(Math.floor(total / 12)), mes: String((total % 12) + 1).padStart(2, '0') }
 }
 
+// O mês ({ ano, mes } do mesVizinho) termina antes do início do ponto, que vem da API
+export const mesAntesDoPonto = ({ ano, mes }, inicioponto) =>
+  !!inicioponto && `${ano}-${mes}-25` < inicioponto
+
 // Tipos do atestado (tblatestado.tipo); o mesmo mapa do PontoApuracaoService::TIPOS_ATESTADO
 export const TIPOS_ATESTADO = [
   { value: 'atestado', label: 'Atestado médico', icone: 'medical_services' },

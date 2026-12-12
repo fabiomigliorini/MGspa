@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 04:06'
-updated_date: '2026-12-12 18:57'
+updated_date: '2026-12-12 20:18'
 labels:
   - pessoas
 dependencies:
@@ -76,4 +76,6 @@ Etapas 1 a 12 feitas em 11/12, na árvore, sem commit. Decisões de implementaç
 - Atestado técnico: modelo do gov.br de 08/06/2022 (art. 89, § 1º, PAdES); 3 PDFs, um por empresa com gente batendo ponto (Migliorini & Migliorini, FDF Serviços, Vitorio Migliorini), Fábio como responsável legal e técnico. Fora do sistema.
 
 Testes de 12/12 (API ponta a ponta em transação desfeita, AEJ conferido com openssl, telas no headless): corrigidos a folga a mais que mudava em mês fechado, o saldo negativo do banco que pedia decisão antes de o semestre acabar, a decisão do banco que ficava velha quando o saldo mudava depois (volta a pedir), o cadeado de fechar o mês que abria a confirmação com pendência ou antes do dia 25 (agora desabilitado com o motivo) e o plural de 'colaborador que bate ponto'.
+
+Corte em 14/12/2026 (decidido em 12/12, PontoService::INICIO): o ponto só conta a partir do dia em que a escala começou; antes disso tudo fica de fora. Dezembro de 2026 vai de 14/12 a 25/12, o primeiro semestre do banco também começa em 14/12, os meses anteriores recusam ('O ponto conta a partir de 14/12/2026') e a seta do mês anterior fica desabilitada. Batida, tratamento, DSR, Paga ou Folga, diária e saldo inicial de antes do corte recusam; atestado que atravessa o corte grava e só conta do corte em diante. Motivo: sem escala o sistema supunha 8h24 em todo dia batido e o sábado de meio período virava 4h24 de atraso.
 <!-- SECTION:NOTES:END -->
