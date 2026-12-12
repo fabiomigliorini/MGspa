@@ -140,10 +140,14 @@ const textoNomes = (nomes) => {
 
 // --- células ---
 
-// "qua 09 e dom 13"; sem a data, "sáb e dom" (unidade que não abre sábado)
-const textoFolgas = (cel, comData = true) => {
-  const t = cel.folgas.map((f) => (comData ? f.texto : f.texto.split(' ')[0]))
-  return t.length > 1 ? `${t.slice(0, -1).join(', ')} e ${t.at(-1)}` : t[0] || ''
+// as folgas da célula em pedaços que não quebram no meio, cada uma com o que vem depois dela:
+// ['qua 09 e', 'dom 13'], ['qua 09,', 'sex 11 e', 'dom 13']
+const pedacosFolgas = (cel) => {
+  const n = cel.folgas.length
+  return cel.folgas.map((f, j) => {
+    if (j < n - 2) return `${f.texto},`
+    return j === n - 2 ? `${f.texto} e` : f.texto
+  })
 }
 
 const corCelula = (cel) => {
@@ -372,10 +376,20 @@ onMounted(carregar)
                         <q-badge v-if="cel.afastamento" color="purple-5" :label="cel.afastamento" />
                         <span v-else-if="!cel.montada" class="text-grey-5">—</span>
                         <span v-else-if="cel.fixo" class="text-caption text-grey-6">
-                          {{ textoFolgas(cel, false) }}
+                          {{ cel.folgas.map((f) => f.texto.slice(0, 3)).join(' e ') }}
                         </span>
                         <template v-else>
-                          <span class="text-body1">{{ textoFolgas(cel) || 'sem folga' }}</span>
+                          <!-- a linha quebra entre uma folga e outra, nunca no meio de uma -->
+                          <span v-if="cel.folgas.length" class="text-body1">
+                            <span
+                              v-for="(p, j) in pedacosFolgas(cel)"
+                              :key="j"
+                              class="inline-block text-no-wrap q-mr-xs"
+                            >
+                              {{ p }}
+                            </span>
+                          </span>
+                          <span v-else class="text-body1">sem folga</span>
                           <q-icon v-if="cel.alerta" name="warning" color="orange-8" class="q-ml-xs">
                             <q-tooltip>Sem folga de segunda a sábado nesta semana</q-tooltip>
                           </q-icon>
