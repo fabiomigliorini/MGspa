@@ -249,7 +249,7 @@ defineExpose({
     </template>
     <template #acoes="{ imagem }">
       <q-btn
-        v-if="fisica"
+        v-if="fisica && pode"
         flat
         dense
         round
@@ -261,6 +261,9 @@ defineExpose({
       >
         <q-tooltip>{{ imagem.rosto ? 'É rosto: tocar desmarca' : 'Marcar como rosto' }}</q-tooltip>
       </q-btn>
+      <q-icon v-else-if="imagem.rosto" name="face" color="primary" size="sm">
+        <q-tooltip>É rosto</q-tooltip>
+      </q-icon>
       <slot name="acoes" :imagem="imagem" />
     </template>
   </MgGaleria>

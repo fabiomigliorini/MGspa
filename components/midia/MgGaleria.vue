@@ -15,8 +15,9 @@ import { temCamera } from '@components/midia/camera'
 // funções que falam com a API; cada uma devolve uma Promise, e a galeria só fecha o editor ou a
 // janela quando ela resolve (no erro, quem chamou avisa e a galeria fica como estava).
 // Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao }
-// Slots: `marca` (ícone no canto da miniatura, ao lado da estrela) e `acoes` (botão a mais na janela da foto, como o
-// rosto), os dois com { imagem }; `cabecalho` (botão a mais no título do card, antes do +).
+// Slots, com { imagem }: `marca` (ícone no canto da miniatura, ao lado da estrela) e `acoes` (na
+// janela da foto, ao lado da estrela, como o rosto; recebe também `podeEditar`). E `cabecalho`
+// (botão a mais no título do card, antes do +).
 // O app que usa precisa do `sortablejs` e do `cropperjs` no package.json e do alias no
 // quasar.config.js.
 const props = defineProps({
@@ -322,7 +323,12 @@ defineExpose({ abrirPrincipal, adicionar })
               aberta.principal ? 'É a principal' : 'Marcar como principal'
             }}</q-tooltip>
           </q-btn>
-          <slot name="acoes" :imagem="aberta" />
+        </template>
+        <q-icon v-else-if="aberta.principal" name="star" color="amber-8" size="sm">
+          <q-tooltip>É a principal</q-tooltip>
+        </q-icon>
+        <slot name="acoes" :imagem="aberta" :pode-editar="podeEditar" />
+        <template v-if="podeEditar">
           <q-btn
             v-if="substituir"
             flat
@@ -351,9 +357,6 @@ defineExpose({ abrirPrincipal, adicionar })
             <q-tooltip>Excluir</q-tooltip>
           </q-btn>
         </template>
-        <q-icon v-else-if="aberta.principal" name="star" color="amber-8" size="sm">
-          <q-tooltip>É a principal</q-tooltip>
-        </q-icon>
       </q-item-label>
       <q-separator inset />
       <q-card-section>
