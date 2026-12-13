@@ -18,27 +18,39 @@
 
           <q-infinite-scroll v-else @load="scrollInfinito" :disable="loading" :offset="250">
             <q-card flat bordered>
-              <q-list separator>
-                <template v-for="linha in linhas" :key="linha.chave">
+              <!-- Árvore (TASK-317): o grupo é a faixa azul com avatar quadrado; um fio azul sai
+                   dele e liga cada pessoa do grupo, recuada, e termina na última. A pessoa sem
+                   grupo fica na margem, sem fio. O separador é feito à mão: entre as pessoas do
+                   grupo ele começa no recuo, para não cortar o fio. -->
+              <q-list>
+                <template v-for="(linha, i) in linhas" :key="linha.chave">
+                  <q-separator v-if="i > 0" :style="linha.membro ? 'margin-left: 48px' : ''" />
+
                   <!-- Faixa do grupo econômico, antes das pessoas dele -->
                   <q-item
                     v-if="linha.grupo"
                     clickable
                     :to="'/grupoeconomico/' + linha.grupo.codgrupoeconomico"
-                    class="bg-grey-1"
+                    class="bg-blue-1"
                   >
+                    <!-- o fio desce do meio do avatar até o fim da faixa -->
+                    <div
+                      class="absolute bg-blue-4"
+                      style="left: 35px; top: calc(50% + 20px); bottom: 0; width: 2px"
+                    />
                     <q-item-section avatar>
-                      <!-- o avatar do grupo; sem imagem, o ícone de grupo -->
+                      <!-- o avatar do grupo, quadrado; sem imagem, o ícone de grupo -->
                       <MgAvatarGrupoEconomico
                         :codgrupoeconomico="linha.grupo.codgrupoeconomico"
                         size="40px"
+                        rounded
                         class="bg-grey-3"
                       >
                         <q-icon name="groups" color="grey-7" size="22px" />
                       </MgAvatarGrupoEconomico>
                     </q-item-section>
                     <q-item-section>
-                      <q-item-label class="text-caption text-weight-bold ellipsis">
+                      <q-item-label class="text-body2 text-weight-bold ellipsis">
                         {{ linha.grupo.grupoeconomico }}
                       </q-item-label>
                       <q-item-label class="text-caption text-grey-7 ellipsis">
@@ -55,13 +67,26 @@
                     </q-item-section>
                   </q-item>
 
-                  <!-- Pessoa; a do grupo fica recuada embaixo da faixa -->
+                  <!-- Pessoa; a do grupo fica recuada, pendurada no fio -->
                   <q-item
                     v-else
                     clickable
                     :to="'/pessoa/' + linha.pessoa.codpessoa"
-                    :class="linha.membro ? ($q.screen.lt.sm ? 'q-pl-lg' : 'q-pl-xl') : ''"
+                    :class="linha.membro ? 'q-pl-xl' : ''"
                   >
+                    <template v-if="linha.membro">
+                      <!-- o fio passa pela linha toda (o -1px cobre o separador); na última
+                           pessoa do grupo ele para no meio, onde sai o traço até o avatar -->
+                      <div
+                        class="absolute bg-blue-4"
+                        style="left: 35px; top: -1px; width: 2px"
+                        :style="{ bottom: linha.ultimo ? '50%' : '0' }"
+                      />
+                      <div
+                        class="absolute bg-blue-4"
+                        style="left: 35px; top: calc(50% - 1px); width: 13px; height: 2px"
+                      />
+                    </template>
                     <q-item-section avatar>
                       <!-- a foto principal da pessoa; sem foto, o ícone de física ou jurídica -->
                       <MgAvatarPessoa
@@ -78,69 +103,88 @@
                     </q-item-section>
 
                     <q-item-section>
-                      <!-- full-width: sem ela o navegador mede a altura com as colunas
-                           estreitas e a linha fica mais alta que o conteúdo (TASK-177) -->
-                      <div class="row items-start full-width">
-                        <!-- Fantasia, com a razão social embaixo -->
-                        <div class="q-pr-sm col-12 col-md-4">
-                          <div
-                            class="text-caption text-weight-bold ellipsis"
-                            :class="
-                              linha.pessoa.inativo ? 'text-strike text-grey-6' : 'text-primary'
-                            "
+                      <!-- Fantasia, e a razão social só quando diz outra coisa -->
+                      <q-item-label
+                        class="text-body2 text-weight-bold"
+                        :class="linha.pessoa.inativo ? 'text-strike text-grey-6' : 'text-primary'"
+                      >
+                        {{ linha.pessoa.fantasia }}
+                      </q-item-label>
+                      <q-item-label v-if="linha.razao" caption>
+                        {{ linha.pessoa.pessoa }}
+                      </q-item-label>
+
+                      <!-- no celular os documentos ficam embaixo do nome, cada um na sua linha -->
+                      <div v-if="linha.pessoa.cnpj" class="xs text-caption text-grey-10">
+                        {{ formataCnpjCpf(linha.pessoa.cnpj, linha.pessoa.fisica) }}
+                      </div>
+                      <div v-if="linha.pessoa.ie" class="xs text-caption text-grey-10">
+                        <span class="text-grey-5">IE</span> {{ linha.pessoa.ie }}
+                      </div>
+                      <div
+                        v-if="linha.pessoa.inscricaomunicipal"
+                        class="xs text-caption text-grey-10"
+                      >
+                        <span class="text-grey-5">IM</span> {{ linha.pessoa.inscricaomunicipal }}
+                      </div>
+
+                      <!-- Onde fica e como falar: cada um com o seu ícone, só o que tiver; no celular
+                           cada um na sua linha. full-width: sem ela o navegador mede a altura com
+                           outra largura e sobra um vão em branco na linha (TASK-177) -->
+                      <div class="row full-width text-caption text-grey-8">
+                        <div
+                          v-if="linha.endereco"
+                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
+                        >
+                          <q-icon name="place" color="grey-5" size="14px" class="q-mr-xs" />
+                          <span>
+                            {{ linha.endereco.cidade }} / {{ linha.endereco.uf }} ·
+                            {{ linha.endereco.endereco }}, {{ linha.endereco.numero
+                            }}<template v-if="linha.endereco.complemento"
+                              >, {{ linha.endereco.complemento }}</template
+                            >
+                            · {{ linha.endereco.bairro }}
+                          </span>
+                        </div>
+                        <div
+                          v-if="linha.telefone"
+                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
+                        >
+                          <q-icon name="phone" color="grey-5" size="14px" class="q-mr-xs" />
+                          <span>
+                            ({{ linha.telefone.ddd }})
+                            {{ formataTelefone(linha.telefone.telefone, linha.telefone.tipo) }}
+                          </span>
+                        </div>
+                        <div
+                          v-if="linha.email"
+                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
+                        >
+                          <q-icon name="mail" color="grey-5" size="14px" class="q-mr-xs" />
+                          <!-- o e-mail comprido pode quebrar antes do @, em vez de sair do card -->
+                          <span
+                            >{{ linha.email.email.replace(/@.*/, '') }}<wbr />{{
+                              linha.email.email.replace(/^[^@]*/, '')
+                            }}</span
                           >
-                            {{ linha.pessoa.fantasia }}
-                          </div>
-                          <div class="text-caption text-grey-7 ellipsis">
-                            {{ linha.pessoa.pessoa }}
-                          </div>
-                        </div>
-
-                        <!-- CNPJ/CPF, com a IE embaixo -->
-                        <div class="q-pr-sm col-6 col-md-2">
-                          <div class="text-caption ellipsis">
-                            {{ formataCnpjCpf(linha.pessoa.cnpj, linha.pessoa.fisica) }}
-                          </div>
-                          <div class="text-caption text-grey-7 ellipsis">
-                            {{ linha.pessoa.ie }}
-                          </div>
-                        </div>
-
-                        <!-- Cidade, com a rua e o bairro embaixo -->
-                        <div class="q-pr-sm col-6 col-md-3">
-                          <template v-if="linha.endereco">
-                            <div class="text-caption ellipsis">
-                              {{ linha.endereco.cidade }} / {{ linha.endereco.uf }}
-                            </div>
-                            <div class="text-caption text-grey-7 ellipsis">
-                              {{ linha.endereco.endereco }}, {{ linha.endereco.numero
-                              }}<template v-if="linha.endereco.complemento"
-                                >, {{ linha.endereco.complemento }}</template
-                              >
-                              · {{ linha.endereco.bairro }}
-                            </div>
-                          </template>
-                        </div>
-
-                        <!-- Telefone, com o e-mail embaixo; no celular, os dois numa linha -->
-                        <div class="q-pr-sm col-12 col-md-3">
-                          <div class="text-caption ellipsis">
-                            <template v-if="linha.telefone">
-                              ({{ linha.telefone.ddd }})
-                              {{ formataTelefone(linha.telefone.telefone, linha.telefone.tipo) }}
-                            </template>
-                            <span v-if="linha.email" class="xs text-grey-7">
-                              <template v-if="linha.telefone"> · </template>{{ linha.email.email }}
-                            </span>
-                          </div>
-                          <div v-if="linha.email" class="gt-xs text-caption text-grey-7 ellipsis">
-                            {{ linha.email.email }}
-                          </div>
                         </div>
                       </div>
                     </q-item-section>
 
-                    <!-- no celular a seta sai: a largura vai para o CNPJ, e a linha toda abre -->
+                    <!-- Documentos: o CNPJ/CPF em cima, a IE e a IM embaixo, só os que tiver -->
+                    <q-item-section side top class="gt-xs">
+                      <q-item-label v-if="linha.pessoa.cnpj" class="text-body2 text-grey-10">
+                        {{ formataCnpjCpf(linha.pessoa.cnpj, linha.pessoa.fisica) }}
+                      </q-item-label>
+                      <q-item-label v-if="linha.pessoa.ie" caption>
+                        <span class="text-grey-5">IE</span> {{ linha.pessoa.ie }}
+                      </q-item-label>
+                      <q-item-label v-if="linha.pessoa.inscricaomunicipal" caption>
+                        <span class="text-grey-5">IM</span> {{ linha.pessoa.inscricaomunicipal }}
+                      </q-item-label>
+                    </q-item-section>
+
+                    <!-- no celular a seta sai, e a linha toda abre -->
                     <q-item-section side class="gt-xs">
                       <q-icon name="chevron_right" color="grey-5" />
                     </q-item-section>
@@ -380,12 +424,21 @@ export default {
           chave: 'p' + pessoa.codpessoa,
           pessoa,
           membro: !!codgrupo,
+          // a razão social só aparece quando não repete a fantasia
+          razao:
+            (pessoa.pessoa || '').trim().toLowerCase() !==
+            (pessoa.fantasia || '').trim().toLowerCase(),
           endereco: (pessoa.PessoaEnderecoS || []).find((e) => e.nfe) || null,
           telefone: pessoa.PessoaTelefoneS?.[0] || null,
           email: pessoa.PessoaEmailS?.[0] || null,
         })
         grupoAnterior = codgrupo
       }
+      // a última pessoa de cada sequência do grupo: ali o fio termina (outro grupo sempre
+      // começa pela faixa, que não é membro)
+      ret.forEach((linha, i) => {
+        if (linha.membro) linha.ultimo = !ret[i + 1]?.membro
+      })
       return ret
     })
 
