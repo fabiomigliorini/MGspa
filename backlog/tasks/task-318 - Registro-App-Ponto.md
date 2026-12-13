@@ -4,7 +4,7 @@ title: Registro App Ponto
 status: To Do
 assignee: []
 created_date: '2026-12-13 01:22'
-updated_date: '2026-12-13 01:30'
+updated_date: '2026-12-13 02:05'
 labels:
   - pessoas
 dependencies: []
@@ -19,7 +19,7 @@ ordinal: 329000
 Tudo o que for da legalização do app de bater o ponto, o REP-P da Portaria 671 feito na TASK-313 (Bater o ponto pelo celular), fica nesta task. Decidido pelo Fábio em 12/12/2026: o desenvolvimento, o deploy e o go-live seguem em paralelo, sem esperar a legalização.
 
 O que entra aqui:
-- O registro do programa no INPI (art. 91; FAQ do MTE, pergunta 12), em nome da FDF, a desenvolvedora. Hoje está na TASK-315 (Registrar o programa de ponto no INPI). O número vai no AFD e no comprovante da batida, pelo REPP_INPI do .env; enquanto estiver vazio, o comprovante diz "em andamento".
+- O registro do programa no INPI (art. 91; FAQ do MTE, pergunta 12), em nome da FDF, a desenvolvedora. É só o registro: o REP-P não tem homologação nem certificação do Ministério. O número vai no AFD e no comprovante da batida, pelo REPP_INPI do .env; enquanto estiver vazio, o comprovante diz "em andamento".
 - O Atestado Técnico e Termo de Responsabilidade do REP-P (art. 89, modelo do Anexo VII): um PDF com assinatura qualificada de pessoa física, do responsável técnico e do representante legal da desenvolvedora. Leva o número do INPI. Fica fora do sistema: o PDF é gerado no chat e o Fábio assina com o e-CPF, como os três PDFs da TASK-312, que foram feitos para o programa de tratamento do ponto.
 <!-- SECTION:DESCRIPTION:END -->
 

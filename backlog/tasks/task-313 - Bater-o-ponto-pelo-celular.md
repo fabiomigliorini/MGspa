@@ -23,7 +23,7 @@ Centro e André Maggi não têm relógio: batem ponto no celular, pelo app da Se
 Pedido em 11/12/2026: um app para bater o ponto, talvez com reconhecimento facial. Tratado num chat separado.
 
 Para decidir antes de codar (pesquisar como outros sistemas fazem e trazer prévia da tela):
-- Portaria 671: app de ponto próprio é REP-P. Gera o AFD, entrega ao trabalhador o comprovante da batida assinado (PAdES) e pede o Atestado Técnico e Termo de Responsabilidade em PDF assinado. Conferir no texto da portaria se exige o programa registrado no INPI.
+- Portaria 671: app de ponto próprio é REP-P. Gera o AFD e entrega ao trabalhador o comprovante da batida assinado (PAdES). A legalização (registro no INPI e Atestado Técnico) está na TASK-318 (Registro App Ponto).
 - Reconhecimento facial é dado biométrico, dado sensível na LGPD; selfie com localização é o caminho mais leve, sem comparar rosto.
 - A selfie é a mesma peça da TASK-310 (Selfie no ciente da escala).
 - Alternativa sem desenvolver: relógio Henry nas duas lojas, que o sistema já lê.
@@ -48,9 +48,9 @@ Para decidir antes de codar (pesquisar como outros sistemas fazem e trazer prév
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Portaria 671, conferida em 11/12/2026 na FAQ do MTE (Perguntas e Respostas REP; o texto da portaria no DOU não abriu): app próprio é REP-P. O programa precisa de registro no INPI (art. 91, pergunta 12), sem homologação nem certificação do Ministério. O AFD vai assinado em CAdES (.p7s) e o comprovante da batida é um PDF assinado em PAdES com o certificado da desenvolvedora (perguntas 30 e 44). O comprovante não precisa sair na hora: basta o trabalhador acessar sozinho os das últimas 48 h (pergunta 40). Batida offline não é obrigatória (pergunta 52). A FAQ não fala em foto, localização nem reconhecimento facial.
+Portaria 671, conferida em 11/12/2026 na FAQ do MTE (Perguntas e Respostas REP; o texto da portaria no DOU não abriu): app próprio é REP-P (a legalização está na TASK-318). O AFD vai assinado em CAdES (.p7s) e o comprovante da batida é um PDF assinado em PAdES com o certificado da desenvolvedora (perguntas 30 e 44). O comprovante não precisa sair na hora: basta o trabalhador acessar sozinho os das últimas 48 h (pergunta 40). Batida offline não é obrigatória (pergunta 52). A FAQ não fala em foto, localização nem reconhecimento facial.
 
-Decidido em 11/12/2026: app nosso (REP-P), não o relógio Henry nas duas lojas. Programa registrado no INPI em nome da FDF; comprovante assinado com o A1 dela.
+Decidido em 11/12/2026: app nosso (REP-P), não o relógio Henry nas duas lojas. Comprovante assinado com o A1 da FDF.
 
 Decidido em 11/12/2026: o ponto se bate num aparelho fixo da loja (modo quiosque), não no celular de cada um. A batida guarda a geolocalização do aparelho.
 
@@ -77,7 +77,7 @@ Gaps em aberto (11/12/2026):
 2. Senha da batida sem reconhecimento: a do usuário do sistema (a inicial é fácil de deduzir) ou um PIN só do ponto.
 3. Onde o gerente ou o RH confere a batida "sem reconhecimento" enquanto a tela do ponto (TASK-312) não existe.
 4. Cadastro do aparelho: em Relógios de Ponto, como mais um relógio da unidade, ligado uma vez pelo gerente ou pelo RH logado, para ninguém bater de casa.
-5. Registro do programa no INPI: fica fora do sistema, como o atestado técnico; o número vai no AFD e no comprovante.
+5. Registro do programa no INPI: foi para a TASK-318.
 6. Por quanto tempo guardar a foto e a localização de cada batida (LGPD).
 Técnico, sem decisão: a escala casa as batidas pelo PIS (tblbatida.pis NOT NULL); a batida do app já sabe quem é e entra pela pessoa (o AFD do REP-P usa o CPF). A hora é a do servidor, não a do aparelho.
 
@@ -89,7 +89,7 @@ Gap 3 decidido em 11/12/2026: a batida que entrou com senha vira um tipo novo no
 
 Gap 4 decidido em 11/12/2026: o aparelho da loja entra no cadastro de Dispositivos (PDV, tblpdv), com a autorização pelo uuid no cabeçalho X-Pdv e a localização que o PDV já usa. Não entra em Relógios de Ponto.
 
-Gap 5 decidido em 11/12/2026: o registro no INPI vira a TASK-315 (Registrar o programa de ponto no INPI), feita depois do go-live, fora do sistema (R$ 210,00, código 730 do e-Software). O sistema só precisa do campo do número do INPI, que vai no AFD e no comprovante.
+Gap 5: a legalização do REP-P (registro no INPI e Atestado Técnico) está toda na TASK-318 (Registro App Ponto). O sistema só precisa do número do INPI, que vai no AFD, no AEJ e no comprovante.
 
 Gap 6 decidido em 11/12/2026: a foto e a localização de cada batida ficam guardadas por 5 anos, o prazo para reclamar na Justiça do Trabalho, e servem de defesa se o colaborador disser que a batida não foi dele. Depois disso, um agendamento apaga as duas; a batida continua.
 
