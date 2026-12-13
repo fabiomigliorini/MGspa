@@ -5,7 +5,7 @@ namespace Mg\Ponto;
 use Mg\MgModel;
 
 /**
- * Ciente do espelho do mês do ponto (TASK-312): pedido no fechamento do mês, com a
+ * Ciente do espelho do ponto do período (TASK-312, TASK-316): pedido no fechamento, com a
  * assinatura desenhada, igual ao ciente da escala.
  */
 class PontoCiente extends MgModel
@@ -14,7 +14,7 @@ class PontoCiente extends MgModel
     protected $primaryKey = 'codpontociente';
 
     protected $fillable = [
-        'codpontomes',
+        'codperiodo',
         'codcolaborador',
         'descricao',
         'assinatura',
@@ -26,7 +26,7 @@ class PontoCiente extends MgModel
 
     protected $casts = [
         'codpontociente' => 'integer',
-        'codpontomes' => 'integer',
+        'codperiodo' => 'integer',
         'codcolaborador' => 'integer',
         'assinado' => 'datetime',
         'codusuarioassinatura' => 'integer',

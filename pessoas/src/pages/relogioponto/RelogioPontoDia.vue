@@ -11,7 +11,7 @@ import {
 } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
 import { relogioPontoStore } from 'stores/relogioPonto'
-import { mesDoPonto, mesVizinho } from 'src/utils/ponto'
+import { pontoStore } from 'stores/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
@@ -48,6 +48,7 @@ const carregar = () => {
     return
   }
   sRelogio.carregarDia(data.value)
+  sPonto.carregarPeriodos()
 }
 
 // --- a escala do dia ao lado da batida ---
@@ -68,20 +69,22 @@ const corEscala = (p) => {
 
 // --- para onde a linha leva ---
 
-// O mês do ponto (26 a 25) em que cai o dia, com o mês em dois dígitos para o endereço
-const mesPonto = computed(() => {
-  if (!data.value) return null
-  const m = mesDoPonto(data.value)
-  return mesVizinho(m.ano, m.mes, 0)
+// O período do RH (tblperiodo) em que cai o dia (TASK-316)
+const sPonto = pontoStore()
+const codperiodo = computed(() => {
+  const p = (sPonto.periodos || []).find((x) => x.inicio <= data.value && x.fim >= data.value)
+  return p ? p.codperiodo : null
 })
 
-// Colaborador: o cartão ponto do mês, onde a batida aparece. PIS que casou só com a
-// pessoa, sem colaborador: o cadastro dela.
+// Colaborador: a escala e o ponto do período, onde a batida aparece. PIS que casou só
+// com a pessoa, sem colaborador: o cadastro dela.
 const rotaLinha = (p) => {
   if (p.codcolaborador) {
     return {
-      name: 'pontoColaborador',
-      params: { ...mesPonto.value, codcolaborador: p.codcolaborador },
+      name: 'escalaColaborador',
+      params: codperiodo.value
+        ? { codcolaborador: p.codcolaborador, codperiodo: codperiodo.value }
+        : { codcolaborador: p.codcolaborador },
     }
   }
   if (p.codpessoa) return { name: 'pessoaView', params: { id: p.codpessoa } }

@@ -104,6 +104,26 @@ const salvar = async () => {
   }
 }
 
+// A foto ou o PDF a qualquer hora, mesmo com o período fechado: o documento não muda a
+// apuração (TASK-316). Alterar o resto do atestado segue a regra do período.
+const seletor = ref(null)
+const anexando = ref(null)
+const arquivoAnexo = ref(null)
+const temDocumento = (a) => ['atestado', 'filho', 'vestibular'].includes(a.tipo)
+
+const escolherArquivo = (a) => {
+  anexando.value = a
+  seletor.value.pickFiles()
+}
+
+const anexar = async (f) => {
+  const a = anexando.value
+  anexando.value = null
+  arquivoAnexo.value = null
+  if (!f || !a) return
+  if (await sPonto.anexarArquivoAtestado(a.codatestado, f)) carregar()
+}
+
 const excluir = (a) => {
   $q.dialog({
     title: 'Excluir atestado',
@@ -180,6 +200,19 @@ watch(() => props.codcolaborador, carregar)
           >
             <q-tooltip>Ver o documento</q-tooltip>
           </q-btn>
+          <q-btn
+            v-if="temDocumento(a)"
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            icon="add_a_photo"
+            :disable="sPonto.salvando"
+            @click="escolherArquivo(a)"
+          >
+            <q-tooltip>{{ a.arquivo ? 'Trocar o documento' : 'Anexar o documento' }}</q-tooltip>
+          </q-btn>
           <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="editar(a)">
             <q-tooltip>Alterar</q-tooltip>
           </q-btn>
@@ -191,6 +224,14 @@ watch(() => props.codcolaborador, carregar)
     </q-item>
   </q-list>
   <div v-else class="q-px-md q-pb-sm text-caption text-grey-6">Nenhum atestado</div>
+
+  <q-file
+    ref="seletor"
+    v-model="arquivoAnexo"
+    accept=".jpg,.jpeg,.png,.webp,.pdf"
+    class="hidden"
+    @update:model-value="anexar"
+  />
 
   <q-dialog v-model="dialog">
     <q-card flat style="width: 600px; max-width: 95vw">

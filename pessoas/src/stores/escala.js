@@ -48,11 +48,12 @@ export const escalaStore = defineStore('escala', {
 
     // --- os três degraus ---
 
-    async carregarMes(ano, mes) {
+    // O mês da escala é o período do RH, de 26 a 25 (TASK-316)
+    async carregarMes(codperiodo) {
       this.carregando = true
       try {
         this.mes = await this.ler(
-          () => api.get(`v1/escala/mes/${ano}/${mes}`),
+          () => api.get(`v1/escala/periodo/${codperiodo}`),
           'Erro ao carregar a escala do mês',
         )
         return this.mes
@@ -97,10 +98,12 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    montarMes(codunidadenegocio, ano, mes, inicio) {
+    montarMes(codunidadenegocio, codperiodo, inicio) {
       return this.pedir(
         () =>
-          api.post(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/montar`, { inicio }),
+          api.post(`v1/escala/periodo/${codperiodo}/unidade/${codunidadenegocio}/montar`, {
+            inicio,
+          }),
         'Erro ao montar o rascunho do mês',
       )
     },
@@ -113,10 +116,10 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    excluirMes(codunidadenegocio, ano, mes, ate) {
+    excluirMes(codunidadenegocio, codperiodo, ate) {
       return this.pedir(
         () =>
-          api.delete(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/rascunho`, {
+          api.delete(`v1/escala/periodo/${codperiodo}/unidade/${codunidadenegocio}/rascunho`, {
             params: { ate },
           }),
         'Erro ao apagar o rascunho do mês',
@@ -131,9 +134,9 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    publicarMes(codunidadenegocio, ano, mes) {
+    publicarMes(codunidadenegocio, codperiodo) {
       return this.pedir(
-        () => api.post(`v1/escala/mes/${ano}/${mes}/unidade/${codunidadenegocio}/publicar`),
+        () => api.post(`v1/escala/periodo/${codperiodo}/unidade/${codunidadenegocio}/publicar`),
         'Erro ao publicar o mês',
       )
     },

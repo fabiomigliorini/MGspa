@@ -46,6 +46,28 @@ class PeriodoService
         return $count;
     }
 
+    /**
+     * Trava a criação e a troca de datas de período até o fim da transação: duas
+     * chamadas ao mesmo tempo (o robô das vendas) criavam o mesmo período duas
+     * vezes (TASK-316). O banco também recusa sobreposição (EXCLUDE).
+     */
+    public static function travar(): void
+    {
+        DB::select('SELECT pg_advisory_xact_lock(:chave)', ['chave' => 316001]);
+    }
+
+    /** Recusa as datas que encostam em outro período. */
+    public static function recusaSobreposicao(Carbon $periodoinicial, Carbon $periodofinal, ?int $codperiodo = null): void
+    {
+        $sobreposicao = Periodo::where('codperiodo', '!=', $codperiodo ?? 0)
+            ->where('periodoinicial', '<=', $periodofinal)
+            ->where('periodofinal', '>=', $periodoinicial)
+            ->exists();
+        if ($sobreposicao) {
+            throw new \Exception('Já existe um período que se sobrepõe às datas informadas.');
+        }
+    }
+
     public static function criar(array $data): Periodo
     {
         $periodoinicial = Carbon::parse($data['periodoinicial']);
@@ -55,14 +77,8 @@ class PeriodoService
             throw new \Exception('periodofinal deve ser maior que periodoinicial.');
         }
 
-        $sobreposicao = Periodo::where(function ($q) use ($periodoinicial, $periodofinal) {
-            $q->where('periodoinicial', '<=', $periodofinal)
-                ->where('periodofinal', '>=', $periodoinicial);
-        })->exists();
-
-        if ($sobreposicao) {
-            throw new \Exception('Já existe um período que se sobrepõe às datas informadas.');
-        }
+        static::travar();
+        static::recusaSobreposicao($periodoinicial, $periodofinal);
 
         $diasuteis = $data['diasuteis'] ?? static::calcularDiasUteis($periodoinicial, $periodofinal);
 
@@ -91,6 +107,8 @@ class PeriodoService
     {
         $novoInicial = $anterior->periodoinicial->copy()->addMonth();
         $novoFinal = $anterior->periodofinal->copy()->addMonth();
+        static::travar();
+        static::recusaSobreposicao($novoInicial, $novoFinal);
 
         $periodo = new Periodo([
             'periodoinicial'         => $novoInicial,
@@ -236,15 +254,9 @@ class PeriodoService
                 throw new \Exception('periodofinal deve ser maior que periodoinicial.');
             }
 
-            $sobreposicao = Periodo::where('codperiodo', '!=', $codperiodo)
-                ->where(function ($q) use ($periodoinicial, $periodofinal) {
-                    $q->where('periodoinicial', '<=', $periodofinal)
-                        ->where('periodofinal', '>=', $periodoinicial);
-                })->exists();
-
-            if ($sobreposicao) {
-                throw new \Exception('Já existe um período que se sobrepõe às datas informadas.');
-            }
+            static::travar();
+            static::recusaSobreposicao($periodoinicial, $periodofinal, $codperiodo);
+            static::recusaPontoGravado($periodo, 'trocar as datas');
 
             // Recalcular diasuteis se não informado explicitamente
             if (!isset($data['diasuteis'])) {
@@ -263,6 +275,7 @@ class PeriodoService
     public static function excluir(int $codperiodo): void
     {
         $periodo = Periodo::findOrFail($codperiodo);
+        static::recusaPontoGravado($periodo, 'excluir');
 
         // Apagar rubricas, setores, colaboradores e indicadores do período
         $pcs = PeriodoColaborador::where('codperiodo', $codperiodo)->get();
@@ -300,5 +313,19 @@ class PeriodoService
         $periodo->save();
 
         return $periodo;
+    }
+
+    /** O ponto do período fechado ou com ciente segura as datas (TASK-316). */
+    protected static function recusaPontoGravado(Periodo $periodo, string $acao): void
+    {
+        $ponto = DB::selectOne('
+            SELECT p.pontofechado,
+                EXISTS (SELECT 1 FROM tblpontodia d WHERE d.codperiodo = p.codperiodo) AS dias,
+                EXISTS (SELECT 1 FROM tblpontociente c WHERE c.codperiodo = p.codperiodo) AS cientes
+            FROM tblperiodo p WHERE p.codperiodo = :cod
+        ', ['cod' => $periodo->codperiodo]);
+        if ($ponto && ($ponto->pontofechado || $ponto->dias || $ponto->cientes)) {
+            throw new \Exception("O ponto deste período já foi fechado: não dá para {$acao}.");
+        }
     }
 }

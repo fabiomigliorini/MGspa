@@ -1,39 +1,46 @@
-// Ponto (TASK-312): textos e contas que as telas do ponto repetem.
-// O mês do ponto vai do dia 26 do mês anterior ao dia 25: dezembro é 26/11 a 25/12.
+// Ponto (TASK-312, TASK-316): textos e contas que as telas do ponto repetem. O ponto
+// segue o período do RH (tblperiodo), que vem da API: nada de 26 a 25 no código.
 
-import { formataTimestamp } from '@components/formatters'
-import { formataMinutos, textoHorario } from 'src/utils/escala'
+import { formataData, formataTimestamp } from '@components/formatters'
+import { textoHorario } from 'src/utils/escala'
 
-// +0h12, −1h30, 0h; null (dia em aberto) vira travessão
+// 5:45 (h:mm); null vira travessão
+export const formataHora = (minutos) => {
+  if (minutos === null || minutos === undefined) return '—'
+  const a = Math.abs(minutos)
+  return `${minutos < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`
+}
+
+// +9:05, -0:46, 0:00; null (dia em aberto) vira travessão
 export const formataSaldo = (minutos) => {
   if (minutos === null || minutos === undefined) return '—'
-  if (minutos === 0) return '0h'
-  return `${minutos > 0 ? '+' : '−'}${formataMinutos(Math.abs(minutos))}`
+  return `${minutos > 0 ? '+' : ''}${formataHora(minutos)}`
 }
 
-// O mês do ponto em que cai a data: depois do dia 25 já é o mês seguinte
-export const mesDoPonto = (data) => {
-  let ano = Number(data.slice(0, 4))
-  let mes = Number(data.slice(5, 7))
-  if (Number(data.slice(8, 10)) > 25) {
-    mes++
-    if (mes > 12) {
-      mes = 1
-      ano++
-    }
-  }
-  return { ano, mes }
+// Saldo positivo em verde, negativo em vermelho
+export const corSaldo = (minutos) =>
+  minutos > 0 ? 'text-green-8' : minutos < 0 ? 'text-negative' : ''
+
+// 450 → '07:30'
+export const hm = (minutos) =>
+  `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
+
+// '07:30' → 450
+export const paraMinutos = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number)
+  return h * 60 + m
 }
 
-// O mês n meses antes ou depois, com o mês em dois dígitos para o endereço
-export const mesVizinho = (ano, mes, n) => {
-  const total = Number(ano) * 12 + Number(mes) - 1 + n
-  return { ano: String(Math.floor(total / 12)), mes: String((total % 12) + 1).padStart(2, '0') }
-}
+// O período do RH (tblperiodo) como a tela mostra: "Período de 26/11 a 25/12"
+export const textoPeriodo = (p) =>
+  p ? `Período de ${formataData(p.inicio, 0)} a ${formataData(p.fim, 0)}` : ''
 
-// O mês ({ ano, mes } do mesVizinho) termina antes do início do ponto, que vem da API
-export const mesAntesDoPonto = ({ ano, mes }, inicioponto) =>
-  !!inicioponto && `${ano}-${mes}-25` < inicioponto
+// "ponto aberto", "ponto fechado" ou "antes do ponto"
+export const situacaoPonto = (p) => {
+  if (!p) return ''
+  if (!p.ponto) return 'antes do ponto'
+  return p.fechado ? 'ponto fechado' : 'ponto aberto'
+}
 
 // Tipos do atestado (tblatestado.tipo); o mesmo mapa do PontoApuracaoService::TIPOS_ATESTADO
 export const TIPOS_ATESTADO = [

@@ -3,14 +3,15 @@ import { useRoute, useRouter } from 'vue-router'
 
 // A aba da unidade nas telas da escala. A unidade vai no endereço e segue junto nos links
 // entre o mês, a semana e o dia:
-//   /escala/{codunidade}/{ano}/{mes}
+//   /escala/{codunidade}/{codperiodo}
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/semana
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/dia
 //   /escala/{codunidade}/horario/{diasemana}
-// /escala sozinho abre na última unidade que a pessoa olhou neste navegador, no mês de hoje.
+// /escala sozinho abre na última unidade que a pessoa olhou neste navegador, no período de hoje.
 //
-// pagina: 'mes', 'semana', 'dia' ou 'horario'; data: o 'YYYY-MM' do mês, o 'YYYY-MM-DD' da semana
-// e do dia, ou o dia da semana (1 segunda … 6 sábado) do horário padrão
+// pagina: 'mes', 'semana', 'dia' ou 'horario'; data: o codperiodo do mês (o período do RH,
+// TASK-316), o 'YYYY-MM-DD' da semana e do dia, ou o dia da semana (1 segunda … 6 sábado) do
+// horário padrão
 
 const CHAVE = 'escalaUnidade'
 
@@ -36,11 +37,12 @@ export function useUnidadeEscala(unidades, pagina, data) {
   )
 
   // Os endereços das telas na unidade da aba; antes de saber a unidade, nenhum
-  const rotaMes = (mes, cod = codunidade.value) =>
+  // o mês é o período do RH; sem ele, o período de hoje
+  const rotaMes = (codperiodo, cod = codunidade.value) =>
     cod
       ? {
           name: 'escalaMes',
-          params: { codunidade: cod, ano: mes.slice(0, 4), mes: mes.slice(5, 7) },
+          params: codperiodo ? { codunidade: cod, codperiodo } : { codunidade: cod },
         }
       : null
   const rotaSemana = (dataSemana, cod = codunidade.value) =>

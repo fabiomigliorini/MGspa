@@ -33,6 +33,7 @@ class PontoCadastroService
     {
         PontoService::autorizaVer();
         PontoService::autorizaAjustar($codcolaborador);
+        // CID, médico e CRM são dado de saúde: o AtestadoResource só mostra ao RH
         return Atestado::where('codcolaborador', $codcolaborador)
             ->orderByDesc('inicio')
             ->orderByDesc('codatestado')
@@ -50,6 +51,8 @@ class PontoCadastroService
         }
         static::autorizaAtestado($cod, $dados['tipo'], $dados['inicio']);
         PontoService::recusaPeriodoFechado($dados['inicio'], $dados['fim']);
+        // CID, médico e CRM só o RH grava; o gerente não vê nem apaga (TASK-316)
+        $rh = PontoService::ehRh();
         if ($dados['tipo'] === 'amamentacao' && !empty($dados['horainicio'])) {
             throw new \Exception('A amamentação é por dia, sem horário: conta até 1 h no dia.');
         }
@@ -63,24 +66,40 @@ class PontoCadastroService
             'horainicio' => $dados['horainicio'] ?? null,
             'horafim' => $dados['horafim'] ?? null,
             'emissao' => $dados['emissao'] ?? null,
-            'medico' => static::texto($dados['medico'] ?? null),
-            'crm' => static::texto($dados['crm'] ?? null),
-            'cid' => static::texto($dados['cid'] ?? null),
+            'medico' => $rh ? static::texto($dados['medico'] ?? null) : $atestado->medico,
+            'crm' => $rh ? static::texto($dados['crm'] ?? null) : $atestado->crm,
+            'cid' => $rh ? static::texto($dados['cid'] ?? null) : $atestado->cid,
             'motivo' => static::texto($dados['motivo'] ?? null),
             'observacoes' => static::texto($dados['observacoes'] ?? null),
         ]);
         $atestado->save();
 
         if ($arquivo) {
-            $nome = $atestado->codatestado . '.' . strtolower($arquivo->getClientOriginalExtension() ?: 'jpg');
-            if ($atestado->arquivo && $atestado->arquivo !== $nome) {
-                Storage::disk(static::DISCO)->delete($atestado->arquivo);
-            }
-            Storage::disk(static::DISCO)->putFileAs('', $arquivo, $nome);
-            $atestado->arquivo = $nome;
-            $atestado->save();
+            static::gravarArquivo($atestado, $arquivo);
         }
         return $atestado->fresh();
+    }
+
+    /**
+     * Anexa a foto ou o PDF do documento a qualquer hora, mesmo com o período
+     * fechado: o documento não muda a apuração (TASK-316).
+     */
+    public static function anexarArquivo(Atestado $atestado, UploadedFile $arquivo): Atestado
+    {
+        static::autorizaAtestado((int) $atestado->codcolaborador, $atestado->tipo, $atestado->inicio->toDateString());
+        static::gravarArquivo($atestado, $arquivo);
+        return $atestado->fresh();
+    }
+
+    private static function gravarArquivo(Atestado $atestado, UploadedFile $arquivo): void
+    {
+        $nome = $atestado->codatestado . '.' . strtolower($arquivo->getClientOriginalExtension() ?: 'jpg');
+        if ($atestado->arquivo && $atestado->arquivo !== $nome) {
+            Storage::disk(static::DISCO)->delete($atestado->arquivo);
+        }
+        Storage::disk(static::DISCO)->putFileAs('', $arquivo, $nome);
+        $atestado->arquivo = $nome;
+        $atestado->save();
     }
 
     public static function excluirAtestado(Atestado $atestado): void

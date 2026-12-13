@@ -17,10 +17,16 @@ class EscalaDiaService
     /** Tudo que a janela do dia mostra. */
     public static function detalhe(int $codcolaborador, string $data): array
     {
-        E::autorizaVer();
+        // o colaborador abre o próprio dia, só para ver (TASK-316)
+        $meu = \Mg\Rh\MeuPainelService::resolverColaborador();
+        $proprio = $meu && (int) $meu->codcolaborador === $codcolaborador && !E::ehRh();
+        if (!$proprio) {
+            E::autorizaVer();
+        }
         $c0 = Carbon::parse($data)->startOfDay();
         $data = $c0->toDateString();
         $col = static::colaborador($codcolaborador, $data);
+        $podeEditar = !$proprio && E::podeEditar($col->codunidadenegocio);
         $dia = EscalaDia::where('codcolaborador', $codcolaborador)->where('data', $data)->first();
         $afast = E::afastamentos([$codcolaborador], $c0, $c0);
         $dow = $c0->dayOfWeekIso;
@@ -69,7 +75,8 @@ class EscalaDiaService
             'codunidadenegocio' => $col->codunidadenegocio,
             'data' => $data,
             'passou' => $data < Carbon::today()->toDateString(),
-            'podeeditar' => E::podeEditar($col->codunidadenegocio),
+            'podeeditar' => $podeEditar,
+            'proprio' => $proprio,
             'afastamento' => E::afastamentoNoDia($afast[$codcolaborador] ?? [], $data),
             'padrao' => $padrao,
             'dia' => $dia ? [
@@ -90,9 +97,11 @@ class EscalaDiaService
             ] : null,
             'alteracoes' => $alteracoes,
             'ciente' => $ciente,
-            'colegas' => static::colegasParaTroca($col, $c0),
+            'colegas' => $podeEditar ? static::colegasParaTroca($col, $c0) : [],
             // Paga ou Folga no domingo e no feriado, e a folga a mais que compensa (TASK-312)
             'compensacao' => \Mg\Ponto\PontoDecisaoService::noDetalheDaEscala($codcolaborador, $data, $dia),
+            // o ponto do dia em cima da janela (TASK-316)
+            'ponto' => \Mg\Ponto\PontoVisaoService::dia($codcolaborador, $data, $podeEditar),
         ];
     }
 
@@ -146,6 +155,8 @@ class EscalaDiaService
         $data = Carbon::parse($dados['data'])->toDateString();
         $col = static::colaborador((int) $dados['codcolaborador'], $data);
         E::autorizaEditar($col->codunidadenegocio);
+        // o dia do ponto é o dia da escala: fechado, não se altera (TASK-316)
+        \Mg\Ponto\PontoService::recusaEscalaFechada($data);
 
         $dia = EscalaDia::where('codcolaborador', $col->codcolaborador)->where('data', $data)->first();
         if (!$dia) {
@@ -248,6 +259,7 @@ class EscalaDiaService
 
     private static function virar(EscalaDia $dia, object $col, string $tipo, string $motivo, int $codtroca): void
     {
+        \Mg\Ponto\PontoService::recusaEscalaFechada($dia->data->toDateString());
         $antes = static::retrato($dia, $col);
         $dow = Carbon::parse($dia->data)->dayOfWeekIso;
         $dia->tipo = $tipo;
@@ -274,6 +286,7 @@ class EscalaDiaService
         if ($dia->data->toDateString() >= Carbon::today()->toDateString()) {
             throw new \Exception('A folga só se confirma depois que o dia passa.');
         }
+        \Mg\Ponto\PontoService::recusaEscalaFechada($dia->data->toDateString());
         $dia->confirmada = $confirmada;
         $dia->confirmacao = $confirmada === null ? null : Carbon::now();
         $dia->codusuarioconfirmacao = $confirmada === null ? null : (Auth::user()->codusuario ?? null);

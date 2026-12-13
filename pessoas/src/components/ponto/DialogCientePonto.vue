@@ -6,13 +6,12 @@ import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
 import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 
-// Ciente do espelho do ponto (TASK-312): o colaborador confere o espelho do mês
-// fechado e assina com o dedo, como no ciente da escala. meu: quem assina é quem
-// está logado (Minha escala); senão, ele assina no celular do gerente.
+// Ciente do espelho do ponto (TASK-312): o colaborador confere o espelho do período
+// fechado e assina com o dedo, como no ciente da escala: no próprio celular, ou no do
+// gerente.
 
 const props = defineProps({
   codpontociente: { type: Number, default: null },
-  meu: { type: Boolean, default: false },
 })
 const dialog = defineModel({ type: Boolean, default: false })
 const emit = defineEmits(['assinou'])
@@ -32,10 +31,14 @@ watch(dialog, async (aberto) => {
 
 const verEspelho = () => {
   const c = ciente.value
-  const url = props.meu
-    ? `v1/ponto/meu/${c.ano}/${c.mes}/espelho`
-    : `v1/ponto/${c.ano}/${c.mes}/colaborador/${c.codcolaborador}/espelho`
-  abrirPdf(api, url, {}, { title: c.descricao })
+  abrirPdf(
+    api,
+    `v1/ponto/periodo/${c.codperiodo}/colaborador/${c.codcolaborador}/espelho`,
+    {},
+    {
+      title: c.descricao,
+    },
+  )
 }
 
 const assinar = async () => {

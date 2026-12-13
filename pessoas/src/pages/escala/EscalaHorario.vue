@@ -4,7 +4,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
-import { hoje } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
 import {
   avisosHorario,
@@ -60,7 +59,8 @@ const titulo = computed(() => NOMES[diasemana.value - 1])
 
 const anterior = computed(() => (diasemana.value > 1 ? rotaHorario(diasemana.value - 1) : null))
 const proximo = computed(() => (diasemana.value < 6 ? rotaHorario(diasemana.value + 1) : null))
-const voltar = computed(() => rotaMes(hoje().slice(0, 7)))
+// o mês da escala é o período do RH: sem ele, o de hoje
+const voltar = computed(() => rotaMes(null))
 
 const opcoesDia = DIAS_GRUPO.map((d) => ({ value: d.value, label: d.label.slice(0, 3) }))
 const trocarDia = (d) => router.replace(rotaHorario(d))

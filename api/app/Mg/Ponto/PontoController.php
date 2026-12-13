@@ -2,14 +2,15 @@
 
 namespace Mg\Ponto;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Mg\Rh\MeuPainelService;
 
 /**
- * Ponto (TASK-312, doc-10 seção Ponto). Controller só valida e chama os
- * services; a transação fica aqui.
+ * Ponto (TASK-312, TASK-316, doc-10 seção Ponto). Controller só valida e chama os
+ * services; a transação fica aqui. Os endereços usam o período do RH (codperiodo).
  */
 class PontoController extends Controller
 {
@@ -34,47 +35,70 @@ class PontoController extends Controller
     // Leitura
     // ------------------------------------------------------------------
 
-    /** O mês de todos, para o gerente (a filial dele) e o RH. */
-    public function mes(int $ano, int $mes)
+    /** Os períodos do RH, para a escolha na tela (TASK-316). */
+    public function periodos()
+    {
+        $col = MeuPainelService::resolverColaborador();
+        if (!$col) {
+            PontoService::autorizaVer();
+        }
+        return response()->json(['data' => PontoService::periodos()]);
+    }
+
+    /** O período de hoje (ou o último que existe). */
+    public function periodoAtual()
+    {
+        $p = PontoService::periodoDaData(Carbon::today()->toDateString())
+            ?? \Illuminate\Support\Facades\DB::selectOne('SELECT codperiodo FROM tblperiodo ORDER BY periodofinal DESC LIMIT 1');
+        abort_unless($p, 404, 'Não há período do RH cadastrado.');
+        return response()->json(['data' => ['codperiodo' => (int) $p->codperiodo]]);
+    }
+
+    /** O ponto do período de todos, para o gerente (a filial dele) e o RH. */
+    public function periodo(int $codperiodo)
     {
         PontoService::autorizaVer();
-        return response()->json(['data' => PontoVisaoService::mes($ano, $mes)]);
+        return response()->json(['data' => PontoVisaoService::periodoTodos($codperiodo)]);
     }
 
-    /** Fecha o mês do ponto: só o RH, sem pendência. */
-    public function fechar(int $ano, int $mes)
+    /** Fecha o ponto do período: só o RH, sem pendência, em ordem. */
+    public function fechar(int $codperiodo)
     {
-        return $this->transacao(fn() => response()->json(['data' => PontoFechamentoService::fechar($ano, $mes)]));
+        return $this->transacao(fn() => response()->json(['data' => PontoService::periodoJson(
+            PontoFechamentoService::fechar($codperiodo)
+        )]));
     }
 
-    public function reabrir(int $ano, int $mes)
+    public function reabrir(int $codperiodo)
     {
-        return $this->transacao(fn() => response()->json(['data' => PontoFechamentoService::reabrir($ano, $mes)]));
+        return $this->transacao(fn() => response()->json(['data' => PontoService::periodoJson(
+            PontoFechamentoService::reabrir($codperiodo)
+        )]));
     }
 
     // ------------------------------------------------------------------
     // Relatórios para o contador
     // ------------------------------------------------------------------
 
-    public function relatorioFiliais(int $ano, int $mes)
+    public function relatorioFiliais(int $codperiodo)
     {
-        return response()->json(['data' => PontoRelatorioService::filiais($ano, $mes)]);
+        return response()->json(['data' => PontoRelatorioService::filiais($codperiodo)]);
     }
 
-    public function relatorioContador(int $ano, int $mes, int $codfilial)
+    public function relatorioContador(int $codperiodo, int $codfilial)
     {
-        return static::pdf(PontoRelatorioService::contador($ano, $mes, $codfilial), "ponto-{$ano}-{$mes}-{$codfilial}.pdf");
+        return static::pdf(PontoRelatorioService::contador($codperiodo, $codfilial), "ponto-{$codperiodo}-{$codfilial}.pdf");
     }
 
-    public function relatorioRescisao(int $ano, int $mes, int $codcolaborador)
+    public function relatorioRescisao(int $codcolaborador)
     {
-        return static::pdf(PontoRelatorioService::rescisao($ano, $mes, $codcolaborador), "ponto-rescisao-{$codcolaborador}.pdf");
+        return static::pdf(PontoRelatorioService::rescisao($codcolaborador), "ponto-rescisao-{$codcolaborador}.pdf");
     }
 
-    /** O AEJ da filial no mês, num zip com a assinatura .p7s. */
-    public function aej(int $ano, int $mes, int $codfilial)
+    /** O AEJ da filial no período, num zip com a assinatura .p7s. */
+    public function aej(int $codperiodo, int $codfilial)
     {
-        [$nome, $zip] = PontoAejService::gerar($ano, $mes, $codfilial);
+        [$nome, $zip] = PontoAejService::gerar($codperiodo, $codfilial);
         return response($zip, 200, [
             'Content-Type' => 'application/zip',
             'Content-Disposition' => 'attachment; filename="' . $nome . '"',
@@ -90,46 +114,70 @@ class PontoController extends Controller
         ]);
     }
 
-    /** O ponto do colaborador no mês, para o gerente e o RH. */
-    public function colaborador(int $ano, int $mes, int $codcolaborador)
+    /**
+     * O ponto do colaborador no período: a mesma tela para o colaborador e para o
+     * RH (TASK-316). O próprio colaborador vê sem as decisões; o gerente e o RH, com.
+     */
+    public function colaborador(int $codperiodo, int $codcolaborador)
     {
-        PontoService::autorizaVer();
-        [$ini, $fim] = PontoService::periodo($ano, $mes);
-        abort_unless(PontoService::podeAjustar($codcolaborador, $fim->toDateString()), 403,
-            'Você só vê o ponto de quem é das unidades da sua filial.');
-        return response()->json(['data' => PontoVisaoService::colaborador($ano, $mes, $codcolaborador, true)]);
+        $meu = MeuPainelService::resolverColaborador();
+        $proprio = $meu && (int) $meu->codcolaborador === $codcolaborador;
+        $ajusta = false;
+        if (!$proprio || PontoService::ehRh()) {
+            PontoService::autorizaVer();
+            $p = PontoService::periodo($codperiodo);
+            abort_unless(PontoService::podeAjustar($codcolaborador, min($p->fim, Carbon::today()->toDateString())), 403,
+                'Você só vê o ponto de quem é das unidades da sua filial.');
+            $ajusta = true;
+        }
+        $dados = PontoVisaoService::colaborador($codperiodo, $codcolaborador, $ajusta);
+        $dados['proprio'] = $proprio;
+        if ($proprio) {
+            $dados['cientespendentes'] = PontoCienteService::pendentes($codcolaborador);
+        }
+        return response()->json(['data' => $dados]);
     }
 
-    /** O ponto do próprio colaborador, só leitura (Minha escala), com os cientes que faltam. */
-    public function meu(int $ano, int $mes)
+    /** O colaborador do usuário (Minha escala e ponto). */
+    public function meu()
     {
         $col = MeuPainelService::resolverColaborador();
         abort_unless($col, 404, 'Você não tem cadastro de colaborador.');
-        $dados = PontoVisaoService::colaborador($ano, $mes, (int) $col->codcolaborador, false);
-        $dados['cientespendentes'] = PontoCienteService::pendentes((int) $col->codcolaborador);
-        return response()->json(['data' => $dados]);
+        return response()->json(['data' => ['codcolaborador' => (int) $col->codcolaborador]]);
     }
 
     // ------------------------------------------------------------------
     // Espelho e ciente
     // ------------------------------------------------------------------
 
-    public function espelho(int $ano, int $mes, int $codcolaborador)
+    public function espelho(int $codperiodo, int $codcolaborador)
     {
-        PontoService::autorizaVer();
-        [, $fim] = PontoService::periodo($ano, $mes);
-        abort_unless(PontoService::podeAjustar($codcolaborador, $fim->toDateString()), 403,
-            'Você só vê o ponto de quem é das unidades da sua filial.');
-        $ponto = PontoVisaoService::colaborador($ano, $mes, $codcolaborador, false);
-        return static::pdf(PontoEspelhoService::pdf($ponto), "espelho-{$ano}-{$mes}-{$codcolaborador}.pdf");
+        $meu = MeuPainelService::resolverColaborador();
+        if (!($meu && (int) $meu->codcolaborador === $codcolaborador)) {
+            PontoService::autorizaVer();
+            $p = PontoService::periodoDoPonto($codperiodo);
+            abort_unless(PontoService::podeAjustar($codcolaborador, min($p->fim, Carbon::today()->toDateString())), 403,
+                'Você só vê o ponto de quem é das unidades da sua filial.');
+        }
+        $ponto = PontoVisaoService::colaborador($codperiodo, $codcolaborador, false);
+        return static::pdf(PontoEspelhoService::pdf([$ponto]), "espelho-{$codperiodo}-{$codcolaborador}.pdf");
     }
 
-    public function meuEspelho(int $ano, int $mes)
+    /** Os espelhos de todos os que batem ponto na unidade, num PDF só. */
+    public function espelhos(int $codperiodo, int $codunidadenegocio)
     {
-        $col = MeuPainelService::resolverColaborador();
-        abort_unless($col, 404, 'Você não tem cadastro de colaborador.');
-        $ponto = PontoVisaoService::colaborador($ano, $mes, (int) $col->codcolaborador, false);
-        return static::pdf(PontoEspelhoService::pdf($ponto), "espelho-{$ano}-{$mes}.pdf");
+        PontoService::autorizaVer();
+        \Mg\Escala\EscalaService::autorizaEditar($codunidadenegocio);
+        $todos = PontoVisaoService::periodoTodos($codperiodo)['colaboradores'];
+        $pontos = [];
+        foreach ($todos as $c) {
+            if ($c['codunidadenegocio'] === $codunidadenegocio && $c['bateponto'] && !$c['sempis']) {
+                $pontos[] = PontoVisaoService::colaborador($codperiodo, $c['codcolaborador'], false);
+            }
+        }
+        abort_unless($pontos, 422, 'Ninguém da unidade bate ponto no período.');
+        usort($pontos, fn($a, $b) => strcmp($a['colaborador']['pessoa'], $b['colaborador']['pessoa']));
+        return static::pdf(PontoEspelhoService::pdf($pontos), "espelhos-{$codperiodo}-{$codunidadenegocio}.pdf");
     }
 
     public function ciente(int $codpontociente)
@@ -219,45 +267,84 @@ class PontoController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Banco de horas
+    // Banco de horas: saldo inicial, ajuste e fechamento (RH)
     // ------------------------------------------------------------------
 
-    /** O banco do semestre de hoje, com os lançamentos (card da pessoa, RH). */
+    /** O saldo do banco hoje, para o card da tela da pessoa. */
     public function banco(int $codcolaborador)
     {
-        PontoService::autorizaRh();
-        $hoje = date('Y-m-d');
-        return response()->json(['data' => PontoBancoService::semestre([$codcolaborador], $hoje)[$codcolaborador] ?? null]);
+        PontoService::autorizaVer();
+        abort_unless(PontoService::podeAjustar($codcolaborador), 403,
+            'Você só vê o ponto de quem é das unidades da sua filial.');
+        $hoje = Carbon::today()->toDateString();
+        $banco = $hoje >= PontoService::INICIO
+            ? PontoBancoService::bancos([$codcolaborador], $hoje)[$codcolaborador] ?? null
+            : null;
+        $p = PontoService::periodoDaData($hoje);
+        return response()->json(['data' => [
+            'banco' => $banco,
+            'codperiodo' => $p ? (int) $p->codperiodo : null,
+            'inicioponto' => PontoService::INICIO,
+        ]]);
     }
 
     public function lancarBanco(PontoBancoRequest $request)
     {
         $d = $request->validated();
-        return $this->transacao(fn() => response()->json(['data' => PontoBancoService::lancarInicial(
-            (int) $d['codcolaborador'], $d['data'], (int) $d['minutos'], $d['motivo']
+        return $this->transacao(fn() => response()->json(['data' => PontoBancoService::lancar(
+            (int) $d['codcolaborador'], $d['data'], $d['tipo'], (int) $d['minutos'], $d['motivo']
         )]));
     }
 
     public function excluirBanco(int $codbancohoras)
     {
         return $this->transacao(function () use ($codbancohoras) {
-            PontoBancoService::excluirInicial($codbancohoras);
+            PontoBancoService::excluir($codbancohoras);
             return response()->json(['data' => null]);
         });
     }
 
-    public function decidirBanco(PontoBancoDecisaoRequest $request)
+    public function fecharBanco(PontoBancoDecisaoRequest $request)
     {
         $d = $request->validated();
-        return $this->transacao(fn() => response()->json(['data' => PontoBancoService::decidirNegativo(
-            (int) $d['codcolaborador'], $d['fim'], $d['decisao']
+        return $this->transacao(fn() => response()->json(['data' => PontoBancoService::fechar(
+            (int) $d['codcolaborador'], $d['data'], $d['negativo'] ?? null
         )]));
     }
 
-    public function desfazerBanco(int $codcolaborador, string $fim)
+    public function desfazerBanco(int $codbancohoras)
     {
-        return $this->transacao(function () use ($codcolaborador, $fim) {
-            PontoBancoService::desfazerNegativo($codcolaborador, $fim);
+        return $this->transacao(function () use ($codbancohoras) {
+            PontoBancoService::desfazer($codbancohoras);
+            return response()->json(['data' => null]);
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Convenção coletiva (RH)
+    // ------------------------------------------------------------------
+
+    public function convencoes()
+    {
+        return response()->json(['data' => PontoConvencaoService::listar()]);
+    }
+
+    public function criarConvencao(ConvencaoRequest $request)
+    {
+        return $this->transacao(fn() => response()->json(['data' => PontoConvencaoService::criar($request->validated())]));
+    }
+
+    public function alterarConvencao(int $codconvencao, ConvencaoRequest $request)
+    {
+        return $this->transacao(fn() => response()->json(['data' => PontoConvencaoService::alterar(
+            $codconvencao, $request->validated()
+        )]));
+    }
+
+    public function excluirConvencao(int $codconvencao)
+    {
+        return $this->transacao(function () use ($codconvencao) {
+            PontoConvencaoService::excluir($codconvencao);
             return response()->json(['data' => null]);
         });
     }
@@ -293,6 +380,16 @@ class PontoController extends Controller
             PontoCadastroService::excluirAtestado($atestado);
             return response()->json(['data' => null]);
         });
+    }
+
+    /** A foto do documento, a qualquer hora, mesmo com o período fechado (TASK-316). */
+    public function anexarAtestado(int $codatestado, Request $request)
+    {
+        $request->validate(['arquivo' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:10240']);
+        $atestado = Atestado::findOrFail($codatestado);
+        return $this->transacao(fn() => new AtestadoResource(
+            PontoCadastroService::anexarArquivo($atestado, $request->file('arquivo'))
+        ));
     }
 
     public function arquivoAtestado(int $codatestado)

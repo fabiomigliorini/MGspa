@@ -3,6 +3,7 @@
 namespace Mg\Rh;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Mg\Colaborador\Colaborador;
 use Mg\Filial\Setor;
 use Mg\NaturezaOperacao\Operacao;
@@ -275,18 +276,30 @@ class ProcessarVendaService
             return $periodo;
         }
 
-        // 3. Cria automaticamente baseado no último período
-        $ultimo = Periodo::orderBy('periodofinal', 'desc')->first();
+        // 3. Cria automaticamente baseado no último período. Com a trava, a
+        // chamada que chegar junto espera e acha o período que a outra criou
+        // (TASK-316: chamadas em paralelo criavam o mesmo período várias vezes).
+        return DB::transaction(function () use ($data) {
+            PeriodoService::travar();
+            $periodo = Periodo::where('periodofinal', '>=', $data)
+                ->where('status', PeriodoService::STATUS_ABERTO)
+                ->orderBy('periodoinicial')
+                ->first();
+            if ($periodo) {
+                return $periodo;
+            }
 
-        if ($ultimo) {
-            return PeriodoService::duplicarDoAnterior($ultimo->codperiodo);
-        }
+            $ultimo = Periodo::orderBy('periodofinal', 'desc')->first();
+            if ($ultimo) {
+                return PeriodoService::duplicarDoAnterior($ultimo->codperiodo);
+            }
 
-        // Sem nenhum período: cria para o mês da data
-        return PeriodoService::criar([
-            'periodoinicial' => $data->copy()->startOfMonth()->format('Y-m-d'),
-            'periodofinal' => $data->copy()->endOfMonth()->format('Y-m-d'),
-            'diasuteis' => 22,
-        ]);
+            // Sem nenhum período: cria para o mês da data
+            return PeriodoService::criar([
+                'periodoinicial' => $data->copy()->startOfMonth()->format('Y-m-d'),
+                'periodofinal' => $data->copy()->endOfMonth()->format('Y-m-d'),
+                'diasuteis' => 22,
+            ]);
+        });
     }
 }

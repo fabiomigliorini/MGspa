@@ -35,11 +35,11 @@ class EscalaController extends Controller
     // Os três degraus
     // ------------------------------------------------------------------
 
-    public function mes(int $ano, int $mes)
+    /** O mês da escala é o período do RH (TASK-316). */
+    public function mes(int $codperiodo)
     {
         E::autorizaVer();
-        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
-        return response()->json(['data' => EscalaVisaoService::mes($ano, $mes)]);
+        return response()->json(['data' => EscalaVisaoService::mes($codperiodo)]);
     }
 
     public function semana(string $inicio)
@@ -66,12 +66,11 @@ class EscalaController extends Controller
         ));
     }
 
-    public function montarMes(int $ano, int $mes, int $codunidadenegocio, EscalaMontarMesRequest $request)
+    public function montarMes(int $codperiodo, int $codunidadenegocio, EscalaMontarMesRequest $request)
     {
-        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         $inicio = $request->validated()['inicio'];
         return $this->transacao(fn() => response()->json(['data' => [
-            'montadas' => EscalaMontagemService::montarMes($codunidadenegocio, $ano, $mes, $inicio),
+            'montadas' => EscalaMontagemService::montarMes($codunidadenegocio, $codperiodo, $inicio),
         ]]));
     }
 
@@ -84,12 +83,11 @@ class EscalaController extends Controller
         });
     }
 
-    public function excluirMes(int $ano, int $mes, int $codunidadenegocio, EscalaExcluirMesRequest $request)
+    public function excluirMes(int $codperiodo, int $codunidadenegocio, EscalaExcluirMesRequest $request)
     {
-        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         $ate = $request->validated()['ate'];
         return $this->transacao(fn() => response()->json(['data' => [
-            'excluidas' => EscalaMontagemService::excluirMes($codunidadenegocio, $ano, $mes, $ate),
+            'excluidas' => EscalaMontagemService::excluirMes($codunidadenegocio, $codperiodo, $ate),
         ]]));
     }
 
@@ -99,11 +97,10 @@ class EscalaController extends Controller
         return $this->transacao(fn() => new EscalaSemanaResource(EscalaPublicacaoService::publicar($semana)));
     }
 
-    public function publicarMes(int $ano, int $mes, int $codunidadenegocio)
+    public function publicarMes(int $codperiodo, int $codunidadenegocio)
     {
-        abort_unless($mes >= 1 && $mes <= 12, 422, 'Mês inválido.');
         return $this->transacao(fn() => response()->json(['data' => [
-            'publicadas' => EscalaPublicacaoService::publicarMes($codunidadenegocio, $ano, $mes),
+            'publicadas' => EscalaPublicacaoService::publicarMes($codunidadenegocio, $codperiodo),
         ]]));
     }
 

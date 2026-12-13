@@ -3,6 +3,7 @@
 namespace Mg\Escala;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
 
 /**
@@ -15,9 +16,11 @@ class EscalaVisaoService
     // Mês
     // ------------------------------------------------------------------
 
-    public static function mes(int $ano, int $mes): array
+    /** O mês da escala é o período do RH (TASK-316): as semanas que encostam nele. */
+    public static function mes(int $codperiodo): array
     {
-        $segundas = E::semanasDoMes($ano, $mes);
+        $p = \Mg\Ponto\PontoService::periodo($codperiodo);
+        $segundas = E::semanasDoPeriodo($p->inicio, $p->fim);
         $ini = $segundas[0]->copy();
         $fim = end($segundas)->copy()->addDays(6);
         $hoje = Carbon::today()->toDateString();
@@ -43,6 +46,9 @@ class EscalaVisaoService
             $semanas[] = [
                 'inicio' => $s->toDateString(),
                 'fim' => $sf->toDateString(),
+                // a primeira e a última semana podem ter dias de fora do período
+                'de' => max($s->toDateString(), $p->inicio),
+                'ate' => min($sf->toDateString(), $p->fim),
                 'feriados' => $fer,
             ];
         }
@@ -173,7 +179,7 @@ class EscalaVisaoService
         }
 
         return [
-            'mes' => sprintf('%04d-%02d', $ano, $mes),
+            'periodo' => \Mg\Ponto\PontoVisaoService::periodo(\Mg\Ponto\PontoService::periodo($codperiodo)),
             'semanas' => $semanas,
             'unidades' => $unidades,
         ];
@@ -410,6 +416,8 @@ class EscalaVisaoService
             'inicio' => $ini->toDateString(),
             'fim' => $fim->toDateString(),
             'mes' => E::mesDaSemana($ini),
+            // o mês da escala é o período do RH (TASK-316): o do sábado da semana
+            'codperiodo' => \Mg\Ponto\PontoService::periodoDaData($ini->copy()->addDays(5)->toDateString())->codperiodo ?? null,
             'datas' => $datas,
             'feriados' => $fer,
             'unidades' => $unidades,
@@ -445,6 +453,13 @@ class EscalaVisaoService
     // Dia
     // ------------------------------------------------------------------
 
+    /** O período do RH que tem a data (null = nenhum). */
+    private static function codperiodo(string $data): ?int
+    {
+        $p = \Mg\Ponto\PontoService::periodoDaData($data);
+        return $p ? (int) $p->codperiodo : null;
+    }
+
     public static function dia(string $data): array
     {
         $c0 = Carbon::parse($data)->startOfDay();
@@ -467,6 +482,9 @@ class EscalaVisaoService
             $c0
         );
         $passou = $data < Carbon::today()->toDateString();
+        // o ponto do dia de cada um (TASK-316): a tela do dia é uma só para escala e ponto
+        $ponto = \Mg\Ponto\PontoVisaoService::diaTodos($cols, $data);
+        $comRelogio = array_flip(DB::table('tblrelogioponto')->whereNull('inativo')->pluck('codunidadenegocio')->all());
         $unidadesTodas = E::unidades();
         $nomeUnidade = [];
         foreach ($unidadesTodas as $u) {
@@ -504,6 +522,7 @@ class EscalaVisaoService
                     'batidas' => $b['horas'] ?? [],
                     'batidaimpar' => false,
                     'batidafolga' => !$mot && $dia && $dia->tipo === 'F' && !empty($b['horas']),
+                    'ponto' => $ponto[$c->codcolaborador] ?? null,
                 ];
                 continue;
             }
@@ -526,9 +545,11 @@ class EscalaVisaoService
                 'afastamento' => null,
                 'diaria' => false,
                 'origem' => $ondeU != $c->codunidadenegocio ? ($nomeUnidade[$c->codunidadenegocio] ?? null) : null,
+                'alterada' => ($dia->alteracoes ?? 0) > 0,
                 'batidas' => $b['horas'] ?? [],
                 'batidaimpar' => $passou && count($b['horas'] ?? []) % 2 === 1,
                 'batidafolga' => false,
+                'ponto' => $ponto[$c->codcolaborador] ?? null,
             ];
             $contagem[$ondeU]['trabalham'] = ($contagem[$ondeU]['trabalham'] ?? 0) + 1;
         }
@@ -575,6 +596,7 @@ class EscalaVisaoService
                 'abre' => E::abre($u, $data, $aberturas),
                 'loja' => EscalaLojaService::naData($u, $data, $aberturas, $horariosData, $padroes),
                 'podeeditar' => E::podeEditar($cod),
+                'temrelogio' => isset($comRelogio[$cod]),
                 'semana' => $g,
                 'setores' => $setores,
                 'trabalham' => $n['trabalham'],
@@ -589,6 +611,8 @@ class EscalaVisaoService
         return [
             'data' => $data,
             'inicio' => $ini->toDateString(),
+            // o mês da escala é o período do RH (TASK-316)
+            'codperiodo' => static::codperiodo($data),
             'feriado' => $feriados[$data] ?? null,
             'unidades' => $unidades,
         ];

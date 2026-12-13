@@ -9,8 +9,10 @@ use Mg\Filial\CertificadoService;
 use Mg\Filial\Filial;
 
 /**
- * AEJ, o Arquivo Eletrônico de Jornada da Portaria 671 (Anexo VI, art. 83), TASK-312:
- * um arquivo por filial (o empregador) e por mês do ponto, assinado num .p7s à parte
+ * AEJ, o Arquivo Eletrônico de Jornada da Portaria 671 (art. 83, I), no leiaute 002
+ * publicado no gov.br (o Anexo VI foi revogado pela Portaria 1.486/2022), TASK-312
+ * e TASK-316: um arquivo por filial (o empregador) e por período do ponto, com o
+ * código da filial no nome; no período fechado, só do gravado. Assinado num .p7s à parte
  * com o certificado A1 da filial empregadora, o mesmo da NF-e (decidido em 11/12).
  *
  * Registros: 01 cabeçalho; 02 os relógios (REP-C, com o número de fabricação lido da
@@ -28,24 +30,26 @@ class PontoAejService
     const FILIAL_DESENVOLVEDORA = 201;
 
     /** O zip com o AEJ e a assinatura: [nome do arquivo, conteúdo]. */
-    public static function gerar(int $ano, int $mes, int $codfilial): array
+    public static function gerar(int $codperiodo, int $codfilial): array
     {
         PontoService::autorizaRh();
-        [$ini, $fim] = PontoService::periodo($ano, $mes);
-        // o mês corrente vai até ontem: o dia de hoje ainda não acabou
+        $p = PontoService::periodoDoPonto($codperiodo);
+        [$ini, $fim] = PontoService::limites($p);
+        // o período corrente vai até ontem: o dia de hoje ainda não acabou
         $ontem = Carbon::yesterday();
-        abort_if($ini->gt($ontem), 422, 'O mês do ponto ainda não começou.');
+        abort_if($ini->gt($ontem), 422, 'O período do ponto ainda não começou.');
         if ($fim->gt($ontem)) {
             $fim = $ontem;
         }
         $emp = PontoRelatorioService::filial($codfilial);
-        $cnpj = preg_replace('/\D/', '', (string) $emp->cnpj);
+        $cnpj = static::documento($emp->cnpj);
         abort_unless(in_array(strlen($cnpj), [11, 14], true), 422, 'A filial não tem CNPJ nem CPF.');
 
-        $txt = static::texto($ini, $fim, $codfilial, $emp, $cnpj);
+        $txt = static::texto($p, $ini, $fim, $codfilial, $emp, $cnpj);
         $p7s = static::assinar($txt, Filial::findOrFail($codfilial));
 
-        $base = "AEJ_{$cnpj}_{$ini->format('Ymd')}_{$fim->format('Ymd')}";
+        // o código da filial no nome: duas filiais com o mesmo CNPJ raiz não se confundem
+        $base = "AEJ_{$cnpj}_filial{$codfilial}_{$ini->format('Ymd')}_{$fim->format('Ymd')}";
         $zipFile = tempnam(sys_get_temp_dir(), 'aej');
         $zip = new \ZipArchive();
         $zip->open($zipFile, \ZipArchive::OVERWRITE);
@@ -58,16 +62,19 @@ class PontoAejService
     }
 
     /** O AEJ em ISO-8859-1, uma linha por registro, com CRLF. */
-    public static function texto(Carbon $ini, Carbon $fim, int $codfilial, object $emp, string $cnpj): string
+    public static function texto(object $p, Carbon $ini, Carbon $fim, int $codfilial, object $emp, string $cnpj): string
     {
-        $lista = array_values(array_filter(
-            PontoService::colaboradores($ini, $fim),
-            fn($c) => (int) $c->codfilial === $codfilial
-        ));
-        $cods = array_map(fn($c) => (int) $c->codcolaborador, $lista);
-        $ctxs = PontoService::contexto($cods, $ini, $fim);
-        $pm = PontoService::pontoMes($ini);
-        $gravados = ($pm && $pm->fechado) ? PontoFechamentoService::diasGravados($pm->codpontomes, $cods) : [];
+        // no período fechado, quem estava no fechamento, na filial de quando fechou
+        if ($p->pontofechado) {
+            $cods = array_keys(array_filter(PontoFechamentoService::colaboradoresGravados((int) $p->codperiodo),
+                fn($lot) => (int) ($lot['codfilial'] ?? 0) === $codfilial));
+        } else {
+            $cods = array_values(array_map(fn($c) => (int) $c->codcolaborador, array_filter(
+                PontoService::colaboradores($ini, $fim),
+                fn($c) => (int) $c->codfilial === $codfilial
+            )));
+        }
+        $ap = PontoService::apuracoes($cods, $ini, $fim);
         $padroes = E::horariosPadrao($cods);
         $relogios = [];
         foreach (DB::select('SELECT codrelogioponto, relogioponto, numerofabricacao FROM tblrelogioponto') as $r) {
@@ -85,8 +92,9 @@ class PontoAejService
         $semNumero = [];
 
         foreach ($cods as $cod) {
-            $ctx = $ctxs[$cod] ?? null;
-            if (!$ctx || !$ctx['colaborador']->bateponto) {
+            $ctx = $ap[$cod]['ctx'] ?? null;
+            // sem PIS fica fora da apuração e do AEJ (TASK-316)
+            if (!$ctx || !$ctx['colaborador']->bateponto || !$ctx['colaborador']->pispasep) {
                 continue;
             }
             $col = $ctx['colaborador'];
@@ -96,7 +104,7 @@ class PontoAejService
                 $semCpf[] = $col->fantasia ?: $col->pessoa;
                 continue;
             }
-            $dias = $gravados[$cod] ?? PontoApuracaoService::apurar($ctx, $ini, $fim)['dias'];
+            $dias = $ap[$cod]['apuracao']['dias'];
             $dias = array_values(array_filter($dias, fn($d) => $d['situacao'] !== 'fora'
                 && $d['data'] <= $fim->toDateString()));
             if (!$dias) {
@@ -144,7 +152,8 @@ class PontoAejService
                     if ($b['repetida'] ?? false) {
                         $motivo = 'Batida repetida em menos de ' . PontoApuracaoService::REPETIDA . ' minutos';
                     } elseif ($b['tipo'] === 'D' || $b['origem'] === 'I') {
-                        $motivo = (string) $b['motivo'];
+                        // o leiaute exige o motivo na desconsiderada e na incluída
+                        $motivo = trim((string) $b['motivo']) ?: ($b['tipo'] === 'D' ? 'Batida desconsiderada' : 'Batida incluída');
                     }
                     $r05[] = [
                         '05',
@@ -206,7 +215,7 @@ class PontoAejService
         }
         array_push($linhas, ...$r05);
         array_push($linhas, ...$r07);
-        $linhas[] = ['08', static::PROGRAMA, static::VERSAO_PROGRAMA, 1, preg_replace('/\D/', '', $dev->cnpj),
+        $linhas[] = ['08', static::PROGRAMA, static::VERSAO_PROGRAMA, 1, static::documento($dev->cnpj),
             static::limpa($dev->pessoa, 150), static::limpa(strtolower((string) $dev->email), 50)];
 
         $conta = array_fill_keys(['01', '02', '03', '04', '05', '06', '07', '08'], 0);
@@ -286,6 +295,10 @@ class PontoAejService
                 $noturnoReal += PontoApuracaoService::sobreposicao($a, $b, 22 * 60, 29 * 60);
                 array_push($linha, str_replace(':', '', $e), str_replace(':', '', $s));
             }
+            // o leiaute tem sempre o segundo par: no horário de um par só, vazio
+            if (count($trechos) === 1) {
+                array_push($linha, '', '');
+            }
             // a jornada noturna com a hora reduzida (52min30s valem 1 h)
             $linha[2] = $real + (int) round($noturnoReal * 60 / 52.5) - $noturnoReal;
             $horarios[$chave] = ['codigo' => $codigo, 'linha' => $linha];
@@ -309,6 +322,12 @@ class PontoAejService
             $ret[(int) $l->codescaladia] = true;
         }
         return $ret;
+    }
+
+    /** CNPJ ou CPF sem a pontuação; no leiaute 002 o CNPJ pode ter letras. */
+    private static function documento(?string $doc): string
+    {
+        return strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $doc));
     }
 
     /** Data e hora no formato do AEJ: 2026-12-01T07:46:00-0400. */

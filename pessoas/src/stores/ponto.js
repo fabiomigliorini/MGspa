@@ -3,8 +3,8 @@ import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 import { extrairErro } from 'src/utils/rhFormatters'
 
-// Ponto (TASK-312): o ponto do colaborador no mês (26 a 25), apurado na hora com o
-// mês aberto. Cada ação devolve o que o servidor respondeu, ou null quando ele
+// Ponto (TASK-312, TASK-316): o ponto segue o período do RH (tblperiodo), apurado na
+// hora com o período aberto. Cada ação devolve o que o servidor respondeu, ou null quando ele
 // recusou (a mensagem já foi mostrada).
 
 // Pedido com responseType blob: o erro também chega como Blob, e o extrairErro precisa do JSON
@@ -26,22 +26,48 @@ const notificaErro = (error, fallback) =>
 
 export const pontoStore = defineStore('ponto', {
   state: () => ({
-    mes: null,
+    periodo: null,
     colaborador: null,
+    periodos: null,
     carregando: false,
     salvando: false,
     baixando: false,
   }),
 
   actions: {
-    async carregarMes(ano, mes) {
+    // Os períodos do RH (tblperiodo), do mais novo para o mais velho; guardados
+    async carregarPeriodos(forcar = false) {
+      if (this.periodos && !forcar) return this.periodos
+      try {
+        const ret = await api.get('v1/ponto/periodo')
+        this.periodos = ret.data.data
+        return this.periodos
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar os períodos')
+        return null
+      }
+    },
+
+    // O período de hoje (ou o último cadastrado)
+    async periodoAtual() {
+      try {
+        const ret = await api.get('v1/ponto/periodo/atual')
+        return ret.data.data.codperiodo
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar o período de hoje')
+        return null
+      }
+    },
+
+    // O ponto do período de todos (para juntar à escala do mês)
+    async carregarPeriodo(codperiodo) {
       this.carregando = true
       try {
-        const ret = await api.get(`v1/ponto/${ano}/${mes}`)
-        this.mes = ret.data.data
-        return this.mes
+        const ret = await api.get(`v1/ponto/periodo/${codperiodo}`)
+        this.periodo = ret.data.data
+        return this.periodo
       } catch (error) {
-        notificaErro(error, 'Erro ao carregar o mês do ponto')
+        notificaErro(error, 'Erro ao carregar o ponto do período')
         return null
       } finally {
         this.carregando = false
@@ -49,45 +75,49 @@ export const pontoStore = defineStore('ponto', {
     },
 
     // Só o RH; recusa com a lista de quem tem pendência
-    async fechar(ano, mes) {
+    async fechar(codperiodo) {
       this.salvando = true
       try {
-        const ret = await api.post(`v1/ponto/${ano}/${mes}/fechado`, {}, { timeout: 120000 })
-        notificaOk('Mês do ponto fechado')
+        const ret = await api.post(
+          `v1/ponto/periodo/${codperiodo}/fechado`,
+          {},
+          { timeout: 120000 },
+        )
+        notificaOk('Ponto do período fechado')
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao fechar o mês do ponto')
+        notificaErro(error, 'Erro ao fechar o ponto do período')
         return null
       } finally {
         this.salvando = false
       }
     },
 
-    async reabrir(ano, mes) {
+    async reabrir(codperiodo) {
       this.salvando = true
       try {
-        const ret = await api.delete(`v1/ponto/${ano}/${mes}/fechado`)
-        notificaOk('Mês do ponto reaberto')
+        const ret = await api.delete(`v1/ponto/periodo/${codperiodo}/fechado`)
+        notificaOk('Ponto do período reaberto')
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao reabrir o mês do ponto')
+        notificaErro(error, 'Erro ao reabrir o ponto do período')
         return null
       } finally {
         this.salvando = false
       }
     },
 
-    // O AEJ da filial no mês: um zip com o arquivo e a assinatura .p7s
-    async baixarAej(ano, mes, codfilial) {
+    // O AEJ da filial no período: um zip com o arquivo e a assinatura .p7s
+    async baixarAej(codperiodo, codfilial) {
       this.baixando = true
       try {
-        const ret = await api.get(`v1/ponto/${ano}/${mes}/aej/${codfilial}`, {
+        const ret = await api.get(`v1/ponto/periodo/${codperiodo}/aej/${codfilial}`, {
           responseType: 'blob',
           timeout: 120000,
         })
         const nome =
           /filename="?([^";]+)"?/.exec(ret.headers['content-disposition'] || '')?.[1] ||
-          `AEJ-${ano}-${mes}-${codfilial}.zip`
+          `AEJ-${codperiodo}-${codfilial}.zip`
         const url = URL.createObjectURL(ret.data)
         const a = document.createElement('a')
         a.href = url
@@ -103,9 +133,9 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    async filiaisRelatorio(ano, mes) {
+    async filiaisRelatorio(codperiodo) {
       try {
-        const ret = await api.get(`v1/ponto/${ano}/${mes}/relatorio`)
+        const ret = await api.get(`v1/ponto/periodo/${codperiodo}/relatorio`)
         return ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao carregar as filiais')
@@ -113,10 +143,11 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    async carregarColaborador(ano, mes, codcolaborador) {
+    // A escala e o ponto do colaborador no período; o próprio colaborador vê sem as decisões
+    async carregarColaborador(codperiodo, codcolaborador) {
       this.carregando = true
       try {
-        const ret = await api.get(`v1/ponto/${ano}/${mes}/colaborador/${codcolaborador}`)
+        const ret = await api.get(`v1/ponto/periodo/${codperiodo}/colaborador/${codcolaborador}`)
         this.colaborador = ret.data.data
         return this.colaborador
       } catch (error) {
@@ -127,18 +158,14 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // O ponto de quem está logado, só leitura
-    async carregarMeu(ano, mes) {
-      this.carregando = true
+    // O colaborador de quem está logado
+    async meu() {
       try {
-        const ret = await api.get(`v1/ponto/meu/${ano}/${mes}`)
-        this.colaborador = ret.data.data
-        return this.colaborador
+        const ret = await api.get('v1/ponto/meu')
+        return ret.data.data.codcolaborador
       } catch (error) {
-        notificaErro(error, 'Erro ao carregar o ponto')
+        notificaErro(error, 'Erro ao carregar o seu cadastro de colaborador')
         return null
-      } finally {
-        this.carregando = false
       }
     },
 
@@ -279,9 +306,9 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // --- banco de horas ---
+    // --- banco de horas (por colaborador, fechado quando o RH quiser) ---
 
-    // O banco do semestre de hoje, com os lançamentos
+    // O saldo de hoje, para o card da tela da pessoa
     async banco(codcolaborador) {
       try {
         const ret = await api.get(`v1/ponto/colaborador/${codcolaborador}/banco`)
@@ -292,15 +319,21 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // Saldo inicial, em minutos com sinal
-    async lancarBanco(codcolaborador, data, minutos, motivo) {
+    // tipo 'I' saldo inicial ou 'A' ajuste; minutos com sinal
+    async lancarBanco(codcolaborador, data, tipo, minutos, motivo) {
       this.salvando = true
       try {
-        const ret = await api.post('v1/ponto/banco', { codcolaborador, data, minutos, motivo })
-        notificaOk('Saldo inicial lançado')
+        const ret = await api.post('v1/ponto/banco', {
+          codcolaborador,
+          data,
+          tipo,
+          minutos,
+          motivo,
+        })
+        notificaOk(tipo === 'I' ? 'Saldo inicial lançado' : 'Ajuste lançado')
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao lançar o saldo inicial')
+        notificaErro(error, 'Erro ao lançar no banco de horas')
         return null
       } finally {
         this.salvando = false
@@ -308,39 +341,85 @@ export const pontoStore = defineStore('ponto', {
     },
 
     async excluirBanco(codbancohoras) {
-      try {
-        await api.delete(`v1/ponto/banco/${codbancohoras}`)
-        notificaOk('Saldo inicial excluído')
-        return true
-      } catch (error) {
-        notificaErro(error, 'Erro ao excluir o saldo inicial')
-        return null
-      }
-    },
-
-    // Saldo negativo no fim do semestre: 'D' desconta na folha, 'S' passa para o seguinte
-    async decidirBanco(codcolaborador, fim, decisao) {
       this.salvando = true
       try {
-        const ret = await api.put('v1/ponto/banco/semestre', { codcolaborador, fim, decisao })
-        notificaOk(decisao === 'D' ? 'Desconta na folha' : 'Passa para o semestre seguinte')
-        return ret.data.data
+        await api.delete(`v1/ponto/banco/${codbancohoras}`)
+        notificaOk('Lançamento excluído')
+        return true
       } catch (error) {
-        notificaErro(error, 'Erro ao decidir o saldo do banco')
+        notificaErro(error, 'Erro ao excluir o lançamento')
         return null
       } finally {
         this.salvando = false
       }
     },
 
-    async desfazerBanco(codcolaborador, fim) {
+    // Fecha o banco na data (fim de período fechado ou rescisão). Saldo negativo:
+    // 'D' desconta na folha, 'S' passa para o banco seguinte
+    async fecharBanco(codcolaborador, data, negativo = null) {
       this.salvando = true
       try {
-        await api.delete(`v1/ponto/banco/semestre/${codcolaborador}/${fim}`)
-        notificaOk('Decisão do saldo desfeita')
+        const ret = await api.post('v1/ponto/banco/fechamento', { codcolaborador, data, negativo })
+        notificaOk('Banco de horas fechado')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao fechar o banco de horas')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    async desfazerBanco(codbancohoras) {
+      this.salvando = true
+      try {
+        await api.delete(`v1/ponto/banco/fechamento/${codbancohoras}`)
+        notificaOk('Fechamento do banco desfeito')
         return true
       } catch (error) {
-        notificaErro(error, 'Erro ao desfazer a decisão do saldo')
+        notificaErro(error, 'Erro ao desfazer o fechamento do banco')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // --- convenção coletiva (RH) ---
+
+    async convencoes() {
+      try {
+        const ret = await api.get('v1/ponto/convencao')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar as convenções')
+        return null
+      }
+    },
+
+    async salvarConvencao(codconvencao, dados) {
+      this.salvando = true
+      try {
+        const ret = codconvencao
+          ? await api.put(`v1/ponto/convencao/${codconvencao}`, dados)
+          : await api.post('v1/ponto/convencao', dados)
+        notificaOk('Convenção salva')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao salvar a convenção')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    async excluirConvencao(codconvencao) {
+      this.salvando = true
+      try {
+        await api.delete(`v1/ponto/convencao/${codconvencao}`)
+        notificaOk('Convenção excluída')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao excluir a convenção')
         return null
       } finally {
         this.salvando = false
@@ -393,6 +472,26 @@ export const pontoStore = defineStore('ponto', {
       } catch (error) {
         notificaErro(error, 'Erro ao excluir o atestado')
         return null
+      }
+    },
+
+    // A foto ou o PDF do atestado, a qualquer hora, mesmo com o período fechado
+    async anexarArquivoAtestado(codatestado, arquivo) {
+      const form = new FormData()
+      form.append('arquivo', arquivo)
+      this.salvando = true
+      try {
+        const ret = await api.post(`v1/ponto/atestado/${codatestado}/arquivo`, form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        })
+        notificaOk('Documento anexado')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao anexar o documento')
+        return null
+      } finally {
+        this.salvando = false
       }
     },
 

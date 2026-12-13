@@ -14,8 +14,11 @@ use Mg\Escala\EscalaService as E;
  */
 class PontoDecisaoService
 {
-    /** A folga a mais vem em até 15 dias do domingo ou feriado (cl. 32). */
-    const PRAZO_FOLGA = 15;
+    /** A folga a mais vem no prazo da convenção, em dias do domingo ou feriado (cl. 32). */
+    public static function prazoFolga(?array $convencoes, string $data): int
+    {
+        return (int) PontoService::convencaoNoDia($convencoes ?? PontoService::convencoes(), $data)->prazofolga;
+    }
 
     private static function escalaDia(int $codescaladia): object
     {
@@ -37,12 +40,12 @@ class PontoDecisaoService
     // Domingo e feriado trabalhados
     // ------------------------------------------------------------------
 
-    /** P paga (110% ou dobro), F folga a mais em até 15 dias, null desfaz. */
+    /** P paga (percentual do domingo ou do feriado), F folga a mais no prazo da convenção, null desfaz. */
     public static function compensacao(int $codescaladia, ?string $compensacao): object
     {
         $d = static::escalaDia($codescaladia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaMesFechado($d->data);
+        PontoService::recusaDiaFechado($d->data);
         abort_unless(static::descanso($d->data), 422, 'Paga ou Folga é só no domingo e no feriado.');
         if ($compensacao !== 'F') {
             $folga = DB::selectOne('
@@ -63,20 +66,20 @@ class PontoDecisaoService
     {
         $d = static::escalaDia($codescaladia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaMesFechado($d->data);
+        PontoService::recusaDiaFechado($d->data);
         abort_unless($d->tipo === 'F', 422, 'Só a folga compensa o domingo ou o feriado.');
         if ($codcompensada) {
             $ok = collect(static::compensaveis((int) $d->codcolaborador, $d->data, $codescaladia))
                 ->contains(fn($c) => $c['codescaladia'] === $codcompensada);
             abort_unless($ok, 422, 'Esta folga não compensa esse dia: tem que ser um domingo ou feriado '
-                . 'marcado como Folga, nos 15 dias antes, que nenhuma outra folga compensa.');
+                . 'marcado como Folga, no prazo da convenção, que nenhuma outra folga compensa.');
         }
         DB::update('UPDATE tblescaladia SET codescaladiacompensada = :c, alteracao = now(), codusuarioalteracao = :u
             WHERE codescaladia = :cod', ['c' => $codcompensada, 'u' => Auth::id(), 'cod' => $codescaladia]);
         return static::escalaDia($codescaladia);
     }
 
-    /** Os domingos e feriados marcados como Folga, nos 15 dias antes da folga, ainda sem folga. */
+    /** Os domingos e feriados marcados como Folga, no prazo da convenção antes da folga, ainda sem folga. */
     public static function compensaveis(int $codcolaborador, string $data, ?int $codescaladia): array
     {
         $linhas = DB::select('
@@ -94,7 +97,7 @@ class PontoDecisaoService
         ', [
             'col' => $codcolaborador,
             'data' => $data,
-            'desde' => Carbon::parse($data)->subDays(static::PRAZO_FOLGA)->toDateString(),
+            'desde' => Carbon::parse($data)->subDays(static::prazoFolga(null, $data))->toDateString(),
             'cod' => $codescaladia ?? 0,
         ]);
         return array_map(fn($l) => [
@@ -113,7 +116,7 @@ class PontoDecisaoService
             'compensadapor' => null,
             'compensa' => null,
             'opcoes' => [],
-            'prazo' => Carbon::parse($data)->addDays(static::PRAZO_FOLGA)->toDateString(),
+            'prazo' => Carbon::parse($data)->addDays(static::prazoFolga(null, $data))->toDateString(),
         ];
         if (!$dia) {
             return $ret;
@@ -149,7 +152,7 @@ class PontoDecisaoService
         abort_unless($d, 404, 'Diária não encontrada.');
         abort_unless($d->codcolaborador, 422, 'A diária não é de colaborador: não entra no ponto.');
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaMesFechado($d->data);
+        PontoService::recusaDiaFechado($d->data);
         DB::update('UPDATE tbldiaria SET ponto = :p, alteracao = now(), codusuarioalteracao = :u
             WHERE coddiaria = :cod', ['p' => $ponto, 'u' => Auth::id(), 'cod' => $coddiaria]);
         return DB::selectOne('SELECT * FROM tbldiaria WHERE coddiaria = :cod', ['cod' => $coddiaria]);
@@ -159,24 +162,39 @@ class PontoDecisaoService
     // DSR
     // ------------------------------------------------------------------
 
-    /** Desconta ou mantém o DSR da semana (segunda a domingo). */
+    /**
+     * Desconta ou mantém o DSR da semana (segunda a domingo). A semana é do
+     * período do domingo; a decisão grava as faltas e os atrasos de agora: se
+     * mudarem, o ponto pede de novo (TASK-316).
+     */
     public static function dsr(int $codcolaborador, string $semana, bool $desconta, ?string $motivo): object
     {
         $seg = E::segunda($semana)->toDateString();
         $dom = Carbon::parse($seg)->addDays(6)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $dom);
-        PontoService::recusaPeriodoFechado($seg, $dom);
+        PontoService::recusaDiaFechado($dom);
+        $s = static::semana($codcolaborador, $seg);
+        abort_unless($s && ($s['faltas'] || $s['atrasos']), 422,
+            'A semana não tem falta nem atraso de mais de 2 h: o DSR não se decide.');
         $motivo = trim((string) $motivo) ?: null;
         DB::insert('
-            INSERT INTO tblpontodsr (codcolaborador, semana, desconta, motivo, codusuariocriacao, codusuarioalteracao)
-            VALUES (:col, :seg, :d, :m, :u1, :u2)
+            INSERT INTO tblpontodsr (codcolaborador, semana, desconta, faltas, atrasos, motivo, codusuariocriacao, codusuarioalteracao)
+            VALUES (:col, :seg, :d, :f, :a, :m, :u1, :u2)
             ON CONFLICT (codcolaborador, semana) DO UPDATE
-            SET desconta = EXCLUDED.desconta, motivo = EXCLUDED.motivo,
-                alteracao = now(), codusuarioalteracao = EXCLUDED.codusuarioalteracao
-        ', ['col' => $codcolaborador, 'seg' => $seg, 'd' => $desconta, 'm' => $motivo,
-            'u1' => Auth::id(), 'u2' => Auth::id()]);
+            SET desconta = EXCLUDED.desconta, faltas = EXCLUDED.faltas, atrasos = EXCLUDED.atrasos,
+                motivo = EXCLUDED.motivo, alteracao = now(), codusuarioalteracao = EXCLUDED.codusuarioalteracao
+        ', ['col' => $codcolaborador, 'seg' => $seg, 'd' => $desconta, 'f' => $s['faltas'], 'a' => $s['atrasos'],
+            'm' => $motivo, 'u1' => Auth::id(), 'u2' => Auth::id()]);
         return DB::selectOne('SELECT * FROM tblpontodsr WHERE codcolaborador = :col AND semana = :seg',
             ['col' => $codcolaborador, 'seg' => $seg]);
+    }
+
+    /** A semana do DSR apurada agora: faltas e atrasos. */
+    private static function semana(int $codcolaborador, string $seg): ?array
+    {
+        $dom = Carbon::parse($seg)->addDays(6);
+        $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($seg), $dom)[$codcolaborador] ?? null;
+        return $ap['apuracao']['semanas'][0] ?? null;
     }
 
     public static function desfazerDsr(int $codcolaborador, string $semana): void
@@ -184,7 +202,7 @@ class PontoDecisaoService
         $seg = E::segunda($semana)->toDateString();
         $dom = Carbon::parse($seg)->addDays(6)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $dom);
-        PontoService::recusaPeriodoFechado($seg, $dom);
+        PontoService::recusaDiaFechado($dom);
         DB::delete('DELETE FROM tblpontodsr WHERE codcolaborador = :col AND semana = :seg',
             ['col' => $codcolaborador, 'seg' => $seg]);
     }

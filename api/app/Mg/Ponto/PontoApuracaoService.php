@@ -6,14 +6,14 @@ use Carbon\Carbon;
 use Mg\Escala\EscalaService as E;
 
 /**
- * A conta do ponto (TASK-312, doc-10 seção Ponto). Recebe o contexto lido pelo
- * PontoService::contexto e devolve cada dia apurado, as semanas (DSR), os totais
- * do período e as pendências. Não lê nem grava nada.
+ * A conta do ponto (TASK-312, acertada na TASK-316; doc-10 seção Ponto). Recebe o
+ * contexto lido pelo PontoService::contexto e devolve cada dia apurado, as semanas
+ * (DSR), os totais do período e as pendências. Não lê nem grava nada.
  *
  * Minutos contados a partir da meia-noite do dia. A batida até as 5h é do dia
  * anterior (saída depois da meia-noite).
  *
- * Regras (decididas na TASK-311):
+ * Regras (decididas nas TASK-311 e TASK-316):
  * - Carga do dia = carga semanal do cargo ÷ 5, em dia de trabalho da escala e em
  *   dia trabalhado sem escala. Saldo do dia = trabalhado − carga.
  * - Tolerância (art. 58): só com escala; cada batida a até 5 min do escalado e a
@@ -21,15 +21,22 @@ use Mg\Escala\EscalaService as E;
  * - Batida repetida (menos de 5 min da anterior): na entrada vale a primeira, na
  *   saída a segunda. O gerente ou o RH troca (desconsiderada true/false).
  * - Almoço curto (art. 71, §4): indenização com 50% do que faltou; não vira saldo
- *   positivo. Menos de 11 h entre jornadas: hora extra 60% do que faltou; também
+ *   positivo. Menos de 11 h entre jornadas: hora extra do que faltou; também
  *   não vira saldo positivo.
  * - Hora noturna (22h às 5h) reduzida: 52min30s valem 1 h.
  * - Falta (dia de trabalho sem batida, sem abono): vai à folha; o banco não muda.
- * - Domingo e feriado trabalhados: Paga = tudo a 110% (domingo) ou em dobro
- *   (feriado); Folga = dia normal, e o que passar da carga é pago (banco proibido).
+ * - Abono ou atestado de dia inteiro em dia com batida completa: o dia fica na
+ *   carga, sem virar hora extra.
+ * - Domingo e feriado trabalhados: Paga = tudo com o percentual do domingo ou do
+ *   feriado; Folga = dia normal, e o que passar da carga é pago (banco proibido).
  * - Saldo vai ao banco para quem tem acordo e não está impedido (menor de 18,
- *   gestante até 5 meses depois do parto); sem banco, positivo = extra 60% e
+ *   gestante até 5 meses depois do parto); sem banco, positivo = hora extra e
  *   negativo = atraso a descontar.
+ * - Os percentuais vêm da convenção vigente no dia (tblconvencao); o dia grava o
+ *   percentual que valeu (extras: [percentual => minutos]).
+ * - A semana do DSR é do período do domingo, com os 7 dias. Falta, ou atraso de
+ *   mais de 2 h no dia, pede a decisão; se as faltas ou os atrasos mudarem depois
+ *   de decidido, pede de novo.
  */
 class PontoApuracaoService
 {
@@ -39,6 +46,7 @@ class PontoApuracaoService
     const VIRADA = 300;       // 5h: a batida antes disso é do dia anterior
     const INTERJORNADA = 660; // 11 h
     const AMAMENTACAO = 60;   // 2 × 30 min
+    const ATRASO_DSR = 120;   // atraso acima de 2 h no dia pede a decisão do DSR
 
     const TIPOS_ATESTADO = [
         'atestado' => 'Atestado médico',
@@ -48,18 +56,26 @@ class PontoApuracaoService
         'abono' => 'Abono',
     ];
 
-    public static function apurar(array $ctx, Carbon $ini, Carbon $fim, ?string $hoje = null): array
+    /**
+     * Apura [ini, fim]. Calcula desde a segunda da semana do início (a semana do
+     * DSR do primeiro domingo tem os 7 dias). O dia gravado no fechamento
+     * ($gravados[data]) vale no lugar do calculado: período fechado não recalcula.
+     */
+    public static function apurar(array $ctx, Carbon $ini, Carbon $fim, array $gravados = [], ?string $hoje = null): array
     {
-        $hoje = $hoje ?? date('Y-m-d');
-        $col = $ctx['colaborador'];
+        $hoje = $hoje ?? Carbon::today()->toDateString();
         $porDia = static::batidasPorDia($ctx['batidas']);
 
+        $todos = [];
         $dias = [];
         $anterior = null;
-        $d = $ini->copy()->subDay();
+        $d = E::segunda($ini)->subDay();
         while ($d->lte($fim)) {
             $data = $d->toDateString();
-            $dia = static::apurarDia($ctx, $data, $porDia[$data] ?? [], $anterior, $hoje);
+            $dia = $gravados[$data] ?? static::apurarDia($ctx, $data, $porDia[$data] ?? [], $anterior, $hoje);
+            if ($data >= E::segunda($ini)->toDateString()) {
+                $todos[$data] = $dia;
+            }
             if ($d->gte($ini)) {
                 $dias[] = $dia;
             }
@@ -67,14 +83,13 @@ class PontoApuracaoService
             $d->addDay();
         }
 
-        return static::resumir($ctx, $dias, $hoje);
-    }
+        // o aviso da folga a mais olha o hoje, também no dia gravado
+        foreach ($dias as &$dia) {
+            $dia['avisos'] = array_merge($dia['avisos'] ?? [], static::avisosFolga($ctx, $dia, $hoje));
+        }
+        unset($dia);
 
-    /** Semanas (DSR), totais e pendências a partir dos dias apurados (na hora ou gravados). */
-    public static function resumir(array $ctx, array $dias, ?string $hoje = null): array
-    {
-        $hoje = $hoje ?? date('Y-m-d');
-        $semanas = static::semanas($ctx, $dias, $hoje);
+        $semanas = static::semanas($ctx, $todos, PontoService::domingos($ini, $fim), $hoje);
         $totais = static::totais($dias, $semanas);
 
         $pendencias = [];
@@ -245,18 +260,19 @@ class PontoApuracaoService
             'atraso' => 0,
             'tolerancia' => false,
             'abonado' => 0,
+            'abonodia' => null,
             'amamentacao' => 0,
             'intervalo' => null,
             'indenizacao' => 0,
             'interjornada' => 0,
             'noturno' => 0,
             'falta' => false,
-            'extra60' => 0,
-            'extra110' => 0,
-            'dobro' => 0,
+            'extras' => [],            // [percentual => minutos], da convenção do dia
+            'extra' => 0,
             'atrasofolha' => 0,
             'banco' => 0,
             'temBanco' => false,
+            'convencao' => null,
             'atestados' => [],
             'diaria' => null,
             'pendencias' => [],
@@ -287,6 +303,16 @@ class PontoApuracaoService
             return $dia;
         }
 
+        // sem PIS não há como ler o relógio nem gerar o AEJ: fica fora (TASK-316)
+        if (!$col->pispasep) {
+            $dia['situacao'] = 'fora';
+            $dia['descricao'] = 'Sem PIS no cadastro';
+            return $dia;
+        }
+
+        $conv = PontoService::convencaoNoDia($ctx['convencoes'], $data);
+        $dia['convencao'] = (int) $conv->codconvencao;
+
         // atestados e abonos do dia
         $abonoDia = null;
         $abonosHora = [];
@@ -316,7 +342,7 @@ class PontoApuracaoService
         $descanso = $domingo || $feriado; // banco proibido (cl. 24 H)
 
         // situação e carga
-        if ($afastamento || $abonoDia) {
+        if ($afastamento || ($abonoDia && !$validas)) {
             $dia['situacao'] = 'afastado';
             $dia['descricao'] = $afastamento ?: $abonoDia;
         } elseif ($escala && $escala->tipo === 'T') {
@@ -390,6 +416,18 @@ class PontoApuracaoService
             return $dia;
         }
 
+        // abono ou atestado de dia inteiro com batida completa: fica na carga,
+        // sem virar hora extra (TASK-316)
+        if ($abonoDia) {
+            $dia['abonodia'] = $abonoDia;
+            $dia['descricao'] = $abonoDia;
+            $dia['abonado'] = max(0, $dia['carga'] - $trabalhado);
+            $dia['trabalhado'] = $trabalhado + $dia['abonado'];
+            $dia['saldo'] = $dia['hoje'] ? null : 0;
+            $dia['temBanco'] = static::temBanco($ctx, $data);
+            return $dia;
+        }
+
         // tolerância e atraso: só com o horário escalado e o mesmo número de trechos
         $escalado = ($dia['situacao'] === 'trabalho' && !empty($escala->horario)) ? $escala->horario : null;
         if ($escalado && count($pares) === count($escalado)) {
@@ -449,23 +487,7 @@ class PontoApuracaoService
             if ($comp === null) {
                 $dia['pendencias'][] = 'compensacao';
             }
-            if ($comp === 'F') {
-                // a folga a mais vem em até 15 dias (cl. 32); se não veio, destaca
-                $folga = $ctx['compensadas'][(int) $escala->codescaladia] ?? null;
-                $prazo = $dt->copy()->addDays(PontoDecisaoService::PRAZO_FOLGA);
-                if ($folga) {
-                    $dia['avisos'][] = ['texto' => 'Folga a mais em ' . Carbon::parse($folga)->format('d/m'), 'alerta' => false];
-                } elseif ($prazo->toDateString() < $hoje) {
-                    $dia['avisos'][] = ['texto' => 'A folga a mais não veio até ' . $prazo->format('d/m'), 'alerta' => true];
-                } else {
-                    $dia['avisos'][] = ['texto' => 'Espera a folga a mais até ' . $prazo->format('d/m'), 'alerta' => false];
-                }
-            }
-            if ($comp === 'F') {
-                $dia['carga'] = $cargaDiaria;
-            } else {
-                $dia['carga'] = 0;
-            }
+            $dia['carga'] = $comp === 'F' ? $cargaDiaria : 0;
         }
 
         $saldo = $trabalhado - $dia['carga'];
@@ -486,12 +508,12 @@ class PontoApuracaoService
             }
         }
 
-        // menos de 11 h entre jornadas: hora extra 60%; não vira saldo positivo
-        if ($validas && $anterior && $anterior['ultimasaida'] !== null) {
+        // menos de 11 h entre jornadas: hora extra; não vira saldo positivo
+        if ($validas && $anterior && ($anterior['ultimasaida'] ?? null) !== null) {
             $descansou = $validas[0] + 1440 - $anterior['ultimasaida'];
             if ($descansou < static::INTERJORNADA) {
                 $dia['interjornada'] = static::INTERJORNADA - $descansou;
-                $dia['extra60'] += $dia['interjornada'];
+                static::somaExtra($dia, (float) $conv->percentualextra, $dia['interjornada']);
                 if ($saldo > 0) {
                     $saldo -= min($saldo, $dia['interjornada']);
                 }
@@ -502,12 +524,8 @@ class PontoApuracaoService
 
         // para onde vai o saldo
         if ($descanso && $validas) {
-            $pago = max(0, $saldo);
-            if ($feriado) {
-                $dia['dobro'] += $pago;
-            } else {
-                $dia['extra110'] += $pago;
-            }
+            $pct = $feriado ? (float) $conv->percentualferiado : (float) $conv->percentualdomingo;
+            static::somaExtra($dia, $pct, max(0, $saldo));
             $restante = ($escala->compensacao ?? null) === 'F' ? min(0, $saldo) : 0;
             $dia['temBanco'] = static::temBanco($ctx, $data);
             if ($restante < 0) {
@@ -524,12 +542,57 @@ class PontoApuracaoService
         if ($dia['temBanco']) {
             $dia['banco'] = $saldo;
         } elseif ($saldo > 0) {
-            $dia['extra60'] += $saldo;
+            static::somaExtra($dia, (float) $conv->percentualextra, $saldo);
         } else {
             $dia['atrasofolha'] = -$saldo;
         }
 
         return $dia;
+    }
+
+    /** A chave do percentual: 60, 110, 100, 62.5. */
+    public static function chavePercentual(float $pct): string
+    {
+        return rtrim(rtrim(number_format($pct, 2, '.', ''), '0'), '.');
+    }
+
+    private static function somaExtra(array &$dia, float $pct, int $minutos): void
+    {
+        if ($minutos <= 0) {
+            return;
+        }
+        $k = static::chavePercentual($pct);
+        $dia['extras'][$k] = ($dia['extras'][$k] ?? 0) + $minutos;
+        $dia['extra'] += $minutos;
+    }
+
+    /**
+     * Domingo ou feriado trabalhado com Folga: a folga a mais vem no prazo da
+     * convenção. Calculado na hora, também no dia gravado: o aviso continua
+     * depois que o período fecha (TASK-316).
+     */
+    public static function avisosFolga(array $ctx, array $dia, string $hoje): array
+    {
+        $escala = $dia['escala'] ?? null;
+        if (!$escala || ($escala['compensacao'] ?? null) !== 'F') {
+            return [];
+        }
+        if (!($dia['feriado'] ?? null) && (int) $dia['diasemana'] !== 7) {
+            return [];
+        }
+        $trabalhou = count(array_filter($dia['batidas'] ?? [], fn($b) => in_array($b['tipo'] ?? null, ['E', 'S'], true)));
+        if (!$trabalhou) {
+            return [];
+        }
+        $folga = $ctx['compensadas'][(int) $escala['codescaladia']] ?? null;
+        $prazo = Carbon::parse($dia['data'])->addDays(PontoDecisaoService::prazoFolga($ctx['convencoes'], $dia['data']));
+        if ($folga) {
+            return [['texto' => 'Folga a mais em ' . Carbon::parse($folga)->format('d/m'), 'alerta' => false, 'folga' => true]];
+        }
+        if ($prazo->toDateString() < $hoje) {
+            return [['texto' => 'A folga a mais não veio até ' . $prazo->format('d/m'), 'alerta' => true, 'folga' => true]];
+        }
+        return [['texto' => 'Espera a folga a mais até ' . $prazo->format('d/m'), 'alerta' => false, 'folga' => true]];
     }
 
     // ------------------------------------------------------------------
@@ -580,23 +643,25 @@ class PontoApuracaoService
     // Semanas (DSR) e totais
     // ------------------------------------------------------------------
 
-    /** Semana com falta ou atraso sem justificativa: o gerente ou o RH decide o DSR. */
-    public static function semanas(array $ctx, array $dias, string $hoje): array
+    /**
+     * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Falta,
+     * ou atraso de mais de 2 h no dia, pede a decisão do gerente ou do RH; a
+     * decisão vale para as faltas e os atrasos de quando foi tomada.
+     * $todos = [data => dia], desde a segunda da primeira semana.
+     */
+    public static function semanas(array $ctx, array $todos, array $domingos, string $hoje): array
     {
-        $porSemana = [];
-        foreach ($dias as $d) {
-            $seg = E::segunda($d['data'])->toDateString();
-            $porSemana[$seg][] = $d;
-        }
         $ret = [];
-        foreach ($porSemana as $seg => $lista) {
+        foreach ($domingos as $domingo) {
+            $seg = Carbon::parse($domingo)->subDays(6)->toDateString();
+            $lista = array_filter($todos, fn($d) => $d['data'] >= $seg && $d['data'] <= $domingo);
             $faltas = count(array_filter($lista, fn($d) => $d['falta']));
-            $atrasos = count(array_filter($lista, fn($d) => $d['atraso'] > 0 && !$d['tolerancia']));
-            $domingo = Carbon::parse($seg)->addDays(6)->toDateString();
+            $atrasos = count(array_filter($lista, fn($d) => static::atrasoDsr($d)));
             $decisao = $ctx['dsr'][$seg] ?? null;
+            $vale = $decisao && (int) $decisao->faltas === $faltas && (int) $decisao->atrasos === $atrasos;
             $dsr = null;
             if ($faltas || $atrasos) {
-                if ($decisao) {
+                if ($vale) {
                     $dsr = $decisao->desconta ? 'desconta' : 'mantem';
                 } elseif ($domingo < $hoje) {
                     $dsr = 'pendente';
@@ -610,31 +675,51 @@ class PontoApuracaoService
                 'faltas' => $faltas,
                 'atrasos' => $atrasos,
                 'dsr' => $dsr,
+                // o DSR descontado vale um dia de carga
+                'carga' => (int) static::cargaNoDia($ctx['cargos'], $domingo)['carga'],
+                // decidido com outras faltas ou atrasos: pede de novo (TASK-316)
+                'mudou' => $decisao && !$vale && ($faltas || $atrasos),
                 'motivo' => $decisao->motivo ?? null,
+                'decidido' => $decisao ? ($decisao->desconta ? 'desconta' : 'mantem') : null,
             ];
         }
         return $ret;
     }
 
+    /** Atraso que pede a decisão do DSR: mais de 2 h no dia, fora da tolerância. */
+    public static function atrasoDsr(array $dia): bool
+    {
+        return $dia['atraso'] > static::ATRASO_DSR && !$dia['tolerancia'];
+    }
+
     public static function totais(array $dias, array $semanas): array
     {
         $t = [
-            'carga' => 0, 'trabalhado' => 0,
-            'extra60' => 0, 'extra110' => 0, 'dobro' => 0,
+            'carga' => 0, 'trabalhado' => 0, 'extras' => [], 'extra' => 0,
             'indenizacao' => 0, 'interjornada' => 0, 'noturno' => 0,
-            'faltas' => 0, 'atrasofolha' => 0, 'banco' => 0,
-            'abonado' => 0, 'dsr' => 0, 'impares' => 0,
+            'faltas' => 0, 'faltashoras' => 0, 'atrasofolha' => 0, 'banco' => 0,
+            'abonado' => 0, 'dsr' => 0, 'dsrhoras' => 0, 'impares' => 0,
         ];
         foreach ($dias as $d) {
-            foreach (['carga', 'trabalhado', 'extra60', 'extra110', 'dobro', 'indenizacao',
-                'interjornada', 'noturno', 'atrasofolha', 'banco', 'abonado'] as $k) {
-                $t[$k] += (int) $d[$k];
+            foreach (['carga', 'trabalhado', 'extra', 'indenizacao', 'interjornada', 'noturno',
+                'atrasofolha', 'banco', 'abonado'] as $k) {
+                $t[$k] += (int) ($d[$k] ?? 0);
             }
-            $t['faltas'] += $d['falta'] ? 1 : 0;
+            foreach ($d['extras'] ?? [] as $pct => $min) {
+                $t['extras'][$pct] = ($t['extras'][$pct] ?? 0) + (int) $min;
+            }
+            if ($d['falta']) {
+                $t['faltas']++;
+                $t['faltashoras'] += (int) $d['carga'];
+            }
             $t['impares'] += in_array('impar', $d['pendencias'], true) ? 1 : 0;
         }
+        ksort($t['extras'], SORT_NUMERIC);
         foreach ($semanas as $s) {
-            $t['dsr'] += $s['dsr'] === 'desconta' ? 1 : 0;
+            if ($s['dsr'] === 'desconta') {
+                $t['dsr']++;
+                $t['dsrhoras'] += (int) ($s['carga'] ?? 0);
+            }
         }
         return $t;
     }
@@ -646,7 +731,6 @@ class PontoApuracaoService
             'compensacao' => 'Domingo ou feriado trabalhado sem Paga ou Folga',
             'diaria' => 'Diária com batida: as horas ficam com a diária ou com o ponto?',
             'dsr' => 'Semana com falta ou atraso: desconta o DSR?',
-            'banco' => 'Saldo negativo no fim do semestre: desconta na folha ou passa para o seguinte?',
         ][$tipo] ?? $tipo;
     }
 

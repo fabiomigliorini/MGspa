@@ -58,6 +58,32 @@ class EscalaService
         return $semanas;
     }
 
+    /**
+     * Segundas das semanas que encostam no período do RH (TASK-316: o mês da
+     * escala é o período do RH). A primeira e a última podem ter dias de fora.
+     */
+    public static function semanasDoPeriodo(string $inicio, string $fim): array
+    {
+        $semanas = [];
+        $s = static::segunda($inicio);
+        while ($s->toDateString() <= $fim) {
+            $semanas[] = $s->copy();
+            $s->addWeek();
+        }
+        return $semanas;
+    }
+
+    /** O período do RH: [codperiodo, inicio, fim]. */
+    public static function periodo(int $codperiodo): object
+    {
+        $p = DB::selectOne('
+            SELECT codperiodo, periodoinicial::date AS inicio, periodofinal::date AS fim
+            FROM tblperiodo WHERE codperiodo = :cod
+        ', ['cod' => $codperiodo]);
+        abort_unless($p, 404, 'Período não encontrado.');
+        return $p;
+    }
+
     /** Data que veio no endereço (YYYY-MM-DD): tem que existir no calendário. */
     public static function dataDoEndereco(string $data): string
     {
@@ -235,12 +261,31 @@ class EscalaService
     }
 
     /** Férias e afastamentos: [codcolaborador => [[inicio, fim, motivo]]] */
-    public static function afastamentos(array $codcolaboradores, Carbon $ini, Carbon $fim): array
+    public static function afastamentos(array $codcolaboradores, Carbon $ini, Carbon $fim, bool $atestados = true): array
     {
         if (empty($codcolaboradores)) {
             return [];
         }
         $in = implode(',', array_map('intval', $codcolaboradores));
+        $params = [
+            'ini1' => $ini->toDateString(), 'fim1' => $fim->toDateString(),
+            'ini2' => $ini->toDateString(), 'fim2' => $fim->toDateString(),
+        ];
+        // atestado e abono de dia inteiro (TASK-312); o de horas e a amamentação só o ponto lê.
+        // O ponto lê o atestado direto (abono até a carga, TASK-316) e pede sem ele.
+        $sqlAtestado = '';
+        if ($atestados) {
+            $sqlAtestado = "
+            UNION ALL
+            SELECT codcolaborador, inicio, fim,
+                CASE tipo WHEN 'atestado' THEN 'Atestado médico' WHEN 'filho' THEN 'Consulta de filho'
+                    WHEN 'vestibular' THEN 'Vestibular' ELSE 'Abono' END
+            FROM tblatestado
+            WHERE codcolaborador IN ({$in}) AND inicio <= :fim3 AND fim >= :ini3
+              AND horainicio IS NULL AND tipo <> 'amamentacao'";
+            $params['ini3'] = $ini->toDateString();
+            $params['fim3'] = $fim->toDateString();
+        }
         $linhas = DB::select("
             SELECT codcolaborador, gozoinicio AS inicio, gozofim AS fim, 'Férias' AS motivo
             FROM tblferias
@@ -249,19 +294,8 @@ class EscalaService
             SELECT codcolaborador, inicio, fim, motivo
             FROM tblafastamento
             WHERE codcolaborador IN ({$in}) AND inicio <= :fim2 AND fim >= :ini2
-            UNION ALL
-            -- atestado e abono de dia inteiro (TASK-312); o de horas e a amamentação só o ponto lê
-            SELECT codcolaborador, inicio, fim,
-                CASE tipo WHEN 'atestado' THEN 'Atestado médico' WHEN 'filho' THEN 'Consulta de filho'
-                    WHEN 'vestibular' THEN 'Vestibular' ELSE 'Abono' END
-            FROM tblatestado
-            WHERE codcolaborador IN ({$in}) AND inicio <= :fim3 AND fim >= :ini3
-              AND horainicio IS NULL AND tipo <> 'amamentacao'
-        ", [
-            'ini1' => $ini->toDateString(), 'fim1' => $fim->toDateString(),
-            'ini2' => $ini->toDateString(), 'fim2' => $fim->toDateString(),
-            'ini3' => $ini->toDateString(), 'fim3' => $fim->toDateString(),
-        ]);
+            {$sqlAtestado}
+        ", $params);
         $ret = [];
         foreach ($linhas as $l) {
             $ret[(int) $l->codcolaborador][] = [$l->inicio, $l->fim, $l->motivo];
@@ -400,7 +434,9 @@ class EscalaService
                 -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312)
                 COALESCE(json_agg(DISTINCT r.relogioponto) FILTER (WHERE r.relogioponto IS NOT NULL), '[]') AS relogios
             FROM tblpessoa p
-            JOIN tblbatida b ON b.pis = p.pispasep
+            -- pelo colaborador quando a batida tem (incluída, TASK-316); senão pelo PIS
+            JOIN tblbatida b ON (b.codcolaborador IS NULL AND b.pis = p.pispasep)
+                OR b.codcolaborador IN (SELECT c.codcolaborador FROM tblcolaborador c WHERE c.codpessoa = p.codpessoa)
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
             WHERE p.codpessoa IN ({$in})
               AND b.batida >= :ini AND b.batida < :fim

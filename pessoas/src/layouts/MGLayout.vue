@@ -106,7 +106,8 @@ const menuGroups = computed(() => {
       label: 'Recursos Humanos',
       items: [
         {
-          label: 'Escala de Folgas',
+          // escala e ponto numa entrada só, no período do RH (TASK-316)
+          label: 'Escala e ponto',
           icon: 'calendar_month',
           color: 'amber-8',
           to: { name: 'escalaMes' },
@@ -120,11 +121,11 @@ const menuGroups = computed(() => {
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
         },
         {
-          label: 'Ponto',
-          icon: 'schedule',
+          label: 'Convenção Coletiva',
+          icon: 'gavel',
           color: 'amber-8',
-          to: { name: 'pontoMes' },
-          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
+          to: { name: 'pontoConvencao' },
+          hide: !user.temPermissao('Recursos Humanos'),
         },
         {
           label: 'Relógios de Ponto',

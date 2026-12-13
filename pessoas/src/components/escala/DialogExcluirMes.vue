@@ -11,9 +11,9 @@ import { escalaStore } from 'stores/escala'
 
 const props = defineProps({
   unidade: { type: Object, default: null },
-  ano: { type: Number, required: true },
-  mes: { type: Number, required: true },
-  // segundas das semanas da tela (as com o sábado no mês)
+  // o mês da escala é o período do RH (TASK-316)
+  codperiodo: { type: Number, required: true },
+  // segundas das semanas da tela (as que têm dia no período)
   semanas: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['excluido'])
@@ -42,12 +42,7 @@ const domingo = computed(() => {
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 
 const excluir = async () => {
-  const ret = await sEscala.excluirMes(
-    props.unidade.codunidadenegocio,
-    props.ano,
-    props.mes,
-    ate.value,
-  )
+  const ret = await sEscala.excluirMes(props.unidade.codunidadenegocio, props.codperiodo, ate.value)
   if (!ret) return
   dialog.value = false
   emit('excluido', ret)

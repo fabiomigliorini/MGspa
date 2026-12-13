@@ -47,6 +47,7 @@ class RelogioPontoService
 
     public static function ativar(RelogioPonto $relogio): RelogioPonto
     {
+        static::recusaNumeroEmUso($relogio->numerofabricacao, $relogio->codrelogioponto);
         $relogio->inativo = null;
         $relogio->save();
         return $relogio->fresh();
@@ -71,6 +72,7 @@ class RelogioPontoService
         if ($relogio->numerofabricacao === $numero) {
             return $relogio;
         }
+        static::recusaNumeroEmUso($numero, $relogio->codrelogioponto);
         if (empty($relogio->numerofabricacao)) {
             $relogio->numerofabricacao = $numero;
             $relogio->save();
@@ -83,6 +85,22 @@ class RelogioPontoService
         $novo->numerofabricacao = $numero;
         $novo->save();
         return $novo->fresh();
+    }
+
+    /** O número de fabricação é de um aparelho só entre os relógios ativos (TASK-316). */
+    public static function recusaNumeroEmUso(?string $numero, ?int $codrelogioponto): void
+    {
+        if (empty($numero)) {
+            return;
+        }
+        $outro = DB::selectOne('
+            SELECT relogioponto FROM tblrelogioponto
+            WHERE numerofabricacao = :numero AND inativo IS NULL AND codrelogioponto <> :cod
+        ', ['numero' => $numero, 'cod' => (int) $codrelogioponto]);
+        if ($outro) {
+            throw new Exception("O número de fabricação {$numero} já é do relógio {$outro->relogioponto}, que está ativo."
+                . ' Inative um dos dois.');
+        }
     }
 
     /**
@@ -117,14 +135,28 @@ class RelogioPontoService
      * ficam de fora.
      *   tipo 3: NSR (9), "3", DDMMAAAA, HHMM, PIS (12) = 34 caracteres
      *   tipo 5: NSR (9), "5", DDMMAAAA, HHMM, operação (I, A ou E), PIS (12), nome (52)
+     *
+     * Arquivo noutro formato (o da Portaria 671, com CPF no lugar do PIS, ou um texto
+     * qualquer) recusa a leitura: gravar 0 batidas faria o dia contar como lido (TASK-316).
      */
     public static function lerAfd(string $afd): array
     {
         $batidas = [];
         $empregados = [];
         $nsrs = [];
+        $estranhas = [];
+        $linhas = 0;
         foreach (preg_split('/\r\n|\n|\r/', $afd) as $linha) {
             $linha = trim($linha);
+            if ($linha === '') {
+                continue;
+            }
+            $linhas++;
+            if (preg_match('/^\d{9}[35]/', $linha)
+                && !preg_match('/^\d{9}3\d{24}$/', $linha)
+                && !preg_match('/^\d{9}5\d{12}[IAE]\d{12}/', $linha)) {
+                $estranhas[] = $linha;
+            }
             if (preg_match('/^(\d{9})[1-9]/', $linha, $m)) {
                 $nsrs[(int) $m[1]] = true;
             }
@@ -150,6 +182,11 @@ class RelogioPontoService
                 $empregados[$m[2]] = ['nsr' => (int) $m[1], 'pis' => $m[2], 'nome' => $nome];
             }
         }
+        if ($estranhas || ($linhas > 0 && !$nsrs)) {
+            $exemplo = mb_substr($estranhas[0] ?? trim(strtok($afd, "\n")), 0, 60);
+            throw new Exception('O arquivo do relógio veio num formato que o sistema não lê'
+                . " (por exemplo: \"{$exemplo}\"). Nada foi gravado.");
+        }
         // NSR de todos os registros (de qualquer tipo), para conferir a sequência
         $chaves = array_keys($nsrs);
         return [
@@ -172,6 +209,7 @@ class RelogioPontoService
         $codusuario = Auth::user()->codusuario ?? null;
         $batidas = $afd['batidas'];
         $novas = 0;
+        $pares = [];
         foreach (array_chunk($batidas, 500) as $lote) {
             $valores = [];
             $params = [];
@@ -179,12 +217,18 @@ class RelogioPontoService
                 $valores[] = '(?, ?, ?, ?, ?)';
                 array_push($params, $relogio->codrelogioponto, $b['nsr'], $b['batida'], $b['pis'], $codusuario);
             }
-            $novas += DB::affectingStatement('
+            $inseridas = DB::select('
                 INSERT INTO tblbatida (codrelogioponto, nsr, batida, pis, codusuariocriacao)
                 VALUES ' . implode(', ', $valores) . '
                 ON CONFLICT (codrelogioponto, nsr, batida, pis) DO NOTHING
+                RETURNING pis, batida
             ', $params);
+            $novas += count($inseridas);
+            foreach ($inseridas as $b) {
+                $pares[(string) $b->pis][PontoBatidaService::diaDaBatida($b->batida)] = true;
+            }
         }
+        $dias = static::diasDasBatidas($pares);
 
         foreach (array_chunk($afd['empregados'], 500) as $lote) {
             $valores = [];
@@ -208,9 +252,39 @@ class RelogioPontoService
         return [
             'lidas' => count($batidas),
             'novas' => $novas,
+            'dias' => $dias,
             'empregados' => count($afd['empregados']),
             'ultimaleitura' => $relogio->ultimaleitura->format('Y-m-d H:i:s'),
         ];
+    }
+
+    /**
+     * A batida nova em dia sem escala cria o dia da escala com o horário padrão
+     * (TASK-316). $pares = [pis => [data => true]]; o colaborador sai do PIS, quem
+     * estava contratado no dia. Devolve quantos dias nasceram.
+     */
+    private static function diasDasBatidas(array $pares): int
+    {
+        $lista = [];
+        foreach ($pares as $pis => $datas) {
+            foreach (array_keys($datas) as $data) {
+                if ($data < PontoService::INICIO) {
+                    continue;
+                }
+                $cod = DB::selectOne('
+                    SELECT c.codcolaborador
+                    FROM tblcolaborador c
+                    JOIN tblpessoa p ON p.codpessoa = c.codpessoa
+                    WHERE p.pispasep = :pis AND c.contratacao <= :d1 AND (c.rescisao IS NULL OR c.rescisao >= :d2)
+                    ORDER BY c.codcolaborador DESC
+                    LIMIT 1
+                ', ['pis' => $pis, 'd1' => $data, 'd2' => $data])->codcolaborador ?? null;
+                if ($cod) {
+                    $lista[] = [(int) $cod, $data];
+                }
+            }
+        }
+        return $lista ? PontoService::garantirDiasDaEscala($lista) : 0;
     }
 
     /**

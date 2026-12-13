@@ -8,20 +8,21 @@ use Illuminate\Support\Facades\DB;
 use Mg\Rh\MeuPainelService;
 
 /**
- * Ciente do espelho do ponto (TASK-312, doc-10). Quando o mês fecha, cada um que bate
- * ponto recebe o pedido; se o mês reabre, o pedido que ninguém assinou cai, e o
- * próximo fechamento pede outro. Assina o próprio colaborador (Minha escala) ou ele
- * no celular do gerente, como o ciente da escala.
+ * Ciente do espelho do ponto (TASK-312, TASK-316, doc-10). Quando o ponto do período
+ * fecha, cada um que bate ponto e não saiu antes recebe o pedido; se o período
+ * reabre, o pedido que ninguém assinou cai, e o próximo fechamento pede outro.
+ * Assina o próprio colaborador (Minha escala) ou ele no celular do gerente, como o
+ * ciente da escala.
  */
 class PontoCienteService
 {
-    /** No fechamento do mês: um pedido para cada colaborador. */
-    public static function pedir(object $pm, array $codcolaboradores): void
+    /** No fechamento do período: um pedido para cada colaborador. */
+    public static function pedir(object $p, array $codcolaboradores): void
     {
-        $descricao = 'Espelho do ponto de ' . Carbon::parse($pm->inicio)->format('d/m/Y')
-            . ' a ' . Carbon::parse($pm->fim)->format('d/m/Y');
+        [$ini, $fim] = PontoService::limites($p);
+        $descricao = 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y');
         $linhas = array_map(fn($cod) => [
-            'codpontomes' => $pm->codpontomes,
+            'codperiodo' => $p->codperiodo,
             'codcolaborador' => (int) $cod,
             'descricao' => $descricao,
             'codusuariocriacao' => Auth::id(),
@@ -33,41 +34,40 @@ class PontoCienteService
     }
 
     /** Na reabertura: cai o pedido sem assinatura; o assinado fica na história. */
-    public static function descartarPendentes(int $codpontomes): void
+    public static function descartarPendentes(int $codperiodo): void
     {
-        DB::delete('DELETE FROM tblpontociente WHERE codpontomes = :cod AND assinado IS NULL', [
-            'cod' => $codpontomes,
+        DB::delete('DELETE FROM tblpontociente WHERE codperiodo = :cod AND assinado IS NULL', [
+            'cod' => $codperiodo,
         ]);
     }
 
-    /** O último pedido do mês para o colaborador, assinado ou não. */
-    public static function doMes(int $codpontomes, int $codcolaborador): ?object
+    /** O último pedido do período para o colaborador, assinado ou não. */
+    public static function doPeriodo(int $codperiodo, int $codcolaborador): ?object
     {
         return DB::selectOne('
             SELECT codpontociente, assinado, assinatura
             FROM tblpontociente
-            WHERE codpontomes = :mes AND codcolaborador = :col
+            WHERE codperiodo = :per AND codcolaborador = :col
             ORDER BY codpontociente DESC
             LIMIT 1
-        ', ['mes' => $codpontomes, 'col' => $codcolaborador]);
+        ', ['per' => $codperiodo, 'col' => $codcolaborador]);
     }
 
-    /** Os cientes que o colaborador ainda não assinou, dos meses fechados. */
+    /** Os cientes que o colaborador ainda não assinou, dos períodos fechados. */
     public static function pendentes(int $codcolaborador): array
     {
         $linhas = DB::select('
-            SELECT c.codpontociente, c.descricao, c.criacao, m.inicio, m.fim
+            SELECT c.codpontociente, c.descricao, c.criacao, c.codperiodo
             FROM tblpontociente c
-            JOIN tblpontomes m ON m.codpontomes = c.codpontomes
-            WHERE c.codcolaborador = :col AND c.assinado IS NULL AND m.fechado IS NOT NULL
-            ORDER BY m.inicio
+            JOIN tblperiodo p ON p.codperiodo = c.codperiodo
+            WHERE c.codcolaborador = :col AND c.assinado IS NULL AND p.pontofechado IS NOT NULL
+            ORDER BY p.periodoinicial
         ', ['col' => $codcolaborador]);
         return array_map(fn($l) => [
             'codpontociente' => (int) $l->codpontociente,
             'descricao' => $l->descricao,
             'criacao' => $l->criacao,
-            'ano' => substr($l->fim, 0, 4),
-            'mes' => substr($l->fim, 5, 2),
+            'codperiodo' => (int) $l->codperiodo,
         ], $linhas);
     }
 
@@ -75,17 +75,13 @@ class PontoCienteService
     public static function detalhe(PontoCiente $ciente): array
     {
         static::autorizaAcesso($ciente);
-        $pm = DB::selectOne('SELECT inicio, fim FROM tblpontomes WHERE codpontomes = :cod', [
-            'cod' => $ciente->codpontomes,
-        ]);
         $col = $ciente->Colaborador()->with('Pessoa:codpessoa,pessoa')->first();
         return [
             'codpontociente' => (int) $ciente->codpontociente,
             'codcolaborador' => (int) $ciente->codcolaborador,
             'nome' => $col->Pessoa->pessoa ?? null,
             'descricao' => $ciente->descricao,
-            'ano' => substr($pm->fim, 0, 4),
-            'mes' => substr($pm->fim, 5, 2),
+            'codperiodo' => (int) $ciente->codperiodo,
             'assinado' => $ciente->assinado ? $ciente->assinado->format('Y-m-d H:i:s') : null,
             'assinatura' => $ciente->assinatura,
         ];
@@ -97,11 +93,9 @@ class PontoCienteService
         if ($ciente->assinado) {
             throw new \Exception('Este ciente já foi assinado.');
         }
-        $fechado = DB::selectOne('SELECT fechado FROM tblpontomes WHERE codpontomes = :cod', [
-            'cod' => $ciente->codpontomes,
-        ]);
-        if (!$fechado || !$fechado->fechado) {
-            throw new \Exception('O mês foi reaberto. O ciente sai de novo quando o RH fechar.');
+        $p = PontoService::periodo((int) $ciente->codperiodo);
+        if (!$p->pontofechado) {
+            throw new \Exception('O ponto do período foi reaberto. O ciente sai de novo quando o RH fechar.');
         }
         if (!str_starts_with(trim($assinatura), '<svg') || strlen($assinatura) < 80) {
             throw new \Exception('Assine no quadro antes de confirmar.');

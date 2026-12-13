@@ -2,54 +2,100 @@
 
 namespace Mg\Ponto;
 
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Escala\EscalaService as E;
 
 /**
- * O que as telas do ponto mostram (TASK-312): o ponto do colaborador no mês e a
- * lista do mês. Com o mês aberto, a apuração é feita na hora.
+ * O que as telas de escala e ponto mostram do ponto (TASK-312, TASK-316): o ponto
+ * do colaborador no período do RH e o do período de todos. Com o período aberto, a
+ * apuração é feita na hora; fechado, vale o gravado.
  */
 class PontoVisaoService
 {
-    /** O ponto do colaborador no mês do ponto (26 a 25). */
-    public static function colaborador(int $ano, int $mes, int $codcolaborador, bool $ajusta): array
+    /** O período, com o anterior e o seguinte, para a navegação da tela. */
+    public static function periodo(object $p): array
     {
-        [$ini, $fim] = PontoService::periodo($ano, $mes);
-        $ctx = PontoService::contexto([$codcolaborador], $ini, $fim)[$codcolaborador] ?? null;
-        abort_unless($ctx, 404, 'Colaborador não encontrado.');
+        $ant = PontoService::anterior($p);
+        $seg = PontoService::seguinte($p);
+        return PontoService::periodoJson($p) + [
+            'anterior' => $ant ? (int) $ant->codperiodo : null,
+            'seguinte' => $seg ? (int) $seg->codperiodo : null,
+            'anteriorfechado' => !$ant || $ant->fim < PontoService::INICIO || (bool) $ant->pontofechado,
+            'seguintefechado' => $seg ? (bool) $seg->pontofechado : false,
+        ];
+    }
 
-        $pm = PontoService::pontoMes($ini);
-        $apuracao = static::apuracao($pm, $ctx, $ini, $fim);
+    /**
+     * O ponto do colaborador no período. $ajusta = quem olha é o gerente ou o RH
+     * (vê as decisões); o colaborador vê o mesmo sem os botões. Os dias vão do
+     * período inteiro: antes do início do ponto vêm só a escala e as batidas, sem
+     * apuração (a tela é uma só para escala e ponto).
+     */
+    public static function colaborador(int $codperiodo, int $codcolaborador, bool $ajusta): array
+    {
+        $p = PontoService::periodo($codperiodo);
+        $ini = Carbon::parse($p->inicio)->startOfDay();
+        $fim = Carbon::parse($p->fim)->startOfDay();
+        $ponto = $p->fim >= PontoService::INICIO;
+        $iniPonto = $ponto ? PontoService::limites($p)[0] : null;
+        $ap = PontoService::apuracoes([$codcolaborador], $ini, $fim)[$codcolaborador] ?? null;
+        abort_unless($ap, 404, 'Colaborador não encontrado.');
+        $ctx = $ap['ctx'];
+        $apuracao = $ap['apuracao'];
         $col = $ctx['colaborador'];
 
-        // o banco do semestre até o fim deste mês; no último mês, o saldo negativo pede decisão
-        $banco = PontoBancoService::semestre([$codcolaborador], $fim->toDateString())[$codcolaborador] ?? null;
-        if ($banco && $banco['pendente']) {
-            $apuracao['pendencias'][] = [
-                'data' => $banco['fim'],
-                'tipo' => 'banco',
-                'texto' => PontoApuracaoService::textoPendencia('banco'),
-            ];
+        $hoje = Carbon::today()->toDateString();
+        $ant = PontoService::anterior($p);
+        $ate = min($fim->toDateString(), $hoje);
+        $banco = $ponto && $col->bancohoras && $ate >= $iniPonto->toDateString()
+            ? PontoBancoService::bancos([$codcolaborador], $ate, $iniPonto->toDateString(),
+                $ant && $ant->fim >= PontoService::INICIO ? max($ant->inicio, PontoService::INICIO) : null)[$codcolaborador] ?? null
+            : null;
+        $cargo = PontoApuracaoService::cargaNoDia($ctx['cargos'], min($fim->toDateString(), $hoje));
+        $lotacao = collect(E::colaboradores($ini, $fim))->firstWhere('codcolaborador', $codcolaborador);
+
+        // a escala do período: a próxima folga e as folgas
+        $proxima = DB::selectOne("
+            SELECT d.data FROM tblescaladia d
+            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            WHERE d.codcolaborador = :col AND d.tipo = 'F' AND d.data >= :hoje AND s.status = 'P'
+            ORDER BY d.data LIMIT 1
+        ", ['col' => $codcolaborador, 'hoje' => $hoje]);
+        // a semana publicada que mudou depois: a data da última alteração, pela segunda
+        $mudou = [];
+        foreach (DB::select("
+            SELECT d.data, max(a.criacao) AS ultima
+            FROM tblescaladia d
+            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            JOIN tblescalaalteracao a ON a.codescaladia = d.codescaladia
+            WHERE d.codcolaborador = :col AND d.data BETWEEN :ini AND :fim AND s.status = 'P'
+            GROUP BY d.data
+        ", ['col' => $codcolaborador, 'ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]) as $m) {
+            $seg = E::segunda($m->data)->toDateString();
+            $dia = substr($m->ultima, 0, 10);
+            if (!isset($mudou[$seg]) || $dia > $mudou[$seg]) {
+                $mudou[$seg] = $dia;
+            }
         }
-        $cargo = PontoApuracaoService::cargaNoDia($ctx['cargos'], $fim->toDateString());
+        $folgas = count(array_filter($apuracao['dias'], fn($d) => ($d['escala']['tipo'] ?? null) === 'F'));
+        $folgasTiradas = count(array_filter($apuracao['dias'],
+            fn($d) => ($d['escala']['tipo'] ?? null) === 'F' && $d['data'] < $hoje));
 
         return [
-            'mes' => [
-                'ano' => $ano,
-                'mes' => $mes,
-                'inicio' => $ini->toDateString(),
-                'fim' => $fim->toDateString(),
-                'fechado' => $pm->fechado ?? null,
-                'inicioponto' => PontoService::INICIO,
-            ],
+            'periodo' => static::periodo($p),
             'colaborador' => [
                 'codcolaborador' => (int) $col->codcolaborador,
                 'codpessoa' => (int) $col->codpessoa,
                 'pessoa' => $col->pessoa,
                 'fantasia' => $col->fantasia,
                 'filial' => $col->filial,
+                'unidade' => $lotacao ? DB::table('tblunidadenegocio')
+                    ->where('codunidadenegocio', $lotacao->codunidadenegocio)->value('descricao') : null,
+                'setor' => $lotacao->setor ?? null,
                 'cargo' => $cargo['cargo'],
                 'carga' => (int) $cargo['carga'],
-                'pis' => $col->pispasep,
+                'pis' => (bool) $col->pispasep,
                 'bateponto' => (bool) $col->bateponto,
                 'bancohoras' => (bool) $col->bancohoras,
                 'contratacao' => $col->contratacao,
@@ -58,105 +104,258 @@ class PontoVisaoService
             'dias' => $apuracao['dias'],
             'semanas' => $apuracao['semanas'],
             'totais' => $apuracao['totais'],
-            'pendencias' => $apuracao['pendencias'],
+            'pendencias' => $ajusta ? $apuracao['pendencias'] : [],
             'banco' => $banco,
-            'ciente' => static::ciente($pm, $codcolaborador),
-            'ajusta' => $ajusta && !($pm->fechado ?? null),
+            'escala' => [
+                'proximafolga' => $proxima->data ?? null,
+                'folgas' => $folgas,
+                'folgastiradas' => $folgasTiradas,
+                'mudou' => (object) $mudou,
+            ],
+            'ciente' => static::ciente($p, $codcolaborador),
+            'cientes' => static::cientes($codcolaborador),
+            'convencao' => static::convencao($fim->toDateString()),
+            'ajusta' => $ajusta && !$p->pontofechado,
             'rh' => $ajusta && PontoService::ehRh(),
         ];
     }
 
     /**
-     * A apuração do mês: no mês fechado, os dias gravados no fechamento; no aberto,
-     * calculada na hora. $gravados vem pronto quando a lista já leu de uma vez.
+     * O ponto de um dia, para a janela do dia da escala (TASK-316): as contas, as
+     * batidas com a origem, as pendências e o DSR da semana. Null antes do início
+     * do ponto. $ajusta = gerente ou RH olhando (o colaborador vê sem as decisões).
      */
-    /** No mês fechado, o ciente do espelho: assinado ou não. */
-    private static function ciente(?object $pm, int $codcolaborador): ?array
+    public static function dia(int $codcolaborador, string $data, bool $ajusta): ?array
     {
-        if (!($pm->fechado ?? null)) {
+        $p = PontoService::periodoDaData($data);
+        if ($data < PontoService::INICIO || !$p) {
             return null;
         }
-        $c = PontoCienteService::doMes((int) $pm->codpontomes, $codcolaborador);
-        return $c ? ['codpontociente' => (int) $c->codpontociente, 'assinado' => $c->assinado] : null;
-    }
-
-    private static function apuracao(?object $pm, array $ctx, $ini, $fim, ?array $gravados = null): array
-    {
-        if ($pm && $pm->fechado) {
-            $cod = (int) $ctx['colaborador']->codcolaborador;
-            $gravados ??= PontoFechamentoService::diasGravados($pm->codpontomes, [$cod])[$cod] ?? null;
-            if ($gravados) {
-                return PontoApuracaoService::resumir($ctx, $gravados);
-            }
+        $domingo = E::segunda($data)->addDays(6);
+        $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($data), $domingo)[$codcolaborador] ?? null;
+        if (!$ap) {
+            return null;
         }
-        return PontoApuracaoService::apurar($ctx, $ini, $fim);
+        $dia = $ap['apuracao']['dias'][0] ?? null;
+        $semana = collect($ap['apuracao']['semanas'])->firstWhere('fim', $domingo->toDateString());
+        $pDomingo = PontoService::periodoDaData($domingo->toDateString());
+        $fechado = (bool) $p->pontofechado;
+        return [
+            'dia' => $dia,
+            'semana' => $semana,
+            'pendencias' => $ajusta ? array_map(fn($t) => [
+                'tipo' => $t,
+                'texto' => PontoApuracaoService::textoPendencia($t),
+            ], $dia['pendencias'] ?? []) : [],
+            'fechado' => $fechado,
+            // o DSR é do período do domingo
+            'dsrfechado' => $pDomingo ? (bool) $pDomingo->pontofechado : false,
+            'ajusta' => $ajusta && !$fechado,
+            'rh' => $ajusta && PontoService::ehRh() && !$fechado,
+            'pis' => (bool) $ap['ctx']['colaborador']->pispasep,
+        ];
     }
 
     /**
-     * O mês de todos: cada colaborador com os totais e as pendências, na ordem
-     * da escala (unidade, setor, grupo, nome). O gerente só vê os da filial dele.
+     * O ponto de um dia de todos, para a tela do dia da escala (TASK-316): o dia
+     * apurado de cada colaborador das unidades que quem olha pode ver. Vazio antes
+     * do início do ponto, no futuro e sem período.
      */
-    public static function mes(int $ano, int $mes): array
+    public static function diaTodos(array $colaboradores, string $data): array
     {
-        [$ini, $fim] = PontoService::periodo($ano, $mes);
-        $lista = PontoService::colaboradores($ini, $fim);
-        $ctxs = PontoService::contexto(array_map(fn($c) => $c->codcolaborador, $lista), $ini, $fim);
-        $pm = PontoService::pontoMes($ini);
-
-        // no último mês do semestre, o saldo negativo do banco pede decisão
-        [, $sFim] = PontoService::semestre($fim->toDateString());
-        $bancos = $sFim->equalTo($fim)
-            ? PontoBancoService::semestre(array_map(fn($c) => $c->codcolaborador, $lista), $fim->toDateString())
-            : [];
-
-        // no mês fechado vale o gravado no fechamento
-        $gravados = ($pm->fechado ?? null)
-            ? PontoFechamentoService::diasGravados($pm->codpontomes, array_map(fn($c) => $c->codcolaborador, $lista))
-            : [];
-
-        $unidades = [];
-        foreach (DB::select('SELECT codunidadenegocio, descricao FROM tblunidadenegocio') as $u) {
-            $unidades[(int) $u->codunidadenegocio] = $u->descricao;
+        if ($data < PontoService::INICIO || $data > Carbon::today()->toDateString() || !PontoService::periodoDaData($data)) {
+            return [];
         }
+        $cods = array_map(fn($c) => (int) $c->codcolaborador, PontoService::filtraGerente($colaboradores));
+        if (!$cods) {
+            return [];
+        }
+        $c0 = Carbon::parse($data)->startOfDay();
+        $ret = [];
+        foreach (PontoService::apuracoes($cods, $c0, $c0) as $cod => $ap) {
+            $dia = $ap['apuracao']['dias'][0] ?? null;
+            if ($dia) {
+                $dia['pis'] = (bool) $ap['ctx']['colaborador']->pispasep;
+                $ret[$cod] = $dia;
+            }
+        }
+        return $ret;
+    }
+
+    /** O ciente do espelho do período, se o ponto fechou: assinado ou não. */
+    private static function ciente(object $p, int $codcolaborador): ?array
+    {
+        if (!$p->pontofechado) {
+            return null;
+        }
+        $c = PontoCienteService::doPeriodo((int) $p->codperiodo, $codcolaborador);
+        return $c ? ['codpontociente' => (int) $c->codpontociente, 'assinado' => $c->assinado] : null;
+    }
+
+    /**
+     * Os cientes do colaborador, os da escala (semana) e os do ponto (espelho do
+     * período), os pendentes primeiro: o card Meus cientes da tela do colaborador.
+     */
+    private static function cientes(int $codcolaborador): array
+    {
+        $linhas = DB::select("
+            SELECT * FROM (
+                (SELECT 'E' AS tipo, c.codescalaciente AS cod, c.descricao, c.assinado, c.criacao, s.inicio AS data, NULL::bigint AS codperiodo
+                FROM tblescalaciente c
+                JOIN tblescalasemana s ON s.codescalasemana = c.codescalasemana
+                WHERE c.codcolaborador = :c1
+                ORDER BY c.assinado IS NULL DESC, c.criacao DESC
+                LIMIT 12)
+                UNION ALL
+                (SELECT 'P', c.codpontociente, c.descricao, c.assinado, c.criacao, p.periodoinicial::date, c.codperiodo
+                FROM tblpontociente c
+                JOIN tblperiodo p ON p.codperiodo = c.codperiodo
+                WHERE c.codcolaborador = :c2 AND p.pontofechado IS NOT NULL
+                ORDER BY c.assinado IS NULL DESC, c.criacao DESC
+                LIMIT 6)
+            ) x
+            ORDER BY assinado IS NULL DESC, criacao DESC
+            LIMIT 12
+        ", ['c1' => $codcolaborador, 'c2' => $codcolaborador]);
+        return array_map(fn($l) => [
+            'tipo' => $l->tipo,
+            'cod' => (int) $l->cod,
+            'descricao' => $l->descricao,
+            'assinado' => $l->assinado,
+            'criacao' => $l->criacao,
+            'data' => $l->data,
+            'codperiodo' => $l->codperiodo ? (int) $l->codperiodo : null,
+        ], $linhas);
+    }
+
+    private static function convencao(string $data): array
+    {
+        $c = PontoService::convencaoNoDia(PontoService::convencoes(), $data);
+        return [
+            'convencao' => $c->convencao,
+            'percentualextra' => (float) $c->percentualextra,
+            'percentualdomingo' => (float) $c->percentualdomingo,
+            'percentualferiado' => (float) $c->percentualferiado,
+            'mesesbanco' => (int) $c->mesesbanco,
+        ];
+    }
+
+    /**
+     * O ponto do período de todos, para juntar à escala do mês: os totais de cada
+     * um e o que o ponto achou em cada semana. No período fechado, a lista e a
+     * lotação vêm do gravado (TASK-316). O gerente só vê os da filial dele.
+     */
+    public static function periodoTodos(int $codperiodo): array
+    {
+        $p = PontoService::periodoDoPonto($codperiodo);
+        [$ini, $fim] = PontoService::limites($p);
+
+        if ($p->pontofechado) {
+            $gravados = PontoFechamentoService::colaboradoresGravados($codperiodo);
+            $lista = [];
+            foreach ($gravados as $cod => $lot) {
+                $lista[] = (object) [
+                    'codcolaborador' => $cod,
+                    'codunidadenegocio' => (int) ($lot['codunidadenegocio'] ?? 0),
+                    'setor' => $lot['setor'] ?? null,
+                    'cargo' => $lot['cargo'] ?? null,
+                ];
+            }
+            $lista = PontoService::filtraGerente($lista);
+        } else {
+            $lista = PontoService::colaboradores($ini, $fim);
+        }
+        $cods = array_map(fn($c) => (int) $c->codcolaborador, $lista);
+        $ap = PontoService::apuracoes($cods, $ini, $fim);
+
+        $hoje = Carbon::today()->toDateString();
+        $ate = min($fim->toDateString(), $hoje);
+        $comBanco = array_keys(array_filter($ap, fn($a) => $a['ctx']['colaborador']->bancohoras));
+        $ant = PontoService::anterior($p);
+        $bancos = $comBanco && $ate >= $ini->toDateString()
+            ? PontoBancoService::bancos($comBanco, $ate, $ini->toDateString(),
+                $ant && $ant->fim >= PontoService::INICIO ? max($ant->inicio, PontoService::INICIO) : null)
+            : [];
 
         $colaboradores = [];
         foreach ($lista as $c) {
-            $ctx = $ctxs[$c->codcolaborador] ?? null;
-            if (!$ctx) {
+            $cod = (int) $c->codcolaborador;
+            $a = $ap[$cod] ?? null;
+            if (!$a) {
                 continue;
             }
-            $col = $ctx['colaborador'];
-            $ap = static::apuracao($pm, $ctx, $ini, $fim, $gravados[$c->codcolaborador] ?? null);
+            $col = $a['ctx']['colaborador'];
+            $apu = $a['apuracao'];
+            $b = $bancos[$cod] ?? null;
             $colaboradores[] = [
-                'codcolaborador' => (int) $c->codcolaborador,
-                'codpessoa' => (int) $c->codpessoa,
-                'pessoa' => $c->pessoa,
-                'fantasia' => $c->fantasia,
-                'cargo' => $c->cargo,
-                'setor' => $c->setor,
+                'codcolaborador' => $cod,
+                'codpessoa' => (int) $col->codpessoa,
+                'pessoa' => $col->pessoa,
+                'fantasia' => $col->fantasia,
                 'codunidadenegocio' => (int) $c->codunidadenegocio,
-                'unidade' => $unidades[(int) $c->codunidadenegocio] ?? null,
+                'setor' => $c->setor ?? null,
                 'bateponto' => (bool) $col->bateponto,
                 'sempis' => (bool) $col->bateponto && !$col->pispasep,
                 'bancohoras' => (bool) $col->bancohoras,
-                'contratacao' => $col->contratacao,
                 'rescisao' => $col->rescisao,
-                'totais' => $ap['totais'],
-                'pendencias' => count($ap['pendencias']) + (($bancos[$c->codcolaborador]['pendente'] ?? false) ? 1 : 0),
+                'totais' => $apu['totais'],
+                'pendencias' => count($apu['pendencias']),
+                'banco' => $b ? ['saldo' => $b['saldo'], 'estemes' => $b['estemes'],
+                    'mespassado' => $b['mespassado'] ?? null, 'aviso' => $b['aviso']] : null,
+                'semanas' => static::resumoSemanas($apu, $ini, $fim),
             ];
         }
 
         return [
-            'mes' => [
-                'ano' => $ano,
-                'mes' => $mes,
-                'inicio' => $ini->toDateString(),
-                'fim' => $fim->toDateString(),
-                'fechado' => $pm->fechado ?? null,
-                'inicioponto' => PontoService::INICIO,
-            ],
+            'periodo' => static::periodo($p),
             'colaboradores' => $colaboradores,
             'rh' => PontoService::ehRh(),
         ];
+    }
+
+    /**
+     * O que o ponto achou em cada semana da escala (segunda => resumo), para a
+     * célula da semana no mês: faltas, batida ímpar, atrasos, extra, banco e o DSR.
+     */
+    private static function resumoSemanas(array $apu, Carbon $ini, Carbon $fim): array
+    {
+        $ret = [];
+        foreach ($apu['dias'] as $d) {
+            $seg = E::segunda($d['data'])->toDateString();
+            $r = $ret[$seg] ?? static::semanaVazia();
+            // as datas de cada achado, para a célula dizer o dia ("falta sáb 05")
+            if ($d['falta']) {
+                $r['faltas'][] = $d['data'];
+            }
+            if (in_array('impar', $d['pendencias'], true)) {
+                $r['impares'][] = $d['data'];
+            }
+            if (PontoApuracaoService::atrasoDsr($d)) {
+                $r['atrasos'][] = $d['data'];
+            }
+            if (!empty($d['atestados']) || !empty($d['abonodia'])) {
+                $r['atestados'][] = $d['data'];
+            }
+            foreach ($d['pendencias'] as $tipo) {
+                if ($tipo !== 'impar') {
+                    $r['decidir'][] = ['data' => $d['data'], 'tipo' => $tipo];
+                }
+            }
+            $r['extra'] += (int) $d['extra'];
+            $r['banco'] += (int) $d['banco'];
+            $ret[$seg] = $r;
+        }
+        foreach ($apu['semanas'] as $s) {
+            $r = $ret[$s['inicio']] ?? static::semanaVazia();
+            $r['dsr'] = $s['dsr'];
+            $ret[$s['inicio']] = $r;
+        }
+        return $ret;
+    }
+
+    private static function semanaVazia(): array
+    {
+        return ['faltas' => [], 'impares' => [], 'atrasos' => [], 'atestados' => [], 'decidir' => [],
+            'extra' => 0, 'banco' => 0, 'dsr' => null];
     }
 }

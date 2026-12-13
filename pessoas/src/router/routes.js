@@ -198,12 +198,19 @@ const routes = [
         ],
       },
 
-      // Escala de folgas (doc-10): mês → semana → dia, sempre de uma unidade, e a do
-      // colaborador no Meu Painel. /escala sozinho abre na última unidade olhada, no mês de hoje.
+      // Escala e ponto (doc-10, TASK-316): mês → semana → dia, sempre de uma unidade, e a
+      // do colaborador. O mês é o período do RH (tblperiodo). /escala sozinho abre na última
+      // unidade olhada, no período de hoje.
       {
-        path: '/escala/:codunidade(\\d+)?/:ano(\\d{4})?/:mes(\\d{2})?',
+        path: '/escala/:codunidade(\\d+)?/:codperiodo(\\d+)?',
         name: 'escalaMes',
         component: () => import('pages/escala/EscalaMes.vue'),
+      },
+      {
+        // A escala e o ponto de um colaborador no período: a mesma tela do RH e do colaborador
+        path: '/escala/colaborador/:codcolaborador(\\d+)/:codperiodo(\\d+)?',
+        name: 'escalaColaborador',
+        component: () => import('pages/escala/EscalaColaborador.vue'),
       },
       {
         path: '/escala/:codunidade(\\d+)/:ano(\\d{4})/:mes(\\d{2})/:dia(\\d{2})/semana',
@@ -229,9 +236,10 @@ const routes = [
         component: () => import('pages/escala/EscalaGrupo.vue'),
       },
       {
-        path: '/minha-escala',
+        // A tela do colaborador, para quem está logado
+        path: '/minha-escala/:codperiodo(\\d+)?',
         name: 'minhaEscala',
-        component: () => import('pages/escala/MinhaEscala.vue'),
+        component: () => import('pages/escala/EscalaColaborador.vue'),
       },
 
       // Relógios de ponto e batidas importadas (TASK-307)
@@ -248,16 +256,11 @@ const routes = [
         component: () => import('pages/ponto/PontoOcorrencias.vue'),
       },
 
-      // Ponto: o mês vai do dia 26 ao 25 (TASK-312). /ponto sozinho abre no mês de hoje.
+      // Convenção coletiva com vigência: os percentuais e os prazos do ponto (TASK-316)
       {
-        path: '/ponto/:ano(\\d{4})?/:mes(\\d{2})?',
-        name: 'pontoMes',
-        component: () => import('pages/ponto/PontoMes.vue'),
-      },
-      {
-        path: '/ponto/:ano(\\d{4})/:mes(\\d{2})/:codcolaborador(\\d+)',
-        name: 'pontoColaborador',
-        component: () => import('pages/ponto/PontoColaborador.vue'),
+        path: '/ponto/convencao',
+        name: 'pontoConvencao',
+        component: () => import('pages/ponto/PontoConvencao.vue'),
       },
 
       // RH — Catálogo de Rubricas (admin)

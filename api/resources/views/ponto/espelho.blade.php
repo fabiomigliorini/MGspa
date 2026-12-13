@@ -1,4 +1,4 @@
-{{-- Espelho de ponto do mês (TASK-312, Portaria 671, art. 84). --}}
+{{-- Espelho de ponto do período (TASK-312, TASK-316, Portaria 671, art. 84). --}}
 <style>
   body { font-family: dejavusanscondensed; font-size: 7.5pt; color: #222; }
   .titulo { font-size: 13pt; font-weight: bold; }
@@ -25,7 +25,7 @@
 <table class="cab" style="margin-top:2mm">
   <tr>
     <td style="width:18mm" class="rot">Empregador</td>
-    <td>{{ $filial->razao ?? $filial->filial }}@if(!empty($filial->cnpj)) · CNPJ {{ formataCnpjCpf($filial->cnpj, false) }}@endif</td>
+    <td>{{ $filial->razao ?? $filial->filial }}@if(!empty($filial->cnpj)) · {{ $filial->fisica ? 'CPF' : 'CNPJ' }} {{ formataCnpjCpf($filial->cnpj, (bool) $filial->fisica) }}@endif</td>
   </tr>
   <tr>
     <td class="rot">Colaborador</td>
@@ -41,7 +41,7 @@
     <td>
       de {{ $ini->format('d/m/Y') }} a {{ $fim->format('d/m/Y') }}
       · jornada contratual de {{ $hm((int) round($col['carga'] * 5)) }} por semana ({{ $hm($col['carga']) }} por dia)
-      · {{ $fechado ? 'mês fechado' : 'mês aberto, pode mudar até o fechamento' }}
+      · {{ $fechado ? 'período fechado' : 'período aberto, pode mudar até o fechamento' }}
     </td>
   </tr>
 </table>
@@ -105,26 +105,27 @@
 @endif
 
 @php($t = $ponto['totais'])
-<div class="secao">Totais do mês</div>
+<div class="secao">Totais do período</div>
 <table class="tot">
   <tr>
     <td class="rot">Trabalhado</td><td class="num">{{ $hm($t['trabalhado']) ?: '0:00' }}</td>
-    <td class="rot">Hora extra 60%</td><td class="num">{{ $hm($t['extra60']) }}</td>
+    <td class="rot">Hora extra</td>
+    <td class="num">{{ implode(' · ', array_map(fn($p, $m) => $hm($m) . ' a ' . $p . '%', array_keys($t['extras']), $t['extras'])) }}</td>
     <td class="rot">Faltas (dias)</td><td class="num">{{ $t['faltas'] ?: '' }}</td>
     <td class="rot">Adicional noturno</td><td class="num">{{ $hm($t['noturno']) }}</td>
   </tr>
   <tr>
-    <td class="rot">Carga do mês</td><td class="num">{{ $hm($t['carga']) ?: '0:00' }}</td>
-    <td class="rot">Hora extra 110%</td><td class="num">{{ $hm($t['extra110']) }}</td>
+    <td class="rot">Carga do período</td><td class="num">{{ $hm($t['carga']) ?: '0:00' }}</td>
+    <td class="rot">Abonado</td><td class="num">{{ $hm($t['abonado']) }}</td>
     <td class="rot">Atrasos</td><td class="num">{{ $hm($t['atrasofolha']) }}</td>
     <td class="rot">Indenização do intervalo</td><td class="num">{{ $hm($t['indenizacao']) }}</td>
   </tr>
   <tr>
-    <td class="rot">Abonado</td><td class="num">{{ $hm($t['abonado']) }}</td>
-    <td class="rot">Feriado em dobro</td><td class="num">{{ $hm($t['dobro']) }}</td>
     <td class="rot">DSR descontados</td><td class="num">{{ $t['dsr'] ?: '' }}</td>
+    <td></td><td></td>
+    <td></td><td></td>
     @if($col['bancohoras'] && $ponto['banco'])
-    <td class="rot">Banco no mês · no semestre</td>
+    <td class="rot">Banco no período · saldo</td>
     <td class="num">{{ $hm($t['banco'], true) ?: '0:00' }} · {{ $hm($ponto['banco']['saldo'], true) ?: '0:00' }}</td>
     @else
     <td></td><td></td>
@@ -139,5 +140,5 @@
 @elseif($fechado)
   <div class="rot">Ainda não assinado.</div>
 @else
-  <div class="rot">O ciente é pedido quando o RH fecha o mês.</div>
+  <div class="rot">O ciente é pedido quando o RH fecha o ponto do período.</div>
 @endif

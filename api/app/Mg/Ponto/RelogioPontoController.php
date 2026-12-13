@@ -29,6 +29,11 @@ class RelogioPontoController extends Controller
         RelogioPontoService::autoriza();
         $relogio = RelogioPonto::findOrFail($codrelogioponto);
         $dados = $request->validated();
+        // a senha gravada não vai para outro endereço sem quem altera digitá-la de novo
+        if ($dados['endereco'] !== $relogio->endereco && empty($dados['senha'])) {
+            return response()->json(['message' => 'Trocou o endereço do relógio: digite a senha de novo.',
+                'errors' => ['senha' => ['Digite a senha de novo para o endereço novo.']]], 422);
+        }
         if (empty($dados['senha'])) {
             unset($dados['senha']);
         }
@@ -45,7 +50,12 @@ class RelogioPontoController extends Controller
     public function ativar(int $codrelogioponto)
     {
         RelogioPontoService::autoriza();
-        return new RelogioPontoResource(RelogioPontoService::ativar(RelogioPonto::findOrFail($codrelogioponto)));
+        try {
+            $relogio = RelogioPontoService::ativar(RelogioPonto::findOrFail($codrelogioponto));
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        return new RelogioPontoResource($relogio);
     }
 
     public function importar(Request $request, int $codrelogioponto)

@@ -7,10 +7,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tratamento das batidas (TASK-312, Portaria 671 arts. 74 e 82): a batida do
- * relógio nunca muda nem some. O gerente ou o RH inclui a que faltou, com motivo,
- * e desconsidera a que não vale, com motivo. A incluída pode ser excluída enquanto
- * o mês estiver aberto: ela é nossa, não do relógio.
+ * Tratamento das batidas (TASK-312, TASK-316, Portaria 671 arts. 74 e 82): a batida
+ * do relógio nunca muda nem some. O RH inclui a que faltou, com motivo, ligada ao
+ * colaborador (sem depender do PIS), e desconsidera a que não vale, com motivo. A
+ * incluída pode ser excluída enquanto o período estiver aberto: ela é nossa, não do
+ * relógio. Quem fez fica gravado.
  */
 class PontoBatidaService
 {
@@ -27,9 +28,12 @@ class PontoBatidaService
         return $b;
     }
 
-    /** O colaborador da batida, pelo PIS, que trabalhava no dia. */
+    /** O colaborador da batida: o dela, ou pelo PIS quem trabalhava no dia. */
     public static function colaboradorDaBatida(object $b): int
     {
+        if ($b->codcolaborador) {
+            return (int) $b->codcolaborador;
+        }
         $dia = static::diaDaBatida($b->batida);
         $cod = DB::selectOne('
             SELECT c.codcolaborador
@@ -45,9 +49,10 @@ class PontoBatidaService
         return (int) $cod;
     }
 
-    /** Inclui a batida que faltou, no PIS do colaborador. */
+    /** Inclui a batida que faltou, no colaborador. */
     public static function incluir(int $codcolaborador, string $batida, string $motivo): object
     {
+        PontoService::autorizaRh();
         $col = DB::selectOne('
             SELECT c.codcolaborador, c.contratacao, c.rescisao, p.pispasep
             FROM tblcolaborador c
@@ -55,33 +60,35 @@ class PontoBatidaService
             WHERE c.codcolaborador = :cod
         ', ['cod' => $codcolaborador]);
         abort_unless($col, 404, 'Colaborador não encontrado.');
-        abort_unless($col->pispasep, 422, 'O colaborador está sem PIS no cadastro da pessoa.');
 
         $dia = static::diaDaBatida($batida);
         abort_if($dia < $col->contratacao, 422, 'A batida é de antes da admissão.');
         abort_if($col->rescisao && $dia > $col->rescisao, 422, 'A batida é de depois da rescisão.');
         abort_if(Carbon::parse($batida)->isFuture(), 422, 'Não dá para incluir batida no futuro.');
-        PontoService::autorizaAjustar($codcolaborador, $dia);
-        PontoService::recusaMesFechado($dia);
+        PontoService::recusaDiaFechado($dia);
+        abort_if(trim($motivo) === '', 422, 'Diga por que a batida foi incluída.');
 
         $cod = DB::table('tblbatida')->insertGetId([
             'batida' => Carbon::parse($batida)->format('Y-m-d H:i:00'),
-            'pis' => $col->pispasep,
+            'codcolaborador' => $codcolaborador,
+            'pis' => $col->pispasep ?: null,
             'origem' => 'I',
-            'motivo' => $motivo,
+            'motivo' => trim($motivo),
             'codusuariocriacao' => Auth::id(),
         ], 'codbatida');
+        // o dia sem escala ganha o dia da escala com o horário padrão
+        PontoService::garantirDiasDaEscala([[$codcolaborador, $dia]]);
         return static::buscar($cod);
     }
 
     /** Exclui a batida incluída. A do relógio não se exclui: desconsidera. */
     public static function excluir(int $codbatida): void
     {
+        PontoService::autorizaRh();
         $b = static::buscar($codbatida);
         abort_unless($b->origem === 'I', 422, 'A batida do relógio não se exclui: desconsidere.');
         $dia = static::diaDaBatida($b->batida);
-        PontoService::autorizaAjustar(static::colaboradorDaBatida($b), $dia);
-        PontoService::recusaMesFechado($dia);
+        PontoService::recusaDiaFechado($dia);
         DB::delete('DELETE FROM tblbatida WHERE codbatida = :cod', ['cod' => $codbatida]);
     }
 
@@ -91,11 +98,12 @@ class PontoBatidaService
      */
     public static function tratar(int $codbatida, ?bool $desconsiderada, ?string $motivo): object
     {
+        PontoService::autorizaRh();
         $b = static::buscar($codbatida);
         abort_if($b->origem === 'I', 422, 'A batida incluída não se desconsidera: exclua.');
         $dia = static::diaDaBatida($b->batida);
-        PontoService::autorizaAjustar(static::colaboradorDaBatida($b), $dia);
-        PontoService::recusaMesFechado($dia);
+        static::colaboradorDaBatida($b);
+        PontoService::recusaDiaFechado($dia);
         if ($desconsiderada === true) {
             abort_unless(trim((string) $motivo) !== '', 422, 'Diga por que a batida não vale.');
         }

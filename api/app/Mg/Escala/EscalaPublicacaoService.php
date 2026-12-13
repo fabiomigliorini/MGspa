@@ -38,10 +38,11 @@ class EscalaPublicacaoService
     }
 
     /** Publica as semanas em rascunho do mês, numa unidade. */
-    public static function publicarMes(int $codunidadenegocio, int $ano, int $mes): int
+    public static function publicarMes(int $codunidadenegocio, int $codperiodo): int
     {
         E::autorizaEditar($codunidadenegocio);
-        $segundas = array_map(fn($s) => $s->toDateString(), E::semanasDoMes($ano, $mes));
+        $p = E::periodo($codperiodo);
+        $segundas = array_map(fn($s) => $s->toDateString(), E::semanasDoPeriodo($p->inicio, $p->fim));
         $publicadas = 0;
         $semanas = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)
             ->whereIn('inicio', $segundas)

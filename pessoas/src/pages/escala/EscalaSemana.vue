@@ -7,8 +7,9 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataData, formataDiaSemana, formataNumero } from '@components/formatters'
 import { somaDias } from '@components/utils/datas'
 import { escalaStore } from 'stores/escala'
+import { pontoStore } from 'stores/ponto'
+import { textoPeriodo } from 'src/utils/ponto'
 import {
-  NOMES_MES,
   formataMinutos,
   minutosHorario,
   segundaDaSemana,
@@ -30,6 +31,7 @@ import DialogCientesPendentes from 'components/escala/DialogCientesPendentes.vue
 const route = useRoute()
 const $q = useQuasar()
 const sEscala = escalaStore()
+const sPonto = pontoStore()
 
 // /escala/{codunidade}/{ano}/{mes}/{dia}/semana: a semana do dia, de segunda a domingo
 const inicio = computed(
@@ -47,14 +49,13 @@ const { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia } = useUnida
 const titulo = computed(() => `Semana de ${textoSemana(inicio.value)}`)
 const anterior = computed(() => rotaSemana(somaDias(inicio.value, -7)))
 const proximo = computed(() => rotaSemana(somaDias(inicio.value, 7)))
-// a semana é do mês do seu sábado
-const mesDaSemana = computed(() => somaDias(inicio.value, 5).slice(0, 7))
-const voltar = computed(() => rotaMes(mesDaSemana.value))
+// a semana é do período do RH do seu sábado (TASK-316), que vem da API
+const periodo = computed(
+  () => (sPonto.periodos || []).find((p) => p.codperiodo === dados.value?.codperiodo) || null,
+)
+const voltar = computed(() => rotaMes(dados.value?.codperiodo))
 const trilha = computed(() => [
-  {
-    label: `${NOMES_MES[Number(mesDaSemana.value.slice(5, 7)) - 1]} de ${mesDaSemana.value.slice(0, 4)}`,
-    to: voltar.value,
-  },
+  { label: textoPeriodo(periodo.value) || 'Período', to: voltar.value },
 ])
 
 const carregar = () => inicio.value && sEscala.carregarSemana(inicio.value)
@@ -174,7 +175,10 @@ const novaDiaria = (u) => {
 const dialogCientes = ref(false)
 
 watch(inicio, carregar)
-onMounted(carregar)
+onMounted(() => {
+  carregar()
+  sPonto.carregarPeriodos()
+})
 </script>
 
 <template>

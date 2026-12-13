@@ -3,12 +3,11 @@ import { ref, watch } from 'vue'
 import { pontoStore } from 'stores/ponto'
 
 // Escolha da filial (o empregador) para o relatório do contador e para o AEJ do
-// mês do ponto (TASK-312). Lista as filiais com quem bate ponto; quem chama decide o
+// período do ponto (TASK-312, TASK-316). Lista as filiais com quem bate ponto; quem chama decide o
 // que fazer com a escolhida.
 
 const props = defineProps({
-  ano: { type: String, required: true },
-  mes: { type: String, required: true },
+  codperiodo: { type: Number, required: true },
   titulo: { type: String, required: true },
   icone: { type: String, default: 'print' },
 })
@@ -21,7 +20,7 @@ const filiais = ref(null)
 watch(dialog, async (aberto) => {
   if (!aberto) return
   filiais.value = null
-  filiais.value = (await sPonto.filiaisRelatorio(props.ano, props.mes)) || []
+  filiais.value = (await sPonto.filiaisRelatorio(props.codperiodo)) || []
 })
 </script>
 
@@ -50,7 +49,7 @@ watch(dialog, async (aberto) => {
           </q-item-section>
         </q-item>
         <q-item v-if="!filiais.length">
-          <q-item-section class="text-grey-7">Ninguém no mês.</q-item-section>
+          <q-item-section class="text-grey-7">Ninguém no período.</q-item-section>
         </q-item>
       </q-list>
       <q-separator inset />

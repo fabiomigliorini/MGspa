@@ -123,11 +123,12 @@ class EscalaMontagemService
      * semana sem escala é montada e a em rascunho é montada de novo do zero. A
      * publicada e as anteriores a $inicio ficam como estão.
      */
-    public static function montarMes(int $codunidadenegocio, int $ano, int $mes, string $inicio): int
+    public static function montarMes(int $codunidadenegocio, int $codperiodo, string $inicio): int
     {
         E::autorizaEditar($codunidadenegocio);
+        $p = E::periodo($codperiodo);
         $montadas = 0;
-        foreach (E::semanasDoMes($ano, $mes) as $segunda) {
+        foreach (E::semanasDoPeriodo($p->inicio, $p->fim) as $segunda) {
             if ($segunda->copy()->addDays(6)->toDateString() < $inicio) {
                 continue;
             }
@@ -165,12 +166,13 @@ class EscalaMontagemService
      * Apaga o rascunho do mês numa unidade, da primeira semana da tela até a
      * semana de $ate. A publicada e as seguintes ficam como estão.
      */
-    public static function excluirMes(int $codunidadenegocio, int $ano, int $mes, string $ate): int
+    public static function excluirMes(int $codunidadenegocio, int $codperiodo, string $ate): int
     {
         E::autorizaEditar($codunidadenegocio);
+        $p = E::periodo($codperiodo);
         $ultima = E::segunda($ate)->toDateString();
         $segundas = array_filter(
-            array_map(fn($s) => $s->toDateString(), E::semanasDoMes($ano, $mes)),
+            array_map(fn($s) => $s->toDateString(), E::semanasDoPeriodo($p->inicio, $p->fim)),
             fn($s) => $s <= $ultima
         );
         $semanas = EscalaSemana::where('codunidadenegocio', $codunidadenegocio)

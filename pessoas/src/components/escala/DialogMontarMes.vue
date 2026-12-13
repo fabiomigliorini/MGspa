@@ -11,9 +11,9 @@ import { escalaStore } from 'stores/escala'
 
 const props = defineProps({
   unidade: { type: Object, default: null },
-  ano: { type: Number, required: true },
-  mes: { type: Number, required: true },
-  // segundas das semanas da tela (as com o sábado no mês)
+  // o mês da escala é o período do RH (TASK-316)
+  codperiodo: { type: Number, required: true },
+  // segundas das semanas da tela (as que têm dia no período)
   semanas: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['montado'])
@@ -38,8 +38,7 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 const montar = async () => {
   const ret = await sEscala.montarMes(
     props.unidade.codunidadenegocio,
-    props.ano,
-    props.mes,
+    props.codperiodo,
     inicio.value,
   )
   if (!ret) return
