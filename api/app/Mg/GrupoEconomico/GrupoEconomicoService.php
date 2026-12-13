@@ -31,6 +31,8 @@ class GrupoEconomicoService
 
     public static function delete(GrupoEconomico $grupo): bool
     {
+        // o avatar nunca impede a exclusao: vai para a lixeira (TASK-317)
+        GrupoEconomicoAvatarService::tirar($grupo);
         Pessoa::where('codgrupoeconomico', $grupo->codgrupoeconomico)
             ->update(['codgrupoeconomico' => null]);
         return (bool) $grupo->delete();

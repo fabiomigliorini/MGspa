@@ -674,6 +674,10 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('grupo-economico/{codgrupoeconomico}/nfe-terceiro', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'nfeTerceiro']);
     Route::get('grupo-economico/{codgrupoeconomico}/negocios', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'negocios']);
     Route::get('grupo-economico/{codgrupoeconomico}/top-produtos', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'topProdutos']);
+    // Avatar do grupo economico (motor midia, TASK-317)
+    Route::get('grupoeconomico/{codgrupoeconomico}/avatar', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'avatar'])->whereNumber('codgrupoeconomico');
+    Route::post('grupoeconomico/{codgrupoeconomico}/avatar', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'incluirAvatar'])->whereNumber('codgrupoeconomico');
+    Route::delete('grupoeconomico/{codgrupoeconomico}/avatar', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'tirarAvatar'])->whereNumber('codgrupoeconomico');
     Route::get('grupoeconomico/{codgrupoeconomico}/', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'show']);
     Route::post('grupoeconomico/{codgrupoeconomico}/inativo', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'inativar']);
     Route::delete('grupoeconomico/{codgrupoeconomico}/inativo', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'ativar']);

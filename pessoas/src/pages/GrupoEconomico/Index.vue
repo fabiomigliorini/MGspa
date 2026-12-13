@@ -146,7 +146,11 @@ onMounted(() => {
         </div>
       </q-infinite-scroll>
 
-      <q-page-sticky position="bottom-right" :offset="[18, 18]" v-if="user.temPermissao('Publico')">
+      <q-page-sticky
+        position="bottom-right"
+        :offset="[18, 18]"
+        v-if="user.temPermissao('Financeiro')"
+      >
         <q-fab icon="add" direction="up" color="accent" @click="novoGrupo()" />
       </q-page-sticky>
     </template>

@@ -7,6 +7,9 @@ import { GrupoEconomicoStore } from 'src/stores/GrupoEconomico'
 import { useAuthStore } from 'src/stores'
 import { formataTimestamp } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
+import MgAvatarGrupoEconomico from '@components/midia/MgAvatarGrupoEconomico.vue'
+import MgUpload from '@components/midia/MgUpload.vue'
+import { useAvatarGrupoEconomicoStore } from '@components/stores/avatarGrupoEconomicoStore'
 import MGLayout from 'layouts/MGLayout.vue'
 import CardPessoas from 'components/pessoa/CardPessoas.vue'
 import GraficoNegocios from 'components/grupoEconomico/GraficoNegocios.vue'
@@ -134,6 +137,73 @@ const ativar = async () => {
   }
 }
 
+// ===== Avatar do grupo (TASK-317) =====
+// Uma imagem só, escolhida no aparelho e cortada no editor; trocar ou tirar manda a anterior para
+// a lixeira. A resposta já é o avatar novo, e todo avatar do grupo se atualiza pela store.
+const avatarStore = useAvatarGrupoEconomicoStore()
+const temAvatar = computed(
+  () => !!avatarStore.grupos[grupoEconomico.value.codgrupoeconomico]?.dados?.url,
+)
+const inputAvatar = ref(null)
+const editorAvatar = ref(false)
+const arquivoAvatar = ref(null)
+const salvandoAvatar = ref(false)
+
+const escolherAvatar = () => inputAvatar.value?.click()
+
+const avatarEscolhido = (evt) => {
+  const arquivo = evt.target.files?.[0]
+  // limpa para poder escolher o mesmo arquivo de novo
+  evt.target.value = ''
+  if (!arquivo) return
+  arquivoAvatar.value = arquivo
+  editorAvatar.value = true
+}
+
+const salvarAvatar = async (blob) => {
+  if (salvandoAvatar.value) return
+  salvandoAvatar.value = true
+  try {
+    const cod = grupoEconomico.value.codgrupoeconomico
+    const ret = await sGrupoEconomico.incluirAvatar(cod, blob)
+    avatarStore.aplicar(cod, ret.data)
+    editorAvatar.value = false
+    $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Avatar salvo!' })
+  } catch (error) {
+    $q.notify({
+      color: 'red-5',
+      textColor: 'white',
+      icon: 'error',
+      message: error.response?.data?.message || error.message,
+    })
+  } finally {
+    salvandoAvatar.value = false
+  }
+}
+
+const tirarAvatar = () => {
+  $q.dialog({
+    title: 'Tirar Avatar',
+    message: 'Tirar o avatar do grupo? A imagem vai para a lixeira.',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Tirar', color: 'red-5', flat: true },
+  }).onOk(async () => {
+    try {
+      const cod = grupoEconomico.value.codgrupoeconomico
+      const ret = await sGrupoEconomico.tirarAvatar(cod)
+      avatarStore.aplicar(cod, ret.data)
+      $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Avatar retirado!' })
+    } catch (error) {
+      $q.notify({
+        color: 'red-5',
+        textColor: 'white',
+        icon: 'error',
+        message: error.response?.data?.message || error.message,
+      })
+    }
+  })
+}
+
 const carregarGrupo = async (id) => {
   try {
     const ret = await sGrupoEconomico.getGrupoEconomico(id)
@@ -185,10 +255,20 @@ watch(
           class="q-pa-md"
           style="max-width: 1086px; margin: auto"
         >
-          <!-- Cabeçalho: ícone, nome e situação; ações do grupo à direita -->
+          <!-- Cabeçalho: avatar (sem imagem, o ícone), nome e situação; ações à direita -->
           <div class="row items-center q-mb-md">
             <div class="col-12 col-sm row items-center no-wrap">
-              <q-avatar color="primary" text-color="white" icon="groups" />
+              <MgAvatarGrupoEconomico
+                :codgrupoeconomico="grupoEconomico.codgrupoeconomico"
+                :size="$q.screen.lt.sm ? '72px' : '96px'"
+              >
+                <q-avatar
+                  color="primary"
+                  text-color="white"
+                  icon="groups"
+                  :size="$q.screen.lt.sm ? '72px' : '96px'"
+                />
+              </MgAvatarGrupoEconomico>
               <div class="col q-ml-md overflow-hidden">
                 <div class="text-h5 ellipsis">{{ grupoEconomico.grupoeconomico }}</div>
                 <div v-if="grupoEconomico.inativo" class="text-caption text-grey-7 ellipsis">
@@ -206,9 +286,32 @@ watch(
             </div>
             <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
               <MgInfoCriacao :registro="grupoEconomico" />
-              <template v-if="user.temPermissao('Publico')">
+              <template v-if="user.temPermissao('Financeiro')">
                 <q-btn flat dense round size="sm" icon="edit" color="grey-7" @click="editar()">
                   <q-tooltip>Editar</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="add_photo_alternate"
+                  color="grey-7"
+                  @click="escolherAvatar()"
+                >
+                  <q-tooltip>{{ temAvatar ? 'Trocar avatar' : 'Incluir avatar' }}</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="temAvatar"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="hide_image"
+                  color="grey-7"
+                  @click="tirarAvatar()"
+                >
+                  <q-tooltip>Tirar avatar</q-tooltip>
                 </q-btn>
                 <q-btn flat dense round size="sm" icon="delete" color="grey-7" @click="excluir()">
                   <q-tooltip>Excluir</q-tooltip>
@@ -280,6 +383,23 @@ watch(
           </div>
         </div>
       </q-page>
+
+      <!-- AVATAR: o arquivo escolhido abre no editor, que devolve a imagem já cortada -->
+      <input
+        ref="inputAvatar"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        class="hidden"
+        @change="avatarEscolhido"
+      />
+      <MgUpload
+        v-model="editorAvatar"
+        :arquivo="arquivoAvatar"
+        titulo="Avatar do grupo"
+        :salvando="salvandoAvatar"
+        :max-lado="1024"
+        @salvar="salvarAvatar"
+      />
 
       <!-- DIALOG EDITAR GRUPO ECONOMICO -->
       <q-dialog v-model="dialog">

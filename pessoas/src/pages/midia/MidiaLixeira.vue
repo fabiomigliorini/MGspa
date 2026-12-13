@@ -32,6 +32,7 @@ const opcoesTipo = [
   { label: 'Foto de pessoa', value: 'pessoa' },
   { label: 'Logotipo', value: 'logotipo' },
   { label: 'Batida do ponto', value: 'batida' },
+  { label: 'Avatar de grupo econômico', value: 'grupoeconomico' },
 ]
 const nomeTipo = (tipo) => opcoesTipo.find((o) => o.value === tipo)?.label || tipo
 
@@ -85,6 +86,10 @@ onBeforeUnmount(() => {
                   <q-img :src="thumbs[m.codmidia]" :ratio="1" no-spinner class="bg-grey-3" />
                   <q-card-section class="q-pa-sm">
                     <div v-if="m.codpessoa" class="ellipsis">{{ m.fantasia }}</div>
+                    <!-- o avatar trocado ou tirado não guarda de qual grupo era (TASK-317) -->
+                    <div v-else-if="m.tipo === 'grupoeconomico'" class="ellipsis text-grey-7">
+                      Grupo econômico
+                    </div>
                     <div v-else class="ellipsis text-grey-7">Pessoa excluída</div>
                     <div class="text-caption text-grey-7 ellipsis">
                       Excluída em {{ formataData(m.inativo) }}
@@ -161,7 +166,7 @@ onBeforeUnmount(() => {
             </q-card-section>
 
             <q-list class="row">
-              <q-item class="col-12 col-sm-6">
+              <q-item v-if="aberta.tipo !== 'grupoeconomico'" class="col-12 col-sm-6">
                 <q-item-section avatar>
                   <q-icon
                     :name="aberta.tipo === 'logotipo' ? 'business' : 'person'"

@@ -85,6 +85,10 @@ class MidiaLixeiraController extends MgController
         if ($tipo === MidiaTipo::BATIDA) {
             return 'Foto de batida não se restaura.';
         }
+        // o grupo guarda so o avatar atual: a imagem trocada ou tirada perde o dono (TASK-317)
+        if ($tipo === MidiaTipo::GRUPOECONOMICO) {
+            return 'Avatar de grupo econômico não se restaura: inclua de novo na tela do grupo.';
+        }
         return true;
     }
 
@@ -128,6 +132,10 @@ class MidiaLixeiraController extends MgController
             match ($midia->tipo) {
                 MidiaTipo::PESSOA, MidiaTipo::LOGOTIPO => PessoaMidiaService::restaurar($midia),
                 MidiaTipo::BATIDA => abort(409, 'Foto de batida não se restaura.'),
+                MidiaTipo::GRUPOECONOMICO => abort(
+                    409,
+                    'Avatar de grupo econômico não se restaura: inclua de novo na tela do grupo.'
+                ),
             };
         });
         return response()->json(['codmidia' => $midia->codmidia, 'restaurada' => true]);

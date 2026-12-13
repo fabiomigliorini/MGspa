@@ -61,6 +61,25 @@ export const GrupoEconomicoStore = defineStore('grupoeconomico', {
       return ret
     },
 
+    // Avatar do grupo (TASK-317). A foto vai em multipart (sem ele, o Content-Type json padrão da
+    // instância converte o FormData em JSON e a foto não chega), com mais prazo que os 15 s do
+    // padrão, como no upload da galeria da pessoa. As duas devolvem o avatar novo.
+    async incluirAvatar(codgrupoeconomico, blob) {
+      const extensao = { 'image/png': 'png', 'image/webp': 'webp' }[blob.type] || 'jpg'
+      const fd = new FormData()
+      fd.append('imagem', blob, 'avatar.' + extensao)
+      const ret = await api.post('v1/grupoeconomico/' + codgrupoeconomico + '/avatar', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+      })
+      return ret
+    },
+
+    async tirarAvatar(codgrupoeconomico) {
+      const ret = await api.delete('v1/grupoeconomico/' + codgrupoeconomico + '/avatar')
+      return ret
+    },
+
     async inativarGrupo(codgrupoeconomico) {
       const ret = await api.post('v1/grupoeconomico/' + codgrupoeconomico + '/inativo')
       return ret

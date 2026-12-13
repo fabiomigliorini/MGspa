@@ -7,6 +7,7 @@
 namespace Mg\GrupoEconomico;
 
 use Mg\MgModel;
+use Mg\Midia\Midia;
 use Mg\Marca\Marca;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Usuario;
@@ -26,6 +27,7 @@ class GrupoEconomico extends MgModel
     protected $casts = [
         'alteracao' => 'datetime',
         'codgrupoeconomico' => 'integer',
+        'codmidia' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'criacao' => 'datetime',
@@ -34,6 +36,14 @@ class GrupoEconomico extends MgModel
 
 
     // Chaves Estrangeiras
+
+    // O avatar (TASK-317). Fora do fillable: so muda pelo GrupoEconomicoAvatarService, nunca pelo
+    // PUT do grupo.
+    public function Midia()
+    {
+        return $this->belongsTo(Midia::class, 'codmidia', 'codmidia');
+    }
+
     public function UsuarioAlteracao()
     {
         return $this->belongsTo(Usuario::class, 'codusuarioalteracao', 'codusuario');

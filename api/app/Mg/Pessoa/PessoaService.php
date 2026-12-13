@@ -64,8 +64,10 @@ class PessoaService
         $fisica = null
     ) {
 
+        // quantidadegrupo: quantas pessoas do grupo economico passaram no filtro, em todas as
+        // paginas (a janela conta antes do limit), para a faixa do grupo na listagem (TASK-317)
         $sql = '
-            select p.*
+            select p.*, count(*) over (partition by p.codgrupoeconomico) as quantidadegrupo
             from tblpessoa p
             left join tblgrupoeconomico ge on (ge.codgrupoeconomico = p.codgrupoeconomico)
         ';
@@ -151,7 +153,17 @@ class PessoaService
             $sql .= ' where ' . implode(' and ', $where);
         }
 
-        $sql .= ' order by p.fantasia limit :limit offset :offset ';
+        // As pessoas do mesmo grupo economico vem juntas, na posicao do nome do grupo; quem nao
+        // tem grupo fica na posicao da fantasia (TASK-317). O codpessoa no fim deixa a ordem
+        // estavel entre as paginas.
+        $sql .= '
+            order by
+                coalesce(ge.grupoeconomico, p.fantasia),
+                p.codgrupoeconomico nulls first,
+                p.fantasia,
+                p.codpessoa
+            limit :limit offset :offset
+        ';
 
         $params['limit'] = $limit;
         $params['offset'] = $offset;

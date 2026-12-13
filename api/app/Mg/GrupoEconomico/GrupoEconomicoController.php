@@ -3,6 +3,7 @@
 namespace Mg\GrupoEconomico;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Mg\MgController;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Autorizador;
@@ -41,8 +42,34 @@ class GrupoEconomicoController extends MgController
     {
         Autorizador::autoriza(['Financeiro']);
         $grupo = GrupoEconomico::findOrFail($codgrupoeconomico);
-        GrupoEconomicoService::delete($grupo);
+        // o avatar vai para a lixeira junto (TASK-317)
+        DB::transaction(fn () => GrupoEconomicoService::delete($grupo));
         return response()->json(['result' => true], 200);
+    }
+
+    // Avatar do grupo (TASK-317): ver, qualquer logado; mexer, quem edita o grupo
+    public function avatar(Request $request, $codgrupoeconomico)
+    {
+        $grupo = GrupoEconomico::findOrFail($codgrupoeconomico);
+        return response()->json(GrupoEconomicoAvatarService::avatar($grupo));
+    }
+
+    public function incluirAvatar(GrupoEconomicoAvatarRequest $request, $codgrupoeconomico)
+    {
+        Autorizador::autoriza(['Financeiro']);
+        $grupo = GrupoEconomico::findOrFail($codgrupoeconomico);
+        $grupo = DB::transaction(
+            fn () => GrupoEconomicoAvatarService::incluir($grupo, $request->file('imagem')->getRealPath())
+        );
+        return response()->json(GrupoEconomicoAvatarService::avatar($grupo));
+    }
+
+    public function tirarAvatar(Request $request, $codgrupoeconomico)
+    {
+        Autorizador::autoriza(['Financeiro']);
+        $grupo = GrupoEconomico::findOrFail($codgrupoeconomico);
+        $grupo = DB::transaction(fn () => GrupoEconomicoAvatarService::tirar($grupo));
+        return response()->json(GrupoEconomicoAvatarService::avatar($grupo));
     }
 
     public function pesquisaGrupoEconomico(Request $request)

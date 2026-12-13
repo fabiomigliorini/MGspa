@@ -18,10 +18,12 @@ enum MidiaTipo: string
     case LOGOTIPO = 'logotipo';
     // foto da batida feita com senha (TASK-313)
     case BATIDA = 'batida';
+    // avatar do grupo economico (TASK-317): uma imagem so, na tblgrupoeconomico.codmidia
+    case GRUPOECONOMICO = 'grupoeconomico';
 
     public function publico(): bool
     {
-        return $this === self::LOGOTIPO;
+        return in_array($this, [self::LOGOTIPO, self::GRUPOECONOMICO]);
     }
 
     /**
@@ -41,6 +43,7 @@ enum MidiaTipo: string
             self::PESSOA => 2048,
             self::LOGOTIPO => 1024,
             self::BATIDA => 1024,
+            self::GRUPOECONOMICO => 1024,
         };
     }
 }
