@@ -351,11 +351,15 @@ class PontoService
         $inPis = $pises ? implode(',', array_map(fn($p) => (string) (int) $p, $pises)) : '0';
         foreach (DB::select("
             SELECT b.codbatida, b.batida, b.pis, b.codcolaborador, b.origem, b.motivo, b.desconsiderada,
-                b.nsr, b.codrelogioponto, r.relogioponto,
+                b.nsr, b.codrelogioponto,
+                -- a do aparelho da loja (REP-P, TASK-313) leva o nome do aparelho
+                COALESCE(r.relogioponto, pdv.apelido, CASE WHEN b.origem = 'P' THEN 'Aparelho da loja' END)
+                    AS relogioponto,
                 b.tratamento, ut.usuario AS usuariotratamento,
                 b.criacao, uc.usuario AS usuariocriacao
             FROM tblbatida b
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
+            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             LEFT JOIN tblusuario ut ON ut.codusuario = b.codusuariotratamento
             LEFT JOIN tblusuario uc ON uc.codusuario = b.codusuariocriacao
             WHERE b.batida >= :ini AND b.batida < :fim

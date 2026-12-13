@@ -345,7 +345,8 @@ class RelogioPontoService
      * As batidas do dia em cada relógio, por pessoa; o inativo vem por último. O
      * colaborador sai do PIS (tblpessoa.pispasep) e a escala do dia vem ao lado,
      * para conferir a folga. Quem não é pessoa do sistema leva o nome do cadastro
-     * de empregados do relógio.
+     * de empregados do relógio. Depois, as do aparelho da loja (TASK-313), uma lista
+     * por aparelho.
      */
     public static function dia(string $data): array
     {
@@ -414,6 +415,61 @@ class RelogioPontoService
             $resumo['folgacombatida'] += $folgaComBatida ? 1 : 0;
         }
 
+        // os aparelhos da loja (REP-P, TASK-313): um por dispositivo que bateu ponto no dia. A
+        // batida já sabe quem é (codcolaborador); a filial do aparelho é a do local de estoque.
+        $aparelhos = [];
+        foreach (DB::select("
+            WITH b AS (
+                SELECT b.codpdv, b.codcolaborador,
+                    json_agg(to_char(b.batida, 'HH24:MI') ORDER BY b.batida) AS horas
+                FROM tblbatida b
+                WHERE b.batida >= :ini AND b.batida < :fim
+                  AND b.origem = 'P'
+                GROUP BY b.codpdv, b.codcolaborador
+            )
+            SELECT b.codpdv, pdv.apelido, f.filial, b.codcolaborador, b.horas,
+                p.codpessoa, p.pessoa, d.codescaladia, d.tipo, d.confirmada
+            FROM b
+            JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
+            LEFT JOIN tblestoquelocal el ON el.codestoquelocal = pdv.codestoquelocal
+            LEFT JOIN tblfilial f ON f.codfilial = el.codfilial
+            JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
+            JOIN tblpessoa p ON p.codpessoa = c.codpessoa
+            LEFT JOIN tblescaladia d ON d.codcolaborador = b.codcolaborador AND d.data = :data
+            ORDER BY pdv.apelido NULLS LAST, b.codpdv, p.pessoa
+        ", [
+            'ini' => $data,
+            'fim' => $c0->copy()->addDay()->toDateString(),
+            'data' => $data,
+        ]) as $l) {
+            $cod = (int) $l->codpdv;
+            $aparelhos[$cod] ??= [
+                'codpdv' => $cod,
+                'apelido' => $l->apelido,
+                'filial' => $l->filial,
+                'pessoas' => [],
+            ];
+            $horas = json_decode($l->horas, true);
+            $folgaComBatida = $l->tipo === 'F';
+            $aparelhos[$cod]['pessoas'][] = [
+                'pis' => null,
+                'codpessoa' => (int) $l->codpessoa,
+                'pessoa' => $l->pessoa,
+                'nomerelogio' => null,
+                'codcolaborador' => (int) $l->codcolaborador,
+                'horas' => $horas,
+                'escala' => $l->codescaladia ? [
+                    'codescaladia' => (int) $l->codescaladia,
+                    'tipo' => $l->tipo,
+                    'confirmada' => $l->confirmada,
+                ] : null,
+                'folgacombatida' => $folgaComBatida,
+            ];
+            $resumo['pessoas']++;
+            $resumo['batidas'] += count($horas);
+            $resumo['folgacombatida'] += $folgaComBatida ? 1 : 0;
+        }
+
         return [
             'data' => $data,
             'resumo' => $resumo,
@@ -421,6 +477,7 @@ class RelogioPontoService
                 'relogio' => (new RelogioPontoResource($r))->resolve(),
                 'pessoas' => $porRelogio[$r->codrelogioponto] ?? [],
             ])->all(),
+            'aparelhos' => array_values($aparelhos),
         ];
     }
 }

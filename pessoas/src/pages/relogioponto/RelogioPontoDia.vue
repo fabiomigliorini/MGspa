@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import {
+  formataCodigo,
   formataData,
   formataDiaSemana,
   formataPisPasep,
@@ -136,7 +137,7 @@ onMounted(carregar)
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <CabecalhoEscala
             :titulo="titulo"
-            subtitulo="Batidas importadas dos relógios"
+            subtitulo="Batidas dos relógios e dos aparelhos da loja"
             :anterior="anterior"
             :proximo="proximo"
           >
@@ -300,6 +301,47 @@ onMounted(carregar)
                     {{ p.horas.join(' · ') }}
                   </q-item-section>
                   <q-item-section v-if="p.codcolaborador" side>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="person"
+                      :to="{ name: 'pessoaView', params: { id: p.codpessoa } }"
+                    >
+                      <q-tooltip>Cadastro da pessoa</q-tooltip>
+                    </q-btn>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-card>
+
+            <!-- APARELHOS DA LOJA: o ponto batido no Negócios (REP-P, TASK-313) -->
+            <q-card
+              v-for="a in dados.aparelhos"
+              :key="`pdv${a.codpdv}`"
+              bordered
+              flat
+              class="q-mb-md"
+            >
+              <q-item-label header>
+                <div class="ellipsis">{{ a.apelido || formataCodigo(a.codpdv) }}</div>
+                <div class="text-caption text-grey-7 ellipsis">
+                  Aparelho da loja · {{ a.filial }}
+                </div>
+              </q-item-label>
+
+              <q-list separator>
+                <q-item v-for="p in a.pessoas" :key="p.codcolaborador" :to="rotaLinha(p)">
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ p.pessoa }}</q-item-label>
+                    <q-item-label caption :class="corEscala(p)">{{ textoEscala(p) }}</q-item-label>
+                  </q-item-section>
+                  <q-item-section side class="text-body2 text-grey-9">
+                    {{ p.horas.join(' · ') }}
+                  </q-item-section>
+                  <q-item-section side>
                     <q-btn
                       flat
                       dense

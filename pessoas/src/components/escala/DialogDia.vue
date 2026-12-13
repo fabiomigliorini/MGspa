@@ -196,9 +196,9 @@ const iconeBatida = (b) => {
   return 'fingerprint'
 }
 
-// a do celular (REP-P) diz "Celular" no lugar do relógio
+// a do aparelho da loja (REP-P, TASK-313) diz o nome do aparelho no lugar do relógio
 const origemBatida = (b) =>
-  `${nomeBatida(b)} · ${textoBatida(b.origem === 'P' ? { ...b, origem: 'O', relogio: 'Celular' } : b)}`
+  `${nomeBatida(b)} · ${textoBatida(b.origem === 'P' ? { ...b, origem: 'O', relogio: b.relogio || 'Aparelho da loja' } : b)}`
 
 const validas = computed(() => (pdia.value?.batidas || []).filter((b) => b.tipo !== 'D'))
 

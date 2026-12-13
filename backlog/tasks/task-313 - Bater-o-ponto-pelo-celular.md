@@ -1,11 +1,11 @@
 ---
 id: TASK-313
 title: Bater o ponto pelo celular
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-13 00:05'
+updated_date: '2026-12-13 01:30'
 labels:
   - pessoas
 dependencies:
@@ -39,9 +39,9 @@ Para decidir antes de codar (pesquisar como outros sistemas fazem e trazer prév
 - [x] #5 AFD do REP-P assinado (.p7s), gerado pelo RH na tela Relógios de Ponto
 - [x] #6 Tela Ocorrências do Ponto no Pessoas, só RH: a foto da batida ao lado da foto do cadastro, com Conferir (com observação) e Reabrir
 - [x] #7 Agendamento diário: apaga a foto da batida 60 dias depois de conferida, a localização depois de 5 anos, e tira do REP-P quem saiu
-- [ ] #8 As batidas do aparelho da loja aparecem na tela Relógios de Ponto, num card por aparelho, junto dos relógios do dia
-- [ ] #9 No ponto, a batida do aparelho mostra o nome do aparelho e o rótulo da origem P na janela do dia
-- [ ] #10 O AEJ leva o REP-P: o registro 02 (tipo 3, número do INPI) e o idRep da batida do aparelho
+- [x] #8 As batidas do aparelho da loja aparecem na tela Relógios de Ponto, num card por aparelho, junto dos relógios do dia
+- [x] #9 No ponto, a batida do aparelho mostra o nome do aparelho e o rótulo da origem P na janela do dia
+- [x] #10 O AEJ leva o REP-P: o registro 02 (tipo 3, número do INPI) e o idRep da batida do aparelho
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -139,4 +139,12 @@ Testado em 12/12/2026 no dev:
 - backend numa transação desfeita: reconhecer, bater, repetida em 30 s, rosto diferente, senha errada, comprovante, AFD (tamanhos das linhas, CRLF, CRC, .p7s);
 - quiosque no navegador com câmera falsa: reconheceu em 4 s, bateu com o rosto e com a senha (a foto vai junto), e o botão volta ao PDV;
 - Pessoas: ocorrências (listar, conferir, reabrir, filtro), item no menu, AFD vazio avisando e AFD da 101 baixado e conferido, card de comprovantes abrindo o PDF.
+
+Feito em 12/12/2026, depois do push da TASK-316 (ACs #8 a #10):
+- Relógios de Ponto: o RelogioPontoService::dia devolve os aparelhos (as batidas P do dia, por PDV, com a filial do local de estoque). Na tela, cada aparelho é um card depois dos relógios e entra no resumo do dia.
+- O nome do aparelho vai na batida do ponto (PontoService::contexto) e nas batidas da escala (EscalaService::batidas), pelo LEFT JOIN do tblpdv. Na janela do dia, a batida P aparece com o nome do aparelho no lugar do "Celular".
+- AEJ: os aparelhos da loja são um REP só, o REP-P. O registro 02 sai com o tipo 3 e o número do INPI, e a batida P aponta para ele no 05. Decidido pelo Fábio em 12/12/2026: enquanto o número do INPI não sai (TASK-318), o AEJ é gerado com o número em branco, sem recusar.
+Testado no dev:
+- numa transação desfeita: o dia com o card do Dev Fabio, o nome do aparelho no contexto do ponto e na escala, e o AEJ com e sem o número do INPI;
+- no navegador: o card em Relógios de Ponto, a linha levando para a escala e ponto do colaborador, e a janela do dia mostrando "Dev Fabio".
 <!-- SECTION:NOTES:END -->

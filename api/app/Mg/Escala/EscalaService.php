@@ -431,13 +431,16 @@ class EscalaService
             SELECT p.codpessoa, b.batida::date AS data,
                 -- bateu duas vezes no mesmo minuto, por garantia: conta uma (senão vira ímpar)
                 json_agg(DISTINCT to_char(b.batida, 'HH24:MI') ORDER BY to_char(b.batida, 'HH24:MI')) AS horas,
-                -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312)
-                COALESCE(json_agg(DISTINCT r.relogioponto) FILTER (WHERE r.relogioponto IS NOT NULL), '[]') AS relogios
+                -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312);
+                -- a do aparelho da loja (REP-P, TASK-313) leva o nome do aparelho
+                COALESCE(json_agg(DISTINCT COALESCE(r.relogioponto, pdv.apelido, 'Aparelho da loja'))
+                    FILTER (WHERE b.codrelogioponto IS NOT NULL OR b.codpdv IS NOT NULL), '[]') AS relogios
             FROM tblpessoa p
             -- pelo colaborador quando a batida tem (incluída, TASK-316); senão pelo PIS
             JOIN tblbatida b ON (b.codcolaborador IS NULL AND b.pis = p.pispasep)
                 OR b.codcolaborador IN (SELECT c.codcolaborador FROM tblcolaborador c WHERE c.codpessoa = p.codpessoa)
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
+            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             WHERE p.codpessoa IN ({$in})
               AND b.batida >= :ini AND b.batida < :fim
               AND b.desconsiderada IS NOT TRUE

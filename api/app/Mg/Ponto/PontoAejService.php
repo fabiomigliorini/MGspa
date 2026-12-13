@@ -82,7 +82,7 @@ class PontoAejService
         }
         $compensatorias = static::folgasCompensatorias($cods, $ini, $fim);
 
-        $reps = [];          // codrelogioponto => idRepAej
+        $reps = [];          // codrelogioponto (ou 'P', o aparelho da loja) => idRepAej
         $horarios = [];      // chave => [codigo, linha]
         $r03 = [];
         $r05 = [];
@@ -147,6 +147,9 @@ class PontoAejService
                             continue;
                         }
                         $idRep = $reps[$b['codrelogioponto']] ??= count($reps) + 1;
+                    } elseif ($b['origem'] === 'P') {
+                        // os aparelhos da loja são um REP só, o REP-P, pelo número do INPI (TASK-313)
+                        $idRep = $reps['P'] ??= count($reps) + 1;
                     }
                     $motivo = '';
                     if ($b['repetida'] ?? false) {
@@ -207,7 +210,11 @@ class PontoAejService
         $linhas[] = ['01', strlen($cnpj) === 11 ? 2 : 1, $cnpj, '', '', static::limpa($emp->razao ?? $emp->filial, 150),
             $ini->toDateString(), $fim->toDateString(), static::dh(Carbon::now()), static::VERSAO_LEIAUTE];
         foreach ($reps as $cod => $id) {
-            $linhas[] = ['02', $id, 1, $relogios[$cod]->numerofabricacao];
+            // tipo do REP: 1 é o REP-C (o relógio), 3 é o REP-P (o aparelho da loja). O número
+            // do REP-P é o registro no INPI; até sair (TASK-318), vai em branco (decidido em 12/12/2026)
+            $linhas[] = $cod === 'P'
+                ? ['02', $id, 3, PontoRepService::inpi()]
+                : ['02', $id, 1, $relogios[$cod]->numerofabricacao];
         }
         array_push($linhas, ...$r03);
         foreach ($horarios as $h) {
