@@ -50,10 +50,10 @@
                       </MgAvatarGrupoEconomico>
                     </q-item-section>
                     <q-item-section>
-                      <q-item-label class="text-body2 text-weight-bold ellipsis">
+                      <q-item-label class="text-weight-bold ellipsis">
                         {{ linha.grupo.grupoeconomico }}
                       </q-item-label>
-                      <q-item-label class="text-caption text-grey-7 ellipsis">
+                      <q-item-label caption class="ellipsis">
                         Grupo econômico
                         <template v-if="linha.quantidade">
                           · {{ linha.quantidade }}
@@ -102,10 +102,14 @@
                       </MgAvatarPessoa>
                     </q-item-section>
 
+                    <!-- Tudo no padrão do q-item-label do Quasar, para a letra e o espaço entre
+                         as linhas serem os mesmos: o nome é o label, o resto é caption, tudo igual
+                         embaixo do nome. No computador o CNPJ/CPF abre a coluna da direita como
+                         label, em preto, com a IE e a IM em caption. -->
                     <q-item-section>
                       <!-- Fantasia, e a razão social só quando diz outra coisa -->
                       <q-item-label
-                        class="text-body2 text-weight-bold"
+                        class="text-weight-bold"
                         :class="linha.pessoa.inativo ? 'text-strike text-grey-6' : 'text-primary'"
                       >
                         {{ linha.pessoa.fantasia }}
@@ -115,72 +119,40 @@
                       </q-item-label>
 
                       <!-- no celular os documentos ficam embaixo do nome, cada um na sua linha -->
-                      <div v-if="linha.pessoa.cnpj" class="xs text-caption text-grey-10">
+                      <q-item-label v-if="linha.pessoa.cnpj" caption class="xs">
                         {{ formataCnpjCpf(linha.pessoa.cnpj, linha.pessoa.fisica) }}
-                      </div>
-                      <div v-if="linha.pessoa.ie" class="xs text-caption text-grey-10">
-                        <span class="text-grey-5">IE</span> {{ linha.pessoa.ie }}
-                      </div>
-                      <div
-                        v-if="linha.pessoa.inscricaomunicipal"
-                        class="xs text-caption text-grey-10"
-                      >
-                        <span class="text-grey-5">IM</span> {{ linha.pessoa.inscricaomunicipal }}
-                      </div>
+                      </q-item-label>
+                      <q-item-label v-if="linha.ie" caption class="xs">
+                        {{ linha.ie }}
+                      </q-item-label>
+                      <q-item-label v-if="linha.pessoa.inscricaomunicipal" caption class="xs">
+                        IM {{ linha.pessoa.inscricaomunicipal }}
+                      </q-item-label>
 
-                      <!-- Onde fica e como falar: cada um com o seu ícone, só o que tiver; no celular
-                           cada um na sua linha. full-width: sem ela o navegador mede a altura com
-                           outra largura e sobra um vão em branco na linha (TASK-177) -->
-                      <div class="row full-width text-caption text-grey-8">
-                        <div
-                          v-if="linha.endereco"
-                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
+                      <!-- Endereço, com a cidade no fim; o · fica grudado no que vem antes, para
+                           nenhuma linha começar por ele -->
+                      <q-item-label v-if="linha.endereco" caption>
+                        {{ linha.endereco.endereco }}, {{ linha.endereco.numero
+                        }}<template v-if="linha.endereco.complemento"
+                          >, {{ linha.endereco.complemento }}</template
+                        >&nbsp;· {{ linha.endereco.bairro }}&nbsp;·
+                        <span class="text-no-wrap"
+                          >{{ linha.endereco.cidade }} / {{ linha.endereco.uf }}</span
                         >
-                          <q-icon name="place" color="grey-5" size="14px" class="q-mr-xs" />
-                          <span>
-                            {{ linha.endereco.cidade }} / {{ linha.endereco.uf }} ·
-                            {{ linha.endereco.endereco }}, {{ linha.endereco.numero
-                            }}<template v-if="linha.endereco.complemento"
-                              >, {{ linha.endereco.complemento }}</template
-                            >
-                            · {{ linha.endereco.bairro }}
-                          </span>
-                        </div>
-                        <div
-                          v-if="linha.telefone"
-                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
-                        >
-                          <q-icon name="phone" color="grey-5" size="14px" class="q-mr-xs" />
-                          <span>
-                            ({{ linha.telefone.ddd }})
-                            {{ formataTelefone(linha.telefone.telefone, linha.telefone.tipo) }}
-                          </span>
-                        </div>
-                        <div
-                          v-if="linha.email"
-                          class="col-12 col-sm-auto row no-wrap items-center q-pr-md"
-                        >
-                          <q-icon name="mail" color="grey-5" size="14px" class="q-mr-xs" />
-                          <!-- o e-mail comprido pode quebrar antes do @, em vez de sair do card -->
-                          <span
-                            >{{ linha.email.email.replace(/@.*/, '') }}<wbr />{{
-                              linha.email.email.replace(/^[^@]*/, '')
-                            }}</span
-                          >
-                        </div>
-                      </div>
+                      </q-item-label>
                     </q-item-section>
 
-                    <!-- Documentos: o CNPJ/CPF em cima, a IE e a IM embaixo, só os que tiver -->
-                    <q-item-section side top class="gt-xs">
-                      <q-item-label v-if="linha.pessoa.cnpj" class="text-body2 text-grey-10">
+                    <!-- Documentos: o CNPJ/CPF em cima, a IE e a IM embaixo, só os que tiver; a IE
+                         sem prefixo, o formato do estado já diz o que é -->
+                    <q-item-section side class="gt-xs">
+                      <q-item-label v-if="linha.pessoa.cnpj" class="text-black">
                         {{ formataCnpjCpf(linha.pessoa.cnpj, linha.pessoa.fisica) }}
                       </q-item-label>
-                      <q-item-label v-if="linha.pessoa.ie" caption>
-                        <span class="text-grey-5">IE</span> {{ linha.pessoa.ie }}
+                      <q-item-label v-if="linha.ie" caption>
+                        {{ linha.ie }}
                       </q-item-label>
                       <q-item-label v-if="linha.pessoa.inscricaomunicipal" caption>
-                        <span class="text-grey-5">IM</span> {{ linha.pessoa.inscricaomunicipal }}
+                        IM {{ linha.pessoa.inscricaomunicipal }}
                       </q-item-label>
                     </q-item-section>
 
@@ -327,7 +299,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import MgAvatarGrupoEconomico from '@components/midia/MgAvatarGrupoEconomico.vue'
-import { formataCnpjCpf, formataTelefone } from '@components/formatters'
+import { formataCnpjCpf, formataIe } from '@components/formatters'
 import { ref, computed, onMounted, defineAsyncComponent, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
@@ -406,8 +378,7 @@ export default {
 
     // A API manda as pessoas do mesmo grupo econômico juntas, na posição do nome do grupo
     // (TASK-317). Cada sequência de um grupo ganha a faixa dele antes das pessoas, que ficam
-    // recuadas. O endereço é o da nota (o mesmo que o card mostrava); telefone e e-mail, os
-    // primeiros da ordem.
+    // recuadas. O endereço é o da nota (o mesmo que o card mostrava).
     const linhas = computed(() => {
       const ret = []
       let grupoAnterior = null
@@ -420,6 +391,7 @@ export default {
             quantidade: pessoa.quantidadegrupo,
           })
         }
+        const endereco = (pessoa.PessoaEnderecoS || []).find((e) => e.nfe) || null
         ret.push({
           chave: 'p' + pessoa.codpessoa,
           pessoa,
@@ -428,9 +400,10 @@ export default {
           razao:
             (pessoa.pessoa || '').trim().toLowerCase() !==
             (pessoa.fantasia || '').trim().toLowerCase(),
-          endereco: (pessoa.PessoaEnderecoS || []).find((e) => e.nfe) || null,
-          telefone: pessoa.PessoaTelefoneS?.[0] || null,
-          email: pessoa.PessoaEmailS?.[0] || null,
+          endereco,
+          // a IE no formato do estado do endereço da nota, como no card da pessoa; o que o
+          // formatador não reconhece sai como está gravado
+          ie: pessoa.ie ? formataIe(pessoa.ie, endereco?.uf) || pessoa.ie : null,
         })
         grupoAnterior = codgrupo
       }
@@ -462,7 +435,6 @@ export default {
       loading,
       linhas,
       formataCnpjCpf,
-      formataTelefone,
       async scrollInfinito(index, done) {
         loading.value = true
         $q.loadingBar.start()
