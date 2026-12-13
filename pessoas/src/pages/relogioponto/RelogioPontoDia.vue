@@ -15,6 +15,7 @@ import { mesDoPonto, mesVizinho } from 'src/utils/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
+import DialogAfdRepp from 'components/ponto/DialogAfdRepp.vue'
 
 // Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
 // pessoa, com a escala do dia ao lado para conferir a folga. A importação também
@@ -92,6 +93,7 @@ const rotaLinha = (p) => {
 const dialogRelogio = ref(false)
 const relogioAberto = ref(null)
 const dialogImportar = ref(false)
+const dialogAfd = ref(false)
 
 const novoRelogio = () => {
   relogioAberto.value = null
@@ -135,6 +137,17 @@ onMounted(carregar)
             :anterior="anterior"
             :proximo="proximo"
           >
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="download"
+              @click="dialogAfd = true"
+            >
+              <q-tooltip>AFD do aparelho da loja</q-tooltip>
+            </q-btn>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
               <q-tooltip>Novo relógio</q-tooltip>
             </q-btn>
@@ -311,6 +324,7 @@ onMounted(carregar)
             :relogio="relogioAberto"
             @importado="carregar()"
           />
+          <DialogAfdRepp v-model="dialogAfd" />
         </div>
       </q-page>
     </template>

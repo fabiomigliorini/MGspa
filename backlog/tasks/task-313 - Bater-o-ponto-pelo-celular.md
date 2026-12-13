@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-12 22:02'
+updated_date: '2026-12-13 00:05'
 labels:
   - pessoas
 dependencies:
@@ -29,6 +29,20 @@ Para decidir antes de codar (pesquisar como outros sistemas fazem e trazer prév
 - Alternativa sem desenvolver: relógio Henry nas duas lojas, que o sistema já lê.
 - As batidas do app precisam chegar onde a escala (folga confirmada pela batida, TASK-309) e o ponto (TASK-312) já leem.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 Tela de bater o ponto no Negócios (/ponto), em modo quiosque e sem ninguém logado: reconhece o rosto, pede o toque em "Bater o ponto" ou "Não sou eu", e tem o botão de voltar ao PDV
+- [x] #2 Batida com usuário e senha quando o rosto não confere, com a foto da câmera, virando ocorrência do ponto para o RH; nunca bloqueia a batida
+- [x] #3 Cada batida grava o registro do REP-P (NSR por empregador, CRC e hash encadeado) numa tabela que não aceita alteração nem exclusão
+- [x] #4 Comprovante de cada batida em PDF assinado (PAdES, A1 da FDF), no Meu Painel e por e-mail
+- [x] #5 AFD do REP-P assinado (.p7s), gerado pelo RH na tela Relógios de Ponto
+- [x] #6 Tela Ocorrências do Ponto no Pessoas, só RH: a foto da batida ao lado da foto do cadastro, com Conferir (com observação) e Reabrir
+- [x] #7 Agendamento diário: apaga a foto da batida 60 dias depois de conferida, a localização depois de 5 anos, e tira do REP-P quem saiu
+- [ ] #8 As batidas do aparelho da loja aparecem na tela Relógios de Ponto, num card por aparelho, junto dos relógios do dia
+- [ ] #9 No ponto, a batida do aparelho mostra o nome do aparelho e o rótulo da origem P na janela do dia
+- [ ] #10 O AEJ leva o REP-P: o registro 02 (tipo 3, número do INPI) e o idRep da batida do aparelho
+<!-- AC:END -->
 
 ## Implementation Notes
 
@@ -106,4 +120,23 @@ Decidido em 12/12/2026: a foto da batida feita com senha fica na tblbatida.codmi
 Decidido em 12/12/2026 (escopo): marcar o rosto na galeria com a Human (assinatura do rosto na tblpessoamidia), o termo da LGPD (tblpessoaconsentimento) e a foto da batida (tblbatida.codmidia) são desta task. O motor, a galeria, o avatar, o editor e a lixeira são da TASK-82.
 
 Decidido em 12/12/2026: o rosto se marca na janela da foto da galeria (TASK-82), num botão com o ícone de rosto ao lado da estrela da principal. Tocar marca ou desmarca. Se a pessoa ainda não assinou o termo da LGPD, o termo abre para ela assinar com o dedo antes de marcar. A Human confere que a foto tem um rosto só; senão, recusa e explica o motivo. Só aparece para pessoa física.
+
+Feito em 12/12/2026 (ACs #1 a #7). Banco: api/database/ponto_celular.sql, que roda depois do ponto.sql da TASK-316 (tblbatida.codcolaborador e o ramo origem P) e do midia.sql. A tblbatida ganha codpdv, codfilial, codmidia, latitude, longitude, precisao e semelhanca; a tblpontoregistro guarda as linhas do AFD, e um gatilho recusa UPDATE e DELETE.
+
+Rotas do aparelho (GET v1/ponto/aparelho, POST aparelho/reconhecimento, aparelho/batida, aparelho/batida-senha): só o dispositivo, sem login (withoutMiddleware auth:api + middleware pdv). É padrão novo na API, porque o tablet fica aberto na loja sem ninguém logado. A batida com senha tem limite de 10 por minuto.
+
+Reconhecimento: a API compara a assinatura do rosto (cosseno) só com colaboradores que batem ponto, com contrato ativo, rosto marcado no mesmo modelo e termo da LGPD assinado. O limiar é 0,55. No dev, com câmera de verdade, a mesma pessoa deu de 0,60 a 0,68; calibrar com o uso.
+
+REP-P (leiaute 004 da Portaria 671). O NSR conta por filial do empregador (a do contrato do colaborador), não pela filial do aparelho. CRC-16/KERMIT nos registros 1 a 5. O hash do registro 7 é SHA-256 dos campos com o hash anterior da mesma filial. Os registros 4 (ajuste do relógio) e 6 não são gerados: a hora é a do servidor. O registro 2 sai na primeira batida e quando os dados do empregador mudam; o CPF do responsável é o de quem alterou o dispositivo. O registro 5 sai como I na primeira batida e como A quando o nome muda; o CPF do responsável é o de quem alterou o colaborador. A batida pede CPF no cadastro da pessoa; o PIS vai quando tem.
+
+Comprovante: mPDF assinado em PAdES por atualização incremental (o pdfsig confere). O e-mail vai pela fila depois do commit, para o primeiro e-mail válido da pessoa. O Meu Painel mostra os dos últimos 40 dias. O AFD sai num zip com o .p7s (CAdES, signingCertificateV2); o botão fica no cabeçalho de Relógios de Ponto. O número do INPI vem do REPP_INPI do .env; vazio, o comprovante diz "em andamento".
+
+A ocorrência tipo 20 (Batida com senha) fica fora do livro do caixa, do painel e da página do dispositivo; só o RH vê, no Pessoas.
+
+Pedido em 12/12/2026 (AC #8): a listagem das batidas feitas fica no Pessoas, para o RH, na mesma tela dos aparelhos do dia (Relógios de Ponto). As ACs #8 a #10 mexem no RelogioPontoService, no PontoService e no PontoAejService, que estão na reescrita da TASK-316; entram depois do push dela.
+
+Testado em 12/12/2026 no dev:
+- backend numa transação desfeita: reconhecer, bater, repetida em 30 s, rosto diferente, senha errada, comprovante, AFD (tamanhos das linhas, CRLF, CRC, .p7s);
+- quiosque no navegador com câmera falsa: reconheceu em 4 s, bateu com o rosto e com a senha (a foto vai junto), e o botão volta ao PDV;
+- Pessoas: ocorrências (listar, conferir, reabrir, filtro), item no menu, AFD vazio avisando e AFD da 101 baixado e conferido, card de comprovantes abrindo o PDF.
 <!-- SECTION:NOTES:END -->

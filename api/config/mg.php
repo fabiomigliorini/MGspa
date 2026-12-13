@@ -70,6 +70,15 @@ return [
     */
     'conferencia_inicio' => env('CONFERENCIA_INICIO', '2026-10-02'),
     'codpessoa_safra' => env('SAFRA_CODPESSOA'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ponto pelo aparelho da loja, o REP-P (TASK-313)
+    |--------------------------------------------------------------------------
+    | Número do registro do programa no INPI (TASK-315), "BR 51 2026 XXXXXX-Y".
+    | Vai no AFD e no comprovante da batida; vazio até o registro sair.
+    */
+    'repp_inpi' => env('REPP_INPI', ''),
     'codnaturezaoperacao_transferencia_saida' => env('CODNATUREZAOPERACAO_TRANSFERENCIA_SAIDA'),
 
 ];

@@ -1643,6 +1643,25 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('diaria/{coddiaria}/recibo', "{$c}@reciboDiaria")->whereNumber('coddiaria');
     });
 
+    // Ponto pelo aparelho da loja, o REP-P (TASK-313). A tela do aparelho e' so' do
+    // dispositivo (X-Pdv), sem ninguem logado: o tablet fica aberto na loja.
+    Route::prefix('ponto')->group(function () {
+        $c = '\\Mg\\Ponto\\PontoAparelhoController';
+        Route::withoutMiddleware('auth:api')->middleware('pdv')->group(function () use ($c) {
+            Route::get('aparelho', "{$c}@aparelho");
+            Route::post('aparelho/reconhecimento', "{$c}@reconhecer");
+            Route::post('aparelho/batida', "{$c}@bater");
+            Route::post('aparelho/batida-senha', "{$c}@baterComSenha")->middleware('throttle:10,1');
+        });
+        Route::get('meu/comprovante', "{$c}@meusComprovantes");
+        Route::get('comprovante/{codbatida}', "{$c}@comprovante")->whereNumber('codbatida');
+        Route::get('ocorrencia', "{$c}@ocorrencias");
+        Route::get('ocorrencia/{id}', "{$c}@ocorrencia")->whereNumber('id');
+        Route::post('ocorrencia/{id}/conferencia', "{$c}@conferir")->whereNumber('id');
+        Route::delete('ocorrencia/{id}/conferencia', "{$c}@reabrir")->whereNumber('id');
+        Route::get('afd/{codfilial}', "{$c}@afd")->whereNumber('codfilial');
+    });
+
     // Relogios de ponto e batidas importadas (TASK-307)
     Route::prefix('relogio-ponto')->group(function () {
         $c = '\\Mg\\Ponto\\RelogioPontoController';

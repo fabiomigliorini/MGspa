@@ -241,6 +241,13 @@ const routes = [
         component: () => import('pages/relogioponto/RelogioPontoDia.vue'),
       },
 
+      // Ocorrências do ponto: a batida com usuário e senha no aparelho da loja (TASK-313)
+      {
+        path: '/ocorrencias-ponto',
+        name: 'pontoOcorrencias',
+        component: () => import('pages/ponto/PontoOcorrencias.vue'),
+      },
+
       // Ponto: o mês vai do dia 26 ao 25 (TASK-312). /ponto sozinho abre no mês de hoje.
       {
         path: '/ponto/:ano(\\d{4})?/:mes(\\d{2})?',

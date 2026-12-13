@@ -134,6 +134,13 @@ const menuGroups = computed(() => {
           hide: !user.temPermissao('Recursos Humanos'),
         },
         {
+          label: 'Ocorrências do Ponto',
+          icon: 'how_to_reg',
+          color: 'amber-8',
+          to: { name: 'pontoOcorrencias' },
+          hide: !user.temPermissao('Recursos Humanos'),
+        },
+        {
           label: 'Férias',
           icon: 'hotel',
           color: 'amber-8',

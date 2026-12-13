@@ -18,6 +18,7 @@ const menuGroups = [
       { label: 'Pagamentos', icon: 'payments', color: 'indigo', to: '/pagamento' },
       { label: 'Caixa', icon: 'savings', color: 'green-8', to: '/caixa' },
       { label: 'Consulta de Preços', icon: 'price_check', color: 'teal', to: '/quiosque' },
+      { label: 'Bater o Ponto', icon: 'how_to_reg', color: 'deep-purple', to: '/ponto' },
     ],
   },
   {

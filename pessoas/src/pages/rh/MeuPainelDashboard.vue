@@ -13,6 +13,7 @@ import {
 import { formataNumero, formataPercentual } from '@components/formatters'
 import CardIndicadores from 'src/components/rh/CardIndicadores.vue'
 import CardRubricas from 'src/components/rh/CardRubricas.vue'
+import CardComprovantesPonto from 'src/components/ponto/CardComprovantesPonto.vue'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -199,6 +200,7 @@ watch(
               :status="colaborador.status"
               :somenteComRubrica="true"
             />
+            <CardComprovantesPonto />
           </div>
         </div>
 

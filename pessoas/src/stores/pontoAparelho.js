@@ -1,0 +1,127 @@
+import { defineStore } from 'pinia'
+import { Notify } from 'quasar'
+import { api } from 'src/services/api'
+import { extrairErro } from 'src/utils/rhFormatters'
+
+// Ponto pelo aparelho da loja, o REP-P (TASK-313): as ocorrências da batida com senha que o
+// RH confere, os comprovantes do próprio colaborador e o AFD. Cada ação devolve o que o
+// servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
+
+const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
+const notificaErro = (error, fallback) =>
+  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+
+// Pedido com responseType blob: o erro também chega como Blob, e o extrairErro precisa do JSON
+const lerErroBlob = async (error) => {
+  const data = error.response?.data
+  if (data instanceof Blob) {
+    try {
+      error.response.data = JSON.parse(await data.text())
+    } catch {
+      // não era JSON: fica o fallback
+    }
+  }
+  return error
+}
+
+export const pontoAparelhoStore = defineStore('pontoAparelho', {
+  state: () => ({
+    ocorrencias: [],
+    meta: null,
+    filtro: { situacao: 'pendente', codfilial: null },
+    carregando: false,
+    salvando: false,
+    baixando: false,
+  }),
+
+  actions: {
+    async listarOcorrencias(page = 1) {
+      this.carregando = true
+      try {
+        const ret = await api.get('v1/ponto/ocorrencia', { params: { ...this.filtro, page } })
+        this.ocorrencias = page === 1 ? ret.data.data : [...this.ocorrencias, ...ret.data.data]
+        this.meta = ret.data.meta
+        return ret.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar as ocorrências do ponto')
+        return null
+      } finally {
+        this.carregando = false
+      }
+    },
+
+    trocar(oc) {
+      const i = this.ocorrencias.findIndex((o) => o.codocorrencia === oc.codocorrencia)
+      if (i >= 0) this.ocorrencias.splice(i, 1, oc)
+    },
+
+    async conferir(codocorrencia, observacao) {
+      this.salvando = true
+      try {
+        const ret = await api.post(`v1/ponto/ocorrencia/${codocorrencia}/conferencia`, {
+          observacao,
+        })
+        this.trocar(ret.data.data)
+        notificaOk('Ocorrência conferida')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao conferir a ocorrência')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    async reabrir(codocorrencia) {
+      this.salvando = true
+      try {
+        const ret = await api.delete(`v1/ponto/ocorrencia/${codocorrencia}/conferencia`)
+        this.trocar(ret.data.data)
+        notificaOk('Ocorrência reaberta')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao reabrir a ocorrência')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // as batidas do aparelho do próprio colaborador nos últimos dias (Meu Painel)
+    async meusComprovantes() {
+      try {
+        const ret = await api.get('v1/ponto/meu/comprovante')
+        return ret.data.data
+      } catch {
+        return []
+      }
+    },
+
+    // O AFD do REP-P da filial no período: um zip com o arquivo e a assinatura .p7s
+    async baixarAfd(codfilial, inicio, fim) {
+      this.baixando = true
+      try {
+        const ret = await api.get(`v1/ponto/afd/${codfilial}`, {
+          params: { inicio, fim },
+          responseType: 'blob',
+          timeout: 120000,
+        })
+        const nome =
+          /filename="?([^";]+)"?/.exec(ret.headers['content-disposition'] || '')?.[1] ||
+          `AFD-${codfilial}.zip`
+        const url = URL.createObjectURL(ret.data)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = nome
+        a.click()
+        URL.revokeObjectURL(url)
+        return true
+      } catch (error) {
+        notificaErro(await lerErroBlob(error), 'Erro ao gerar o AFD')
+        return null
+      } finally {
+        this.baixando = false
+      }
+    },
+  },
+})

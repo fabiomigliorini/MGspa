@@ -118,6 +118,7 @@ class PainelService
             from tblocorrencia o
             where o.codfilial = :codfilial
             and o.conferencia is null
+            and ' . OcorrenciaService::foraDoPonto() . '
         ', ['codfilial' => $codfilial])->total;
         $maiores = OcorrenciaService::listar(
             'o.codfilial = :codfilial and o.conferencia is null',

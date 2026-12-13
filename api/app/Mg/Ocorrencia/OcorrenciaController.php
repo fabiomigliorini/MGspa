@@ -33,6 +33,7 @@ class OcorrenciaController extends Controller
     private function ocorrencia(int $id): Ocorrencia
     {
         $oc = Ocorrencia::findOrFail($id);
+        abort_if(in_array((int) $oc->tipo, OcorrenciaService::TIPOS_PONTO), 404, 'Ocorrência do ponto: o RH confere no Pessoas.');
         ConferenciaAutorizador::autorizar($oc->codfilial);
         return $oc;
     }

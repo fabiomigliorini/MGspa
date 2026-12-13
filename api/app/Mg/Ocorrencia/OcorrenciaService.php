@@ -53,6 +53,11 @@ class OcorrenciaService
     const TIPO_REGISTRO_INDEVIDO = 18;
     const TIPO_INCLUIDO_CONFERENCIA = 19;
 
+    // do ponto (TASK-313): a batida com usuario e senha no aparelho da loja. O RH
+    // confere no Pessoas; fica fora do livro do caixa, do painel e do dispositivo
+    const TIPO_BATIDA_SENHA = 20;
+    const TIPOS_PONTO = [self::TIPO_BATIDA_SENHA];
+
     const TIPOS = [
         self::TIPO_ITEM_EXCLUIDO => 'Item excluído',
         self::TIPO_QUANTIDADE_DIMINUIDA => 'Quantidade diminuída',
@@ -72,6 +77,7 @@ class OcorrenciaService
         self::TIPO_CORRIGIDO_CONFERENCIA => 'Corrigido na conferência',
         self::TIPO_REGISTRO_INDEVIDO => 'Registro indevido',
         self::TIPO_INCLUIDO_CONFERENCIA => 'Incluído na conferência',
+        self::TIPO_BATIDA_SENHA => 'Batida com senha',
     ];
 
     // tipo da auditoria da TASK-204 => tipo da ocorrencia
@@ -82,6 +88,12 @@ class OcorrenciaService
         AuditoriaService::TIPO_REGISTRO_INDEVIDO => self::TIPO_REGISTRO_INDEVIDO,
         AuditoriaService::TIPO_INCLUIDO_CONFERENCIA => self::TIPO_INCLUIDO_CONFERENCIA,
     ];
+
+    // o livro do caixa (contas, painel, dispositivo) sem as do ponto
+    public static function foraDoPonto(): string
+    {
+        return 'o.tipo not in (' . implode(',', static::TIPOS_PONTO) . ')';
+    }
 
     // PDV monitorado e registro criado a partir da data
     public static function monitorado(?Pdv $pdv, $criacao = null): bool
@@ -543,7 +555,7 @@ class OcorrenciaService
     // Pendentes primeiro; ordem = 'valor' poe as que mais doem no topo.
     public static function listagem(array $filtros, int $page = 1, int $porPagina = 50): array
     {
-        $where = ['true'];
+        $where = [static::foraDoPonto()];
         $params = [];
 
         $filiais = ConferenciaAutorizador::filiais();
@@ -628,7 +640,8 @@ class OcorrenciaService
     // dispositivo), na mesma linha do livro (MgOcorrenciaItem)
     public static function listar(string $where, array $params, string $ordem, int $limite): array
     {
-        $regs = DB::select(static::sqlLinha() . " where {$where} order by {$ordem} limit {$limite}", $params);
+        $regs = DB::select(static::sqlLinha() . " where ({$where}) and " . static::foraDoPonto()
+            . " order by {$ordem} limit {$limite}", $params);
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
         return array_map(fn ($r) => static::linha($r, $auditorias[$r->codocorrencia] ?? []), $regs);
     }

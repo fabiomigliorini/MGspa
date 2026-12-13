@@ -41,6 +41,9 @@ Schedule::command('ocorrencia:negocio-esquecido')->everyTenMinutes()->withoutOve
 Schedule::command('pdv:catalogo')->everyFifteenMinutes()->withoutOverlapping();
 // Relógios de ponto (TASK-309): batidas desde a última leitura e folga sem batida confirmada
 Schedule::command('relogio-ponto:importar')->everyFifteenMinutes()->withoutOverlapping();
+// Batidas do aparelho da loja (TASK-313): foto 60 dias depois de conferida, localizacao
+// depois de 5 anos, e quem saiu sai do REP-P
+Schedule::command('ponto:limpar-batidas')->dailyAt('03:30')->withoutOverlapping();
 Schedule::command('aniversariantes:individual')->dailyAt('08:00');
 Schedule::command('aniversariantes:geral')->dailyAt('08:00');
 Schedule::command('ranking-produto:refresh')

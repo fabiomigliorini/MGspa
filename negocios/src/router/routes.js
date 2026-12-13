@@ -277,6 +277,13 @@ const routes = [
     children: [{ path: '', name: 'quiosque', component: () => import('pages/QuiosquePage.vue') }],
   },
 
+  // PONTO: o aparelho da loja em modo quiosque, sem ninguém logado (TASK-313)
+  {
+    path: '/ponto',
+    component: () => import('layouts/QuiosqueLayout.vue'),
+    children: [{ path: '', name: 'ponto', component: () => import('pages/PontoPage.vue') }],
+  },
+
   // ORCAMENTOS: impressao, sem layout
   {
     path: '/offline/:uuid/orcamento',
