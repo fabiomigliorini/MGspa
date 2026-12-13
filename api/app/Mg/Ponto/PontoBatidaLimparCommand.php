@@ -19,7 +19,7 @@ class PontoBatidaLimparCommand extends Command
 {
     protected $signature = 'ponto:limpar-batidas';
 
-    protected $description = 'Apaga a foto e a localização vencidas das batidas do aparelho e tira do REP-P quem saiu';
+    protected $description = 'Apaga a foto e a localização vencidas das batidas do dispositivo e tira do REP-P quem saiu';
 
     const ANOS_LOCALIZACAO = 5;
 

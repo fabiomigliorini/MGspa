@@ -31,7 +31,7 @@
   </tr>
   <tr>
     <td class="rot">Local</td>
-    <td>{{ $emp->local }}@if($b->aparelho)<br>Aparelho: {{ $b->aparelho }}@endif</td>
+    <td>{{ $emp->local }}@if($b->aparelho)<br>Dispositivo: {{ $b->aparelho }}@endif</td>
   </tr>
   <tr>
     <td class="rot">Registro no INPI</td>

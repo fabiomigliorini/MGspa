@@ -310,7 +310,7 @@ onUnmounted(() => {
       <q-icon name="gpp_bad" color="negative" size="120px" />
       <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">Dispositivo inativo</div>
       <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
-        Peça ao gerente para ativar este aparelho.
+        Peça ao gerente para ativar este dispositivo.
       </div>
       <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
     </div>

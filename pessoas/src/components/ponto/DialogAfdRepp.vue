@@ -43,11 +43,11 @@ const gerar = async () => {
   <q-dialog v-model="dialog">
     <q-card flat style="width: 400px; max-width: 95vw">
       <q-form @submit.prevent="gerar()">
-        <q-item-label header class="text-h6">AFD do aparelho da loja</q-item-label>
+        <q-item-label header class="text-h6">AFD dos dispositivos</q-item-label>
         <q-separator inset />
         <q-card-section>
           <div class="text-caption text-grey-7 q-mb-md">
-            As batidas no aparelho da loja (REP-P) da filial no período, no arquivo da Portaria 671,
+            As batidas nos dispositivos (REP-P) da filial no período, no arquivo da Portaria 671,
             assinado.
           </div>
           <div class="row q-col-gutter-md">

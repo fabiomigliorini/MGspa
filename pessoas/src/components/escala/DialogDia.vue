@@ -113,10 +113,14 @@ const podeConfirmar = computed(
     det.value?.podeeditar && det.value?.dia?.tipo === 'F' && det.value?.passou && !domingo.value,
 )
 
-// Batidas do relógio no dia (TASK-309)
+// Batidas do relógio (TASK-309) e do dispositivo (TASK-313) no dia
 const textoRelogios = computed(() => {
   const r = det.value?.batidas?.relogios || []
-  return (r.length > 1 ? 'relógios ' : 'relógio ') + r.join(' e ')
+  const d = det.value?.batidas?.dispositivos || []
+  const partes = []
+  if (r.length || !d.length) partes.push((r.length > 1 ? 'relógios ' : 'relógio ') + r.join(' e '))
+  if (d.length) partes.push((d.length > 1 ? 'dispositivos ' : 'dispositivo ') + d.join(' e '))
+  return partes.join(' e no ')
 })
 
 const folgaComBatida = computed(() => det.value?.dia?.tipo === 'F' && !!det.value?.batidas)
@@ -198,9 +202,9 @@ const iconeBatida = (b) => {
   return 'fingerprint'
 }
 
-// a do aparelho da loja (REP-P, TASK-313) diz o nome do aparelho no lugar do relógio
+// a do dispositivo (REP-P, TASK-313) diz "Dispositivo Dev Fabio" no lugar do relógio
 const origemBatida = (b) =>
-  `${nomeBatida(b)} · ${textoBatida(b.origem === 'P' ? { ...b, origem: 'O', relogio: b.relogio || 'Aparelho da loja' } : b)}`
+  `${nomeBatida(b)} · ${textoBatida(b.origem === 'P' ? { ...b, origem: 'O' } : b)}`
 
 const validas = computed(() => (pdia.value?.batidas || []).filter((b) => b.tipo !== 'D'))
 
@@ -693,7 +697,9 @@ const motivoPublicada = (v) =>
               <q-item-section>
                 <q-item-label>Sem batida no dia</q-item-label>
                 <q-item-label caption>
-                  {{ pdia?.futuro ? 'O dia ainda não chegou' : 'Nem no relógio nem no celular' }}
+                  {{
+                    pdia?.futuro ? 'O dia ainda não chegou' : 'Nem no relógio nem no dispositivo'
+                  }}
                 </q-item-label>
               </q-item-section>
             </q-item>

@@ -352,8 +352,9 @@ class PontoService
         foreach (DB::select("
             SELECT b.codbatida, b.batida, b.pis, b.codcolaborador, b.origem, b.motivo, b.desconsiderada,
                 b.nsr, b.codrelogioponto,
-                -- a do aparelho da loja (REP-P, TASK-313) leva o nome do aparelho
-                COALESCE(r.relogioponto, pdv.apelido, CASE WHEN b.origem = 'P' THEN 'Aparelho da loja' END)
+                -- a do dispositivo (REP-P, TASK-313) leva o nome dele, como Dispositivo Dev Fabio
+                COALESCE(r.relogioponto, CASE WHEN b.origem = 'P' THEN
+                    'Dispositivo ' || COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')) END)
                     AS relogioponto,
                 b.tratamento, ut.usuario AS usuariotratamento,
                 b.criacao, uc.usuario AS usuariocriacao

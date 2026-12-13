@@ -36,9 +36,7 @@ onMounted(async () => {
         </q-item-section>
         <q-item-section>
           <q-item-label>{{ formataTimestamp(b.batida) }}</q-item-label>
-          <q-item-label caption>
-            {{ b.aparelho || 'Aparelho da loja' }} · NSR {{ b.nsr }}
-          </q-item-label>
+          <q-item-label caption> {{ b.aparelho || 'Dispositivo' }} · NSR {{ b.nsr }} </q-item-label>
         </q-item-section>
       </q-item>
     </q-list>

@@ -137,7 +137,7 @@ onMounted(carregar)
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <CabecalhoEscala
             :titulo="titulo"
-            subtitulo="Batidas dos relógios e dos aparelhos da loja"
+            subtitulo="Batidas dos relógios e dos dispositivos"
             :anterior="anterior"
             :proximo="proximo"
           >
@@ -150,7 +150,7 @@ onMounted(carregar)
               icon="download"
               @click="dialogAfd = true"
             >
-              <q-tooltip>AFD do aparelho da loja</q-tooltip>
+              <q-tooltip>AFD dos dispositivos</q-tooltip>
             </q-btn>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
               <q-tooltip>Novo relógio</q-tooltip>
@@ -317,7 +317,7 @@ onMounted(carregar)
               </q-list>
             </q-card>
 
-            <!-- APARELHOS DA LOJA: o ponto batido no Negócios (REP-P, TASK-313) -->
+            <!-- DISPOSITIVOS: o ponto batido no Negócios (REP-P, TASK-313) -->
             <q-card
               v-for="a in dados.aparelhos"
               :key="`pdv${a.codpdv}`"
@@ -327,9 +327,7 @@ onMounted(carregar)
             >
               <q-item-label header>
                 <div class="ellipsis">{{ a.apelido || formataCodigo(a.codpdv) }}</div>
-                <div class="text-caption text-grey-7 ellipsis">
-                  Aparelho da loja · {{ a.filial }}
-                </div>
+                <div class="text-caption text-grey-7 ellipsis">Dispositivo · {{ a.filial }}</div>
               </q-item-label>
 
               <q-list separator>

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-13 01:30'
+updated_date: '2026-12-13 01:47'
 labels:
   - pessoas
 dependencies:
@@ -147,4 +147,6 @@ Feito em 12/12/2026, depois do push da TASK-316 (ACs #8 a #10):
 Testado no dev:
 - numa transação desfeita: o dia com o card do Dev Fabio, o nome do aparelho no contexto do ponto e na escala, e o AEJ com e sem o número do INPI;
 - no navegador: o card em Relógios de Ponto, a linha levando para a escala e ponto do colaborador, e a janela do dia mostrando "Dev Fabio".
+
+Decidido pelo Fábio em 12/12/2026: em todo texto que a pessoa lê, o aparelho da loja se chama dispositivo, que é o nome do cadastro no Negócios. Isso vale para os cards de Relógios de Ponto, as Ocorrências do Ponto, a janela do AFD, o Meu Painel, o comprovante, o e-mail, a tela de bater o ponto e a janela do dia. Na janela do dia, os relógios e os dispositivos vêm em listas separadas ("Batidas no dispositivo Dev Fabio"); no ponto, a batida diz "Dispositivo Dev Fabio · NSR 3". Os nomes internos do código continuam como estavam.
 <!-- SECTION:NOTES:END -->

@@ -19,7 +19,7 @@
           <tr>
             <td style="padding:24px 32px 8px; font-size:15px; line-height:1.5;">
               <p style="margin:0 0 12px;">Olá, {{ $b->pessoa }}.</p>
-              <p style="margin:0;">Seu ponto foi registrado às {{ $batida->format('H:i') }} do dia {{ $batida->format('d/m/Y') }}@if($b->aparelho), no aparelho {{ $b->aparelho }}@endif. O comprovante assinado segue em anexo e também fica no Meu Painel.</p>
+              <p style="margin:0;">Seu ponto foi registrado às {{ $batida->format('H:i') }} do dia {{ $batida->format('d/m/Y') }}@if($b->aparelho), no dispositivo {{ $b->aparelho }}@endif. O comprovante assinado segue em anexo e também fica no Meu Painel.</p>
             </td>
           </tr>
           <tr>

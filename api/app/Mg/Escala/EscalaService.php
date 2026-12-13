@@ -419,7 +419,7 @@ class EscalaService
 
     /**
      * Batidas dos relógios no intervalo, pelo PIS da pessoa (TASK-309):
-     * [codpessoa => [data => ['horas' => ['07:56', ...], 'relogios' => ['Depósito']]]]
+     * [codpessoa => [data => ['horas' => ['07:56', ...], 'relogios' => ['Depósito'], 'dispositivos' => ['Dev Fabio']]]]
      */
     public static function batidas(array $codpessoas, Carbon $ini, Carbon $fim): array
     {
@@ -431,10 +431,11 @@ class EscalaService
             SELECT p.codpessoa, b.batida::date AS data,
                 -- bateu duas vezes no mesmo minuto, por garantia: conta uma (senão vira ímpar)
                 json_agg(DISTINCT to_char(b.batida, 'HH24:MI') ORDER BY to_char(b.batida, 'HH24:MI')) AS horas,
-                -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312);
-                -- a do aparelho da loja (REP-P, TASK-313) leva o nome do aparelho
-                COALESCE(json_agg(DISTINCT COALESCE(r.relogioponto, pdv.apelido, 'Aparelho da loja'))
-                    FILTER (WHERE b.codrelogioponto IS NOT NULL OR b.codpdv IS NOT NULL), '[]') AS relogios
+                -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312)
+                COALESCE(json_agg(DISTINCT r.relogioponto) FILTER (WHERE r.relogioponto IS NOT NULL), '[]') AS relogios,
+                -- a batida no dispositivo da loja (REP-P, TASK-313)
+                COALESCE(json_agg(DISTINCT COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')))
+                    FILTER (WHERE b.codpdv IS NOT NULL), '[]') AS dispositivos
             FROM tblpessoa p
             -- pelo colaborador quando a batida tem (incluída, TASK-316); senão pelo PIS
             JOIN tblbatida b ON (b.codcolaborador IS NULL AND b.pis = p.pispasep)
@@ -451,6 +452,7 @@ class EscalaService
             $ret[(int) $l->codpessoa][$l->data] = [
                 'horas' => json_decode($l->horas, true),
                 'relogios' => json_decode($l->relogios, true),
+                'dispositivos' => json_decode($l->dispositivos, true),
             ];
         }
         return $ret;

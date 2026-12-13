@@ -81,8 +81,8 @@ onMounted(() => {
       <q-page v-else>
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <div class="text-caption text-grey-7 q-mb-md">
-            Batidas com usuário e senha no aparelho da loja. Compare a foto da batida com a do
-            cadastro e confira; a foto da batida sai 60 dias depois de conferida.
+            Batidas com usuário e senha no dispositivo. Compare a foto da batida com a do cadastro e
+            confira; a foto da batida sai 60 dias depois de conferida.
           </div>
 
           <div class="row q-col-gutter-md q-mb-md">
@@ -212,7 +212,7 @@ onMounted(() => {
                         <q-item-label>
                           {{ oc.aparelho || formataCodigo(oc.codpdv) }} · {{ oc.filial }}
                         </q-item-label>
-                        <q-item-label caption>Aparelho · NSR {{ oc.nsr }}</q-item-label>
+                        <q-item-label caption>Dispositivo · NSR {{ oc.nsr }}</q-item-label>
                       </q-item-section>
                     </q-item>
 
@@ -225,7 +225,7 @@ onMounted(() => {
                           {{ oc.latitude }}, {{ oc.longitude }}
                           <span v-if="oc.precisao"> ± {{ Math.round(oc.precisao) }} m</span>
                         </q-item-label>
-                        <q-item-label caption>Localização do aparelho</q-item-label>
+                        <q-item-label caption>Localização do dispositivo</q-item-label>
                       </q-item-section>
                     </q-item>
 

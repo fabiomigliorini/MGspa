@@ -158,7 +158,7 @@ class PontoRepService
             WHERE codfilial = :f AND gravacao >= :ini AND gravacao < :fim
             ORDER BY nsr
         ', ['f' => $codfilial, 'ini' => $ini->copy()->startOfDay(), 'fim' => $fim->copy()->addDay()->startOfDay()]);
-        abort_unless($regs, 422, 'O aparelho da loja não registrou nada desta filial no período.');
+        abort_unless($regs, 422, 'Nenhum dispositivo registrou batida desta filial no período.');
 
         $dev = static::empregador(PontoAejService::FILIAL_DESENVOLVEDORA);
         $cab = '000000000' . '1' . $emp->tipo . static::alfa($emp->documento, 14) . static::alfa('', 14)
