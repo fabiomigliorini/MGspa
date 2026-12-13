@@ -26,6 +26,9 @@ const TEMPO_FEITO = 6000
 const TEMPO_LOCALIZACAO = 5 * 60 * 1000
 
 const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
+// só bate o dispositivo que o Administrador habilitou (tblpdv.ponto); sem resposta do servidor,
+// segue, e a API recusa a batida se não estiver habilitado
+const habilitado = computed(() => sPonto.aparelho?.ponto !== false)
 
 // ---- relógio (o do servidor, com os segundos: Portaria 671, Anexo IX, item 3) ----
 const agora = ref(new Date())
@@ -281,6 +284,7 @@ onMounted(async () => {
   } catch (e) {
     avisarErro(e, 'Não consegui falar com o servidor.')
   }
+  if (!habilitado.value) return
   localizar()
   timerLocalizacao = setInterval(localizar, TEMPO_LOCALIZACAO)
   await ligarCamera()
@@ -311,6 +315,18 @@ onUnmounted(() => {
       <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">Dispositivo inativo</div>
       <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
         Peça ao gerente para ativar este dispositivo.
+      </div>
+      <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
+    </div>
+
+    <!-- dispositivo sem o ponto habilitado no cadastro -->
+    <div v-else-if="!habilitado" class="col column flex-center text-center q-pa-xl">
+      <q-icon name="how_to_reg" color="grey-5" size="120px" />
+      <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">
+        Dispositivo não habilitado para o ponto
+      </div>
+      <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
+        Peça ao Administrador para habilitar este dispositivo no cadastro dele.
       </div>
       <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
     </div>

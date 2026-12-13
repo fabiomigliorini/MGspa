@@ -24,6 +24,8 @@ class PdvUpdateRequest extends FormRequest
             'monitoramento' => 'nullable|date',
             'minutosesquecido' => 'nullable|integer',
             'observacoes' => 'nullable|string',
+            // so' o Administrador altera (TASK-313)
+            'ponto' => 'sometimes|boolean',
             // configuracao
             'codestoquelocal' => 'required|integer|exists:tblestoquelocal,codestoquelocal',
             'codnaturezaoperacao' => 'required|integer|exists:tblnaturezaoperacao,codnaturezaoperacao',
@@ -41,6 +43,7 @@ class PdvUpdateRequest extends FormRequest
             'codsetor.required' => 'Informe o setor.',
             '*.exists' => 'Registro não encontrado: :attribute.',
             'apelido.max' => 'O apelido tem no máximo 100 caracteres.',
+            'ponto.boolean' => 'Informe se o dispositivo está habilitado para o ponto.',
         ];
     }
 

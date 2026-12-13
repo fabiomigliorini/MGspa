@@ -42,6 +42,7 @@ Para decidir antes de codar (pesquisar como outros sistemas fazem e trazer prév
 - [x] #8 As batidas do aparelho da loja aparecem na tela Relógios de Ponto, num card por aparelho, junto dos relógios do dia
 - [x] #9 No ponto, a batida do aparelho mostra o nome do aparelho e o rótulo da origem P na janela do dia
 - [x] #10 O AEJ leva o REP-P: o registro 02 (tipo 3, número do INPI) e o idRep da batida do aparelho
+- [x] #11 Só bate o ponto o dispositivo que o Administrador habilitou no cadastro do dispositivo; todos nascem desligados
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -151,4 +152,6 @@ Testado no dev:
 Decidido pelo Fábio em 12/12/2026: em todo texto que a pessoa lê, o aparelho da loja se chama dispositivo, que é o nome do cadastro no Negócios. Isso vale para os cards de Relógios de Ponto, as Ocorrências do Ponto, a janela do AFD, o Meu Painel, o comprovante, o e-mail, a tela de bater o ponto e a janela do dia. Na janela do dia, os relógios e os dispositivos vêm em listas separadas ("Batidas no dispositivo Dev Fabio"); no ponto, a batida diz "Dispositivo Dev Fabio · NSR 3". Os nomes internos do código continuam como estavam.
 
 Corrigido em 12/12/2026, pelo print do celular: na tela de bater o ponto, a câmera ocupa todo o espaço livre entre o cabeçalho e o botão "Bater com usuário e senha", em vez da caixa fixa deitada (4:3); no celular em pé ela fica em pé e bem maior. A confirmação do nome e o "Ponto registrado" ficam numa coluna centrada que não quebra: antes, na caixa baixa do celular, o nome ia para o lado da foto e os botões "Bater o ponto" e "Não sou eu" sumiam. Se não couber (celular deitado), a confirmação rola.
+
+Pedido do Fábio em 12/12/2026 (AC #11): o dispositivo só bate o ponto se estiver habilitado. Coluna tblpdv.ponto (boolean, padrão false em todos; api/database/pdv_ponto.sql, já rodado no dev). Só o Administrador liga e desliga, no Editar dispositivo (o gerente da filial edita o resto do cadastro, mas não vê o campo; a API recusa com 403 se outro mudar o valor). O detalhe do dispositivo mostra "Bater o ponto: Habilitado/Não habilitado". Desligado, a API recusa reconhecer, bater e bater com senha (403), e a tela /ponto mostra "Dispositivo não habilitado para o ponto" sem ligar a câmera.
 <!-- SECTION:NOTES:END -->

@@ -51,6 +51,9 @@ const CAMPOS_CONFIGURACAO = [
   'codportadorpix',
 ]
 
+// só o Administrador habilita o dispositivo para o ponto (TASK-313)
+const CAMPOS_ADMINISTRADOR = ['ponto']
+
 const registrosVazios = () => ({ negocios: [], pagamentos: [], ocorrencias: [], localizacoes: [] })
 
 export const dispositivoStore = defineStore(
@@ -168,9 +171,11 @@ export const dispositivoStore = defineStore(
     async function salvar(model) {
       if (salvando.value) return false
       salvando.value = true
-      const campos = pode.value.cadastro
-        ? [...CAMPOS_CADASTRO, ...CAMPOS_CONFIGURACAO]
-        : CAMPOS_CONFIGURACAO
+      const campos = [
+        ...(pode.value.cadastro ? CAMPOS_CADASTRO : []),
+        ...CAMPOS_CONFIGURACAO,
+        ...(pode.value.ativar ? CAMPOS_ADMINISTRADOR : []),
+      ]
       try {
         const { data } = await api.put(`/v1/pdv/dispositivo/${model.codpdv}`, {
           ...Object.fromEntries(campos.map((c) => [c, model[c] ?? null])),

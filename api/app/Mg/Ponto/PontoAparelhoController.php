@@ -24,8 +24,19 @@ class PontoAparelhoController extends Controller
         return ['data' => PontoAparelhoService::aparelho($request->attributes->get('pdv'))];
     }
 
+    // so' o dispositivo que o Administrador habilitou bate o ponto (tblpdv.ponto)
+    private static function habilitado(Request $request): void
+    {
+        abort_unless(
+            $request->attributes->get('pdv')->ponto,
+            403,
+            'Este dispositivo não está habilitado para o ponto. Peça ao Administrador.'
+        );
+    }
+
     public function reconhecer(Request $request)
     {
+        static::habilitado($request);
         $dados = $request->validate([
             'assinatura' => 'required|array',
             'modelo' => 'required|string|max:30',
@@ -35,6 +46,7 @@ class PontoAparelhoController extends Controller
 
     public function bater(Request $request)
     {
+        static::habilitado($request);
         $dados = $request->validate([
             'codcolaborador' => 'required|integer',
             'assinatura' => 'required|array',
@@ -51,6 +63,7 @@ class PontoAparelhoController extends Controller
 
     public function baterComSenha(Request $request)
     {
+        static::habilitado($request);
         $dados = $request->validate([
             'usuario' => 'required|string|max:50',
             'senha' => 'required|string|max:100',

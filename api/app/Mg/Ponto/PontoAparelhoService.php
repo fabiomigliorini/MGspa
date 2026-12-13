@@ -48,6 +48,8 @@ class PontoAparelhoService
             'codpdv' => $pdv->codpdv,
             'apelido' => $pdv->apelido,
             'filial' => $pdv->EstoqueLocal?->Filial?->filial,
+            // desligado, a tela avisa e nao liga a camera
+            'ponto' => (bool) $pdv->ponto,
             // a tela mostra o relógio com os segundos pela hora do servidor (Anexo IX, item 3)
             'agora' => (int) round(microtime(true) * 1000),
         ];

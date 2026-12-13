@@ -228,6 +228,17 @@ onMounted(carregar)
                     <q-item-label caption>Observações</q-item-label>
                   </q-item-section>
                 </q-item>
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="how_to_reg" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">
+                      {{ d.ponto ? 'Habilitado' : 'Não habilitado' }}
+                    </q-item-label>
+                    <q-item-label caption>Bater o ponto</q-item-label>
+                  </q-item-section>
+                </q-item>
                 <q-item v-if="d.navegador">
                   <q-item-section avatar>
                     <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" color="grey-6" />

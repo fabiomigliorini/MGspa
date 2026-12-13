@@ -15,7 +15,8 @@ import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
 // dispositivo (apelido, observações), os negócios (local de estoque, setor, natureza,
 // impressora), o pagamento (gaveta de dinheiro, maquineta e PIX pré-selecionados) e o
 // monitoramento. A filial não aparece: é a do local de estoque.
-// Administrador ou Gerente da filial alteram tudo; no próprio PDV o usuário altera só os padrões
+// Administrador ou Gerente da filial alteram tudo, menos o ponto, que só o Administrador habilita
+// (TASK-313); no próprio PDV o usuário altera só os padrões
 // dos negócios (local de estoque da mesma filial, natureza, impressora, maquineta e PIX), o resto
 // fica desabilitado. O servidor recusa o que ele não pode.
 const props = defineProps({
@@ -33,6 +34,8 @@ const codfilial = ref(null)
 const gavetaFilial = ref(null)
 
 const cadastro = computed(() => !!sDispositivo.pode.cadastro)
+// habilitar para o ponto: só o Administrador (TASK-313)
+const administrador = computed(() => !!sDispositivo.pode.ativar)
 const obrigatorio = (val) => !!val || 'Obrigatório'
 
 watch(
@@ -56,6 +59,7 @@ watch(
       monitoramento: props.pdv.monitoramento,
       minutosesquecido: props.pdv.minutosesquecido,
       observacoes: props.pdv.observacoes,
+      ponto: !!props.pdv.ponto,
     }
   },
 )
@@ -111,6 +115,9 @@ async function salvar() {
                 autogrow
                 :disable="!cadastro"
               />
+            </div>
+            <div v-if="administrador" class="col-12">
+              <q-toggle v-model="model.ponto" label="Habilitado para bater o ponto" />
             </div>
 
             <div class="col-12 text-subtitle2 text-grey-8">Negócios</div>

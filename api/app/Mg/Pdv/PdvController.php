@@ -580,6 +580,14 @@ class PdvController
         } else {
             abort(403, 'Só Administrador, Gerente da filial ou o próprio dispositivo!');
         }
+        // habilitar para o ponto (TASK-313): so' Administrador; mandar o valor que ja' tem passa
+        if (
+            array_key_exists('ponto', $dados)
+            && (bool) $dados['ponto'] !== (bool) $pdv->ponto
+            && !Autorizador::pode([])
+        ) {
+            abort(403, 'Só Administrador habilita o dispositivo para o ponto!');
+        }
 
         $pdv = PdvService::update($pdv, $dados);
         return new PdvResource($pdv);

@@ -48,6 +48,11 @@ class PdvService
         'codportadorpix',
     ];
 
+    // o que so' o Administrador altera: o dispositivo bate o ponto (TASK-313)
+    const CAMPOS_ADMINISTRADOR = [
+        'ponto',
+    ];
+
     // sem estes o dispositivo nao e' ativado
     const OBRIGATORIOS_ATIVAR = [
         'apelido' => 'Apelido',
@@ -515,7 +520,11 @@ class PdvService
     {
         $data = array_intersect_key(
             $data,
-            array_flip(array_merge(static::CAMPOS_CADASTRO, static::CAMPOS_CONFIGURACAO))
+            array_flip(array_merge(
+                static::CAMPOS_CADASTRO,
+                static::CAMPOS_CONFIGURACAO,
+                static::CAMPOS_ADMINISTRADOR
+            ))
         );
         foreach (['monitoramento', 'minutosesquecido'] as $campo) {
             if (array_key_exists($campo, $data) && $data[$campo] === '') {
