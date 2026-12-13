@@ -11,6 +11,8 @@ const props = defineProps({
 })
 
 const slots = defineSlots()
+// a foto não carregou: quem sabe de onde ela vem decide se busca um link novo
+const emit = defineEmits(['erro'])
 
 const falhou = ref(false)
 watch(
@@ -19,6 +21,11 @@ watch(
     falhou.value = false
   },
 )
+
+function falha() {
+  falhou.value = true
+  emit('erro')
+}
 
 const temFoto = computed(() => !!props.url && !falhou.value)
 const inicial = computed(() => (props.nome || '').trim().charAt(0).toUpperCase() || '?')
@@ -35,7 +42,7 @@ const cor = computed(() => (temFoto.value || slots.default ? undefined : 'grey-4
       fit="cover"
       no-spinner
       class="full-height"
-      @error="falhou = true"
+      @error="falha"
     />
     <slot v-else-if="$slots.default" />
     <template v-else>{{ inicial }}</template>

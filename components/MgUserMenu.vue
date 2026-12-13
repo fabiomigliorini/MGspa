@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, unref, watch } from 'vue'
+import { computed, ref, unref } from 'vue'
 import { Dialog, Notify } from 'quasar'
 import { tempoRelativo } from './formatters'
 import { forcarAtualizacao } from './pwaAtualizacao'
@@ -33,17 +33,17 @@ const codpessoa = computed(
 // no menu, a foto vai grande no topo, na largura do card; quem busca é o MgAvatarPessoa do
 // botão, e aqui só se lê a mesma resposta guardada na store
 const avatarStore = useAvatarPessoaStore()
-const fotoFalhou = ref(false)
+const fotoQueFalhou = ref(null)
 const foto = computed(() => {
-  if (fotoFalhou.value) return null
-  return avatarStore.pessoas[codpessoa.value]?.dados?.url?.card || null
+  const url = avatarStore.pessoas[codpessoa.value]?.dados?.url?.card || null
+  return url === fotoQueFalhou.value ? null : url
 })
-watch(
-  () => avatarStore.pessoas[codpessoa.value]?.dados?.url?.card,
-  () => {
-    fotoFalhou.value = false
-  },
-)
+// a foto não carregou: fica a inicial e, se o link venceu (aba aberta de um dia para o outro),
+// a store busca um novo e a foto volta
+function fotoNaoCarregou() {
+  fotoQueFalhou.value = foto.value
+  avatarStore.carregar(codpessoa.value)
+}
 
 function confirmarLogout() {
   Dialog.create({
@@ -90,7 +90,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
       <q-card flat bordered style="width: 320px; max-width: 65vw">
         <!-- FOTO, COM O NOME POR CIMA -->
         <a v-if="foto" :href="perfilUrl" class="block q-link">
-          <q-img :src="foto" :ratio="1" fit="cover" no-spinner @error="fotoFalhou = true">
+          <q-img :src="foto" :ratio="1" fit="cover" no-spinner @error="fotoNaoCarregou">
             <div class="absolute-bottom">
               <div class="text-subtitle1 text-weight-bold">{{ nome }}</div>
               <div v-if="pessoa" class="text-caption">{{ pessoa }}</div>

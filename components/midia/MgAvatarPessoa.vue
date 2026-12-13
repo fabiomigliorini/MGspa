@@ -31,7 +31,9 @@ const url = computed(() => {
 </script>
 
 <template>
-  <MgAvatar :url="url" :nome="dados?.fantasia" :size="size">
+  <!-- foto que não carrega com o link vencido (aba aberta de um dia para o outro, como a do
+       PDV): a store busca um link novo e a foto volta; com o link ainda válido, fica a inicial -->
+  <MgAvatar :url="url" :nome="dados?.fantasia" :size="size" @erro="store.carregar(codpessoa)">
     <template v-if="$slots.default" #default><slot /></template>
   </MgAvatar>
 </template>
