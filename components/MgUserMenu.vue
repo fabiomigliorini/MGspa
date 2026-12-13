@@ -119,8 +119,8 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
           </q-item-section>
         </q-item>
 
-        <!-- GRUPOS -->
-        <template v-if="permissoes.length">
+        <!-- GRUPOS E PDV (negocios), numa linha de texto para não dar rolagem -->
+        <template v-if="permissoes.length || pdv">
           <q-separator />
           <q-card-section class="q-pa-sm">
             <q-chip
@@ -132,17 +132,8 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
             >
               {{ perm }}
             </q-chip>
+            <div v-if="pdv" class="text-caption text-grey-7 ellipsis q-px-xs">PDV {{ pdv }}</div>
           </q-card-section>
-        </template>
-
-        <!-- PDV (negocios) -->
-        <template v-if="pdv">
-          <q-separator />
-          <q-item>
-            <q-item-section>
-              <q-item-label caption class="text-grey-7 ellipsis">PDV {{ pdv }}</q-item-label>
-            </q-item-section>
-          </q-item>
         </template>
 
         <!-- AÇÕES -->
