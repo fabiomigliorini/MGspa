@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-11 13:11'
-updated_date: '2026-12-13 01:47'
+updated_date: '2026-12-13 02:38'
 labels:
   - pessoas
 dependencies:
@@ -149,4 +149,6 @@ Testado no dev:
 - no navegador: o card em Relógios de Ponto, a linha levando para a escala e ponto do colaborador, e a janela do dia mostrando "Dev Fabio".
 
 Decidido pelo Fábio em 12/12/2026: em todo texto que a pessoa lê, o aparelho da loja se chama dispositivo, que é o nome do cadastro no Negócios. Isso vale para os cards de Relógios de Ponto, as Ocorrências do Ponto, a janela do AFD, o Meu Painel, o comprovante, o e-mail, a tela de bater o ponto e a janela do dia. Na janela do dia, os relógios e os dispositivos vêm em listas separadas ("Batidas no dispositivo Dev Fabio"); no ponto, a batida diz "Dispositivo Dev Fabio · NSR 3". Os nomes internos do código continuam como estavam.
+
+Corrigido em 12/12/2026, pelo print do celular: na tela de bater o ponto, a câmera ocupa todo o espaço livre entre o cabeçalho e o botão "Bater com usuário e senha", em vez da caixa fixa deitada (4:3); no celular em pé ela fica em pé e bem maior. A confirmação do nome e o "Ponto registrado" ficam numa coluna centrada que não quebra: antes, na caixa baixa do celular, o nome ia para o lado da foto e os botões "Bater o ponto" e "Não sou eu" sumiam. Se não couber (celular deitado), a confirmação rola.
 <!-- SECTION:NOTES:END -->

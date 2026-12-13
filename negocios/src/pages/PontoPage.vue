@@ -350,18 +350,18 @@ onUnmounted(() => {
         Sem internet: o ponto não está sendo registrado. Avise o gerente.
       </q-banner>
 
-      <!-- a câmera, com o que está acontecendo por cima -->
-      <div class="col column items-center justify-center q-pa-lg">
+      <!-- a câmera, com o que está acontecendo por cima: ocupa o espaço livre da tela -->
+      <div class="col column no-wrap items-center q-pa-lg">
         <div
-          class="relative-position bg-grey-10 overflow-hidden rounded-borders full-width"
-          style="max-width: 720px; aspect-ratio: 4 / 3"
+          class="col relative-position bg-grey-10 overflow-hidden rounded-borders full-width"
+          style="max-width: 720px"
         >
           <video
             ref="video"
             autoplay
             playsinline
             muted
-            class="full-width full-height"
+            class="absolute-full fit"
             style="object-fit: cover; transform: scaleX(-1)"
           />
 
@@ -380,50 +380,54 @@ onUnmounted(() => {
             <div class="text-subtitle1 q-mt-md">Preparando o reconhecimento…</div>
           </div>
 
-          <!-- reconhecido: confirma o nome -->
+          <!-- reconhecido: confirma o nome (centrado; se não couber, rola sem cortar o topo) -->
           <div
             v-else-if="estado === 'confirmar' && pessoa"
-            class="absolute-full column flex-center bg-white text-center q-pa-lg"
+            class="absolute-full column no-wrap bg-white scroll-y"
           >
-            <q-avatar size="160px" color="grey-4" text-color="grey-7">
-              <img v-if="pessoa.foto" :src="pessoa.foto" />
-              <q-icon v-else name="person" />
-            </q-avatar>
-            <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ pessoa.nome }}</div>
-            <div class="row q-gutter-md q-mt-xl">
-              <q-btn
-                unelevated
-                size="xl"
-                color="primary"
-                icon="how_to_reg"
-                label="Bater o ponto"
-                :loading="sPonto.salvando"
-                @click="bater"
-              />
-              <q-btn
-                flat
-                size="lg"
-                color="grey-8"
-                label="Não sou eu"
-                :disable="sPonto.salvando"
-                @click="naoSouEu"
-              />
+            <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
+              <q-avatar size="160px" color="grey-4" text-color="grey-7">
+                <img v-if="pessoa.foto" :src="pessoa.foto" />
+                <q-icon v-else name="person" />
+              </q-avatar>
+              <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ pessoa.nome }}</div>
+              <div class="row justify-center q-gutter-md q-mt-xl">
+                <q-btn
+                  unelevated
+                  size="xl"
+                  color="primary"
+                  icon="how_to_reg"
+                  label="Bater o ponto"
+                  :loading="sPonto.salvando"
+                  @click="bater"
+                />
+                <q-btn
+                  flat
+                  size="lg"
+                  color="grey-8"
+                  label="Não sou eu"
+                  :disable="sPonto.salvando"
+                  @click="naoSouEu"
+                />
+              </div>
             </div>
           </div>
 
           <!-- registrado -->
           <div
             v-else-if="estado === 'feito' && batida"
-            class="absolute-full column flex-center bg-white text-center q-pa-lg"
+            class="absolute-full column no-wrap bg-white scroll-y"
           >
-            <q-icon name="check_circle" color="positive" size="120px" />
-            <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ batida.nome }}</div>
-            <div class="text-h2 text-weight-bold text-positive q-mt-sm">{{ batida.hora }}</div>
-            <div class="text-subtitle1 text-grey-7 q-mt-sm">
-              Ponto registrado · NSR {{ String(batida.nsr).padStart(9, '0') }}
-            </div>
-            <div class="text-caption text-grey-6 q-mt-xs">
-              O comprovante fica no Meu Painel e vai por e-mail.
+            <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
+              <q-icon name="check_circle" color="positive" size="120px" />
+              <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ batida.nome }}</div>
+              <div class="text-h2 text-weight-bold text-positive q-mt-sm">{{ batida.hora }}</div>
+              <div class="text-subtitle1 text-grey-7 q-mt-sm">
+                Ponto registrado · NSR {{ String(batida.nsr).padStart(9, '0') }}
+              </div>
+              <div class="text-caption text-grey-6 q-mt-xs">
+                O comprovante fica no Meu Painel e vai por e-mail.
+              </div>
             </div>
           </div>
 
