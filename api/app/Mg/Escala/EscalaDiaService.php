@@ -138,9 +138,8 @@ class EscalaDiaService
     {
         $c = Carbon::parse($data);
         $col = collect(E::colaboradores($c, $c))->firstWhere('codcolaborador', $codcolaborador);
-        if (!$col) {
-            throw new \Exception('Colaborador sem contrato ativo ou sem setor no período do RH nesta data.');
-        }
+        // recusa com o aviso (422), também na leitura do dia, que não passa pela transação
+        abort_unless($col, 422, 'Colaborador sem contrato ativo ou sem setor no período do RH nesta data.');
         return $col;
     }
 

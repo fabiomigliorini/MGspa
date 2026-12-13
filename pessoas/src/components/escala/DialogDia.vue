@@ -59,6 +59,8 @@ const aberto = computed({
 
 const carregar = async () => {
   det.value = await sEscala.detalheDia(props.codcolaborador, props.data)
+  // sem o dia (o aviso já saiu), a janela fecha em vez de ficar carregando
+  if (!det.value) emit('update:modelValue', false)
 }
 
 watch(
