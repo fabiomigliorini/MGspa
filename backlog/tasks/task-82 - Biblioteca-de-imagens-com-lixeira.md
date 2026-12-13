@@ -3,11 +3,11 @@ id: TASK-82
 title: >-
   Fotos numa pasta só, sem lixeira, sem tamanho pra listagem e sem controle de
   quem mexe
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:56'
-updated_date: '2026-12-12 23:38'
+updated_date: '2026-12-13 01:22'
 labels:
   - estoque
   - api
@@ -37,8 +37,7 @@ Origem: estoque/docs/BLUEPRINT_MIGRACAO_MGLARA.md — Fase C.7; levantamento e d
 - [x] #6 Tela da pessoa no Pessoas como a prévia aprovada: avatar grande no cabeçalho e card Fotos abaixo dos Detalhes
 - [x] #7 Avatar da pessoa no select de pessoa e no ícone do usuário
 - [x] #8 Lixeira da midia no Pessoas, só para o Administrador: fotos excluídas com filtro e Restaurar (desabilitado, com o motivo, quando a pessoa foi excluída)
-- [ ] #9 Produto, marca, hierarquia e prancheta migram da tblimagem para a midia (MgGaleriaProduto; jpg quando uma integração pedir), sem URL de imagem montada fora do motor (ex-TASK-64) e sem a pasta e o symlink velhos
-- [x] #10 Rosto e termo da LGPD na galeria da pessoa física: botão de rosto na janela da foto (a Human confere um rosto só e gera a assinatura; sem o termo, o termo abre antes), termo assinado com o dedo, PDF e Retirar (as fotos deixam de ser rosto); girar ou cortar recalcula o rosto; components/midia/rosto.js compartilhado com a TASK-313
+- [x] #9 Rosto e termo da LGPD na galeria da pessoa física: botão de rosto na janela da foto (a Human confere um rosto só e gera a assinatura; sem o termo, o termo abre antes), termo assinado com o dedo, PDF e Retirar (as fotos deixam de ser rosto); girar ou cortar recalcula o rosto; components/midia/rosto.js compartilhado com a TASK-313
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -190,4 +189,6 @@ Feito em 12/12/2026, escolhas de implementação sem pergunta (o Fábio estava f
 - Human 3.3.6, com os modelos do jsdelivr na mesma versão; o modelorosto gravado é human-faceres-3.3.6. Trocar a versão obriga a marcar os rostos de novo.
 - O quadro de assinar dos cientes foi para @components (MgQuadroAssinatura) para servir ao termo.
 - O texto do termo é guardado sem negrito e com a data por extenso; a primeira linha é o título.
+
+12/12/2026: o AC #9 (produto, marca, hierarquia e prancheta saem da tblimagem para a midia) foi para a TASK-319, a pedido do Fábio, para esta task fechar.
 <!-- SECTION:NOTES:END -->

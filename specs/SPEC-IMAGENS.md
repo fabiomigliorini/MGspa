@@ -21,7 +21,7 @@ imagem, 162 marcas, 85 registros com `arquivo` nulo.
 
 | Tema | Decisão |
 |---|---|
-| Estrutura | Motor novo à parte: `tblmidia`, `tblpessoamidia`, `tblpessoa.codpessoamidia` e a pasta `/opt/www/Arquivos/Midia`. A `tblimagem` só é convertida depois (AC #9). |
+| Estrutura | Motor novo à parte: `tblmidia`, `tblpessoamidia`, `tblpessoa.codpessoamidia` e a pasta `/opt/www/Arquivos/Midia`. A `tblimagem` só é convertida depois (TASK-319). |
 | Primeira fase | Tipos `pessoa` (foto da pessoa física, privada), `logotipo` (pessoa jurídica, pública) e `batida` (foto da batida com senha, privada; TASK-313). |
 | Lista de tipos | Enum `Mg\Midia\MidiaTipo`: diz se é público e o teto do lado maior (pessoa 2048, logotipo 1024, batida 1024; produto 2048 quando migrar). |
 | Original | É a foto já cortada pelo editor: guardada no formato em que veio (jpg, png ou webp), na posição certa, sem EXIF, reduzida só se passar do teto. Nunca muda: girar ou cortar de novo cria outra imagem. |
@@ -165,7 +165,7 @@ Onde aparece:
 - Pessoas, Administração > Lixeira de Fotos (`/midia/lixeira`): só o Administrador. Grade de cards;
   a foto abre numa janela com os detalhes, Ir para a pessoa, Restaurar e Eliminar.
 
-## Depois: produto, marca, hierarquia e prancheta (AC #9)
+## Depois: produto, marca, hierarquia e prancheta (TASK-319)
 
 Migram da `tblimagem` para a midia, com as mesmas regras (uuid, tamanhos, URL pronta, lixeira).
 Vira um `MgGaleriaProduto` sobre o `MgGaleria`, e o jpg entra quando a primeira integração pedir (o
