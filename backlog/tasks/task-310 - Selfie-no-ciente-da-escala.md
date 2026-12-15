@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-11 03:06'
-updated_date: '2026-12-11 15:22'
+updated_date: '2026-12-15 00:30'
 labels:
   - pessoas
 dependencies: []
@@ -22,7 +22,7 @@ Segunda etapa da assinatura do ciente da escala de folgas (doc-10). Hoje o colab
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Foto de referência do colaborador tirada pelo RH, com o consentimento da LGPD
+- [x] #1 Foto de referência do colaborador tirada pelo RH, com o consentimento da LGPD
 - [ ] #2 Selfie no ciente, comparada com a foto de referência, com prova de vida simples
 - [x] #3 Nome da pessoa nas visões mês, semana e dia da escala abre o cadastro da pessoa
 - [x] #4 Rodízio alterna as folgas do grupo também depois de semana de sábado fechado (as duas do Vendas Imperial folgavam sempre juntas)
@@ -43,4 +43,6 @@ AC #5 e #6 (11/12/2026): com a escala em produção, as unidades empilhadas fica
 AC #5, #6 e #7 (11/12/2026): uma aba por unidade no mês, na semana e no dia (AbasUnidade + composable useUnidadeEscala). A unidade vai no endereço (?unidade=) e segue nos links entre mês, semana e dia, nas setas ‹ › e na seta de voltar; sem ela no endereço, abre na última olhada (localStorage escalaUnidade). A API passou a mandar o resumo dentro de cada unidade (mês: rascunho, ciente pendente, folgas a compensar, diárias; semana: ciente pendente, diárias, abaixo da carga; dia: trabalham, folgam, afastados, diárias), e os cards mostram o da aba; a janela Ciente pendente filtra pela unidade da aba. Na semana, o card Situação passou a ser da unidade (Publicada em dd/mm, Rascunho com publicar até dd/mm, Sem escala), e a linha de baixo do título é a trilha (Janeiro de 2027); no dia, a trilha é Janeiro de 2027 › 04 a 10/01, com o feriado depois. A régua do dia ajusta as horas só à unidade da aba. No dia, EscalaVisaoService::dia não pula mais quem não tem dia gravado nem afastamento: entra na linha do setor dele com Sem escala. Teste: /escala/2027-01, trocar de aba e ver os cards mudarem; entrar numa semana e num dia e ver a mesma aba; voltar pela trilha e pela seta; fechar e abrir /escala de novo, abre na última aba. Dia 08/12/2026 no Botânico: todos os colaboradores, o Gustavo em Férias e os outros com Sem escala.
 
 Endereços (11/12/2026, pedido dele): a unidade saiu do ?unidade= e foi para o caminho: /escala/{codunidade}/{ano}/{mes}, /escala/{codunidade}/{ano}/{mes}/{dia}/semana e /escala/{codunidade}/{ano}/{mes}/{dia}/dia. /escala sozinho abre na última unidade olhada (localStorage escalaUnidade), no mês de hoje, e o endereço se completa sozinho; a semana aberta por um dia do meio dela vai para a segunda; unidade sem ninguém no período troca para a última olhada ou a primeira. Os endereços antigos (/escala/2026-12, /escala/semana/…, /escala/dia/…) deixaram de abrir.
+
+AC #1 (14/12/2026, conferido no código): atendido pela TASK-82. A foto de referência é a foto marcada como rosto na galeria da pessoa (MgGaleriaPessoa, tblpessoamidia.assinaturarosto), e marcar pede antes o termo da LGPD assinado com o dedo na tela de quem cadastra (MgTermoRosto, PessoaConsentimentoService). O texto do termo (versão 1) cita o ponto e a compra, não o ciente da escala.
 <!-- SECTION:NOTES:END -->

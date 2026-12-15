@@ -1,11 +1,11 @@
 ---
 id: TASK-317
 title: Listagem de pessoas com foto e agrupada por grupo econômico
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-12 23:38'
-updated_date: '2026-12-13 03:30'
+updated_date: '2026-12-15 00:30'
 labels:
   - pessoas
 dependencies: []
@@ -24,13 +24,13 @@ Mockup aprovado em 12/12/2026: https://claude.ai/artifact/2TsMWM3UGXrJ5vbWS1M4AH
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Listagem no padrão da TASK-177: card central com largura máxima, linha que só abre a pessoa, filtros no painel lateral e o + azul
-- [ ] #2 Linha com avatar, fantasia e razão social, CNPJ/CPF, IE e IM, e o endereço (rua, número, bairro e cidade/UF no fim); inativo com o nome riscado
-- [ ] #3 Avatar da pessoa na linha: a foto principal (TASK-82); sem foto, o ícone de empresa ou de pessoa
-- [ ] #4 Pessoas agrupadas por grupo econômico: ordem alfabética, o grupo na posição do nome dele, faixa com o nome e a quantidade que abre o grupo, e as pessoas do grupo recuadas embaixo
-- [ ] #5 Grupo econômico com avatar: incluir, trocar e tirar na tela do grupo
-- [ ] #6 Avatar do grupo na faixa do grupo na listagem
-- [ ] #7 Botões do grupo econômico (editar, avatar, excluir, inativar e o + de grupo novo) só aparecem para quem tem a permissão que a API exige (Financeiro)
+- [x] #1 Listagem no padrão da TASK-177: card central com largura máxima, linha que só abre a pessoa, filtros no painel lateral e o + azul
+- [x] #2 Linha com avatar, fantasia e razão social, CNPJ/CPF, IE e IM, e o endereço (rua, número, bairro e cidade/UF no fim); inativo com o nome riscado
+- [x] #3 Avatar da pessoa na linha: a foto principal (TASK-82); sem foto, o ícone de empresa ou de pessoa
+- [x] #4 Pessoas agrupadas por grupo econômico: ordem alfabética, o grupo na posição do nome dele, faixa com o nome e a quantidade que abre o grupo, e as pessoas do grupo recuadas embaixo
+- [x] #5 Grupo econômico com avatar: incluir, trocar e tirar na tela do grupo
+- [x] #6 Avatar do grupo na faixa do grupo na listagem
+- [x] #7 Botões do grupo econômico (editar, avatar, excluir, inativar e o + de grupo novo) só aparecem para quem tem a permissão que a API exige (Financeiro)
 <!-- AC:END -->
 
 ## Implementation Notes
