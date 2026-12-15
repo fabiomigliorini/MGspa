@@ -70,7 +70,19 @@ defineProps({
               text-color="white"
               icon="palette"
             >
-              Colorido
+              <template v-if="arquivo.instrucoes.paginascor">
+                Colorido só nas páginas {{ arquivo.instrucoes.paginascor }}
+              </template>
+              <template v-else>Colorido</template>
+            </q-chip>
+            <q-chip
+              v-if="arquivo.instrucoes.paginascor"
+              square
+              outline
+              color="grey-8"
+              icon="contrast"
+            >
+              As outras em preto e branco
             </q-chip>
             <q-chip v-else square outline color="grey-8" icon="contrast">Preto e branco</q-chip>
           </template>

@@ -343,21 +343,74 @@ class AtendimentoPedidoService
 
     /**
      * As opções de um arquivo, conferidas: o papel do catálogo, a cor (só no papel que tem preto e
-     * branco e colorido), o frente e verso (só no papel que tem), as cópias, a encadernação e a
+     * branco e colorido), as páginas coloridas quando só algumas têm cor, o frente e verso (só no
+     * papel que tem), as cópias, a encadernação (sozinha ou junto com o arquivo anterior) e a
      * plastificação (as duas podem vir juntas).
      */
     public static function opcoesArquivo(array $opcoes): array
     {
         $papel = config('mg.atendimento.papeis.' . ($opcoes['papel'] ?? ''));
         abort_unless(is_array($papel), 422, 'Escolha o papel.');
+        $cor = isset($papel['barras']['pb']) && !empty($opcoes['cor']);
+        $paginascor = null;
+        if ($cor && trim((string) ($opcoes['paginascor'] ?? '')) !== '') {
+            $total = (int) ($opcoes['paginas'] ?? 0);
+            $coloridas = static::lerPaginas($opcoes['paginascor'], $total);
+            // todas coloridas e' o colorido inteiro
+            if (count($coloridas) < $total) {
+                $paginascor = static::escreverPaginas($coloridas);
+            }
+        }
         return [
             'papel' => $opcoes['papel'],
-            'cor' => isset($papel['barras']['pb']) && !empty($opcoes['cor']),
+            'cor' => $cor,
+            'paginascor' => $paginascor,
             'frenteverso' => $papel['frenteverso'] && !empty($opcoes['frenteverso']),
             'copias' => max(1, (int) ($opcoes['copias'] ?? 1)),
             'encadernacao' => !empty($opcoes['encadernacao']),
+            'encadernacaoanterior' => !empty($opcoes['encadernacao']) && !empty($opcoes['encadernacaoanterior']),
             'plastificacao' => !empty($opcoes['plastificacao']),
         ];
+    }
+
+    /**
+     * As páginas de um PDF escritas pelo cliente ("2-4, 9" ou "2 a 4; 9"), em ordem e sem repetir.
+     * Recusa o que não entende e a página que o arquivo não tem.
+     *
+     * @return int[]
+     */
+    public static function lerPaginas(string $texto, int $total): array
+    {
+        $partes = preg_split('/[,;\s]+/', preg_replace('/\s*(-|–|\ba\b)\s*/iu', '-', trim($texto)), -1, PREG_SPLIT_NO_EMPTY);
+        abort_if(empty($partes), 422, 'Informe as páginas coloridas, como 2-4, 9.');
+        $paginas = [];
+        foreach ($partes as $parte) {
+            abort_unless(preg_match('/^(\d+)(?:-(\d+))?$/', $parte, $m), 422, "Não entendi as páginas coloridas \"{$parte}\".");
+            $de = (int) $m[1];
+            $ate = isset($m[2]) ? (int) $m[2] : $de;
+            abort_if($de < 1 || $de > $ate, 422, "As páginas coloridas \"{$parte}\" não existem.");
+            abort_if($ate > $total, 422, "O arquivo tem {$total} páginas; a {$ate} não existe.");
+            for ($p = $de; $p <= $ate; $p++) {
+                $paginas[$p] = $p;
+            }
+        }
+        ksort($paginas);
+        return array_values($paginas);
+    }
+
+    /** As páginas de volta em texto, curto: [2, 3, 4, 9] vira "2-4, 9". */
+    public static function escreverPaginas(array $paginas): string
+    {
+        $trechos = [];
+        foreach ($paginas as $p) {
+            $ultimo = count($trechos) - 1;
+            if ($ultimo >= 0 && $p === $trechos[$ultimo][1] + 1) {
+                $trechos[$ultimo][1] = $p;
+            } else {
+                $trechos[] = [$p, $p];
+            }
+        }
+        return implode(', ', array_map(fn($t) => $t[0] === $t[1] ? "{$t[0]}" : "{$t[0]}-{$t[1]}", $trechos));
     }
 
     /** A faixa de preço da impressão pela quantidade: quanto mais, mais barato. */
@@ -372,7 +425,8 @@ class AtendimentoPedidoService
 
     /**
      * A conta do pedido, arquivo por arquivo: as impressões (páginas × cópias), o kit de
-     * encadernação (um por cópia, pelo número de folhas) e a plastificação (uma por folha). A
+     * encadernação (um por cópia, pelo número de folhas; os arquivos encadernados junto com o
+     * anterior somam as folhas num kit só, cobrado no primeiro) e a plastificação (uma por folha). A
      * faixa sai do total do mesmo produto no pedido, como o PDV cobraria: dois arquivos de 60
      * páginas A4 preto e branco somam 120 e os dois ficam na faixa B. Devolve a conta de cada
      * arquivo, os produtos somados, o total, a fila e o motivo quando alguma opção não cabe.
@@ -395,10 +449,24 @@ class AtendimentoPedidoService
             $paginas = (int) $arquivo['paginas'];
             // cada arquivo comeca numa folha nova
             $folhas = $opcoes['frenteverso'] ? (int) ceil($paginas / 2) : $paginas;
-            $chaveCor = isset($papel['barras']['pb']) ? ($opcoes['cor'] ? 'cor' : 'pb') : 'unico';
             $impressoes = $paginas * $opcoes['copias'];
-            $produto = "{$opcoes['papel']}|{$chaveCor}";
-            $impressoesProduto[$produto] = ($impressoesProduto[$produto] ?? 0) + $impressoes;
+            // as paginas de cada cor: o colorido so' nas coloridas soma as duas
+            if (!isset($papel['barras']['pb'])) {
+                $porCor = ['unico' => $paginas];
+            } elseif (!$opcoes['cor']) {
+                $porCor = ['pb' => $paginas];
+            } elseif ($opcoes['paginascor'] === null) {
+                $porCor = ['cor' => $paginas];
+            } else {
+                $coloridas = count(static::lerPaginas($opcoes['paginascor'], $paginas));
+                $porCor = ['cor' => $coloridas, 'pb' => $paginas - $coloridas];
+            }
+            $impressoesCor = [];
+            foreach ($porCor as $chaveCor => $paginasCor) {
+                $produto = "{$opcoes['papel']}|{$chaveCor}";
+                $impressoesCor[$chaveCor] = $paginasCor * $opcoes['copias'];
+                $impressoesProduto[$produto] = ($impressoesProduto[$produto] ?? 0) + $impressoesCor[$chaveCor];
+            }
             if ($opcoes['plastificacao']) {
                 $plastificacaoTamanho[$papel['tamanho']] = ($plastificacaoTamanho[$papel['tamanho']] ?? 0)
                     + $folhas * $opcoes['copias'];
@@ -407,8 +475,7 @@ class AtendimentoPedidoService
                 'paginas' => $paginas,
                 'folhas' => $folhas,
                 'impressoes' => $impressoes,
-                'produto' => $produto,
-                'chavecor' => $chaveCor,
+                'impressoescor' => $impressoesCor,
             ];
         }
 
@@ -416,14 +483,37 @@ class AtendimentoPedidoService
         $erro = null;
         foreach ($contas as $i => $conta) {
             $papel = $config['papeis'][$conta['papel']];
-            $faixa = static::faixa($impressoesProduto[$conta['produto']]);
-            $itens = [['barras' => $papel['barras'][$conta['chavecor']][$faixa], 'quantidade' => $conta['impressoes']]];
+            $itens = [];
+            $faixas = [];
+            foreach ($conta['impressoescor'] as $chaveCor => $impressoesCor) {
+                $faixa = static::faixa($impressoesProduto["{$conta['papel']}|{$chaveCor}"]);
+                $faixas[] = $faixa;
+                $itens[] = ['barras' => $papel['barras'][$chaveCor][$faixa], 'quantidade' => $impressoesCor];
+            }
             $erroArquivo = null;
-            if ($conta['encadernacao']) {
+            if ($conta['encadernacaoanterior']) {
+                // vai na encadernacao do anterior: o kit ja' saiu no primeiro do grupo
+                $anterior = $contas[$i - 1] ?? null;
+                $tamanhoAnterior = $anterior ? $config['papeis'][$anterior['papel']]['tamanho'] : null;
+                if (!$anterior) {
+                    $erroArquivo = 'O primeiro arquivo não tem anterior para encadernar junto.';
+                } elseif (!$anterior['encadernacao']) {
+                    $erroArquivo = 'O arquivo anterior não tem encadernação para juntar.';
+                } elseif ($tamanhoAnterior !== $papel['tamanho']) {
+                    $erroArquivo = "Para encadernar junto, o papel tem que ser {$tamanhoAnterior}, como o do anterior.";
+                } elseif ($anterior['copias'] !== $conta['copias']) {
+                    $erroArquivo = "Para encadernar junto, as cópias têm que ser as do anterior ({$anterior['copias']}).";
+                }
+            } elseif ($conta['encadernacao']) {
+                // as folhas dos que vem logo depois, encadernados junto com este
+                $folhasGrupo = $conta['folhas'];
+                for ($j = $i + 1; $j < count($contas) && $contas[$j]['encadernacaoanterior']; $j++) {
+                    $folhasGrupo += $contas[$j]['folhas'];
+                }
                 $kits = $config['encadernacao'][$papel['tamanho']] ?? [];
                 $kit = null;
                 foreach ($kits as $ate => $barras) {
-                    if ($conta['folhas'] <= $ate) {
+                    if ($folhasGrupo <= $ate) {
                         $kit = $barras;
                         break;
                     }
@@ -432,7 +522,9 @@ class AtendimentoPedidoService
                     $erroArquivo = "Encadernação não existe no papel {$papel['descricao']}.";
                 } elseif (!$kit) {
                     $erroArquivo = "Encadernação no {$papel['tamanho']} até " . max(array_keys($kits))
-                        . " folhas por cópia; este arquivo tem {$conta['folhas']}.";
+                        . ' folhas por cópia; ' . ($folhasGrupo === $conta['folhas']
+                            ? "este arquivo tem {$folhasGrupo}."
+                            : "os arquivos encadernados juntos somam {$folhasGrupo}.");
                 } else {
                     $itens[] = ['barras' => $kit, 'quantidade' => $conta['copias']];
                 }
@@ -447,7 +539,7 @@ class AtendimentoPedidoService
             if ($erroArquivo && !$erro) {
                 $erro = count($contas) > 1 ? 'Arquivo ' . ($i + 1) . ": {$erroArquivo}" : $erroArquivo;
             }
-            $contas[$i]['faixa'] = $faixa;
+            $contas[$i]['faixa'] = implode('/', array_unique($faixas));
             $contas[$i]['itens'] = $itens;
             $contas[$i]['erro'] = $erroArquivo;
         }
@@ -485,9 +577,11 @@ class AtendimentoPedidoService
             $saida[] = [
                 'papel' => $conta['papel'],
                 'cor' => $conta['cor'],
+                'paginascor' => $conta['paginascor'],
                 'frenteverso' => $conta['frenteverso'],
                 'copias' => $conta['copias'],
                 'encadernacao' => $conta['encadernacao'],
+                'encadernacaoanterior' => $conta['encadernacaoanterior'],
                 'plastificacao' => $conta['plastificacao'],
                 'descricao' => static::descricaoOpcoes($conta),
                 'paginas' => $conta['paginas'],
@@ -574,9 +668,11 @@ class AtendimentoPedidoService
             'paginas' => $a->paginas,
             'papel' => $a->papel,
             'cor' => $a->cor,
+            'paginascor' => $a->paginascor,
             'frenteverso' => $a->frenteverso,
             'copias' => $a->copias,
             'encadernacao' => $a->encadernacao,
+            'encadernacaoanterior' => $a->encadernacaoanterior,
             'plastificacao' => $a->plastificacao,
         ])->all();
         return static::orcamento($arquivos, (bool) $pedido->preferencial);
@@ -644,9 +740,11 @@ class AtendimentoPedidoService
                 'codatendimentopedido' => $pedido->codatendimentopedido,
                 'papel' => $arquivo['papel'],
                 'cor' => $arquivo['cor'],
+                'paginascor' => $arquivo['paginascor'],
                 'frenteverso' => $arquivo['frenteverso'],
                 'copias' => $arquivo['copias'],
                 'encadernacao' => $arquivo['encadernacao'],
+                'encadernacaoanterior' => $arquivo['encadernacaoanterior'],
                 'plastificacao' => $arquivo['plastificacao'],
                 'valor' => $arquivo['valor'],
             ]);
@@ -841,7 +939,8 @@ class AtendimentoPedidoService
         $papel = config("mg.atendimento.papeis.{$opcoes['papel']}");
         $partes = [$papel['descricao'] ?? $opcoes['papel']];
         if (isset($papel['barras']['pb'])) {
-            $partes[] = $opcoes['cor'] ? 'colorido' : 'preto e branco';
+            $partes[] = !$opcoes['cor'] ? 'preto e branco'
+                : (empty($opcoes['paginascor']) ? 'colorido' : "colorido só nas páginas {$opcoes['paginascor']}");
         }
         if ($opcoes['frenteverso']) {
             $partes[] = 'frente e verso';
@@ -853,11 +952,16 @@ class AtendimentoPedidoService
         return implode(' · ', $partes);
     }
 
-    /** A encadernação e a plastificação do arquivo, em texto (o A3 encaderna na borda menor). */
+    /**
+     * A encadernação e a plastificação do arquivo, em texto (o A3 encaderna na borda menor; o
+     * arquivo junto com o anterior vai na mesma encadernação).
+     */
     protected static function acabamentos(array $opcoes, ?array $papel): array
     {
         $acabamentos = [];
-        if (!empty($opcoes['encadernacao'])) {
+        if (!empty($opcoes['encadernacaoanterior'])) {
+            $acabamentos[] = 'Encadernação junto com o arquivo anterior';
+        } elseif (!empty($opcoes['encadernacao'])) {
             // o A3 so' encaderna na borda menor: o atendente le' aqui
             $acabamentos[] = ($papel['tamanho'] ?? null) === 'A3' ? 'Encadernação na borda menor' : 'Encadernação';
         }
@@ -876,9 +980,11 @@ class AtendimentoPedidoService
             'opcoes' => static::descricaoOpcoes([
                 'papel' => $arquivo->papel,
                 'cor' => $arquivo->cor,
+                'paginascor' => $arquivo->paginascor,
                 'frenteverso' => $arquivo->frenteverso,
                 'copias' => $arquivo->copias,
                 'encadernacao' => $arquivo->encadernacao,
+                'encadernacaoanterior' => $arquivo->encadernacaoanterior,
                 'plastificacao' => $arquivo->plastificacao,
             ]),
             'valor' => $arquivo->valor,
@@ -931,10 +1037,13 @@ class AtendimentoPedidoService
             // o papel sem preto e branco (fotografico) nao tem cor para escolher
             'temcor' => isset($papel['barras']['pb']),
             'cor' => (bool) $arquivo->cor,
+            // com cor, so' estas saem coloridas ("2-4, 9"); nulo = todas
+            'paginascor' => $arquivo->cor ? $arquivo->paginascor : null,
             'frenteverso' => (bool) $arquivo->frenteverso,
             'copias' => (int) $arquivo->copias,
             'acabamentos' => static::acabamentos([
                 'encadernacao' => $arquivo->encadernacao,
+                'encadernacaoanterior' => $arquivo->encadernacaoanterior,
                 'plastificacao' => $arquivo->plastificacao,
             ], $papel),
         ];

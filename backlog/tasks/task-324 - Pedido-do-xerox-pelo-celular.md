@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-15 23:28'
+updated_date: '2026-12-15 23:58'
 labels:
   - negocios
 dependencies:
@@ -66,11 +66,12 @@ Decisões (14/12/2026):
 - [x] #22 Foto com resolução baixa para o tamanho escolhido avisa que vai sair borrada, sem impedir
 - [x] #23 As páginas do pedido e da senha terminam com Fazer outro pedido (na mesma loja; na senha, só quando ela já tem pedido) e Meus pedidos (o início)
 - [x] #24 Os botões de ação ficam num rodapé fixo, que não some no scroll: Voltar à esquerda e a ação principal da etapa à direita; as ações secundárias ficam na página
-- [ ] #25 Na montagem, além dos tamanhos padrão, o cliente pode digitar um tamanho personalizado (largura × altura em cm), que recorta, mistura com os outros e leva a linha de corte como os padrões; recusa o que não cabe na folha e avisa se vai sair borrada
-- [ ] #26 No PDF de mais de uma página, o cliente escolhe Todas ou Só algumas páginas (ex.: 10-20, 30-35); o preço e o limite da encadernação contam só essas, e no balcão chega o arquivo já cortado
-- [ ] #27 Na cor, a opção Colorido só onde tem cor: o celular acha as páginas coloridas e mostra a lista para o cliente conferir e ajustar; as outras saem em preto e branco e o preço soma as duas
-- [ ] #28 Vários PDFs numa encadernação só: cada PDF continua um arquivo do pedido, com a opção Encadernar junto com o arquivo anterior no acabamento
+- [x] #25 Na montagem, além dos tamanhos padrão, o cliente pode digitar um tamanho personalizado (largura × altura em cm), que recorta, mistura com os outros e leva a linha de corte como os padrões; recusa o que não cabe na folha e avisa se vai sair borrada
+- [x] #26 No PDF de mais de uma página, o cliente escolhe Todas ou Só algumas páginas (ex.: 10-20, 30-35); o preço e o limite da encadernação contam só essas, e no balcão chega o arquivo já cortado
+- [x] #27 Na cor, a opção Colorido só onde tem cor: o celular acha as páginas coloridas e mostra a lista para o cliente conferir e ajustar; as outras saem em preto e branco e o preço soma as duas
+- [x] #28 Vários PDFs numa encadernação só: cada PDF continua um arquivo do pedido, com a opção Encadernar junto com o arquivo anterior no acabamento
 - [x] #29 Encadernação e plastificação em etapas separadas, e o mesmo arquivo pode levar as duas; cada quadro mostra o preço da unidade e quanto soma naquele arquivo
+- [x] #30 A distância de cada loja na página inicial sai da posição real da loja, conferida no Google Maps, não da localização dos PDVs
 <!-- AC:END -->
 
 ## Implementation Notes

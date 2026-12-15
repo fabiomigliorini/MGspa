@@ -8,10 +8,9 @@
 --                              onde fica a loja: a pagina inicial do celular
 --                              ordena os setores pela distancia e o passo a
 --                              passo pede para confirmar a loja quando o
---                              cliente esta' longe. Nasce com a mediana da
---                              localizacao dos PDVs da loja
---                              (tblpdvlocalizacao, precisao ate' 50 m); a loja
---                              sem PDV com localizacao fica sem posicao.
+--                              cliente esta' longe. A posicao de cada loja
+--                              com copias foi conferida no Google Maps; a
+--                              loja sem posicao fica no fim da lista.
 --   tblatendimentopedido       o pedido: a loja (setor do xerox), o cliente
 --                              (nome, celular, CPF/CNPJ opcional), se e'
 --                              preferencial, o total de paginas e o valor
@@ -49,25 +48,18 @@ COMMENT ON COLUMN tblunidadenegocio.latitude IS
 COMMENT ON COLUMN tblunidadenegocio.longitude IS
     'Posicao da loja (TASK-324): o pedido pelo celular ordena os setores pela distancia';
 
--- a mediana da localizacao dos PDVs da loja; so' onde ainda nao tem posicao
+-- a posicao de cada loja, conferida no Google Maps (15/12/2026). Nao sai da localizacao dos
+-- PDVs: o PDV configurado no escritorio leva a loja para la' (o Andre Maggi ficava a 59 m do
+-- escritorio)
 UPDATE tblunidadenegocio u
 SET latitude = x.latitude, longitude = x.longitude
-FROM (
-    SELECT
-        s.codunidadenegocio,
-        percentile_cont(0.5) WITHIN GROUP (ORDER BY l.latitude) AS latitude,
-        percentile_cont(0.5) WITHIN GROUP (ORDER BY l.longitude) AS longitude
-    FROM tblpdvlocalizacao l
-    JOIN tblpdv p ON p.codpdv = l.codpdv
-    JOIN tblsetor s ON s.codsetor = p.codsetor
-    WHERE l.precisao <= 50
-    AND l.latitude IS NOT NULL
-    AND l.longitude IS NOT NULL
-    GROUP BY s.codunidadenegocio
-    HAVING count(*) >= 3
-) x
-WHERE x.codunidadenegocio = u.codunidadenegocio
-AND u.latitude IS NULL;
+FROM (VALUES
+    (1, -11.86985, -55.50562),     -- Botanico
+    (2, -11.85710, -55.50236),     -- Centro
+    (3, -11.84122, -55.51322),     -- Imperial
+    (4, -11.8369198, -55.5179268)  -- Andre Maggi
+) AS x (codunidadenegocio, latitude, longitude)
+WHERE x.codunidadenegocio = u.codunidadenegocio;
 
 CREATE TABLE IF NOT EXISTS tblatendimentopedido (
     codatendimentopedido bigserial PRIMARY KEY,
@@ -134,9 +126,11 @@ CREATE TABLE IF NOT EXISTS tblatendimentopedidoarquivo (
     tamanho bigint NOT NULL,
     papel varchar(20),
     cor boolean,
+    paginascor text,
     frenteverso boolean,
     copias integer,
     encadernacao boolean,
+    encadernacaoanterior boolean,
     plastificacao boolean,
     valor numeric(14, 2),
     apagado timestamp(0) without time zone,
@@ -147,6 +141,10 @@ CREATE TABLE IF NOT EXISTS tblatendimentopedidoarquivo (
     CONSTRAINT tblatendimentopedidoarquivo_tipo_check CHECK (tipo IN ('pdf', 'imagem')),
     CONSTRAINT tblatendimentopedidoarquivo_copias_check CHECK (copias BETWEEN 1 AND 100)
 );
+
+-- a tabela que ja' existia antes do colorido so' nas paginas coloridas e da encadernacao junto
+ALTER TABLE tblatendimentopedidoarquivo ADD COLUMN IF NOT EXISTS paginascor text;
+ALTER TABLE tblatendimentopedidoarquivo ADD COLUMN IF NOT EXISTS encadernacaoanterior boolean;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_tblatendimentopedidoarquivo_token
     ON tblatendimentopedidoarquivo (token);
@@ -164,6 +162,10 @@ COMMENT ON COLUMN tblatendimentopedidoarquivo.papel IS
     'Papel do catalogo (config mg.atendimento.papeis): a4, a4-cartao, a4-foto, a3, a3-cartao, a3-foto; '
     'as opcoes ficam vazias ate o envio do pedido';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.cor IS 'Colorido; so o papel que tem preto e branco e colorido usa';
+COMMENT ON COLUMN tblatendimentopedidoarquivo.paginascor IS
+    'Com cor, so estas paginas saem coloridas (ex.: 2-4, 9) e as outras em preto e branco; nulo = todas';
+COMMENT ON COLUMN tblatendimentopedidoarquivo.encadernacaoanterior IS
+    'Encaderna junto com o arquivo anterior do pedido: uma encadernacao so, o kit pela soma das folhas';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.valor IS
     'Valor estimado do arquivo no envio (a faixa sai do total do mesmo produto no pedido)';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.apagado IS 'A rotina diaria apagou o arquivo do disco';

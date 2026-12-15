@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, markRaw } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { formataCodigo, formataReal, formataTimestamp } from '@components/formatters'
@@ -9,6 +9,8 @@ import PreviaArquivo from 'components/PreviaArquivo.vue'
 import MgMontagemFotos from '@components/montagem/MgMontagemFotos.vue'
 import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
+import { cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
+import { acharColoridas } from 'src/utils/coloridas'
 
 // O pedido de cópias pelo celular (TASK-324): o link do setor (o QR da tela do totem, o link
 // que o setor divulga ou a lista da página inicial) abre este passo a passo. Um arquivo por vez:
@@ -65,7 +67,7 @@ const conferirSetor = async () => {
 }
 
 // ---- as etapas ----
-// arquivo → papel → cor → lados → copias → encadernacao → plastificacao → pronto → (outro
+// arquivo → [paginas] → papel → cor → [coloridas] → lados → copias → encadernacao → plastificacao → pronto → (outro
 // arquivo ou)
 // preferencial → dados → resumo
 const etapa = ref('arquivo')
@@ -93,6 +95,8 @@ const podeVoltar = computed(() => historico.value.length > 0 && etapa.value !== 
 const temAcao = computed(
   () =>
     (etapa.value === 'arquivo' && !!atual.value) ||
+    (etapa.value === 'paginas' && soAlgumas.value) ||
+    (etapa.value === 'coloridas' && !procurando.value) ||
     ['copias', 'pronto', 'dados', 'resumo'].includes(etapa.value),
 )
 
@@ -108,7 +112,8 @@ const leituraQr = computed(() => {
 
 // ---- os arquivos ----
 // { chave, nome, tamanho, tipo, arquivo, token, paginas, paginasPrevia, progresso, erro,
-//   controle, opcoes: { papel, cor, frenteverso, copias, encadernacao, plastificacao } }
+//   controle, opcoes: { papel, cor, paginascor, frenteverso, copias, encadernacao,
+//   encadernacaoanterior, plastificacao } }
 const arquivos = ref([]) // os confirmados, na ordem do pedido
 const atual = ref(null) // o arquivo da vez
 const inputArquivo = ref(null)
@@ -119,12 +124,23 @@ const comErro = computed(() => arquivos.value.filter((a) => a.erro))
 const opcoesVazias = () => ({
   papel: null,
   cor: null,
+  // com cor, só estas páginas saem coloridas ("2-4, 9"); null = todas
+  paginascor: null,
   frenteverso: null,
   copias: null,
   encadernacao: null,
+  // na mesma encadernação do arquivo anterior
+  encadernacaoanterior: false,
   plastificacao: null,
 })
 const paginasDe = (a) => a?.paginas ?? a?.paginasPrevia ?? null
+// as opções do anterior já vêm marcadas no arquivo novo, menos as páginas coloridas: são as dele
+const opcoesDoAnterior = () => {
+  if (!ultimo.value) return opcoesVazias()
+  const o = { ...ultimo.value.opcoes }
+  if (o.paginascor) Object.assign(o, { cor: null, paginascor: null })
+  return o
+}
 
 // um envio de cada vez: o 4G não aguenta vários e o dedup do axios juntaria os POSTs
 let filaEnvio = Promise.resolve()
@@ -153,6 +169,7 @@ const enviarArquivo = (item) => {
       )
       if (!controle.signal.aborted) {
         Object.assign(item, { token: ret.token, paginas: ret.paginas, tipo: ret.tipo })
+        if (item.arquivo === item.original) item.paginasOriginal = ret.paginas
       }
     } catch (e) {
       if (!controle.signal.aborted) {
@@ -185,6 +202,10 @@ const aoEscolher = (evento) => {
     paginasPrevia: null,
     // trocar a montagem de fotos por um arquivo: deixa de ser montagem
     montagem: null,
+    // o PDF como veio, para escolher as páginas de novo; a escolha ("10-20, 30-35") ou null
+    original: f,
+    paginasOriginal: null,
+    selecao: null,
   }
   if (atual.value) {
     // trocar: o mesmo lugar no pedido, com as opções que já tinha
@@ -199,13 +220,14 @@ const aoEscolher = (evento) => {
       progresso: 0,
       erro: null,
       controle: null,
-      opcoes: ultimo.value ? { ...ultimo.value.opcoes } : opcoesVazias(),
+      opcoes: opcoesDoAnterior(),
     })
   }
   enviarArquivo(atual.value)
 }
 
 const aoContarPaginas = (n) => {
+  if (atual.value?.arquivo === atual.value?.original) atual.value.paginasOriginal = n
   if (atual.value) atual.value.paginasPrevia = n
 }
 
@@ -222,7 +244,7 @@ const abrirMontagem = () => {
 }
 const aoMontar = ({ arquivo, tamanho, folhas }) => {
   // o papel do anterior só vem marcado se for do tamanho da montagem e levar foto
-  const anterior = ultimo.value ? { ...ultimo.value.opcoes } : opcoesVazias()
+  const anterior = opcoesDoAnterior()
   const p = papelDe(anterior.papel)
   if (!p || p.tamanho !== tamanho || !p.foto) anterior.papel = null
   atual.value = reactive({
@@ -254,8 +276,74 @@ const adicionarOutro = () => {
 }
 
 // "É este": as opções; o que voltou do resumo para trocar o arquivo volta direto ao resumo dele
+// o PDF de mais de uma página começa as opções pelas páginas; a montagem e a página só, pelo papel
+const temPaginas = (a) => !!a?.original && !a.montagem && (a.paginasOriginal ?? 0) > 1
+const primeiraOpcao = (a) => (temPaginas(a) ? 'paginas' : 'papel')
+
 const esteArquivo = () => {
-  ir(editando.value && arquivos.value.includes(atual.value) ? 'pronto' : 'papel')
+  ir(editando.value && arquivos.value.includes(atual.value) ? 'pronto' : primeiraOpcao(atual.value))
+}
+
+// ---- quais páginas: todas, ou só algumas, e aí o PDF chega no balcão já cortado ----
+const soAlgumas = ref(false)
+const textoPaginas = ref('')
+const cortando = ref(false)
+watch(etapa, (e) => {
+  if (e !== 'paginas') return
+  soAlgumas.value = !!atual.value?.selecao
+  textoPaginas.value = atual.value?.selecao || ''
+})
+const regraPaginas = (v) => lerPaginas(v, atual.value?.paginasOriginal).erro || true
+
+// troca o arquivo que sobe (o cortado ou o original de volta) e manda de novo
+const trocarEnvio = (item, arquivo, selecao, paginas) => {
+  item.controle?.abort()
+  Object.assign(item, {
+    arquivo,
+    nome: arquivo.name,
+    tamanho: arquivo.size,
+    paginas: null,
+    paginasPrevia: paginas,
+    selecao,
+  })
+  // as páginas mudaram: as coloridas marcadas não valem mais
+  if (item.opcoes.paginascor) Object.assign(item.opcoes, { cor: null, paginascor: null })
+  enviarArquivo(item)
+}
+
+const escolherTodas = () => {
+  const a = atual.value
+  if (a.selecao) trocarEnvio(a, a.original, null, a.paginasOriginal)
+  soAlgumas.value = false
+  ir('papel')
+}
+
+const confirmarPaginas = async () => {
+  const a = atual.value
+  const lidas = lerPaginas(textoPaginas.value, a.paginasOriginal)
+  if (lidas.erro) return
+  // todas as páginas é o mesmo que Todas
+  if (lidas.paginas.length === a.paginasOriginal) {
+    escolherTodas()
+    return
+  }
+  const selecao = escreverPaginas(lidas.paginas)
+  if (selecao !== a.selecao) {
+    cortando.value = true
+    try {
+      const cortado = await cortarPdf(a.original, lidas.paginas)
+      trocarEnvio(a, cortado, selecao, lidas.paginas.length)
+    } catch (e) {
+      $q.notify({
+        color: 'red-5',
+        message: e.aviso ? e.message : 'Não deu para separar as páginas deste PDF. Tente de novo.',
+      })
+      return
+    } finally {
+      cortando.value = false
+    }
+  }
+  ir('papel')
 }
 
 const confirmar = () => {
@@ -264,6 +352,12 @@ const confirmar = () => {
 
 const tirar = (item) => {
   item.controle?.abort()
+  // saiu o primeiro de uma encadernação junta: o seguinte passa a ser o primeiro dela
+  const i = arquivos.value.indexOf(item)
+  const seguinte = i >= 0 ? arquivos.value[i + 1] : null
+  if (item.opcoes.encadernacao && !item.opcoes.encadernacaoanterior) {
+    if (seguinte?.opcoes.encadernacaoanterior) seguinte.opcoes.encadernacaoanterior = false
+  }
   arquivos.value = arquivos.value.filter((a) => a !== item)
   // o voltar não passa mais pelo arquivo que saiu
   historico.value = historico.value.filter((h) => h.atual !== item)
@@ -300,11 +394,20 @@ const descricao = (opcoes) => {
   const p = papelDe(opcoes.papel)
   if (!p) return ''
   const partes = [p.descricao]
-  if (p.temcor) partes.push(opcoes.cor ? 'colorido' : 'preto e branco')
+  if (p.temcor) {
+    partes.push(
+      !opcoes.cor
+        ? 'preto e branco'
+        : opcoes.paginascor
+          ? `colorido só nas páginas ${opcoes.paginascor}`
+          : 'colorido',
+    )
+  }
   if (opcoes.frenteverso) partes.push('frente e verso')
   partes.push(opcoes.copias == 1 ? '1 cópia' : `${opcoes.copias} cópias`)
   // o A3 só encaderna na borda menor
-  if (opcoes.encadernacao) {
+  if (opcoes.encadernacaoanterior) partes.push('encadernação junto com o arquivo anterior')
+  else if (opcoes.encadernacao) {
     partes.push(p.tamanho === 'A3' ? 'encadernação na borda menor' : 'encadernação')
   }
   if (opcoes.plastificacao) partes.push('plastificação')
@@ -326,6 +429,12 @@ const papeisDaVez = computed(() => {
     )
 })
 
+// os desenhos das páginas (não existem prontos): as quatro cheias, ou só duas, e as outras apagadas
+const ICONE_TODAS =
+  'M2.5,1.5h8v9.7h-8ZM3.94,3.92h5.12v0.87h-5.12ZM3.94,5.87h5.12v0.87h-5.12ZM3.94,7.8h3.2v0.87h-3.2ZM13.5,1.5h8v9.7h-8ZM14.94,3.92h5.12v0.87h-5.12ZM14.94,5.87h5.12v0.87h-5.12ZM14.94,7.8h3.2v0.87h-3.2ZM2.5,12.8h8v9.7h-8ZM3.94,15.23h5.12v0.87h-5.12ZM3.94,17.16h5.12v0.87h-5.12ZM3.94,19.11h3.2v0.87h-3.2ZM13.5,12.8h8v9.7h-8ZM14.94,15.23h5.12v0.87h-5.12ZM14.94,17.16h5.12v0.87h-5.12ZM14.94,19.11h3.2v0.87h-3.2Z@@fill-rule:evenodd|0 0 24 24'
+const ICONE_ALGUMAS =
+  'M13.5,1.5h8v9.7h-8ZM14.94,3.92h5.12v0.87h-5.12ZM14.94,5.87h5.12v0.87h-5.12ZM14.94,7.8h3.2v0.87h-3.2ZM2.5,12.8h8v9.7h-8ZM3.94,15.23h5.12v0.87h-5.12ZM3.94,17.16h5.12v0.87h-5.12ZM3.94,19.11h3.2v0.87h-3.2Z@@fill-rule:evenodd&&M2.5,1.5h8v9.7h-8ZM3.94,3.92h5.12v0.87h-5.12ZM3.94,5.87h5.12v0.87h-5.12ZM3.94,7.8h3.2v0.87h-3.2ZM13.5,12.8h8v9.7h-8ZM14.94,15.23h5.12v0.87h-5.12ZM14.94,17.16h5.12v0.87h-5.12ZM14.94,19.11h3.2v0.87h-3.2Z@@fill-rule:evenodd;opacity:0.3|0 0 24 24'
+
 // o desenho de cada papel (não existem prontos): a folha comum com texto, o cartão com a
 // espessura aparecendo e o fotográfico com a foto e o brilho; pela chave do papel no catálogo
 const ICONES_PAPEL = {
@@ -346,15 +455,93 @@ const escolherPapel = (p) => {
   if (p.desabilitado) return
   const o = atual.value.opcoes
   o.papel = p.papel
-  if (!p.temcor) o.cor = false
+  if (!p.temcor) Object.assign(o, { cor: false, paginascor: null })
   if (!p.frenteverso || paginasDe(atual.value) === 1) o.frenteverso = false
-  if (!p.encadernacaofolhas && o.encadernacao) o.encadernacao = null
+  if (!p.encadernacaofolhas && o.encadernacao) {
+    Object.assign(o, { encadernacao: null, encadernacaoanterior: false })
+  }
   if (!p.plastificacao && o.plastificacao) o.plastificacao = null
   ir(p.temcor ? 'cor' : proximaDepoisDaCor())
 }
 
 const escolherCor = (cor) => {
-  atual.value.opcoes.cor = cor
+  Object.assign(atual.value.opcoes, { cor, paginascor: null })
+  ir(proximaDepoisDaCor())
+}
+
+// ---- colorido só nas páginas coloridas: o celular acha, o cliente confere nas miniaturas ----
+const soColoridas = computed(() => !!atual.value?.opcoes.cor && !!atual.value.opcoes.paginascor)
+const procurando = ref(false)
+const progresso = ref({ feitas: 0, total: 0 })
+const miniaturas = ref([]) // as páginas do arquivo da vez: { pagina, miniatura, miniaturaPb, colorida }
+const marcadas = ref([]) // as que o cliente quer coloridas
+// a busca de um arquivo que ficou para trás para no meio
+let buscaCor = 0
+watch(etapa, (e) => {
+  if (e !== 'coloridas') buscaCor++
+})
+
+const abrirColoridas = async () => {
+  const a = atual.value
+  const n = ++buscaCor
+  ir('coloridas')
+  // a busca fica guardada no arquivo: voltar e avançar não procura de novo
+  if (a.deteccao?.arquivo !== a.arquivo) {
+    procurando.value = true
+    progresso.value = { feitas: 0, total: paginasDe(a) || 0 }
+    miniaturas.value = []
+    try {
+      const paginas = await acharColoridas(
+        a.arquivo,
+        (feitas, total) => {
+          if (n === buscaCor) progresso.value = { feitas, total }
+        },
+        () => n !== buscaCor,
+      )
+      if (!paginas) return
+      a.deteccao = markRaw({ arquivo: a.arquivo, paginas })
+    } catch {
+      if (n !== buscaCor) return
+      $q.notify({
+        color: 'red-5',
+        message:
+          'Não consegui abrir as páginas deste PDF aqui. Escolha Colorido ou Preto e branco.',
+      })
+      voltar()
+      return
+    } finally {
+      if (n === buscaCor) procurando.value = false
+    }
+  }
+  if (n !== buscaCor) return
+  miniaturas.value = a.deteccao.paginas
+  const lidas = a.opcoes.paginascor
+    ? lerPaginas(a.opcoes.paginascor, a.deteccao.paginas.length)
+    : {}
+  marcadas.value =
+    lidas.paginas || a.deteccao.paginas.filter((p) => p.colorida).map((p) => p.pagina)
+}
+
+const alternarColorida = (pagina) => {
+  const i = marcadas.value.indexOf(pagina)
+  if (i >= 0) marcadas.value.splice(i, 1)
+  else marcadas.value = [...marcadas.value, pagina].sort((x, y) => x - y)
+}
+
+const confirmarColoridas = () => {
+  if (!marcadas.value.length) {
+    $q.notify({
+      color: 'red-5',
+      message: 'Marque as páginas coloridas, ou volte e escolha Preto e branco.',
+    })
+    return
+  }
+  // todas marcadas é o colorido inteiro
+  const todas = marcadas.value.length === miniaturas.value.length
+  Object.assign(atual.value.opcoes, {
+    cor: true,
+    paginascor: todas ? null : escreverPaginas(marcadas.value),
+  })
   ir(proximaDepoisDaCor())
 }
 
@@ -413,7 +600,58 @@ const custoEncadernacao = computed(() => {
 })
 const escolherEncadernacao = (sim) => {
   if (sim && motivoEncadernacao.value) return
-  atual.value.opcoes.encadernacao = sim
+  Object.assign(atual.value.opcoes, { encadernacao: sim, encadernacaoanterior: false })
+  ir('plastificacao')
+}
+
+// vários PDFs numa encadernação só: o arquivo vai junto com o anterior, e o kit sai uma vez,
+// pela soma das folhas. A encadernação de que o anterior faz parte, do arquivo que começou até ele
+const grupoAnterior = computed(() => {
+  const lista = arquivos.value
+  let i = lista.includes(atual.value) ? lista.indexOf(atual.value) - 1 : lista.length - 1
+  const grupo = []
+  for (; i >= 0; i--) {
+    grupo.unshift(lista[i])
+    if (!lista[i].opcoes.encadernacaoanterior) break
+  }
+  return grupo
+})
+const arquivoAnterior = computed(() => grupoAnterior.value[grupoAnterior.value.length - 1] || null)
+const numeroAnterior = computed(() => arquivos.value.indexOf(arquivoAnterior.value) + 1)
+const folhasJuntas = computed(() =>
+  [...grupoAnterior.value, atual.value].reduce((soma, a) => soma + (folhas(a) || 0), 0),
+)
+const motivoJunto = computed(() => {
+  const a = arquivoAnterior.value
+  if (!a) return null
+  if (!papel.value?.encadernacaofolhas) return motivoEncadernacao.value
+  if (!a.opcoes.encadernacao) return `O arquivo ${numeroAnterior.value} não tem encadernação`
+  const tamanho = papelDe(a.opcoes.papel)?.tamanho
+  if (tamanho !== papel.value?.tamanho) return `O arquivo ${numeroAnterior.value} é ${tamanho}`
+  if (a.opcoes.copias !== atual.value.opcoes.copias) {
+    return `As cópias têm que ser as do arquivo ${numeroAnterior.value} (${a.opcoes.copias})`
+  }
+  const max = papel.value.encadernacaofolhas
+  if (folhasJuntas.value > max) {
+    return `No ${papel.value.tamanho}, até ${max} folhas por cópia; juntos são ${folhasJuntas.value}`
+  }
+  return null
+})
+// o kit das folhas juntas, e quanto este arquivo soma: a diferença para o kit que já ia
+const custoJunto = computed(() => {
+  const kits = papel.value?.encadernacao || []
+  const kit = kits.find((k) => folhasJuntas.value <= k.folhas)
+  if (!kit?.preco) return null
+  const antes = grupoAnterior.value.reduce((soma, a) => soma + (folhas(a) || 0), 0)
+  const kitAntes = kits.find((k) => antes <= k.folhas)
+  const copias = atual.value.opcoes.copias || 1
+  const soma = (kit.preco - (kitAntes?.preco || 0)) * copias
+  if (soma <= 0) return `${formataReal(kit.preco)} a cópia · sem custo a mais neste arquivo`
+  return `${formataReal(kit.preco)} a cópia · + ${formataReal(soma)} neste arquivo`
+})
+const escolherJunto = () => {
+  if (motivoJunto.value) return
+  Object.assign(atual.value.opcoes, { encadernacao: true, encadernacaoanterior: true })
   ir('plastificacao')
 }
 
@@ -435,7 +673,14 @@ const escolherPlastificacao = (sim) => {
 }
 
 // o atalho do segundo arquivo em diante: as opções do anterior, direto para o resumo do arquivo
+// as páginas coloridas do anterior são as dele: aqui não valem
+const motivoMesmasOpcoes = computed(() =>
+  ultimo.value?.opcoes.paginascor
+    ? 'O anterior tem cor só em algumas páginas: escolha as deste'
+    : null,
+)
 const mesmasOpcoes = () => {
+  if (motivoMesmasOpcoes.value) return
   const o = atual.value.opcoes
   Object.assign(o, ultimo.value.opcoes)
   if (!papel.value?.frenteverso || paginasDe(atual.value) === 1) o.frenteverso = false
@@ -616,9 +861,7 @@ onMounted(async () => {
           @change="aoEscolher"
         />
 
-        <!-- o setor -->
-        <div class="text-center q-mb-md">
-          <div class="text-h6">{{ setor.setor }}</div>
+        <div v-if="senhaPapel || leituraQr" class="text-center q-mb-md">
           <div v-if="senhaPapel" class="text-caption text-positive">
             <q-icon name="check_circle" />
             O pedido fica na sua senha {{ senhaPapel.senha }}: o seu lugar na fila não muda.
@@ -648,33 +891,6 @@ onMounted(async () => {
         </q-card>
 
         <template v-else>
-          <!-- o arquivo da vez, em cima de cada opção -->
-          <q-item
-            v-if="
-              atual &&
-              ['papel', 'cor', 'lados', 'copias', 'encadernacao', 'plastificacao'].includes(etapa)
-            "
-            class="q-px-none q-mb-sm"
-          >
-            <q-item-section avatar>
-              <q-icon
-                :name="atual.tipo === 'pdf' ? 'picture_as_pdf' : 'image'"
-                color="grey-6"
-                size="md"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label class="ellipsis">{{ atual.nome }}</q-item-label>
-              <q-item-label caption>
-                Arquivo
-                {{ arquivos.includes(atual) ? arquivos.indexOf(atual) + 1 : arquivos.length + 1 }}
-                <template v-if="paginasDe(atual)">
-                  · {{ paginasDe(atual) }} {{ paginasDe(atual) == 1 ? 'página' : 'páginas' }}
-                </template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-
           <!-- a montagem de fotos: fica montada enquanto o PDF dela escolhe as opções -->
           <MgMontagemFotos
             v-if="montagem"
@@ -794,14 +1010,78 @@ onMounted(async () => {
                 no-caps
                 color="primary"
                 class="full-width q-mt-md q-py-sm"
+                :disable="!!motivoMesmasOpcoes"
                 @click="mesmasOpcoes"
               >
                 <div>
                   <div>Mesmas opções do anterior</div>
-                  <div class="text-caption text-grey-7">{{ descricao(ultimo.opcoes) }}</div>
+                  <div class="text-caption text-grey-7">
+                    {{ motivoMesmasOpcoes || descricao(ultimo.opcoes) }}
+                  </div>
                 </div>
               </q-btn>
             </template>
+          </template>
+
+          <!-- 1a. quais páginas: todas ou só algumas (o PDF chega no balcão já cortado) -->
+          <template v-else-if="etapa === 'paginas'">
+            <div class="text-h6 q-mb-sm">Quais páginas vai imprimir?</div>
+            <div class="row q-col-gutter-md">
+              <div class="col-6">
+                <q-card
+                  v-ripple
+                  flat
+                  bordered
+                  class="cursor-pointer full-height q-pa-md text-center"
+                  :class="{ 'bg-blue-1': !soAlgumas }"
+                  @click="escolherTodas"
+                >
+                  <q-icon :name="ICONE_TODAS" color="primary" size="72px" />
+                  <div class="text-h6 text-weight-bold text-primary q-mt-sm">Todas</div>
+                  <div class="text-body2 text-grey-8 q-mt-xs">
+                    As {{ atual.paginasOriginal }} páginas do arquivo
+                  </div>
+                </q-card>
+              </div>
+              <div class="col-6">
+                <q-card
+                  v-ripple
+                  flat
+                  bordered
+                  class="cursor-pointer full-height q-pa-md text-center"
+                  :class="{ 'bg-blue-1': soAlgumas }"
+                  @click="soAlgumas = true"
+                >
+                  <q-icon :name="ICONE_ALGUMAS" color="primary" size="72px" />
+                  <div class="text-h6 text-weight-bold text-primary q-mt-sm">Só algumas</div>
+                  <div class="text-body2 text-grey-8 q-mt-xs">
+                    Você diz quais, como 10-20, 30-35
+                  </div>
+                </q-card>
+              </div>
+            </div>
+            <q-form
+              v-if="soAlgumas"
+              id="setor-paginas"
+              class="q-mt-md"
+              @submit.prevent="confirmarPaginas"
+            >
+              <q-card flat bordered class="q-mb-md">
+                <q-card-section>
+                  <MgInput
+                    v-model="textoPaginas"
+                    label="Quais páginas?"
+                    hint="Ex.: 10-20, 30-35"
+                    autofocus
+                    :rules="[regraPaginas]"
+                  />
+                </q-card-section>
+              </q-card>
+              <!-- o arquivo inteiro, para achar os números das páginas -->
+              <q-card flat bordered class="q-pa-sm bg-grey-3">
+                <PreviaArquivo :arquivo="atual.original" :altura="alturaPrevia" />
+              </q-card>
+            </q-form>
           </template>
 
           <!-- 2. o papel -->
@@ -855,7 +1135,7 @@ onMounted(async () => {
                 :key="String(c.cor)"
                 v-ripple
                 clickable
-                :active="atual.opcoes.cor === c.cor"
+                :active="atual.opcoes.cor === c.cor && !soColoridas"
                 active-class="bg-blue-1 text-primary"
                 class="q-py-md"
                 @click="escolherCor(c.cor)"
@@ -872,12 +1152,90 @@ onMounted(async () => {
                 </q-item-section>
                 <q-item-section side>
                   <q-icon
-                    :name="atual.opcoes.cor === c.cor ? 'check_circle' : 'chevron_right'"
-                    :color="atual.opcoes.cor === c.cor ? 'primary' : 'grey-5'"
+                    :name="
+                      atual.opcoes.cor === c.cor && !soColoridas ? 'check_circle' : 'chevron_right'
+                    "
+                    :color="atual.opcoes.cor === c.cor && !soColoridas ? 'primary' : 'grey-5'"
+                  />
+                </q-item-section>
+              </q-item>
+              <!-- o PDF de mais de uma página: colorido só onde tem cor, o resto preto e branco -->
+              <q-item
+                v-if="atual.tipo === 'pdf' && paginasDe(atual) > 1"
+                v-ripple
+                clickable
+                :active="soColoridas"
+                active-class="bg-blue-1 text-primary"
+                class="q-py-md"
+                @click="abrirColoridas"
+              >
+                <q-item-section avatar>
+                  <q-icon name="auto_awesome_mosaic" color="orange-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-body1">Colorido só nas páginas coloridas</q-item-label>
+                  <q-item-label caption>
+                    <template v-if="soColoridas">Páginas {{ atual.opcoes.paginascor }} · </template>
+                    {{ formataReal(papel.preco.cor) }} a colorida e
+                    {{ formataReal(papel.preco.pb) }} a preto e branco
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-icon
+                    :name="soColoridas ? 'check_circle' : 'chevron_right'"
+                    :color="soColoridas ? 'primary' : 'grey-5'"
                   />
                 </q-item-section>
               </q-item>
             </q-list>
+          </template>
+
+          <!-- 3b. as páginas coloridas: o celular sugere, o cliente toca para marcar ou desmarcar -->
+          <template v-else-if="etapa === 'coloridas'">
+            <div class="text-h6 q-mb-sm">Quais páginas saem coloridas?</div>
+            <div v-if="procurando" class="column items-center q-py-xl text-grey-8">
+              <q-spinner color="primary" size="40px" />
+              <div class="text-body2 q-mt-md">Procurando as páginas com cor…</div>
+              <div v-if="progresso.total" class="text-caption text-grey-7">
+                Página {{ progresso.feitas }} de {{ progresso.total }}
+              </div>
+            </div>
+            <template v-else>
+              <div class="text-body2 text-grey-8 q-mb-md">
+                <template v-if="marcadas.length">
+                  Coloridas: <b>{{ escreverPaginas(marcadas) }}</b> ({{ marcadas.length }} de
+                  {{ miniaturas.length }}).
+                </template>
+                <template v-else>Nenhuma página com cor marcada.</template>
+                Toque na página para marcar ou desmarcar; as outras saem em preto e branco.
+              </div>
+              <div class="row q-col-gutter-sm">
+                <div v-for="p in miniaturas" :key="p.pagina" class="col-4 col-sm-3">
+                  <q-card
+                    v-ripple
+                    flat
+                    bordered
+                    class="cursor-pointer q-pa-xs"
+                    :class="marcadas.includes(p.pagina) ? 'bg-blue-1' : 'bg-white'"
+                    @click="alternarColorida(p.pagina)"
+                  >
+                    <img
+                      :src="marcadas.includes(p.pagina) ? p.miniatura : p.miniaturaPb"
+                      :alt="`Página ${p.pagina}`"
+                      class="full-width block shadow-1"
+                    />
+                    <div class="row items-center no-wrap q-mt-xs">
+                      <q-icon
+                        :name="marcadas.includes(p.pagina) ? 'palette' : 'contrast'"
+                        :color="marcadas.includes(p.pagina) ? 'orange-8' : 'grey-6'"
+                        size="xs"
+                      />
+                      <div class="text-caption q-ml-xs ellipsis">Página {{ p.pagina }}</div>
+                    </div>
+                  </q-card>
+                </div>
+              </div>
+            </template>
           </template>
 
           <!-- 4. frente e verso -->
@@ -975,7 +1333,7 @@ onMounted(async () => {
           <template v-else-if="etapa === 'encadernacao'">
             <div class="text-h6 q-mb-md">Encadernar?</div>
             <div class="row q-col-gutter-md">
-              <div class="col-12 col-sm-6">
+              <div class="col-12" :class="arquivoAnterior ? 'col-sm-4' : 'col-sm-6'">
                 <q-card
                   v-ripple
                   flat
@@ -988,7 +1346,7 @@ onMounted(async () => {
                   <div class="text-h5 text-weight-bold text-primary q-mt-sm">Sem encadernação</div>
                 </q-card>
               </div>
-              <div class="col-12 col-sm-6">
+              <div class="col-12" :class="arquivoAnterior ? 'col-sm-4' : 'col-sm-6'">
                 <q-card
                   v-ripple="!motivoEncadernacao"
                   flat
@@ -997,7 +1355,8 @@ onMounted(async () => {
                   :class="{
                     'cursor-pointer': !motivoEncadernacao,
                     'disabled no-pointer-events': motivoEncadernacao,
-                    'bg-blue-1': atual.opcoes.encadernacao === true,
+                    'bg-blue-1':
+                      atual.opcoes.encadernacao === true && !atual.opcoes.encadernacaoanterior,
                   }"
                   @click="escolherEncadernacao(true)"
                 >
@@ -1011,6 +1370,35 @@ onMounted(async () => {
                     class="text-body1 text-weight-medium text-grey-10 q-mt-sm"
                   >
                     {{ custoEncadernacao }}
+                  </div>
+                </q-card>
+              </div>
+              <!-- a partir do segundo arquivo: na mesma encadernação do anterior -->
+              <div v-if="arquivoAnterior" class="col-12 col-sm-4">
+                <q-card
+                  v-ripple="!motivoJunto"
+                  flat
+                  bordered
+                  class="full-height q-pa-lg text-center"
+                  :class="{
+                    'cursor-pointer': !motivoJunto,
+                    'disabled no-pointer-events': motivoJunto,
+                    'bg-blue-1': atual.opcoes.encadernacaoanterior,
+                  }"
+                  @click="escolherJunto"
+                >
+                  <q-icon name="library_books" color="primary" size="64px" />
+                  <div class="text-h5 text-weight-bold text-primary q-mt-sm">
+                    Junto com o arquivo {{ numeroAnterior }}
+                  </div>
+                  <div class="text-body2 text-grey-8 q-mt-sm">
+                    {{ motivoJunto || `Uma encadernação só, com ${folhasJuntas} folhas por cópia` }}
+                  </div>
+                  <div
+                    v-if="!motivoJunto && custoJunto"
+                    class="text-body1 text-weight-medium text-grey-10 q-mt-sm"
+                  >
+                    {{ custoJunto }}
                   </div>
                 </q-card>
               </div>
@@ -1142,7 +1530,7 @@ onMounted(async () => {
                 color="primary"
                 icon="tune"
                 :label="`Alterar opções do arquivo ${arquivos.indexOf(atual) + 1}`"
-                @click="ir('papel')"
+                @click="ir(primeiraOpcao(atual))"
               />
             </div>
 
@@ -1283,7 +1671,7 @@ onMounted(async () => {
                         size="sm"
                         color="grey-7"
                         :icon="a.erro ? 'swap_horiz' : 'tune'"
-                        @click="alterar(a, a.erro ? 'arquivo' : 'papel')"
+                        @click="alterar(a, a.erro ? 'arquivo' : primeiraOpcao(a))"
                       >
                         <q-tooltip>{{
                           a.erro ? 'Trocar o arquivo' : 'Alterar as opções'
@@ -1401,6 +1789,26 @@ onMounted(async () => {
                     class="col q-ml-sm"
                     :disable="!!atual.erro"
                     @click="esteArquivo"
+                  />
+                  <q-btn
+                    v-else-if="etapa === 'paginas' && soAlgumas"
+                    unelevated
+                    color="primary"
+                    size="lg"
+                    label="Continuar"
+                    type="submit"
+                    form="setor-paginas"
+                    class="col q-ml-sm"
+                    :loading="cortando"
+                  />
+                  <q-btn
+                    v-else-if="etapa === 'coloridas'"
+                    unelevated
+                    color="primary"
+                    size="lg"
+                    label="Continuar"
+                    class="col q-ml-sm"
+                    @click="confirmarColoridas"
                   />
                   <q-btn
                     v-else-if="etapa === 'copias'"

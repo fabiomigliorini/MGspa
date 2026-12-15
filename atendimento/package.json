@@ -20,6 +20,7 @@
     "jspdf": "^4.2.1",
     "konva": "^10.14.0",
     "maxrects-packer": "^3.0.0",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pinia": "^3.0.1",
     "pinia-plugin-persistedstate": "^4.7.1",

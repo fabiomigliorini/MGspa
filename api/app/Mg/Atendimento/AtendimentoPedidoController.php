@@ -63,9 +63,13 @@ class AtendimentoPedidoController extends Controller
             'arquivos.*.token' => 'required|uuid',
             'arquivos.*.papel' => 'required|string|in:' . implode(',', array_keys(config('mg.atendimento.papeis'))),
             'arquivos.*.cor' => 'boolean',
+            // com cor, só estas saem coloridas: "2-4, 9"
+            'arquivos.*.paginascor' => 'nullable|string|max:5000',
             'arquivos.*.frenteverso' => 'boolean',
             'arquivos.*.copias' => 'required|integer|min:1|max:100',
             'arquivos.*.encadernacao' => 'boolean',
+            // na mesma encadernação do arquivo anterior
+            'arquivos.*.encadernacaoanterior' => 'boolean',
             'arquivos.*.plastificacao' => 'boolean',
         ];
     }
