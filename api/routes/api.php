@@ -1892,4 +1892,87 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('{codnfeterceiro}/informar-complemento', '\Mg\NfeTerceiro\NfeTerceiroController@informarComplemento');
     });
 
+    // Fila de senhas do xerox (TASK-323)
+    Route::prefix('atendimento')->group(function () {
+        $c = '\\Mg\\Atendimento\\AtendimentoController';
+        // o totem da entrada: so' o dispositivo (X-Pdv), sem ninguem logado, como o aparelho do ponto
+        Route::withoutMiddleware('auth:api')->middleware('pdv')->group(function () use ($c) {
+            Route::get('totem', "{$c}@totem");
+            // cada grupo do atendimento tem o seu contador (o 3o parametro): sem ele, o throttle
+            // conta por IP junto com todas as outras rotas, e os celulares no wi-fi da loja
+            // gastariam o limite do totem e da batida do ponto
+            Route::post('totem/senha', "{$c}@emitir")->middleware('throttle:30,1,atendimento-totem');
+        });
+        // o atendente, no PDV de copias: a fila e' a do setor do dispositivo
+        Route::middleware('pdv')->group(function () use ($c) {
+            Route::get('fila', "{$c}@fila");
+            Route::prefix('senha/{codatendimentosenha}')->whereNumber('codatendimentosenha')->group(function () use ($c) {
+                Route::post('chamada', "{$c}@chamar");
+                // o "Devolver a' fila": desfaz a chamada, no mesmo lugar
+                Route::delete('chamada', "{$c}@desfazerChamada");
+                // o "Nao veio": volta para a fila, com a espera contando de agora
+                Route::post('retorno', "{$c}@devolver");
+                Route::post('assumida', "{$c}@assumir");
+                Route::post('pronta', "{$c}@aprontar");
+                Route::delete('pronta', "{$c}@desfazerPronto");
+                Route::post('atendida', "{$c}@atender");
+                Route::delete('atendida', "{$c}@reabrir");
+                Route::post('cancelada', "{$c}@cancelar");
+                Route::delete('cancelada', "{$c}@descancelar");
+                Route::put('negocio', "{$c}@ligarNegocio");
+            });
+        });
+        // a listagem de atendimentos e o detalhe: logado, de qualquer setor
+        Route::get('listagem', "{$c}@listagem");
+        Route::get('senha/{codatendimentosenha}', "{$c}@detalhe")->whereNumber('codatendimentosenha');
+        // o papel da senha: o MGprint baixa pela rota assinada
+        Route::get('senha/{codatendimentosenha}/termica', "{$c}@termica")
+            ->whereNumber('codatendimentosenha')
+            ->name('atendimento.senha.termica')
+            ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
+        // a pagina publica da senha (o QR do app Atendimento): sem login nem dispositivo. O limite
+        // e' o das leituras do pedido: os celulares no wi-fi da loja saem pelo mesmo IP
+        Route::get('publico/senha/{token}', "{$c}@publico")
+            ->whereUuid('token')
+            ->withoutMiddleware('auth:api')->middleware('throttle:120,1,atendimento-leitura');
+
+        // Pedido do xerox pelo celular (TASK-324)
+        $p = '\\Mg\\Atendimento\\AtendimentoPedidoController';
+        // o QR da tela do totem, que troca a cada minuto
+        Route::get('totem/qr', "{$p}@qrTotem")->withoutMiddleware('auth:api')->middleware('pdv');
+        // o atendente adianta, cancela e gera o negocio do pedido da fila do setor, e guarda o
+        // lugar de quem pediu pelo WhatsApp
+        Route::middleware('pdv')->group(function () use ($p) {
+            Route::post('whatsapp', "{$p}@whatsapp");
+            Route::prefix('pedido/{codatendimentopedido}')->whereNumber('codatendimentopedido')->group(function () use ($p) {
+                Route::post('adiantado', "{$p}@adiantar");
+                Route::post('cancelamento', "{$p}@cancelarAtendente");
+                Route::delete('cancelamento', "{$p}@descancelar");
+                Route::get('negocio', "{$p}@negocio");
+            });
+        });
+        Route::get('pedido/{codatendimentopedido}', "{$p}@detalhe")->whereNumber('codatendimentopedido');
+        // o arquivo do pedido: o navegador do PDV abre pela rota assinada
+        Route::get('pedido/arquivo/{codatendimentopedidoarquivo}', "{$p}@baixarArquivo")
+            ->whereNumber('codatendimentopedidoarquivo')
+            ->name('atendimento.pedido.arquivo')
+            ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
+        // o passo a passo do cliente (app Atendimento): sem login nem dispositivo
+        Route::withoutMiddleware('auth:api')->prefix('publico')->group(function () use ($p) {
+            // por IP: os clientes no wi-fi da loja saem pelo mesmo
+            Route::middleware('throttle:120,1,atendimento-leitura')->group(function () use ($p) {
+                Route::get('setor', "{$p}@setores");
+                Route::get('setor/{codsetor}', "{$p}@setor")->whereNumber('codsetor');
+                Route::post('setor/{codsetor}/orcamento', "{$p}@orcamento")->whereNumber('codsetor');
+                Route::get('pedido/{token}', "{$p}@pedido")->whereUuid('token');
+            });
+            Route::middleware('throttle:60,1,atendimento-escrita')->group(function () use ($p) {
+                Route::post('setor/{codsetor}/arquivo', "{$p}@arquivo")->whereNumber('codsetor');
+                Route::post('setor/{codsetor}/pedido', "{$p}@criar")->whereNumber('codsetor');
+                Route::post('pedido/{token}/chegada', "{$p}@chegada")->whereUuid('token');
+                Route::post('pedido/{token}/cancelamento', "{$p}@cancelarCliente")->whereUuid('token');
+            });
+        });
+    });
+
 });

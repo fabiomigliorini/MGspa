@@ -1,0 +1,321 @@
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useQuasar } from 'quasar'
+import QRCode from 'qrcode'
+import { formataCodigo } from '@components/formatters'
+import { extrairErro } from '@components/extrairErro'
+import { atendimentoStore } from 'stores/atendimento'
+import { sincronizacaoStore } from 'stores/sincronizacao'
+
+// Totem de senhas do xerox (TASK-323): o tablet da entrada, em modo quiosque e sem ninguém
+// logado, como o aparelho do ponto. O cliente toca na fila e a senha sai na térmica do
+// dispositivo pelo MGprint. O MGprint não confirma a impressão, então a senha aparece sempre
+// na tela, com o QR que abre a vez dela no celular.
+//
+// Embaixo, o QR do pedido pelo celular (TASK-324): o link da loja com um código que troca a
+// cada minuto. Quem lê aqui prova que está na loja e entra na fila sem a localização.
+
+const $q = useQuasar()
+const sAtendimento = atendimentoStore()
+const sSinc = sincronizacaoStore()
+
+const TEMPO_SENHA = 5000 // quanto tempo a senha fica na tela
+const INTERVALO_QR = 30000 // o código do QR troca a cada minuto; o servidor aceita o anterior
+
+const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
+// só emite o dispositivo que o Administrador habilitou (tblpdv.totem); sem resposta do
+// servidor, segue, e a API recusa a senha se não estiver habilitado
+const habilitado = computed(() => sAtendimento.totem?.totem !== false)
+// a fila é do setor do dispositivo: setor sem fila (tblsetor.indicadorfila) não abre o totem
+const semFila = computed(() => sAtendimento.totem?.fila === false)
+// tablet de 7" deitado (1024 x 600): tudo menor, para caber sem rolar
+const compacto = computed(() => $q.screen.height < 720)
+
+// ---- internet ----
+const online = ref(navigator.onLine)
+const ficouOnline = () => (online.value = true)
+const ficouOffline = () => (online.value = false)
+
+// ---- a senha emitida ----
+const senha = ref(null)
+const qr = ref(null)
+let timerSenha = null
+// os segundos que faltam para o "Pronto" se tocar sozinho, no próprio botão
+const restante = ref(0)
+
+const avisarErro = (e, padrao) => {
+  new Audio('/erro.mp3').play().catch(() => {})
+  $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
+}
+
+const emitir = async (fila) => {
+  if (sAtendimento.emitindo || senha.value) return
+  try {
+    const ret = await sAtendimento.emitir(fila)
+    qr.value = await QRCode.toDataURL(ret.url, { margin: 1, width: 320 })
+    senha.value = ret
+    clearInterval(timerSenha)
+    restante.value = Math.round(TEMPO_SENHA / 1000)
+    timerSenha = setInterval(() => {
+      restante.value--
+      if (restante.value <= 0) fecharSenha()
+    }, 1000)
+  } catch (e) {
+    avisarErro(e, 'Não consegui emitir a senha. Chame o atendente.')
+  }
+}
+
+const fecharSenha = () => {
+  clearInterval(timerSenha)
+  senha.value = null
+  qr.value = null
+}
+
+// ---- o QR do pedido pelo celular ----
+const qrPedido = ref(null)
+let timerQr = null
+let desmontado = false
+const atualizarQrPedido = async () => {
+  try {
+    const url = await sAtendimento.carregarQrTotem()
+    qrPedido.value = await QRCode.toDataURL(url, { margin: 1, width: 320 })
+  } catch {
+    // sem servidor o QR some: o código velho não vale mais
+    qrPedido.value = null
+  }
+  if (!desmontado) timerQr = setTimeout(atualizarQrPedido, INTERVALO_QR)
+}
+
+// ---- tela acesa ----
+let wakeLock = null
+const manterTelaAcesa = async () => {
+  try {
+    wakeLock = await navigator.wakeLock?.request('screen')
+  } catch {
+    // sem suporte: segue
+  }
+}
+const aoVoltarATela = () => {
+  if (document.visibilityState === 'visible') manterTelaAcesa()
+}
+
+const alternarTelaCheia = () => $q.fullscreen.toggle()
+
+onMounted(async () => {
+  if (!ativo.value) return
+  window.addEventListener('online', ficouOnline)
+  window.addEventListener('offline', ficouOffline)
+  document.addEventListener('visibilitychange', aoVoltarATela)
+  manterTelaAcesa()
+  try {
+    await sAtendimento.carregarTotem()
+  } catch (e) {
+    avisarErro(e, 'Não consegui falar com o servidor.')
+  }
+  if (habilitado.value && !semFila.value && !desmontado) atualizarQrPedido()
+})
+
+onUnmounted(() => {
+  desmontado = true
+  clearInterval(timerSenha)
+  clearTimeout(timerQr)
+  window.removeEventListener('online', ficouOnline)
+  window.removeEventListener('offline', ficouOffline)
+  document.removeEventListener('visibilitychange', aoVoltarATela)
+  wakeLock?.release().catch(() => {})
+})
+</script>
+
+<template>
+  <q-page class="column bg-grey-2">
+    <!-- dispositivo inativo -->
+    <div v-if="!ativo" class="col column flex-center text-center q-pa-xl">
+      <q-icon name="gpp_bad" color="negative" size="120px" />
+      <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">Dispositivo inativo</div>
+      <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
+        Peça ao gerente para ativar este dispositivo.
+      </div>
+      <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
+    </div>
+
+    <!-- dispositivo que não é o totem no cadastro -->
+    <div v-else-if="!habilitado" class="col column flex-center text-center q-pa-xl">
+      <q-icon name="confirmation_number" color="grey-5" size="120px" />
+      <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">
+        Dispositivo não habilitado como totem de senhas
+      </div>
+      <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
+        Peça ao Administrador para habilitar este dispositivo no cadastro dele.
+      </div>
+      <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
+    </div>
+
+    <!-- o setor do dispositivo não tem fila -->
+    <div v-else-if="semFila" class="col column flex-center text-center q-pa-xl">
+      <q-icon name="confirmation_number" color="grey-5" size="120px" />
+      <div class="text-h4 text-weight-bold text-grey-9 q-mt-lg">
+        O setor {{ sAtendimento.totem.setor }} não tem fila de senhas
+      </div>
+      <div class="text-h6 text-weight-light text-grey-7 q-mt-md">
+        Peça ao Administrador para trocar o setor no cadastro deste dispositivo.
+      </div>
+      <q-btn flat class="q-mt-xl" color="primary" icon="home" label="Voltar" :to="{ path: '/' }" />
+    </div>
+
+    <template v-else>
+      <!-- cabeçalho: o xerox -->
+      <div class="row items-center q-px-lg q-pt-md">
+        <div class="col">
+          <div class="text-subtitle1 text-grey-8">
+            {{ sAtendimento.totem?.setor || formataCodigo(sSinc.pdv.codpdv) }}
+          </div>
+          <div class="text-caption text-grey-6">{{ sAtendimento.totem?.unidade }}</div>
+        </div>
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          class="q-ml-md"
+          :icon="$q.fullscreen.isActive ? 'fullscreen_exit' : 'fullscreen'"
+          @click="alternarTelaCheia"
+        >
+          <q-tooltip>{{ $q.fullscreen.isActive ? 'Sair da tela cheia' : 'Tela cheia' }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" color="grey-7" icon="point_of_sale" :to="{ path: '/' }">
+          <q-tooltip>Voltar ao PDV</q-tooltip>
+        </q-btn>
+      </div>
+
+      <q-banner v-if="!online" class="bg-red-6 text-white q-mx-lg q-mt-md rounded-borders">
+        <template #avatar><q-icon name="wifi_off" /></template>
+        Sem internet: a senha não está saindo. Chame o atendente.
+      </q-banner>
+
+      <!-- a senha que acabou de sair -->
+      <div v-if="senha" class="col column flex-center text-center q-pa-lg">
+        <div class="text-h5 text-grey-7">Sua senha</div>
+        <div
+          class="text-weight-bold text-grey-10"
+          :style="{ fontSize: compacto ? '80px' : '120px', lineHeight: 1.1 }"
+        >
+          {{ senha.senha }}
+        </div>
+        <div class="text-h5 text-weight-medium text-primary">{{ senha.descricao }}</div>
+        <img
+          v-if="qr"
+          :src="qr"
+          :class="compacto ? 'q-mt-sm' : 'q-mt-lg'"
+          :style="{ width: compacto ? '150px' : '220px', height: compacto ? '150px' : '220px' }"
+        />
+        <div v-if="senha.fila === 'retirada'" class="text-subtitle1 text-grey-8 q-mt-sm">
+          Leia o QR com a câmera do celular para acompanhar a sua vez
+        </div>
+        <div v-else class="text-subtitle1 text-grey-8 q-mt-sm">
+          Leia o QR com a câmera do celular e mande os seus arquivos enquanto espera: quando
+          chamarem a sua vez, o atendente já sabe o que fazer
+        </div>
+        <div class="text-body1 text-grey-7 q-mt-md">
+          Pegue o papel da senha logo abaixo. Se ele não saiu, anote o número ou tire uma foto desta
+          tela.
+        </div>
+        <q-btn
+          unelevated
+          color="primary"
+          size="lg"
+          class="q-px-xl"
+          :class="compacto ? 'q-mt-md' : 'q-mt-xl'"
+          :label="`Pronto (${restante})`"
+          @click="fecharSenha"
+        />
+      </div>
+
+      <!-- as filas -->
+      <div v-else class="col column flex-center q-pa-lg">
+        <div
+          class="text-weight-bold text-grey-9 text-center"
+          :class="compacto ? 'text-h5 q-mb-md' : 'text-h4 q-mb-xl'"
+        >
+          Toque para pegar a sua senha
+        </div>
+        <div class="row q-col-gutter-lg full-width justify-center" style="max-width: 1200px">
+          <div class="col-12 col-sm-4">
+            <q-card
+              flat
+              bordered
+              class="cursor-pointer full-height q-pa-lg text-center"
+              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              v-ripple
+              @click="emitir('preferencial')"
+            >
+              <q-icon name="accessible" color="deep-purple" :size="compacto ? '64px' : '96px'" />
+              <div class="text-h4 text-weight-bold text-deep-purple q-mt-md">Preferencial</div>
+              <div class="text-body1 text-grey-8 q-mt-md">
+                Idosos (60 anos ou mais), gestantes, lactantes, pessoas com criança de colo e
+                pessoas com deficiência
+              </div>
+            </q-card>
+          </div>
+          <div class="col-12 col-sm-4">
+            <q-card
+              flat
+              bordered
+              class="cursor-pointer full-height q-pa-lg text-center"
+              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              v-ripple
+              @click="emitir('normal')"
+            >
+              <q-icon
+                name="confirmation_number"
+                color="primary"
+                :size="compacto ? '64px' : '96px'"
+              />
+              <div class="text-h4 text-weight-bold text-primary q-mt-md">Normal</div>
+              <div class="text-body1 text-grey-8 q-mt-md">Todos os outros atendimentos</div>
+            </q-card>
+          </div>
+          <div class="col-12 col-sm-4">
+            <q-card
+              flat
+              bordered
+              class="cursor-pointer full-height q-pa-lg text-center"
+              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              v-ripple
+              @click="emitir('retirada')"
+            >
+              <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '64px' : '96px'" />
+              <div class="text-h4 text-weight-bold text-orange-8 q-mt-md">Vim buscar</div>
+              <div class="text-body1 text-grey-8 q-mt-md">
+                O seu serviço já está pronto e você veio retirar
+              </div>
+            </q-card>
+          </div>
+          <!-- o pedido pelo celular: o link da loja com o código do minuto. Fica na mesma grade
+          dos três botões, numa linha inteira, para as bordas alinharem -->
+          <div v-if="qrPedido && !sAtendimento.emitindo" class="col-12">
+            <q-card flat bordered class="row items-center no-wrap q-pa-md">
+              <img
+                :src="qrPedido"
+                :style="{
+                  width: compacto ? '120px' : '160px',
+                  height: compacto ? '120px' : '160px',
+                }"
+              />
+              <div class="q-ml-lg">
+                <div class="text-h5 text-weight-bold text-teal">
+                  Adiante seu pedido e economize tempo
+                </div>
+                <div class="text-body1 text-grey-8 q-mt-sm">
+                  Leia o QR e deixe tudo escolhido pelo celular: arquivo, papel, cor e acabamento.
+                  Quando chamarem a sua vez, o atendente já sabe o que fazer.
+                </div>
+              </div>
+            </q-card>
+          </div>
+        </div>
+        <q-spinner-dots v-if="sAtendimento.emitindo" color="primary" size="48px" class="q-mt-xl" />
+      </div>
+    </template>
+  </q-page>
+</template>

@@ -239,6 +239,15 @@ onMounted(carregar)
                     <q-item-label caption>Bater o ponto</q-item-label>
                   </q-item-section>
                 </q-item>
+                <q-item v-if="d.totem">
+                  <q-item-section avatar>
+                    <q-icon name="confirmation_number" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">Habilitado</q-item-label>
+                    <q-item-label caption>Totem de senhas</q-item-label>
+                  </q-item-section>
+                </q-item>
                 <q-item v-if="d.navegador">
                   <q-item-section avatar>
                     <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" color="grey-6" />

@@ -117,6 +117,8 @@ class NegocioResource extends Resource
         foreach ($this->WooPedidoNegocioS as $wpn) {
             $ret['WooPedidoS'][] = new WooPedidoResource($wpn->WooPedido);
         }        
+        // o atendimento de copias que gerou o negocio (TASK-324)
+        $ret['AtendimentoS'] = \Mg\Atendimento\AtendimentoSenhaService::doNegocio($this->codnegocio);
         //  = MercosPedidoResource
         return $ret;
     }

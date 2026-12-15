@@ -580,13 +580,21 @@ class PdvController
         } else {
             abort(403, 'Só Administrador, Gerente da filial ou o próprio dispositivo!');
         }
-        // habilitar para o ponto (TASK-313): so' Administrador; mandar o valor que ja' tem passa
+        // habilitar para o ponto (TASK-313) e para o totem de senhas (TASK-323): so' Administrador;
+        // mandar o valor que ja' tem passa
         if (
             array_key_exists('ponto', $dados)
             && (bool) $dados['ponto'] !== (bool) $pdv->ponto
             && !Autorizador::pode([])
         ) {
             abort(403, 'Só Administrador habilita o dispositivo para o ponto!');
+        }
+        if (
+            array_key_exists('totem', $dados)
+            && (bool) $dados['totem'] !== (bool) $pdv->totem
+            && !Autorizador::pode([])
+        ) {
+            abort(403, 'Só Administrador habilita o dispositivo como totem de senhas!');
         }
 
         $pdv = PdvService::update($pdv, $dados);

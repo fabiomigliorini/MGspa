@@ -44,6 +44,9 @@ Schedule::command('relogio-ponto:importar')->everyFifteenMinutes()->withoutOverl
 // Batidas do aparelho da loja (TASK-313): foto 60 dias depois de conferida, localizacao
 // depois de 5 anos, e quem saiu sai do REP-P
 Schedule::command('ponto:limpar-batidas')->dailyAt('03:30')->withoutOverlapping();
+// Pedido do xerox pelo celular (TASK-324): o arquivo do pedido atendido ou cancelado sai N dias
+// depois; o que subiu e nao virou pedido, no dia seguinte
+Schedule::command('atendimento:apagar-arquivos')->dailyAt('03:35')->withoutOverlapping();
 Schedule::command('aniversariantes:individual')->dailyAt('08:00');
 Schedule::command('aniversariantes:geral')->dailyAt('08:00');
 Schedule::command('ranking-produto:refresh')

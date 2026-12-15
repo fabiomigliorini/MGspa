@@ -18,6 +18,7 @@ return [
         'pessoas' => env('PESSOAS_URL', 'https://pessoas.mgpapelaria.com.br'),
         'estoque' => env('ESTOQUE_URL', 'https://estoque.mgpapelaria.com.br'),
         'agro' => env('AGRO_URL', 'https://agro.mgpapelaria.com.br'),
+        'atendimento' => env('ATENDIMENTO_URL', 'https://atendimento.mgpapelaria.com.br'),
     ],
 
     /*
@@ -79,6 +80,96 @@ return [
     | Vai no AFD e no comprovante da batida; vazio até o registro sair.
     */
     'repp_inpi' => env('REPP_INPI', ''),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fila de senhas do atendimento (TASK-323)
+    |--------------------------------------------------------------------------
+    | Meta de espera de cada fila, em minutos: o "Chamar próxima" chama a fila
+    | que está mais perto de estourar a meta (espera ÷ meta). As mesmas para
+    | todos os xerox.
+    */
+    'atendimento' => [
+        'metas' => [
+            'preferencial' => (int) env('ATENDIMENTO_META_PREFERENCIAL', 5),
+            'rapido' => (int) env('ATENDIMENTO_META_RAPIDO', 10),
+            'normal' => (int) env('ATENDIMENTO_META_NORMAL', 20),
+            'retirada' => (int) env('ATENDIMENTO_META_RETIRADA', 2),
+        ],
+
+        // Pedido do xerox pelo celular (TASK-324)
+        // raio, em metros: mais longe do setor do link, o passo a passo pede para confirmar a loja
+        'raio' => (int) env('ATENDIMENTO_RAIO_LOJA', 100),
+        // acima de tantas paginas (todas as copias) o pedido sem acabamento vai para o normal
+        'rapido_paginas' => (int) env('ATENDIMENTO_RAPIDO_PAGINAS', 50),
+        // faixa de preco pela quantidade de paginas do pedido: a A ate' o inicio da B
+        'faixas' => [
+            'B' => (int) env('ATENDIMENTO_FAIXA_B', 100),
+            'C' => (int) env('ATENDIMENTO_FAIXA_C', 500),
+        ],
+        // dias que o arquivo do pedido atendido ou cancelado fica no disco
+        'dias_arquivo' => (int) env('ATENDIMENTO_DIAS_ARQUIVO', 7),
+
+        // O catalogo do pedido: o papel e os produtos de cada faixa (barras do cadastro). O papel
+        // com 'pb' e 'cor' pergunta a cor; os outros tem um preco so'. 'foto' => false: o sulfite
+        // nao leva foto nem impressao chapada (encharca e enrosca na copiadora), entao a montagem
+        // de fotos nao oferece esse papel; sem a chave, leva.
+        'papeis' => [
+            'a4' => [
+                'descricao' => 'A4 comum',
+                'tamanho' => 'A4',
+                'frenteverso' => true,
+                'foto' => false,
+                'barras' => [
+                    'pb' => ['A' => '910100', 'B' => '910075', 'C' => '910050'],
+                    'cor' => ['A' => '910125', 'B' => '910099', 'C' => '910080'],
+                ],
+            ],
+            'a4-cartao' => [
+                'descricao' => 'A4 cartão',
+                'tamanho' => 'A4',
+                'frenteverso' => false,
+                'barras' => ['unico' => ['A' => '910200', 'B' => '910175', 'C' => '910150']],
+            ],
+            'a4-foto' => [
+                'descricao' => 'A4 fotográfico',
+                'tamanho' => 'A4',
+                'frenteverso' => false,
+                'barras' => ['unico' => ['A' => '910300', 'B' => '910275', 'C' => '910250']],
+            ],
+            'a3' => [
+                'descricao' => 'A3 sulfite (projetos)',
+                'tamanho' => 'A3',
+                'frenteverso' => true,
+                'foto' => false,
+                'barras' => ['unico' => ['A' => '900250', 'B' => '900225', 'C' => '900200']],
+            ],
+            'a3-cartao' => [
+                'descricao' => 'A3 cartão',
+                'tamanho' => 'A3',
+                'frenteverso' => false,
+                'barras' => ['unico' => ['A' => '900800', 'B' => '900700', 'C' => '900600']],
+            ],
+            'a3-foto' => [
+                'descricao' => 'A3 fotográfico',
+                'tamanho' => 'A3',
+                'frenteverso' => false,
+                'barras' => ['unico' => ['A' => '901000', 'B' => '900900', 'C' => '900799']],
+            ],
+        ],
+        // kit de encadernacao pelo tamanho e pelo numero de folhas de uma copia: ate' tantas
+        // folhas. O A3 encaderna so' na borda menor e vai ate' 200 folhas (nao ha' kit maior)
+        'encadernacao' => [
+            'A4' => [50 => '920500', 100 => '920700', 200 => '921300', 300 => '922000'],
+            'A3' => [50 => '920800', 100 => '921200', 200 => '921999'],
+        ],
+        // kit de plastificacao, uma por folha, pelo tamanho; acima de 10 folhas, o B
+        'plastificacao' => [
+            'A4' => ['A' => '930800', 'B' => '930700'],
+            'A3' => ['A' => '932000', 'B' => '931800'],
+        ],
+        'plastificacao_b' => 10,
+    ],
     'codnaturezaoperacao_transferencia_saida' => env('CODNATUREZAOPERACAO_TRANSFERENCIA_SAIDA'),
 
 ];

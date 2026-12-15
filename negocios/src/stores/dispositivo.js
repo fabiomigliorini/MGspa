@@ -51,8 +51,8 @@ const CAMPOS_CONFIGURACAO = [
   'codportadorpix',
 ]
 
-// só o Administrador habilita o dispositivo para o ponto (TASK-313)
-const CAMPOS_ADMINISTRADOR = ['ponto']
+// só o Administrador habilita o dispositivo para o ponto (TASK-313) e como totem de senhas (TASK-323)
+const CAMPOS_ADMINISTRADOR = ['ponto', 'totem']
 
 const registrosVazios = () => ({ negocios: [], pagamentos: [], ocorrencias: [], localizacoes: [] })
 

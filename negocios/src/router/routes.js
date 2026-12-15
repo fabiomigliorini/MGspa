@@ -14,6 +14,9 @@ const drawer = {
   pagamento: defineAsyncComponent(() => import('components/drawers/PagamentoLeftDrawer.vue')),
   woo: defineAsyncComponent(() => import('components/drawers/WooLeftDrawer.vue')),
   requisicao: defineAsyncComponent(() => import('components/drawers/RequisicaoLeftDrawer.vue')),
+  fila: defineAsyncComponent(() => import('components/drawers/FilaLeftDrawer.vue')),
+  filaResumo: defineAsyncComponent(() => import('components/drawers/FilaRightDrawer.vue')),
+  atendimento: defineAsyncComponent(() => import('components/drawers/AtendimentoLeftDrawer.vue')),
 }
 
 // O rascunho do gerador de requisição é de uma loja só: com quantidade nele, outra loja no
@@ -50,6 +53,35 @@ const routes = [
         name: 'negocio',
         component: () => import('pages/IndexPage.vue'),
         meta: pdv,
+      },
+
+      // FILA DE CÓPIAS, a do setor do PDV (TASK-323): a fila e o detalhe são a mesma tela, com os
+      // grupos à esquerda e os números à direita. A /fila abre o meu mais antigo ou a próxima.
+      {
+        path: '/fila',
+        component: () => import('pages/AtendimentoPage.vue'),
+        meta: {
+          title: 'Fila de Senhas',
+          voltar: '/',
+          leftDrawer: drawer.fila,
+          rightDrawer: drawer.filaResumo,
+        },
+      },
+      {
+        path: '/atendimento/:tipo(senha|pedido)/:codigo(\\d+)',
+        component: () => import('pages/AtendimentoPage.vue'),
+        meta: {
+          title: 'Atendimento',
+          voltar: '/atendimento',
+          leftDrawer: drawer.fila,
+          rightDrawer: drawer.filaResumo,
+        },
+      },
+      // a listagem de atendimentos: cada linha abre a tela do atendimento
+      {
+        path: '/atendimento',
+        component: () => import('pages/AtendimentoListagemPage.vue'),
+        meta: { title: 'Atendimentos', voltar: '/fila', leftDrawer: drawer.atendimento },
       },
 
       // DEVOLUCAO
@@ -282,6 +314,13 @@ const routes = [
     path: '/ponto',
     component: () => import('layouts/QuiosqueLayout.vue'),
     children: [{ path: '', name: 'ponto', component: () => import('pages/PontoPage.vue') }],
+  },
+
+  // TOTEM: as senhas do xerox, em modo quiosque, sem ninguém logado (TASK-323)
+  {
+    path: '/totem',
+    component: () => import('layouts/QuiosqueLayout.vue'),
+    children: [{ path: '', name: 'totem', component: () => import('pages/TotemPage.vue') }],
   },
 
   // ORCAMENTOS: impressao, sem layout

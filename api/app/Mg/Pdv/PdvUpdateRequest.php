@@ -26,6 +26,8 @@ class PdvUpdateRequest extends FormRequest
             'observacoes' => 'nullable|string',
             // so' o Administrador altera (TASK-313)
             'ponto' => 'sometimes|boolean',
+            // so' o Administrador altera (TASK-323)
+            'totem' => 'sometimes|boolean',
             // configuracao
             'codestoquelocal' => 'required|integer|exists:tblestoquelocal,codestoquelocal',
             'codnaturezaoperacao' => 'required|integer|exists:tblnaturezaoperacao,codnaturezaoperacao',
@@ -44,6 +46,7 @@ class PdvUpdateRequest extends FormRequest
             '*.exists' => 'Registro não encontrado: :attribute.',
             'apelido.max' => 'O apelido tem no máximo 100 caracteres.',
             'ponto.boolean' => 'Informe se o dispositivo está habilitado para o ponto.',
+            'totem.boolean' => 'Informe se o dispositivo é o totem de senhas.',
         ];
     }
 

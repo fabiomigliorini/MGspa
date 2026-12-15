@@ -76,6 +76,18 @@ return [
             ],
         ],
 
+        // arquivos do pedido do xerox pelo celular (TASK-324): a rotina diaria apaga os dos
+        // pedidos atendidos ou cancelados
+        'atendimento' => [
+            'driver' => 'local',
+            'root' => env('ATENDIMENTO_ARQUIVO_PATH', '/opt/www/Arquivos/Atendimento'),
+            'visibility' => 'private',
+            'permissions' => [
+                'file' => ['public' => 0664, 'private' => 0664],
+                'dir' => ['public' => 0775, 'private' => 0775],
+            ],
+        ],
+
         'pessoa-anexo' => [
             'driver' => 'local',
             'root' => env('PESSOA_ANEXO_PATH'),

@@ -48,9 +48,11 @@ class PdvService
         'codportadorpix',
     ];
 
-    // o que so' o Administrador altera: o dispositivo bate o ponto (TASK-313)
+    // o que so' o Administrador altera: o dispositivo bate o ponto (TASK-313) e e' o totem de
+    // senhas do atendimento (TASK-323)
     const CAMPOS_ADMINISTRADOR = [
         'ponto',
+        'totem',
     ];
 
     // sem estes o dispositivo nao e' ativado

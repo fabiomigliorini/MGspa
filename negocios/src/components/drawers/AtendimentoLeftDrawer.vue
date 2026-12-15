@@ -1,0 +1,99 @@
+<script setup>
+import { atendimentoStore, FILAS, SITUACOES } from 'stores/atendimento'
+import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import FilterGroup from 'components/FilterGroup.vue'
+import MgInput from '@components/MgInput.vue'
+import MgInputData from '@components/MgInputData.vue'
+import MgInputValor from '@components/MgInputValor.vue'
+import MgSelect from '@components/MgSelect.vue'
+import MgSelectSetor from '@components/MgSelectSetor.vue'
+import MgSelectUsuario from '@components/MgSelectUsuario.vue'
+
+// Os filtros da listagem de atendimentos (TASK-323). A página observa e recarrega; aqui é só o
+// formulário.
+const sAtendimento = atendimentoStore()
+
+const opcoesSituacao = SITUACOES.map((s) => ({ value: s.value, label: s.label }))
+const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
+</script>
+
+<template>
+  <FilterDrawerShell :active-count="sAtendimento.filtrosAtivos" @clear="sAtendimento.limparFiltros">
+    <FilterGroup title="Atendimento" first>
+      <div class="row q-col-gutter-md">
+        <div class="col-6">
+          <MgInput
+            v-model="sAtendimento.filtros.senha"
+            label="Senha"
+            maxlength="10"
+            clearable
+            :bottom-slots="false"
+          />
+        </div>
+        <div class="col-6">
+          <MgInputValor
+            v-model="sAtendimento.filtros.codatendimentopedido"
+            :decimals="0"
+            :grouping="false"
+            align="left"
+            label="Nº do pedido"
+            clearable
+            :bottom-slots="false"
+          />
+        </div>
+        <div class="col-12">
+          <MgSelect
+            v-model="sAtendimento.filtros.situacao"
+            :options="opcoesSituacao"
+            label="Situação"
+            map-options
+            emit-value
+            clearable
+          />
+        </div>
+        <div class="col-12">
+          <MgSelect
+            v-model="sAtendimento.filtros.fila"
+            :options="opcoesFila"
+            label="Fila"
+            map-options
+            emit-value
+            clearable
+          />
+        </div>
+      </div>
+    </FilterGroup>
+
+    <FilterGroup title="Período">
+      <div class="row q-col-gutter-md">
+        <div class="col-6">
+          <MgInputData v-model="sAtendimento.filtros.de" label="De" year-digits="2" />
+        </div>
+        <div class="col-6">
+          <MgInputData v-model="sAtendimento.filtros.ate" label="Até" year-digits="2" />
+        </div>
+      </div>
+    </FilterGroup>
+
+    <FilterGroup title="Quem">
+      <div class="row q-col-gutter-md">
+        <div class="col-12">
+          <MgSelectSetor v-model="sAtendimento.filtros.codsetor" label="Setor" clearable />
+        </div>
+        <div class="col-12">
+          <MgSelectUsuario v-model="sAtendimento.filtros.codusuario" label="Atendente" clearable />
+        </div>
+        <div class="col-12">
+          <MgInput
+            v-model="sAtendimento.filtros.cliente"
+            label="Cliente (nome ou celular)"
+            clearable
+            :bottom-slots="false"
+          >
+            <template #prepend><q-icon name="search" /></template>
+          </MgInput>
+        </div>
+      </div>
+    </FilterGroup>
+  </FilterDrawerShell>
+</template>

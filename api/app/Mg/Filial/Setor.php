@@ -26,6 +26,7 @@ class Setor extends MgModel
         'inativo',
         'indicadorcaixa',
         'indicadorcoletivo',
+        'indicadorfila',
         'indicadorvendedor',
         'setor',
         'telefone'
@@ -42,6 +43,7 @@ class Setor extends MgModel
         'inativo' => 'datetime',
         'indicadorcaixa' => 'boolean',
         'indicadorcoletivo' => 'boolean',
+        'indicadorfila' => 'boolean',
         'indicadorvendedor' => 'boolean'
     ];
 

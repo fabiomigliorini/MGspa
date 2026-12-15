@@ -1,0 +1,15 @@
+services:
+  atendimento:
+    build: ./
+    container_name: atendimento
+    restart: unless-stopped
+    tty: true
+    environment:
+      TZ: America/Cuiaba
+    volumes:
+      - /opt/www:/opt/www
+      - /tmp:/tmp/host
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '8089:8089'

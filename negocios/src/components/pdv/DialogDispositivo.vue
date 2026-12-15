@@ -60,6 +60,7 @@ watch(
       minutosesquecido: props.pdv.minutosesquecido,
       observacoes: props.pdv.observacoes,
       ponto: !!props.pdv.ponto,
+      totem: !!props.pdv.totem,
     }
   },
 )
@@ -118,6 +119,9 @@ async function salvar() {
             </div>
             <div v-if="administrador" class="col-12">
               <q-toggle v-model="model.ponto" label="Habilitado para bater o ponto" />
+            </div>
+            <div v-if="administrador" class="col-12">
+              <q-toggle v-model="model.totem" label="Totem de senhas do atendimento" />
             </div>
 
             <div class="col-12 text-subtitle2 text-grey-8">Negócios</div>

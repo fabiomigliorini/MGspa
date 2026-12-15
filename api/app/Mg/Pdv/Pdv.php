@@ -43,6 +43,7 @@ class Pdv extends MgModel
         'observacoes',
         'plataforma',
         'ponto',
+        'totem',
         'uuid',
         'versaonavegador'
     ];
@@ -67,6 +68,7 @@ class Pdv extends MgModel
         'desktop' => 'boolean',
         'inativo' => 'datetime',
         'ponto' => 'boolean',
+        'totem' => 'boolean',
         'sincronizacaocompleta' => 'datetime',
         'minutosesquecido' => 'integer',
         'monitoramento' => 'date:Y-m-d'

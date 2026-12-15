@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         \Mg\Escala\EscalaUsuariosCommand::class,
         \Mg\Ponto\RelogioPontoImportarCommand::class,
         \Mg\Ponto\PontoBatidaLimparCommand::class,
+        \Mg\Atendimento\AtendimentoArquivoApagarCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         // Confia em todos os proxies (MGweb/nginx faz a borda TLS na frente)

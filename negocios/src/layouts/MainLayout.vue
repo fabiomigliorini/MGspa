@@ -19,6 +19,9 @@ const menuGroups = [
       { label: 'Caixa', icon: 'savings', color: 'green-8', to: '/caixa' },
       { label: 'Consulta de Preços', icon: 'price_check', color: 'teal', to: '/quiosque' },
       { label: 'Bater o Ponto', icon: 'how_to_reg', color: 'deep-purple', to: '/ponto' },
+      { label: 'Fila de Senhas', icon: 'campaign', color: 'orange-8', to: '/fila' },
+      { label: 'Atendimentos', icon: 'history', color: 'orange-8', to: '/atendimento' },
+      { label: 'Totem de Senhas', icon: 'confirmation_number', color: 'brown', to: '/totem' },
     ],
   },
   {
