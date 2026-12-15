@@ -1,11 +1,11 @@
 ---
 id: TASK-323
 title: Fila de senhas do xerox
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-15 23:29'
+updated_date: '2026-12-15 23:49'
 labels:
   - negocios
 dependencies: []

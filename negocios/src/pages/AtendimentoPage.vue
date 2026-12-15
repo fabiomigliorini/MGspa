@@ -145,11 +145,11 @@ const motivoDevolver = computed(() => {
 
 // a senha de retirada não tem negócio: a cobrança é do serviço pronto que ela veio buscar
 const retirada = computed(() => item.value?.fila === 'retirada')
-const doPronto = computed(() => (item.value?.origem ? `o pronto ${item.value.origem}` : 'o pronto'))
+const pronto = computed(() => (item.value?.origem ? `pronto ${item.value.origem}` : 'pronto'))
 
 const motivoNegocio = computed(() => {
   if (grupo.value === 'eu' || grupo.value === 'prontos') {
-    if (retirada.value) return `A senha de retirada não tem negócio: gere em ${doPronto.value}`
+    if (retirada.value) return `A senha de retirada não tem negócio: gere no ${pronto.value}`
     if (item.value.codnegocio) return `Já gerou o negócio ${formataCodigo(item.value.codnegocio)}`
     return null
   }
@@ -173,8 +173,8 @@ const motivoAtendida = computed(() => {
   if (retirada.value) {
     if (!s.origem || s.negociofechadoorigem) return null
     return s.codnegocioorigem
-      ? `Feche o negócio ${formataCodigo(s.codnegocioorigem)} de ${doPronto.value} antes`
-      : `Gere o negócio de ${doPronto.value} e feche antes`
+      ? `Feche o negócio ${formataCodigo(s.codnegocioorigem)} do ${pronto.value} antes`
+      : `Gere o negócio do ${pronto.value} e feche antes`
   }
   if (s.negociofechado) return null
   return s.codnegocio
