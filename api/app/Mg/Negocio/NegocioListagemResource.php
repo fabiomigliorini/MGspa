@@ -32,7 +32,8 @@ class NegocioListagemResource extends Resource
         $ret['fantasiavendedor'] = $this->PessoaVendedor->fantasia ?? null;
         $ret['usuario'] = $this->Usuario->usuario ?? null;
         $ret['pdv'] = $this->Pdv->apelido ?? null;
-        $ret['setor'] = $this->Pdv->Setor->setor ?? null;
+        // o setor gravado no negocio, nao o atual do PDV (TASK-8)
+        $ret['setor'] = $this->Setor->setor ?? null;
         return $ret;
     }
 

@@ -29,14 +29,24 @@ class ProcessarVendaService
     {
         $negocio = Negocio::with('NegocioProdutoBarraS')->findOrFail($codnegocio);
 
+        // IDs de lançamentos automáticos existentes para este negócio. O que não for tocado sai
+        // no fim; a venda que deixou de contar (reaberta e trocada para uma natureza que não é
+        // venda, por exemplo) sai inteira nos returns abaixo (TASK-8)
+        $idsExistentes = IndicadorLancamento::where('codnegocio', $codnegocio)
+            ->where('manual', false)
+            ->pluck('codindicadorlancamento')
+            ->all();
+
         // Filtra por natureza de operação
         $natureza = $negocio->NaturezaOperacao;
         if (!$natureza || (!$natureza->venda && !$natureza->vendadevolucao)) {
+            static::limparLancamentosOrfaos($idsExistentes);
             return;
         }
 
         // Valida status
         if (!in_array($negocio->codnegociostatus, [NegocioService::STATUS_FECHADO, NegocioService::STATUS_CANCELADO])) {
+            static::limparLancamentosOrfaos($idsExistentes);
             return;
         }
 
@@ -48,11 +58,13 @@ class ProcessarVendaService
         // Setor do negocio, gravado do PDV na hora da venda (TASK-292). O nome $setorPdv ficou:
         // e' o setor de onde a venda saiu, contra o setor destino de cada item
         if (empty($negocio->codsetor)) {
+            static::limparLancamentosOrfaos($idsExistentes);
             return;
         }
 
         $setorPdv = Setor::find($negocio->codsetor);
         if (!$setorPdv) {
+            static::limparLancamentosOrfaos($idsExistentes);
             return;
         }
 
@@ -67,12 +79,6 @@ class ProcessarVendaService
         $codcolaboradorCaixa = $negocio->codusuario
             ? static::resolverColaboradorPorUsuario($negocio->codusuario, $dataVenda)
             : null;
-
-        // IDs de lançamentos automáticos existentes para este negócio
-        $idsExistentes = IndicadorLancamento::where('codnegocio', $codnegocio)
-            ->where('manual', false)
-            ->pluck('codindicadorlancamento')
-            ->all();
 
         // Cache: quantidade de setores ativos por unidade (para evitar indicador SETOR duplicado)
         $setoresAtivosCache = [];

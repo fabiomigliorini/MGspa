@@ -366,6 +366,10 @@ class PdvNegocioService
         // agenda movimentacao de estoque
         static::movimentarEstoque($negocio);
 
+        // setor, natureza ou vendedor trocados na venda fechada: os indicadores do RH acompanham
+        // (TASK-8). Depois do commit do putNegocio, para o job ler o negocio gravado
+        ProcessarVendaJob::dispatch($negocio->codnegocio)->afterCommit();
+
         return $negocio;
     }
 
