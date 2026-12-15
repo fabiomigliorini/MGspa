@@ -18,12 +18,18 @@ use Mpdf\Mpdf;
  *  - retirar so tira a marca de rosto e apaga a assinatura do rosto de todas
  *    as fotos: elas continuam na galeria como fotos comuns.
  * Quem assina ou retira segue a regra da galeria (PessoaMidiaService::autoriza).
+ *
+ * Versao 2 (TASK-320, 14/12/2026): entra no lugar da 1, sem prazo de transicao.
+ * So a versao em vigor (VERSAO) vale: quem so tem a 1 assina a 2 com o RH e,
+ * ate la, bate o ponto com usuario e senha. As fotos ja marcadas continuam
+ * marcadas e voltam a valer com a 2. A 1 fica guardada como foi assinada.
  */
 class PessoaConsentimentoService
 {
-    const VERSAO = 1;
+    const VERSAO = 2;
 
-    // texto aprovado pelo Fabio em 12/12/2026 (versao 1); a primeira linha e' o titulo
+    // versao 1: texto aprovado pelo Fabio em 12/12/2026; a 2, em 14/12/2026 (TASK-320).
+    // A primeira linha e' o titulo.
     const TEXTO = [
         1 => <<<'TEXTO'
 Termo de consentimento — uso da imagem do rosto
@@ -42,15 +48,52 @@ As fotos tiradas na batida do ponto não dependem deste consentimento. Quando o 
 
 Sinop, {data}
 TEXTO,
+        2 => <<<'TEXTO'
+Termo de consentimento — uso da imagem do rosto
+
+Eu, {nome}, CPF {cpf}, autorizo {empresa} a usar as fotos do meu rosto tiradas neste cadastro para:
+
+1. Confirmar a minha identidade:
+- se eu for cliente, quando eu comprar ou autorizar uma compra no meu nome, ou quando comprar no nome de um cliente que me autorizou;
+- se eu for colaborador, quando eu bater o ponto, der ciente da minha escala de folgas ou do espelho do meu ponto, cancelar uma venda ou estornar um pagamento no sistema.
+
+Para isso, o sistema transforma a foto numa assinatura numérica do rosto (dado biométrico) e compara com o rosto que aparece na câmera naquela hora. Para mostrar que é uma pessoa de verdade, e não uma foto, o sistema pode pedir que eu faça alguns gestos na frente da câmera, como piscar ou virar o rosto.
+
+2. Me identificar no sistema, mostrando a foto no meu cadastro para quem me atende.
+
+As fotos e a assinatura do rosto ficam no sistema da empresa. Só usuários logados podem vê-las, e elas não são repassadas a ninguém de fora. Quando confirmo a minha identidade pela câmera, a imagem não é guardada: fica registrado só que confirmei, quando, para qual operação e o quanto o rosto conferiu.
+
+Posso retirar este consentimento quando quiser, pedindo ao RH ou ao Financeiro. A partir daí, a assinatura do meu rosto é apagada e as fotos deixam de confirmar a minha identidade, mas podem continuar no meu cadastro para me identificar. Se eu for cliente, a loja passa a confirmar a minha identidade nas compras de outra forma. Se eu for colaborador, passo a bater o ponto com usuário e senha e a dar o ciente só com a assinatura desenhada.
+
+Se eu for colaborador, as fotos tiradas na batida do ponto não dependem deste consentimento. Quando o meu rosto é reconhecido, a foto serve só para isso e é descartada. Quando bato o ponto com usuário e senha, a foto fica guardada até 60 dias depois de o RH conferir a batida.
+
+Este termo substitui o que eu tiver assinado antes sobre o uso do meu rosto.
+
+Sinop, {data}
+TEXTO,
     ];
 
     /**
-     * O termo assinado que vale agora, ou nulo.
+     * O termo assinado que vale agora (o da versao em vigor, nao retirado), ou nulo.
      */
     public static function ativo(Pessoa $pessoa): ?PessoaConsentimento
     {
         return PessoaConsentimento::where('codpessoa', $pessoa->codpessoa)
+            ->where('versao', static::VERSAO)
             ->whereNull('retirada')
+            ->first();
+    }
+
+    /**
+     * O termo de uma versao antiga que a pessoa assinou e nao retirou: ele nao
+     * vale mais, e a tela avisa que falta assinar a versao em vigor.
+     */
+    public static function anterior(Pessoa $pessoa): ?PessoaConsentimento
+    {
+        return PessoaConsentimento::where('codpessoa', $pessoa->codpessoa)
+            ->where('versao', '<', static::VERSAO)
+            ->whereNull('retirada')
+            ->orderByDesc('versao')
             ->first();
     }
 
@@ -138,18 +181,22 @@ TEXTO,
     }
 
     /**
-     * Retirar o consentimento: o termo fica guardado como retirado, e nenhuma
-     * foto da pessoa (nem as da lixeira) continua como rosto.
+     * Retirar o consentimento: o termo fica guardado como retirado, junto com o
+     * de versao antiga que ainda estivesse ativo, e nenhuma foto da pessoa (nem
+     * as da lixeira) continua como rosto.
      */
     public static function retirar(PessoaConsentimento $consentimento): void
     {
         if ($consentimento->retirada) {
             abort(409, 'Este termo já foi retirado.');
         }
-        $consentimento->update([
-            'retirada' => Carbon::now(),
-            'codusuarioretirada' => Auth::user()->codusuario ?? null,
-        ]);
+        PessoaConsentimento::where('codpessoa', $consentimento->codpessoa)
+            ->whereNull('retirada')
+            ->get()
+            ->each(fn ($c) => $c->update([
+                'retirada' => Carbon::now(),
+                'codusuarioretirada' => Auth::user()->codusuario ?? null,
+            ]));
         PessoaMidia::where('codpessoa', $consentimento->codpessoa)
             ->whereNotNull('assinaturarosto')
             ->update(['assinaturarosto' => null, 'modelorosto' => null]);

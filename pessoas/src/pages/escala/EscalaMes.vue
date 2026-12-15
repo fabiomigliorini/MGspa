@@ -826,7 +826,6 @@ onMounted(carregar)
           v-model="dialogCientes"
           :semanas="dados?.semanas.map((s) => s.inicio) || []"
           :codunidadenegocio="codunidade"
-          @assinou="carregar"
         />
         <DialogMontarMes
           v-if="codperiodo"

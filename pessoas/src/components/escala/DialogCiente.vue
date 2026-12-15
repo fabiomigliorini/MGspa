@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { escalaStore } from 'stores/escala'
 import { formataData, formataTimestamp } from '@components/formatters'
+import { extrairErro } from '@components/extrairErro'
+import { confirmarRosto } from '@components/midia/confirmarRosto'
 import { textoRetrato } from 'src/utils/escala'
 import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
@@ -12,6 +14,8 @@ import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
 // Aberta num ciente que falta, a janela traz tudo o que falta àquela pessoa, uma
 // semana embaixo da outra, e uma assinatura só vale para todos. Aberta num
 // ciente assinado, mostra ele e a assinatura.
+// Só o próprio colaborador assina, no login dele, e quem tem rosto marcado confirma
+// com a selfie antes (TASK-320). O gerente e o RH veem o que falta, sem o quadro.
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -61,7 +65,18 @@ const pendentes = computed(() => (cientes.value || []).filter((c) => !c.assinado
 
 const assinado = computed(() => (cientes.value?.[0]?.assinado ? cientes.value[0] : null))
 
+// a API diz se quem está logado é o colaborador do ciente
+const podeAssinar = computed(
+  () => pendentes.value.length > 0 && pendentes.value.every((c) => c.podeassinar),
+)
+
 const assinar = async () => {
+  try {
+    if (!(await confirmarRosto('escala-ciente'))) return
+  } catch (e) {
+    $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui pedir a selfie.') })
+    return
+  }
   const ret = await sEscala.assinar(
     pendentes.value.map((c) => c.codescalaciente),
     quadro.value.svg(),
@@ -141,13 +156,20 @@ const assinar = async () => {
           </div>
           <!-- eslint-disable-next-line vue/no-v-html -->
           <div class="rounded-borders bg-grey-1 q-mt-sm" v-html="assinado.assinatura" />
+          <div v-if="assinado.rosto" class="text-caption text-grey-7 q-mt-sm">
+            {{ assinado.rosto }}
+          </div>
         </q-card-section>
 
-        <q-card-section v-else-if="pendentes.length">
+        <q-card-section v-else-if="podeAssinar">
           <div v-if="pendentes.length > 1" class="text-caption text-grey-7 q-mb-sm">
             A assinatura vale para os {{ pendentes.length }} cientes acima.
           </div>
           <MgQuadroAssinatura ref="quadro" v-model:vazio="vazio" />
+        </q-card-section>
+
+        <q-card-section v-else-if="pendentes.length" class="text-grey-7">
+          Só {{ cientes[0].nome }} assina o ciente, entrando com o usuário dele.
         </q-card-section>
       </div>
 
@@ -155,7 +177,7 @@ const assinar = async () => {
       <q-card-actions align="right" class="text-primary">
         <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />
         <q-btn
-          v-if="pendentes.length"
+          v-if="podeAssinar"
           flat
           :label="pendentes.length === 1 ? 'Assinar' : `Assinar os ${pendentes.length}`"
           :disable="vazio || sEscala.salvando"

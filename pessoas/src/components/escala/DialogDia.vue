@@ -22,7 +22,6 @@ import {
   tipoAtestado,
 } from 'src/utils/ponto'
 import EditorHorario from 'components/escala/EditorHorario.vue'
-import DialogCiente from 'components/escala/DialogCiente.vue'
 import ReguaPonto from 'components/ponto/ReguaPonto.vue'
 import ReguaHoras from 'components/ponto/ReguaHoras.vue'
 
@@ -50,7 +49,6 @@ const det = ref(null)
 const modo = ref('ver')
 const model = ref({})
 const troca = ref({ codcolaboradortroca: null, motivo: '' })
-const dialogCiente = ref(false)
 
 const aberto = computed({
   get: () => props.modelValue,
@@ -544,11 +542,6 @@ const marcarCompensada = async (cod) => {
 const textoDescanso = (o) =>
   `${o.descanso === 'o feriado' ? 'feriado' : 'domingo'} ${formataData(o.data, 0)}`
 
-const assinou = () => {
-  emit('alterou')
-  carregar()
-}
-
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 const motivoPublicada = (v) =>
   !publicada.value || !!v || 'A semana já foi publicada: informe o motivo'
@@ -1021,19 +1014,6 @@ const motivoPublicada = (v) =>
               <q-item-label v-else>Falta o ciente</q-item-label>
               <q-item-label caption>Ciente de {{ nomeCurto(det.nome) }}</q-item-label>
             </q-item-section>
-            <q-item-section side v-if="!det.ciente.assinado && det.podeeditar">
-              <q-btn
-                flat
-                dense
-                round
-                size="sm"
-                color="grey-7"
-                icon="draw"
-                @click="dialogCiente = true"
-              >
-                <q-tooltip>Colher a assinatura neste aparelho</q-tooltip>
-              </q-btn>
-            </q-item-section>
           </q-item>
 
           <!-- PAGA OU FOLGA (TASK-312) -->
@@ -1451,10 +1431,4 @@ const motivoPublicada = (v) =>
       </q-form>
     </q-card>
   </q-dialog>
-
-  <DialogCiente
-    v-model="dialogCiente"
-    :codescalaciente="det?.ciente?.codescalaciente"
-    @assinou="assinou"
-  />
 </template>

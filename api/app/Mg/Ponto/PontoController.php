@@ -186,11 +186,13 @@ class PontoController extends Controller
         return response()->json(['data' => PontoCienteService::detalhe($ciente)]);
     }
 
-    public function assinarCiente(int $codpontociente, \Mg\Escala\EscalaAssinaturaRequest $request)
+    public function assinarCiente(int $codpontociente, Request $request)
     {
+        // um ciente por vez: o da escala (EscalaAssinaturaRequest) exige a lista de cientes
+        $d = $request->validate(['assinatura' => 'required|string|max:200000']);
         $ciente = PontoCiente::findOrFail($codpontociente);
         return $this->transacao(fn() => response()->json(['data' => PontoCienteService::detalhe(
-            PontoCienteService::assinar($ciente, $request->validated()['assinatura'], $request->userAgent(), $request->ip())
+            PontoCienteService::assinar($ciente, $d['assinatura'], $request->userAgent(), $request->ip())
         )]));
     }
 

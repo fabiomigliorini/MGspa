@@ -140,13 +140,18 @@ da fila.
 - Publicar pede o ciente de todos da semana. **Alterar semana publicada** grava a alteração
   (antes, depois, motivo, quem e quando) e pede ciente **só de quem mudou**.
 - Alteração com **menos de 10 dias** de antecedência fica destacada (a convenção pede 10).
-- **Ciente fase 1 = assinatura desenhada** na tela, gravada com data, hora, aparelho e IP. Fase
-  futura (TASK-310, Selfie no ciente da escala): selfie com validação própria (foto de referência
-  do RH, consentimento LGPD, biblioteca aberta, prova de vida simples).
-- Pendentes: aviso no Meu Painel, lista de pendentes na escala e assinatura no celular do gerente
-  (o gerente abre o ciente do colaborador e ele assina ali). Aberto um ciente que falta, a janela
-  traz **tudo o que falta àquela pessoa**, uma semana embaixo da outra, com os dias e as mudanças, e
-  **uma assinatura só vale para todos** (cada ciente grava a mesma assinatura, hora, aparelho e IP;
+- **Ciente = assinatura desenhada** na tela, gravada com data, hora, aparelho e IP, **com a
+  selfie** (TASK-320, Confirmar com selfie as operações delicadas, 14/12): quem tem rosto marcado
+  na galeria, com o termo da LGPD em vigor, confirma com a selfie antes de assinar (2 gestos
+  sorteados, conferidos pela Human no celular, e o rosto comparado com o da galeria no servidor) e
+  não assina sem ela; quem não tem assina só com o desenho. Embaixo da assinatura (na janela e no
+  PDF do espelho) vem "Confirmado pelo rosto em dd/mm/aaaa hh:mm" ou "Sem selfie: sem rosto
+  marcado". O mesmo vale para o ciente do espelho do ponto.
+- **Só o próprio colaborador assina, no login dele** (14/12): no celular dele, ou num computador da
+  loja lendo o QR code da selfie com qualquer celular. Saiu a assinatura no aparelho do gerente.
+- Pendentes: aviso no Meu Painel e lista de pendentes na escala, só para ver quem falta. Aberto um
+  ciente que falta, a janela traz **tudo o que falta àquela pessoa**, uma semana embaixo da outra,
+  com os dias e as mudanças, e **uma assinatura só vale para todos** (cada ciente grava a mesma assinatura, hora, aparelho e IP;
   ou assina todos, ou nenhum). Sem caixa para desmarcar nem uma etapa por ciente: ciente é "vi",
   não "concordo" (12/12). Notificação no celular (web push): descartada em 10/12.
 - **Quem altera**: gerente (grupo Gerente na filial da unidade) e RH (grupo Recursos Humanos, todas).
@@ -609,4 +614,5 @@ escala é o período do RH. Os cientes continuam dois: o da escala da semana e o
 
 ## Fora deste plano, para depois
 
-- Selfie com validação própria no ciente: TASK-310 (Selfie no ciente da escala).
+- Selfie no ciente: feita na TASK-320 (Confirmar com selfie as operações delicadas), ver Publicação
+  e ciente.

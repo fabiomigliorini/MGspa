@@ -605,7 +605,6 @@ onMounted(() => {
           v-model="dialogCientes"
           :semanas="[inicio]"
           :codunidadenegocio="codunidade"
-          @assinou="carregar"
         />
       </q-page>
     </template>

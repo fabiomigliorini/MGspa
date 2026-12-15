@@ -104,9 +104,10 @@ class PessoaMidiaService
 
     /**
      * A assinatura do rosto no formato do real[] do Postgres. Recusa a que
-     * nao veio da Human: 1024 numeros de norma 1.
+     * nao veio da Human: 1024 numeros de norma 1. Tambem a da confirmacao com
+     * selfie (RostoConfirmacaoService).
      */
-    private static function assinaturaPg(array $assinatura, string $modelo): string
+    public static function assinaturaPg(array $assinatura, string $modelo): string
     {
         $soma = 0;
         foreach ($assinatura as $v) {

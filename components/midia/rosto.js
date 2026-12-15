@@ -35,6 +35,24 @@ const CONFIG = {
   segmentation: { enabled: false },
 }
 
+// A Human guarda na instância a configuração de cada detect(): quem chama diz sempre quais
+// partes quer ligadas, senão o detect leve do desafio desligaria a assinatura do próximo.
+const COMPLETO = {
+  face: {
+    description: { enabled: true },
+    antispoof: { enabled: true },
+    liveness: { enabled: true },
+  },
+}
+// só a malha do rosto: para os gestos do desafio (TASK-320), lê mais quadros por segundo
+const LEVE = {
+  face: {
+    description: { enabled: false },
+    antispoof: { enabled: false },
+    liveness: { enabled: false },
+  },
+}
+
 let carregando = null
 
 // Carrega uma vez só; quem chamar de novo recebe a mesma. Se falhar (sem rede), a próxima
@@ -60,15 +78,42 @@ function normalizar(vetor) {
   return vetor.map((v) => v / norma)
 }
 
+// As medidas da malha do rosto que os gestos do desafio usam (TASK-320), em pontos da imagem
+// como a câmera manda (sem o espelho da tela), divididas pela distância entre os cantos de
+// fora dos olhos (33 e 263), para não depender da distância da câmera:
+//  - virada: o nariz (1) para a direita da imagem é a pessoa virando para a esquerda DELA
+//    (positivo); para a esquerda da imagem, para a direita dela (negativo);
+//  - inclinacao: a altura do nariz abaixo da linha dos olhos; levantar a cabeça diminui;
+//  - olhos: a abertura dos dois olhos, pela mesma conta do gesto "blink" da Human; fechar
+//    diminui.
+function medidas(mesh) {
+  if (!mesh || mesh.length < 468) return null
+  const [ox1, oy1] = mesh[33]
+  const [ox2, oy2] = mesh[263]
+  const distancia = Math.hypot(ox2 - ox1, oy2 - oy1)
+  if (!distancia) return null
+  const meioX = (ox1 + ox2) / 2
+  const meioY = (oy1 + oy2) / 2
+  const abertura = (a, b, c, d) => {
+    const base = Math.abs(mesh[c][1] - mesh[d][1])
+    return base ? Math.abs(mesh[a][1] - mesh[b][1]) / base : 0
+  }
+  return {
+    virada: (mesh[1][0] - meioX) / distancia,
+    inclinacao: (mesh[1][1] - meioY) / distancia,
+    olhos: (abertura(374, 386, 443, 450) + abertura(145, 159, 223, 230)) / 2,
+  }
+}
+
 // entrada: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | ImageBitmap
-// devolve { rostos, assinatura, real, vivo, caixa }: assinatura, real (antispoof, 0..1), vivo
-// (prova de vida, 0..1) e caixa só quando há exatamente um rosto.
+// devolve { rostos, assinatura, real, vivo, caixa, medidas }: assinatura, real (antispoof,
+// 0..1), vivo (prova de vida, 0..1), caixa e medidas só quando há exatamente um rosto.
 export async function assinaturaDoRosto(entrada) {
   const human = await carregarHuman()
-  const resultado = await human.detect(entrada)
+  const resultado = await human.detect(entrada, COMPLETO)
   const rostos = resultado.face || []
   if (rostos.length !== 1) {
-    return { rostos: rostos.length, assinatura: null, real: 0, vivo: 0, caixa: null }
+    return { rostos: rostos.length, assinatura: null, real: 0, vivo: 0, caixa: null, medidas: null }
   }
   const rosto = rostos[0]
   const [x, y, largura, altura] = rosto.box
@@ -78,5 +123,23 @@ export async function assinaturaDoRosto(entrada) {
     real: rosto.real ?? 0,
     vivo: rosto.live ?? 0,
     caixa: { x, y, largura, altura },
+    medidas: medidas(rosto.mesh),
   }
+}
+
+// Só as medidas, sem a assinatura: o detect leve dos gestos do desafio (TASK-320).
+// devolve { rostos, medidas }: medidas só quando há exatamente um rosto.
+export async function medirRosto(entrada) {
+  const human = await carregarHuman()
+  const resultado = await human.detect(entrada, LEVE)
+  const rostos = resultado.face || []
+  return { rostos: rostos.length, medidas: rostos.length === 1 ? medidas(rostos[0].mesh) : null }
+}
+
+// O quanto duas assinaturas de norma 1 se parecem (cosseno), a mesma conta do servidor.
+export function semelhanca(a, b) {
+  if (!a || !b || a.length !== b.length) return 0
+  let soma = 0
+  for (let i = 0; i < a.length; i++) soma += a[i] * b[i]
+  return soma
 }

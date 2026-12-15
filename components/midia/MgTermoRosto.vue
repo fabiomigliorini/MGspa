@@ -11,6 +11,8 @@ import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 // para a pessoa assinar com o dedo na tela de quem cadastra. Com termo, mostra o texto
 // assinado, a assinatura, o PDF e o Retirar (as fotos deixam de ser rosto e continuam na
 // galeria). Quem pode colher ou retirar a API responde em `pode` (RH ou Financeiro).
+// Quem assinou uma versão antiga do termo vê o aviso de que ele mudou e assina a nova: só a
+// versão em vigor vale (TASK-320), e as fotos já marcadas voltam a valer com ela.
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   codpessoa: { type: [Number, String], required: true },
@@ -163,7 +165,13 @@ function confirmarRetirar() {
           {{ dados.motivo }}
         </q-card-section>
 
-        <q-card-section v-else>
+        <q-card-section v-if="!ativo && dados.anterior" class="bg-orange-1 q-ma-md rounded-borders">
+          A pessoa assinou a versão {{ dados.anterior.versao }} do termo em
+          {{ formataTimestamp(dados.anterior.criacao) }}. O termo mudou: até assinar esta versão, o
+          rosto não confirma a identidade dela, nem no ponto.
+        </q-card-section>
+
+        <q-card-section>
           <div class="text-subtitle1 q-mb-sm">{{ texto.titulo }}</div>
           <div style="white-space: pre-line">{{ texto.corpo }}</div>
         </q-card-section>

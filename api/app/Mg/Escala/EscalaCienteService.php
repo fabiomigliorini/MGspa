@@ -7,10 +7,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
 use Mg\Rh\MeuPainelService;
+use Mg\Rosto\RostoConfirmacaoService;
 
 /**
- * Ciente da escala com assinatura desenhada (doc-10, fase 1 do ciente).
- * Assina o próprio colaborador (Meu Painel) ou ele no celular do gerente.
+ * Ciente da escala com assinatura desenhada (doc-10) e a selfie (TASK-320).
+ * Assina só o próprio colaborador, no login dele: no celular dele ou num computador
+ * da loja lendo o QR code com qualquer celular. Quem tem rosto marcado não assina
+ * sem a selfie; quem não tem assina só com o desenho. O gerente e o RH veem quem
+ * falta, mas não colhem a assinatura no aparelho deles.
  * O que falta ao colaborador se confere numa janela só e se assina de uma vez,
  * com a mesma assinatura gravada em cada ciente.
  */
@@ -40,7 +44,6 @@ class EscalaCienteService
             'inicio' => $l->inicio,
             'descricao' => $l->descricao,
             'criacao' => $l->criacao,
-            'podeassinar' => E::podeEditar((int) $l->codunidadenegocio),
         ], $linhas);
     }
 
@@ -108,6 +111,13 @@ class EscalaCienteService
             'descricao' => $ciente->descricao,
             'assinado' => $ciente->assinado ? $ciente->assinado->format('Y-m-d H:i:s') : null,
             'assinatura' => $ciente->assinatura,
+            // "Confirmado pelo rosto em ..." ou "Sem selfie: sem rosto marcado"
+            'rosto' => RostoConfirmacaoService::textoCiente(
+                $ciente->RostoConfirmacao?->confirmado?->format('Y-m-d H:i:s'),
+                (bool) $ciente->semrosto
+            ),
+            // só o próprio colaborador assina, no login dele
+            'podeassinar' => !$ciente->assinado && static::proprio($ciente),
             'dias' => static::dias($ciente),
             'alteracoes' => $alteracoes,
         ];
@@ -147,7 +157,7 @@ class EscalaCienteService
             abort(404, 'Ciente não encontrado.');
         }
         foreach ($cientes as $ciente) {
-            static::autorizaAcesso($ciente);
+            static::autorizaAssinar($ciente);
         }
         if ($cientes->pluck('codcolaborador')->unique()->count() > 1) {
             throw new \Exception('Assine os cientes de um colaborador por vez.');
@@ -158,6 +168,8 @@ class EscalaCienteService
         if (!str_starts_with(trim($assinatura), '<svg') || strlen($assinatura) < 80) {
             throw new \Exception('Assine no quadro antes de confirmar.');
         }
+        // quem tem rosto marcado não assina sem a selfie (TASK-320)
+        $rosto = RostoConfirmacaoService::exigir();
         $agora = Carbon::now();
         foreach ($cientes as $ciente) {
             $ciente->assinatura = $assinatura;
@@ -165,12 +177,27 @@ class EscalaCienteService
             $ciente->aparelho = $aparelho ? mb_substr($aparelho, 0, 500) : null;
             $ciente->ip = $ip;
             $ciente->codusuarioassinatura = Auth::user()->codusuario ?? null;
+            $ciente->codrostoconfirmacao = $rosto['codrostoconfirmacao'];
+            $ciente->semrosto = $rosto['semrosto'];
             $ciente->save();
         }
         return $cientes->fresh();
     }
 
-    /** O próprio colaborador, ou quem altera a escala da unidade da semana. */
+    /** O usuário logado é o colaborador do ciente (a mesma pessoa). */
+    private static function proprio(EscalaCiente $ciente): bool
+    {
+        $codpessoa = Auth::user()->codpessoa ?? null;
+        return $codpessoa && (int) $ciente->Colaborador?->codpessoa === (int) $codpessoa;
+    }
+
+    /** Só o próprio colaborador assina, no login dele (TASK-320). */
+    public static function autorizaAssinar(EscalaCiente $ciente): void
+    {
+        abort_unless(static::proprio($ciente), 403, 'Só o próprio colaborador assina o ciente, entrando com o usuário dele.');
+    }
+
+    /** Ver: o próprio colaborador, ou quem altera a escala da unidade da semana. */
     public static function autorizaAcesso(EscalaCiente $ciente): void
     {
         $meu = MeuPainelService::resolverColaborador();

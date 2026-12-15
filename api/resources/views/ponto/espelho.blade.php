@@ -137,6 +137,9 @@
 @if($ciente && $ciente->assinado)
   <div>Assinado em {{ \Carbon\Carbon::parse($ciente->assinado)->format('d/m/Y H:i') }}</div>
   <img src="data:image/svg+xml;base64,{{ base64_encode($ciente->assinatura) }}" style="height:22mm" />
+  @if(!empty($ciente->rosto))
+  <div class="rot">{{ $ciente->rosto }}</div>
+  @endif
 @elseif($fechado)
   <div class="rot">Ainda não assinado.</div>
 @else

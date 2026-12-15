@@ -22,6 +22,8 @@ class PontoCiente extends MgModel
         'aparelho',
         'ip',
         'codusuarioassinatura',
+        'codrostoconfirmacao',
+        'semrosto',
     ];
 
     protected $casts = [
@@ -30,6 +32,8 @@ class PontoCiente extends MgModel
         'codcolaborador' => 'integer',
         'assinado' => 'datetime',
         'codusuarioassinatura' => 'integer',
+        'codrostoconfirmacao' => 'integer',
+        'semrosto' => 'boolean',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',
@@ -39,5 +43,11 @@ class PontoCiente extends MgModel
     public function Colaborador()
     {
         return $this->belongsTo(\Mg\Colaborador\Colaborador::class, 'codcolaborador', 'codcolaborador');
+    }
+
+    /** A selfie que confirmou a assinatura (TASK-320). */
+    public function RostoConfirmacao()
+    {
+        return $this->belongsTo(\Mg\Rosto\RostoConfirmacao::class, 'codrostoconfirmacao', 'codrostoconfirmacao');
     }
 }

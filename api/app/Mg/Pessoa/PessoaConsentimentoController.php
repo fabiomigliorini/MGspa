@@ -34,8 +34,11 @@ class PessoaConsentimentoController extends MgController
     {
         $pessoa = Pessoa::findOrFail($codpessoa);
         $ativo = PessoaConsentimentoService::ativo($pessoa);
+        $anterior = $ativo ? null : PessoaConsentimentoService::anterior($pessoa);
         $ret = [
             'ativo' => $ativo ? static::dados($ativo) : null,
+            // o de versao antiga que nao vale mais (TASK-320): a tela avisa que o termo mudou
+            'anterior' => $anterior ? ['versao' => $anterior->versao, 'criacao' => $anterior->criacao] : null,
             'previa' => null,
             'motivo' => null,
             'pode' => PessoaMidiaService::pode($pessoa),

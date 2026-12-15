@@ -1,14 +1,18 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import { abrirPdf } from '@components/abrirPdf'
 import { formataData } from '@components/formatters'
+import { extrairErro } from '@components/extrairErro'
+import { confirmarRosto } from '@components/midia/confirmarRosto'
 import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
 import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 
 // Ciente do espelho do ponto (TASK-312): o colaborador confere o espelho do período
-// fechado e assina com o dedo, como no ciente da escala: no próprio celular, ou no do
-// gerente.
+// fechado e assina com o dedo, como no ciente da escala. Só o próprio colaborador
+// assina, no login dele, e quem tem rosto marcado confirma com a selfie antes
+// (TASK-320). O gerente e o RH veem, sem o quadro.
 
 const props = defineProps({
   codpontociente: { type: Number, default: null },
@@ -16,6 +20,7 @@ const props = defineProps({
 const dialog = defineModel({ type: Boolean, default: false })
 const emit = defineEmits(['assinou'])
 
+const $q = useQuasar()
 const sPonto = pontoStore()
 
 const ciente = ref(null)
@@ -42,6 +47,12 @@ const verEspelho = () => {
 }
 
 const assinar = async () => {
+  try {
+    if (!(await confirmarRosto('ponto-ciente'))) return
+  } catch (e) {
+    $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui pedir a selfie.') })
+    return
+  }
   const ret = await sPonto.assinarCiente(props.codpontociente, quadro.value.svg())
   if (ret) {
     dialog.value = false
@@ -89,10 +100,17 @@ const assinar = async () => {
           </div>
           <!-- eslint-disable-next-line vue/no-v-html -->
           <div class="rounded-borders bg-grey-1 q-mt-sm" v-html="ciente.assinatura" />
+          <div v-if="ciente.rosto" class="text-caption text-grey-7 q-mt-sm">
+            {{ ciente.rosto }}
+          </div>
         </q-card-section>
 
-        <q-card-section v-else>
+        <q-card-section v-else-if="ciente.podeassinar">
           <MgQuadroAssinatura ref="quadro" v-model:vazio="vazio" />
+        </q-card-section>
+
+        <q-card-section v-else class="text-grey-7">
+          Só {{ ciente.nome }} assina o ciente, entrando com o usuário dele.
         </q-card-section>
       </template>
 
@@ -100,7 +118,7 @@ const assinar = async () => {
       <q-card-actions align="right" class="text-primary">
         <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />
         <q-btn
-          v-if="ciente && !ciente.assinado"
+          v-if="ciente?.podeassinar"
           flat
           label="Assinar"
           :disable="vazio || sPonto.salvando"

@@ -1121,6 +1121,18 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/retirada', '\Mg\Pessoa\PessoaConsentimentoController@retirada');
     Route::get('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/pdf', '\Mg\Pessoa\PessoaConsentimentoController@pdf');
 
+    // Confirmar com selfie as operações delicadas (TASK-320): pedir e acompanhar, logado;
+    // o desafio e a conferência, pelo código do QR code, sem login
+    Route::prefix('rosto/confirmacao')->group(function () {
+        $c = '\\Mg\\Rosto\\RostoConfirmacaoController';
+        Route::post('/', "{$c}@pedir");
+        Route::get('{codigo}', "{$c}@situacao")->where('codigo', '[A-Za-z0-9]{40}');
+        Route::withoutMiddleware('auth:api')->middleware('throttle:30,1')->group(function () use ($c) {
+            Route::get('{codigo}/desafio', "{$c}@desafio")->where('codigo', '[A-Za-z0-9]{40}');
+            Route::post('{codigo}/desafio', "{$c}@conferir")->where('codigo', '[A-Za-z0-9]{40}');
+        });
+    });
+
     // Lixeira da midia (so o Administrador)
     Route::get('midia/lixeira', '\Mg\Midia\MidiaLixeiraController@index');
     Route::get('midia/{codmidia}/lixeira/{tamanho}', '\Mg\Midia\MidiaLixeiraController@imagem')

@@ -5,6 +5,12 @@ const routes = [
     name: 'login',
     component: () => import('pages/Login.vue'),
   },
+  // a selfie pelo QR code, no celular de qualquer um, sem login (TASK-320)
+  {
+    path: '/rosto/:codigo',
+    name: 'rostoDesafio',
+    component: () => import('pages/RostoDesafioPage.vue'),
+  },
 
   // ROTAS AUTENTICADAS
   {

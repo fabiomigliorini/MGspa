@@ -6,13 +6,14 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Rh\MeuPainelService;
+use Mg\Rosto\RostoConfirmacaoService;
 
 /**
  * Ciente do espelho do ponto (TASK-312, TASK-316, doc-10). Quando o ponto do período
  * fecha, cada um que bate ponto e não saiu antes recebe o pedido; se o período
  * reabre, o pedido que ninguém assinou cai, e o próximo fechamento pede outro.
- * Assina o próprio colaborador (Minha escala) ou ele no celular do gerente, como o
- * ciente da escala.
+ * Assina só o próprio colaborador, no login dele (Minha escala), com a selfie quando
+ * tem rosto marcado, como o ciente da escala (TASK-320).
  */
 class PontoCienteService
 {
@@ -44,13 +45,19 @@ class PontoCienteService
     /** O último pedido do período para o colaborador, assinado ou não. */
     public static function doPeriodo(int $codperiodo, int $codcolaborador): ?object
     {
-        return DB::selectOne('
-            SELECT codpontociente, assinado, assinatura
-            FROM tblpontociente
-            WHERE codperiodo = :per AND codcolaborador = :col
-            ORDER BY codpontociente DESC
+        $c = DB::selectOne('
+            SELECT c.codpontociente, c.assinado, c.assinatura, c.semrosto, r.confirmado AS rostoconfirmado
+            FROM tblpontociente c
+            LEFT JOIN tblrostoconfirmacao r ON r.codrostoconfirmacao = c.codrostoconfirmacao
+            WHERE c.codperiodo = :per AND c.codcolaborador = :col
+            ORDER BY c.codpontociente DESC
             LIMIT 1
         ', ['per' => $codperiodo, 'col' => $codcolaborador]);
+        if ($c) {
+            // "Confirmado pelo rosto em ..." ou "Sem selfie: sem rosto marcado" (TASK-320)
+            $c->rosto = RostoConfirmacaoService::textoCiente($c->rostoconfirmado, (bool) $c->semrosto);
+        }
+        return $c;
     }
 
     /** Os cientes que o colaborador ainda não assinou, dos períodos fechados. */
@@ -84,12 +91,18 @@ class PontoCienteService
             'codperiodo' => (int) $ciente->codperiodo,
             'assinado' => $ciente->assinado ? $ciente->assinado->format('Y-m-d H:i:s') : null,
             'assinatura' => $ciente->assinatura,
+            'rosto' => RostoConfirmacaoService::textoCiente(
+                $ciente->RostoConfirmacao?->confirmado?->format('Y-m-d H:i:s'),
+                (bool) $ciente->semrosto
+            ),
+            // só o próprio colaborador assina, no login dele
+            'podeassinar' => !$ciente->assinado && static::proprio($ciente),
         ];
     }
 
     public static function assinar(PontoCiente $ciente, string $assinatura, ?string $aparelho, ?string $ip): PontoCiente
     {
-        static::autorizaAcesso($ciente);
+        abort_unless(static::proprio($ciente), 403, 'Só o próprio colaborador assina o ciente, entrando com o usuário dele.');
         if ($ciente->assinado) {
             throw new \Exception('Este ciente já foi assinado.');
         }
@@ -100,16 +113,27 @@ class PontoCienteService
         if (!str_starts_with(trim($assinatura), '<svg') || strlen($assinatura) < 80) {
             throw new \Exception('Assine no quadro antes de confirmar.');
         }
+        // quem tem rosto marcado não assina sem a selfie (TASK-320)
+        $rosto = RostoConfirmacaoService::exigir();
         $ciente->assinatura = $assinatura;
         $ciente->assinado = Carbon::now();
         $ciente->aparelho = $aparelho ? mb_substr($aparelho, 0, 500) : null;
         $ciente->ip = $ip;
         $ciente->codusuarioassinatura = Auth::user()->codusuario ?? null;
+        $ciente->codrostoconfirmacao = $rosto['codrostoconfirmacao'];
+        $ciente->semrosto = $rosto['semrosto'];
         $ciente->save();
         return $ciente->fresh();
     }
 
-    /** O próprio colaborador, ou o gerente e o RH de quem ele é. */
+    /** O usuário logado é o colaborador do ciente (a mesma pessoa). */
+    private static function proprio(PontoCiente $ciente): bool
+    {
+        $codpessoa = Auth::user()->codpessoa ?? null;
+        return $codpessoa && (int) $ciente->Colaborador?->codpessoa === (int) $codpessoa;
+    }
+
+    /** Ver: o próprio colaborador, ou o gerente e o RH de quem ele é. */
     public static function autorizaAcesso(PontoCiente $ciente): void
     {
         $meu = MeuPainelService::resolverColaborador();

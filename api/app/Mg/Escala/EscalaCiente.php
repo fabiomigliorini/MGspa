@@ -21,6 +21,8 @@ class EscalaCiente extends MgModel
         'aparelho',
         'ip',
         'codusuarioassinatura',
+        'codrostoconfirmacao',
+        'semrosto',
     ];
 
     protected $casts = [
@@ -29,6 +31,8 @@ class EscalaCiente extends MgModel
         'codcolaborador' => 'integer',
         'assinado' => 'datetime',
         'codusuarioassinatura' => 'integer',
+        'codrostoconfirmacao' => 'integer',
+        'semrosto' => 'boolean',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',
@@ -48,5 +52,11 @@ class EscalaCiente extends MgModel
     public function UsuarioAssinatura()
     {
         return $this->belongsTo(\Mg\Usuario\Usuario::class, 'codusuarioassinatura', 'codusuario');
+    }
+
+    /** A selfie que confirmou a assinatura (TASK-320). */
+    public function RostoConfirmacao()
+    {
+        return $this->belongsTo(\Mg\Rosto\RostoConfirmacao::class, 'codrostoconfirmacao', 'codrostoconfirmacao');
     }
 }
