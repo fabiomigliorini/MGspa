@@ -13,9 +13,10 @@ import {
   DPI_MINIMO,
   desenho,
   dpi,
+  folhaDaPagina,
   girar,
-  mesmaVaga,
   mover,
+  podeTrocar,
   proporcaoDaVaga,
   soltar,
   tirar,
@@ -34,6 +35,8 @@ const $q = useQuasar()
 
 const indice = ref(0)
 const pagina = computed(() => paginas.value[indice.value] || null)
+// a folha da vez: a do mosaico é deitada
+const folhaDaVez = computed(() => folhaDaPagina(pagina.value, props.folha))
 const selecionado = ref(null)
 const borradas = computed(() => paginas.value.flatMap((p) => p.itens).filter(borrada).length)
 
@@ -51,17 +54,15 @@ const medir = () => {
   const largura = caixa.value.clientWidth - 16
   // a folha inteira na tela, com folga para os botões
   const alturaMaxima = Math.max(240, $q.screen.height - 300)
-  const w = Math.max(
-    200,
-    Math.min(largura, (alturaMaxima * props.folha.largura) / props.folha.altura),
-  )
-  escala = w / props.folha.largura
-  return { width: w, height: props.folha.altura * escala }
+  const { largura: fl, altura: fa } = folhaDaVez.value
+  const w = Math.max(200, Math.min(largura, (alturaMaxima * fl) / fa))
+  escala = w / fl
+  return { width: w, height: fa * escala }
 }
 
 const limitarNaFolha = (item) => (pos) => ({
-  x: Math.min((props.folha.largura - item.w) * escala, Math.max(0, pos.x)),
-  y: Math.min((props.folha.altura - item.h) * escala, Math.max(0, pos.y)),
+  x: Math.min((folhaDaVez.value.largura - item.w) * escala, Math.max(0, pos.x)),
+  y: Math.min((folhaDaVez.value.altura - item.h) * escala, Math.max(0, pos.y)),
 })
 
 const contem = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
@@ -71,11 +72,13 @@ const soltarNaVaga = (item, grupo) => {
   const x = grupo.x() + item.w / 2
   const y = grupo.y() + item.h / 2
   const alvo = pagina.value.itens.find((i) => i !== item && contem(i, x, y))
-  if (alvo && mesmaVaga(item, alvo)) {
+  if (alvo && podeTrocar(pagina.value, item, alvo)) {
     trocar(item, alvo)
     selecionado.value = alvo
   } else {
-    const vazia = pagina.value.vazias.find((v) => contem(v, x, y) && mesmaVaga(item, v))
+    const vazia = pagina.value.vazias.find(
+      (v) => contem(v, x, y) && podeTrocar(pagina.value, item, v),
+    )
     if (vazia) mover(pagina.value, item, vazia)
   }
   desenhar()
@@ -195,7 +198,7 @@ const desenharItem = (item) => {
 const desenhar = () => {
   if (!stage || !pagina.value) return
   layer.destroyChildren()
-  const { largura, altura } = props.folha
+  const { largura, altura } = folhaDaVez.value
   layer.add(new Konva.Rect({ width: largura, height: altura, fill: 'white', name: 'folha' }))
   // a margem que a copiadora não imprime
   layer.add(
@@ -296,8 +299,8 @@ const girarSelecionado = () => {
     const cx = item.x + item.w / 2
     const cy = item.y + item.h / 2
     ;[item.w, item.h] = [item.h, item.w]
-    item.x = Math.min(props.folha.largura - item.w, Math.max(0, cx - item.w / 2))
-    item.y = Math.min(props.folha.altura - item.h, Math.max(0, cy - item.h / 2))
+    item.x = Math.min(folhaDaVez.value.largura - item.w, Math.max(0, cx - item.w / 2))
+    item.y = Math.min(folhaDaVez.value.altura - item.h, Math.max(0, cy - item.h / 2))
     item.rot = item.rot ? 0 : 90
   } else {
     girar(item)
@@ -351,6 +354,8 @@ watch(indice, () => {
 watch(() => [paginas.value, selecionado.value, livre.value, indice.value], desenhar, {
   deep: true,
 })
+// a folha deitada (mosaico) e a em pé têm palcos de tamanhos diferentes
+watch(() => pagina.value?.deitada, montarPalco)
 
 onMounted(() => {
   montarPalco()

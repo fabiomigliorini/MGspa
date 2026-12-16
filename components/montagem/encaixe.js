@@ -7,10 +7,12 @@
 //   misturam nas mesmas folhas, no encaixe que gastar menos folhas;
 // - N por folha: a folha vira uma grade de N vagas iguais, a foto inteira (sobra borda branca) ou
 //   preenchendo a vaga (recortada). Cada N tem as suas folhas; a última fica com as vagas vazias.
+//   O mosaico (3 por folha, 2 deitadas e 1 de pé) é com a folha deitada: uma vaga grande de pé e
+//   duas pequenas deitadas, as três no formato da 10x15.
 //
-// O resultado são as páginas: { grade, itens, vazias }, onde cada item é uma foto numa vaga
-// { foto, x, y, w, h, rot, corte, conter, linha }: a vaga (x, y, w, h), a foto girada 90° ou não
-// (rot), o recorte, se cabe inteira na vaga (conter) e se leva a linha de corte (linha).
+// O resultado são as páginas: { grade, deitada, itens, vazias }, onde cada item é uma foto numa
+// vaga { foto, x, y, w, h, rot, corte, conter, linha }: a vaga (x, y, w, h), a foto girada 90° ou
+// não (rot), o recorte, se cabe inteira na vaga (conter) e se leva a linha de corte (linha).
 import { MaxRectsPacker } from 'maxrects-packer'
 
 export const FOLHAS = {
@@ -33,9 +35,20 @@ export const TAMANHOS = [
   { tamanho: '20x30', largura: 200, altura: 300 },
 ]
 
-export const POR_FOLHA = [1, 2, 4, 6, 9]
-// colunas × linhas de cada N, com a folha em pé
-const GRADES = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3] }
+// as opções de várias por folha, na ordem da tela: quantas fotos (n) e as colunas × linhas da
+// grade, com a folha em pé; o mosaico não é grade
+export const GRADES = {
+  1: { n: 1, colunas: 1, linhas: 1 },
+  2: { n: 2, colunas: 1, linhas: 2 },
+  3: { n: 3, colunas: 1, linhas: 3, nome: 'em faixa' },
+  mosaico: { n: 3, mosaico: true, nome: '2 deitadas e 1 de pé' },
+  4: { n: 4, colunas: 2, linhas: 2 },
+  6: { n: 6, colunas: 2, linhas: 3 },
+  9: { n: 9, colunas: 3, linhas: 3 },
+}
+export const POR_FOLHA = ['1', '2', '3', 'mosaico', '4', '6', '9']
+// o formato das vagas do mosaico: o da foto 10x15
+const FORMATO_MOSAICO = 1.5
 
 // o tamanho mínimo do personalizado, em cm: menor que isso não se corta direito
 export const MEDIDA_MINIMA = 2
@@ -74,9 +87,33 @@ export const cabe = (t, folha) => {
   )
 }
 
+// a folha da página: a do mosaico é deitada
+export const folhaDaPagina = (pagina, folha) =>
+  pagina?.deitada ? { ...folha, largura: folha.altura, altura: folha.largura } : folha
+
+// as vagas do mosaico, com a folha deitada: a grande de pé à esquerda e as duas deitadas uma em
+// cima da outra à direita, as três no mesmo formato; o bloco fica no meio da folha
+const vagasDoMosaico = (folha) => {
+  const a = area(folhaDaPagina({ deitada: true }, folha))
+  let pequena = { w: ((a.altura - ESPACO) / 2) * FORMATO_MOSAICO, h: (a.altura - ESPACO) / 2 }
+  let grande = { w: a.altura / FORMATO_MOSAICO, h: a.altura }
+  // na folha comprida demais, as três diminuem até caber
+  const k = Math.min(1, (a.largura - ESPACO) / (grande.w + pequena.w))
+  pequena = { w: pequena.w * k, h: pequena.h * k }
+  grande = { w: grande.w * k, h: grande.h * k }
+  const x = MARGEM + (a.largura - grande.w - ESPACO - pequena.w) / 2
+  const y = MARGEM + (a.altura - grande.h) / 2
+  return [
+    { x, y, ...grande },
+    { x: x + grande.w + ESPACO, y, ...pequena },
+    { x: x + grande.w + ESPACO, y: y + pequena.h + ESPACO, ...pequena },
+  ]
+}
+
 // as vagas do N por folha, da esquerda para a direita e de cima para baixo
-export const vagasDaGrade = (n, folha) => {
-  const [colunas, linhas] = GRADES[n]
+export const vagasDaGrade = (chave, folha) => {
+  if (GRADES[chave].mosaico) return vagasDoMosaico(folha)
+  const { colunas, linhas } = GRADES[chave]
   const a = area(folha)
   const w = (a.largura - (colunas - 1) * ESPACO) / colunas
   const h = (a.altura - (linhas - 1) * ESPACO) / linhas
@@ -91,7 +128,7 @@ export const vagasDaGrade = (n, folha) => {
 
 // a proporção (largura ÷ altura) que o recorte da foto precisa ter; null = inteira, sem recorte.
 // "girada" é a moldura girada na tela de corte: no tamanho padrão, a foto deitada (15x10); no N
-// por folha, a foto entra na vaga girada 90°
+// por folha, a foto entra na vaga girada 90°; no mosaico, a foto deitada (a vaga grande é de pé)
 export const proporcaoDoCorte = (foto, folha) => {
   if (foto.modo === 'tamanho') {
     const t = tamanhoDe(foto.tamanho)
@@ -148,7 +185,9 @@ export const dpiDaEscolha = (foto, escolha, folha) => {
     const t = tamanhoDe(escolha.tamanho)
     vaga = deitada(foto) ? { w: t.altura, h: t.largura } : { w: t.largura, h: t.altura }
   } else {
-    vaga = vagasDaGrade(escolha.porFolha, folha)[0]
+    // no mosaico, a foto vai para a vaga do jeito dela: a de pé na grande, a deitada numa pequena
+    const vagas = vagasDaGrade(escolha.porFolha, folha)
+    vaga = GRADES[escolha.porFolha].mosaico && deitada(foto) ? vagas[1] : vagas[0]
   }
   const conter = escolha.modo === 'grade' && !escolha.preencher
   return dpi({
@@ -164,6 +203,10 @@ export const dpiDaEscolha = (foto, escolha, folha) => {
 }
 
 export const deitada = (foto) => foto.largura > foto.altura
+
+// a foto como vai para o papel, já recortada, é deitada? (a inteira tem o recorte da foto toda)
+const deitadaNoCorte = (foto) => foto.corte.w * foto.largura > foto.corte.h * foto.altura
+const vagaDeitada = (v) => v.w > v.h
 
 const novoId = (() => {
   let n = 0
@@ -300,6 +343,32 @@ function emGrade(pecas, a) {
   return { folhas, giradas: melhor.rot ? pecas.length : 0 }
 }
 
+// o mosaico: a foto de pé na vaga grande e as deitadas nas pequenas. Sobrando fotos de um jeito
+// só, elas entram giradas na vaga do outro jeito; no fim, com uma ou duas deitadas, a grande fica
+// vazia em vez de girar uma delas
+const emMosaico = (fila, folha) => {
+  const vagas = vagasDoMosaico(folha)
+  const dePe = fila.filter((f) => !deitadaNoCorte(f))
+  const deitadas = fila.filter(deitadaNoCorte)
+  const paginas = []
+  while (dePe.length || deitadas.length) {
+    const grande = dePe.shift() || (deitadas.length > 2 ? deitadas.shift() : null)
+    const pequenas = deitadas.splice(0, 2)
+    while (pequenas.length < 2 && dePe.length) pequenas.push(dePe.shift())
+    const daFolha = [grande, ...pequenas]
+    paginas.push({
+      grade: 'mosaico',
+      deitada: true,
+      itens: vagas
+        .map((v, j) => [v, daFolha[j]])
+        .filter(([, f]) => f)
+        .map(([v, f]) => itemNaVaga(f, v, deitadaNoCorte(f) === vagaDeitada(v) ? 0 : 90, false)),
+      vazias: vagas.filter((v, j) => !daFolha[j]).map((v) => ({ ...v })),
+    })
+  }
+  return paginas
+}
+
 // as páginas da montagem: primeiro os tamanhos padrão, depois cada N por folha
 export const montar = (fotos, folha) => {
   const paginas = []
@@ -311,16 +380,21 @@ export const montar = (fotos, folha) => {
   }
   if (pecas.length) paginas.push(...encaixar(pecas, folha))
 
-  for (const n of POR_FOLHA) {
+  for (const chave of POR_FOLHA) {
     const fila = fotos
-      .filter((f) => f.modo === 'grade' && f.porFolha === n)
+      .filter((f) => f.modo === 'grade' && f.porFolha === chave)
       .flatMap((f) => Array(f.copias).fill(f))
     if (!fila.length) continue
-    const vagas = vagasDaGrade(n, folha)
+    if (GRADES[chave].mosaico) {
+      paginas.push(...emMosaico(fila, folha))
+      continue
+    }
+    const vagas = vagasDaGrade(chave, folha)
+    const { n } = GRADES[chave]
     for (let i = 0; i < fila.length; i += n) {
       const daFolha = fila.slice(i, i + n)
       paginas.push({
-        grade: n,
+        grade: chave,
         itens: daFolha.map((f, j) => itemNaVaga(f, vagas[j], f.girada ? 90 : 0, false)),
         vazias: vagas.slice(daFolha.length).map((v) => ({ ...v })),
       })
@@ -333,15 +407,21 @@ export const montar = (fotos, folha) => {
 export const quantasCabem = (t, folha) =>
   cabe(t, folha) ? capacidade({ w: t.largura, h: t.altura }, area(folha)) : 0
 
-// a vaga é do mesmo tamanho (em pé ou deitada)?
-export const mesmaVaga = (a, b) =>
+// a foto pode ir para a outra vaga? No tamanho padrão, só para uma do mesmo tamanho (em pé ou
+// deitada); no N por folha, para qualquer vaga da folha (no mosaico, as três têm o mesmo formato)
+export const podeTrocar = (pagina, a, b) => !!pagina.grade || mesmaVaga(a, b)
+
+const mesmaVaga = (a, b) =>
   Math.abs(Math.min(a.w, a.h) - Math.min(b.w, b.h)) < 0.01 &&
   Math.abs(Math.max(a.w, a.h) - Math.max(b.w, b.h)) < 0.01
 
-// a foto que mudou de vaga gira para casar o recorte com a vaga nova; se nenhum casa, recorta
-// de novo no meio
-const acomodar = (item) => {
-  if (item.conter) return
+// a foto que veio da vaga "de" gira para casar o recorte com a vaga nova; se nenhum casa, recorta
+// de novo no meio. A inteira gira junto quando a vaga nova está no outro sentido (no mosaico)
+const acomodar = (item, de) => {
+  if (item.conter) {
+    if (vagaDeitada(de) !== vagaDeitada(item)) item.rot = item.rot ? 0 : 90
+    return
+  }
   const r = (item.corte.w * item.foto.largura) / (item.corte.h * item.foto.altura)
   const deitada = item.w / item.h
   const empe = item.h / item.w
@@ -357,8 +437,8 @@ export const trocar = (a, b) => {
     a[k] = b[k]
     b[k] = v
   }
-  acomodar(a)
-  acomodar(b)
+  acomodar(a, b)
+  acomodar(b, a)
 }
 
 // a foto vai para uma vaga vazia, e a dela fica vazia
@@ -366,7 +446,7 @@ export const mover = (pagina, item, vazia) => {
   const antiga = { x: item.x, y: item.y, w: item.w, h: item.h }
   Object.assign(item, { x: vazia.x, y: vazia.y, w: vazia.w, h: vazia.h })
   pagina.vazias = pagina.vazias.filter((v) => v !== vazia).concat([antiga])
-  acomodar(item)
+  acomodar(item, antiga)
 }
 
 // gira a foto 90° na vaga; a que cobre a vaga é recortada de novo, no meio

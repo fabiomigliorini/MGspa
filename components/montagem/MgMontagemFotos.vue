@@ -15,6 +15,7 @@ import MgMontagemEditor from './MgMontagemEditor.vue'
 import {
   FOLHAS,
   TAMANHOS,
+  GRADES,
   POR_FOLHA,
   DPI_MINIMO,
   MEDIDA_MINIMA,
@@ -151,6 +152,10 @@ const ajustarCorte = (foto) => {
   if (!atual || Math.abs(atual - p) > 0.01) foto.corte = corteCentral(foto, p)
 }
 
+// no N por folha a moldura começa na da vaga; no mosaico, segue a foto (a deitada vai numa vaga
+// deitada)
+const giradaDaGrade = (foto) => !!GRADES[foto.porFolha].mosaico && deitada(foto)
+
 // a escolha da foto anterior já vem marcada; a moldura segue a foto (deitada no tamanho padrão)
 const anteriorDe = (i) =>
   [...fotos.value.slice(0, i)].reverse().find((f) => f.definida) ||
@@ -163,7 +168,7 @@ const copiarEscolha = (foto, modelo) => {
   foto.porFolha = modelo.porFolha
   foto.preencher = modelo.preencher
   foto.copias = modelo.copias
-  foto.girada = foto.modo === 'tamanho' ? deitada(foto) : false
+  foto.girada = foto.modo === 'tamanho' ? deitada(foto) : giradaDaGrade(foto)
   foto.corte = null
   ajustarCorte(foto)
 }
@@ -210,12 +215,18 @@ const descricao = (foto) => {
   if (foto.modo === 'tamanho') {
     texto = medidaDe(foto.tamanho)
   } else {
-    texto = `${foto.porFolha} por folha · ${foto.preencher ? 'preenchendo a vaga' : 'inteira'}`
+    texto = `${tituloDaGrade(foto.porFolha)} · ${foto.preencher ? 'preenchendo a vaga' : 'inteira'}`
   }
   return `${texto} · ${foto.copias == 1 ? '1 cópia' : `${foto.copias} cópias`}`
 }
 
 // ---- o tamanho da foto ----
+const tituloDaGrade = (chave) => {
+  const g = GRADES[chave]
+  return g.nome ? `${g.n} por folha, ${g.nome}` : `${g.n} por folha`
+}
+const cm = (mm) => (Math.round(mm) / 10).toFixed(1).replace('.', ',')
+
 const cabemPorTamanho = computed(() =>
   folha.value
     ? Object.fromEntries(TAMANHOS.map((t) => [t.tamanho, quantasCabem(t, folha.value)]))
@@ -258,8 +269,9 @@ const escolherTamanho = (t) => {
 
 // o ícone da opção: a folha em pé com as N vagas cheias. As medidas são as da folha (em cm), mas
 // a borda e o espaço entre as vagas são exagerados para aparecer no tamanho de um ícone.
-const desenhoDaGrade = (n) => {
-  const vagas = vagasDaGrade(n, folha.value)
+const desenhoDaGrade = (chave) => {
+  if (GRADES[chave].mosaico) return desenhoDoMosaico()
+  const vagas = vagasDaGrade(chave, folha.value)
   const colunas = new Set(vagas.map((v) => v.x)).size
   const linhas = new Set(vagas.map((v) => v.y)).size
   const W = folha.value.largura / 10
@@ -277,6 +289,31 @@ const desenhoDaGrade = (n) => {
       d += ` M${r(x)},${r(y)}h${r(w)}v${r(h)}h${r(-w)}Z`
     }
   }
+  return `${d}@@fill-rule:evenodd|0 0 ${r(W)} ${r(H)}`
+}
+
+// o ícone do mosaico: a folha deitada, com a vaga grande de pé e as duas deitadas
+const desenhoDoMosaico = () => {
+  const [grande, pequena] = vagasDaGrade('mosaico', folha.value)
+  const W = folha.value.altura / 10
+  const H = folha.value.largura / 10
+  const borda = H * 0.07
+  const espaco = H * 0.06
+  const r = (v) => +v.toFixed(2)
+  const larguras = W - 2 * borda - 3 * espaco
+  const wg = (larguras * grande.w) / (grande.w + pequena.w)
+  const wp = larguras - wg
+  const hg = H - 2 * borda - 2 * espaco
+  const hp = (hg - espaco) / 2
+  const x = borda + espaco
+  const y = borda + espaco
+  const vagas = [
+    [x, y, wg, hg],
+    [x + wg + espaco, y, wp, hp],
+    [x + wg + espaco, y + hp + espaco, wp, hp],
+  ]
+  let d = `M0,0H${r(W)}V${r(H)}H0Z M${r(borda)},${r(borda)}V${r(H - borda)}H${r(W - borda)}V${r(borda)}Z`
+  for (const [vx, vy, vw, vh] of vagas) d += ` M${r(vx)},${r(vy)}h${r(vw)}v${r(vh)}h${r(-vw)}Z`
   return `${d}@@fill-rule:evenodd|0 0 ${r(W)} ${r(H)}`
 }
 
@@ -323,27 +360,32 @@ const confirmarPersonalizado = () => {
 }
 
 const opcoesPorFolha = computed(() =>
-  POR_FOLHA.map((n) => {
-    const v = vagasDaGrade(n, folha.value)[0]
+  POR_FOLHA.map((chave) => {
+    const [v, pequena] = vagasDaGrade(chave, folha.value)
     const foto = fotoAtual.value
     const borrada =
       !!foto &&
-      dpiDaEscolha(foto, { modo: 'grade', porFolha: n, preencher: true }, folha.value) < DPI_MINIMO
+      dpiDaEscolha(foto, { modo: 'grade', porFolha: chave, preencher: true }, folha.value) <
+        DPI_MINIMO
     return {
-      n,
-      icone: desenhoDaGrade(n),
-      medida: `${(v.w / 10).toFixed(1).replace('.', ',')} × ${(v.h / 10).toFixed(1).replace('.', ',')} cm`,
+      chave,
+      titulo: tituloDaGrade(chave),
+      icone: desenhoDaGrade(chave),
+      medida: GRADES[chave].mosaico
+        ? `Uma de pé de ${cm(v.w)} × ${cm(v.h)} cm e duas deitadas de ` +
+          `${cm(pequena.w)} × ${cm(pequena.h)} cm`
+        : `Vagas de ${cm(v.w)} × ${cm(v.h)} cm`,
       borrada,
     }
   }),
 )
 
-const escolherPorFolha = (n) => {
+const escolherPorFolha = (chave) => {
   const foto = fotoAtual.value
-  if (foto.modo !== 'grade' || foto.porFolha !== n) {
+  if (foto.modo !== 'grade' || foto.porFolha !== chave) {
     foto.modo = 'grade'
-    foto.porFolha = n
-    foto.girada = false
+    foto.porFolha = chave
+    foto.girada = giradaDaGrade(foto)
   }
   ir('encaixe')
 }
@@ -380,13 +422,17 @@ const regraCopias = (v) =>
 
 // a etapa começa na quantidade que a foto já tem (a da anterior, na primeira vez)
 // a quantidade que vem no campo: a da foto, se ela já foi escolhida. No N por folha, a foto que
-// abre uma folha nova vem com a folha inteira (N) e a que entra numa folha começada vem com 1.
+// abre uma folha nova vem com a folha inteira (N) e a que entra numa folha começada vem com 1. O
+// mosaico junta fotos diferentes: não enche a folha com a mesma.
 const sugestaoDeCopias = (foto) => {
-  if (foto.definida || foto.modo !== 'grade') return foto.copias || 1
+  if (foto.definida || foto.modo !== 'grade' || GRADES[foto.porFolha].mosaico) {
+    return foto.copias || 1
+  }
   const ocupadas = fotos.value
     .filter((f) => f !== foto && f.definida && f.modo === 'grade' && f.porFolha === foto.porFolha)
     .reduce((soma, f) => soma + (parseInt(f.copias) || 0), 0)
-  return ocupadas % foto.porFolha === 0 ? foto.porFolha : 1
+  const { n } = GRADES[foto.porFolha]
+  return ocupadas % n === 0 ? n : 1
 }
 
 watch([etapa, indice], () => {
@@ -654,28 +700,28 @@ onBeforeUnmount(() => {
             <q-list separator>
               <q-item
                 v-for="o in opcoesPorFolha"
-                :key="o.n"
+                :key="o.chave"
                 v-ripple
                 clickable
-                :active="fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.n"
+                :active="fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave"
                 active-class="bg-blue-1 text-primary"
                 class="q-py-md"
-                @click="escolherPorFolha(o.n)"
+                @click="escolherPorFolha(o.chave)"
               >
                 <q-item-section avatar>
                   <q-icon
                     :name="o.icone"
                     size="40px"
                     :color="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.n
+                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
                         ? 'primary'
                         : 'grey-6'
                     "
                   />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label class="text-body1">{{ o.n }} por folha</q-item-label>
-                  <q-item-label caption>Vagas de {{ o.medida }}</q-item-label>
+                  <q-item-label class="text-body1">{{ o.titulo }}</q-item-label>
+                  <q-item-label caption>{{ o.medida }}</q-item-label>
                   <q-item-label v-if="o.borrada" caption class="text-orange-9">
                     Foto pequena para este tamanho: vai sair borrada
                   </q-item-label>
@@ -683,12 +729,12 @@ onBeforeUnmount(() => {
                 <q-item-section side>
                   <q-icon
                     :name="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.n
+                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
                         ? 'check_circle'
                         : 'chevron_right'
                     "
                     :color="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.n
+                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
                         ? 'primary'
                         : 'grey-5'
                     "

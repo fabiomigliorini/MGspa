@@ -98,6 +98,12 @@ const desenharFolha = async (pagina, folha, dpi, qualidade) => {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.imageSmoothingQuality = 'high'
   ctx.scale(pxPorMm, pxPorMm)
+  // a folha deitada (mosaico) entra girada na página em pé: todas as páginas do PDF saem do mesmo
+  // jeito para a copiadora
+  if (pagina.deitada) {
+    ctx.translate(folha.largura, 0)
+    ctx.rotate(Math.PI / 2)
+  }
 
   // cada original abre uma vez por folha e sai da memória no fim dela
   const abertas = new Map()

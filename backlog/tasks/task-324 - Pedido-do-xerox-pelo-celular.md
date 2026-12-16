@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-15 23:58'
+updated_date: '2026-12-16 02:24'
 labels:
   - negocios
 dependencies:
@@ -72,6 +72,7 @@ Decisões (14/12/2026):
 - [x] #28 Vários PDFs numa encadernação só: cada PDF continua um arquivo do pedido, com a opção Encadernar junto com o arquivo anterior no acabamento
 - [x] #29 Encadernação e plastificação em etapas separadas, e o mesmo arquivo pode levar as duas; cada quadro mostra o preço da unidade e quanto soma naquele arquivo
 - [x] #30 A distância de cada loja na página inicial sai da posição real da loja, conferida no Google Maps, não da localização dos PDVs
+- [x] #31 Na montagem de fotos, 3 por folha de dois jeitos: em faixa (três vagas iguais, uma embaixo da outra) e 2 deitadas e 1 de pé (folha deitada, uma grande de pé e duas deitadas, as três no formato da 10x15)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -128,4 +129,8 @@ Componente @components/montagem: MgMontagemFotos (passo a passo: folha, fotos da
 App atendimento: botão Montar folha de fotos na etapa do arquivo; o PDF entra como arquivo do pedido (paginasPrevia = folhas) e vai direto ao papel, só os do tamanho da montagem, com o sulfite desabilitado e o motivo; o componente fica montado escondido, então o Voltar do papel volta às folhas como estavam. konva, maxrects-packer e jspdf no package.json e com alias no quasar.config.js (como o pinia).
 API: config mg.atendimento.papeis com 'foto' => false no a4 e no a3 (sulfite), e o catálogo do setor devolve foto por papel.
 Testes (dev, Chrome headless de celular, sem enviar pedido): contas do encaixe em Node (margem, sem sobrepor, recorte casa com a vaga, trocar, girar, 4+4+2, 6 de 10x15 numa A3); roteiro A4 com 5 fotos (paisagem, retrato, pequena, PNG quadrada, EXIF 6 do iPhone de pé), 20x30 desabilitado no A4, escolha vem da anterior, aviso de borrada, usar em todas, editor (enquadrar, girar, trocar, tirar, mover para vaga vazia, modo livre com arrasto e cantos), PDF de 2 páginas A4 300 dpi igual ao editor, papel só A4 com sulfite desabilitado, Voltar mantém as folhas, R$ 6,00 no A4 fotográfico; roteiro A3 (3 folhas a 287 dpi, papéis só A3); gestos de toque pelo CDP (pinça, arrasto, troca, toque seleciona). Corrigido no teste: arrasto do modo livre parava no meio (redesenhava ao selecionar), borda da foto tocada quase invisível, vaga da foto inteira cinza no editor (sai branca), empacotador girava foto à toa.
+
+15/12 — 3 por folha (AC #31; a Maria não achava como pôr 3 fotos numa folha). Decidido com o Fábio: os dois jeitos. Em faixa = grade 1×3 (A4: 20 × 9,4 cm). 2 deitadas e 1 de pé = mosaico com a folha deitada: a grande de pé à esquerda e duas deitadas à direita, as três no formato 2:3 da 10x15 (A4: 13,3 × 20 e 14,8 × 9,9 cm; A3: 19,1 × 28,7 e 21,3 × 14,2 cm). encaixe.js: GRADES com chave em texto ('1', '2', '3', 'mosaico', '4', '6', '9'); no mosaico a moldura segue a foto e o encaixe põe a de pé na grande e as deitadas nas pequenas (sobrando de um jeito só, entram giradas; no fim, uma ou duas deitadas deixam a grande vazia). A página tem deitada: true: o editor desenha a folha deitada e o PDF põe a folha girada numa página em pé (todas as páginas iguais para a copiadora). No editor, na folha de N por folha, a foto troca com qualquer vaga (no mosaico, a grande com a pequena), e a inteira gira junto quando a vaga muda de sentido. A cópia sugerida no mosaico é 1 (junta fotos diferentes).
+
+Teste de 15/12 (Chrome headless de celular, sem enviar pedido), 4 roteiros ok: mosaico A4 (medidas, moldura segue a foto, cópia sugerida 1, folha deitada no editor com a de pé na grande, troca grande × pequena e volta, sobra de pé sozinha na grande, PDF A4 em pé com a folha girada); em faixa A4 (1 folha, 3 vagas iguais, PDF de 1 página); regressão A4 (10x15 trocando, 4 por folha com vaga vazia e mover para ela); mosaico A3 (medidas, inteira indo para a vaga pequena gira junto, modo livre na folha deitada, PDF A3). Nenhum erro no console.
 <!-- SECTION:NOTES:END -->
