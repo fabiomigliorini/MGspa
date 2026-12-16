@@ -50,13 +50,18 @@ class AtendimentoPedidoService
     // O setor
     // ------------------------------------------------------------------
 
-    /** O setor do link, que precisa ter fila, com a unidade e a posição dela. */
+    /** O setor do link, que precisa ter fila, com a unidade, a posição dela e o endereço da loja. */
     public static function exigirSetor(int $codsetor): object
     {
         $setor = DB::selectOne('
-            select s.codsetor, s.setor, u.codunidadenegocio, u.descricao as unidade, u.latitude, u.longitude
+            select s.codsetor, s.setor, u.codunidadenegocio, u.descricao as unidade, u.latitude, u.longitude,
+                p.endereco, p.numero, p.cep, c.cidade, e.sigla as uf
             from tblsetor s
             join tblunidadenegocio u on u.codunidadenegocio = s.codunidadenegocio
+            left join tblfilial f on f.codfilial = u.codfilial
+            left join tblpessoa p on p.codpessoa = f.codpessoa
+            left join tblcidade c on c.codcidade = p.codcidade
+            left join tblestado e on e.codestado = c.codestado
             where s.codsetor = :codsetor
             and s.indicadorfila
             and s.inativo is null
@@ -149,6 +154,12 @@ class AtendimentoPedidoService
             'unidade' => $setor->unidade,
             'latitude' => $setor->latitude !== null ? (float) $setor->latitude : null,
             'longitude' => $setor->longitude !== null ? (float) $setor->longitude : null,
+            // o endereco da loja (o da filial), para o cliente abrir no app de mapa
+            'endereco' => $setor->endereco,
+            'numero' => $setor->numero,
+            'cep' => $setor->cep,
+            'cidade' => $setor->cidade,
+            'uf' => $setor->uf,
             'raio' => (int) $config['raio'],
             'rapidopaginas' => (int) $config['rapido_paginas'],
             'faixas' => $config['faixas'],
@@ -426,7 +437,8 @@ class AtendimentoPedidoService
     /**
      * A conta do pedido, arquivo por arquivo: as impressões (páginas × cópias), o kit de
      * encadernação (um por cópia, pelo número de folhas; os arquivos encadernados junto com o
-     * anterior somam as folhas num kit só, cobrado no primeiro) e a plastificação (uma por folha). A
+     * anterior somam as folhas num kit só, cobrado no primeiro) e a plastificação (uma por folha),
+     * cada item com o tipo (impressao, com a cor; encadernacao; plastificacao). A
      * faixa sai do total do mesmo produto no pedido, como o PDV cobraria: dois arquivos de 60
      * páginas A4 preto e branco somam 120 e os dois ficam na faixa B. Devolve a conta de cada
      * arquivo, os produtos somados, o total, a fila e o motivo quando alguma opção não cabe.
@@ -488,7 +500,12 @@ class AtendimentoPedidoService
             foreach ($conta['impressoescor'] as $chaveCor => $impressoesCor) {
                 $faixa = static::faixa($impressoesProduto["{$conta['papel']}|{$chaveCor}"]);
                 $faixas[] = $faixa;
-                $itens[] = ['barras' => $papel['barras'][$chaveCor][$faixa], 'quantidade' => $impressoesCor];
+                $itens[] = [
+                    'tipo' => 'impressao',
+                    'cor' => $chaveCor,
+                    'barras' => $papel['barras'][$chaveCor][$faixa],
+                    'quantidade' => $impressoesCor,
+                ];
             }
             $erroArquivo = null;
             if ($conta['encadernacaoanterior']) {
@@ -526,12 +543,13 @@ class AtendimentoPedidoService
                             ? "este arquivo tem {$folhasGrupo}."
                             : "os arquivos encadernados juntos somam {$folhasGrupo}.");
                 } else {
-                    $itens[] = ['barras' => $kit, 'quantidade' => $conta['copias']];
+                    $itens[] = ['tipo' => 'encadernacao', 'barras' => $kit, 'quantidade' => $conta['copias']];
                 }
             }
             if ($conta['plastificacao']) {
                 $faixaPlast = $plastificacaoTamanho[$papel['tamanho']] > (int) $config['plastificacao_b'] ? 'B' : 'A';
                 $itens[] = [
+                    'tipo' => 'plastificacao',
                     'barras' => $config['plastificacao'][$papel['tamanho']][$faixaPlast],
                     'quantidade' => $conta['folhas'] * $conta['copias'],
                 ];

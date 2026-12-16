@@ -1,6 +1,24 @@
 // As páginas que o cliente escolhe de um PDF (TASK-324): "10-20, 30-35" vira a lista das
 // páginas, e o PDF é cortado no próprio celular, para chegar no balcão só com elas. O pdf-lib
-// só carrega quando alguém corta: a página do setor abre leve.
+// só carrega quando alguém corta e o pdf.js quando chega um PDF: a página do setor abre leve.
+
+// quantas páginas o PDF tem, contadas no celular assim que ele entra na lista (o envio conta de
+// novo no servidor, e é essa que vale); null quando não abre: o envio diz o motivo
+export const contarPaginas = async (arquivo) => {
+  try {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+    const tarefa = pdfjs.getDocument({ data: await arquivo.arrayBuffer() })
+    try {
+      return (await tarefa.promise).numPages
+    } finally {
+      tarefa.destroy()
+    }
+  } catch {
+    return null
+  }
+}
 
 // lê a escolha: números e intervalos ("10-20" ou "10 a 20") separados por vírgula, ponto e
 // vírgula ou espaço. Devolve as páginas em ordem, sem repetir, ou o motivo da recusa.

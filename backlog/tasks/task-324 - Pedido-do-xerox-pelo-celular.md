@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-16 02:24'
+updated_date: '2026-12-16 23:34'
 labels:
   - negocios
 dependencies:
@@ -43,36 +43,39 @@ Decisões (14/12/2026):
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Quem lê o QR do totem ganha a vaga na fila na hora da leitura: o pedido feito na loja entra direto na fila ao enviar, e a espera conta desde o QR (vale enquanto a prova de presença vale, 1 hora)
-- [x] #2 Passo a passo com um arquivo por vez e uma opção por etapa (papel, cor, frente e verso, cópias, encadernação, plastificação), que avança sozinho ao tocar
-- [x] #3 As opções são de cada arquivo; a partir do segundo vêm marcadas com as do anterior, com atalho para repetir; ao terminar um arquivo, adicionar outro ou terminar
-- [x] #4 O cliente vê a prévia do arquivo (as páginas do PDF ou a foto) antes de escolher as opções
-- [x] #5 A página inicial lista os setores com fila para o cliente escolher, com a distância de cada um, do mais perto para o mais longe
-- [x] #6 Padronizado como setor: o link é /setor/{codsetor} e só abre em setor com fila (tblsetor.indicadorfila, marcado nos setores de cópias)
-- [x] #7 Os setores "Xerox" passam a se chamar "Cópias" (Xerox é marca registrada)
-- [x] #8 O celular que já fez pedido lembra nome, celular e CPF/CNPJ do último: o próximo pedido já vem preenchido
-- [x] #9 O cliente tira um arquivo pelo X na lista do arquivo pronto
-- [x] #10 A3 encaderna, só na borda menor, com os kits A3 até 200 folhas
-- [x] #11 Já estou na loja põe na fila sem conferir localização nem pedir o QR do totem
-- [x] #12 O card do atendimento mostra ao lado de cada arquivo o que fazer (papel, cor, lados, cópias, encadernação, plastificação), bem destacado
-- [x] #13 O negócio gerado do pedido mostra de qual pedido veio, com link para o detalhe do atendimento
-- [x] #14 O atendente pode adiantar o pedido de quem ainda não chegou na loja; o botão Pronto tira o card do meio e o põe no grupo Prontos da lateral; quando o cliente chega e toca Já estou na loja, ganha uma senha da fila de retirada (espera curta) e qualquer atendente chama; quem vai direto ao balcão, o atendente acha no Prontos, traz o card para o meio e dá Atendida
-- [x] #15 O papel da senha e a tela do totem convidam a ler o QR e mandar os arquivos; o pedido feito pela página da senha fica naquela senha, sem senha nova
-- [x] #16 Os textos das telas e as mensagens falam em cópias, não em xerox
-- [x] #17 O cliente monta folhas de fotos: escolhe A4 ou A3, marca várias fotos de uma vez e, para cada uma, um tamanho padrão (10x15, 13x18, 15x21, 20x25, 20x30) ou N por folha (1, 2, 4, 6, 9) com foto inteira ou preenchendo a vaga, e as cópias; a escolha vem marcada com a da foto anterior, com atalho para usar em todas
-- [x] #18 Foto que vai ser cortada (tamanho padrão ou preencher a vaga) abre a tela de corte com a moldura centralizada, sem distorcer, com botão para girar a moldura
-- [x] #19 O encaixe é automático: os tamanhos padrão se misturam nas mesmas folhas para gastar menos papel; o N por folha vira uma grade em folhas próprias, e a última folha fica com as vagas que sobraram vazias
-- [x] #20 No fim, um editor mostra as folhas: o cliente troca as fotos de lugar, gira, tira e reenquadra; um botão passa para o modo livre, de mover e mudar o tamanho de cada foto
-- [x] #21 A montagem vira um PDF que entra no pedido como mais um arquivo; o papel se escolhe entre os do tamanho, com o sulfite desabilitado e o motivo (foto encharca o papel e enrosca na copiadora)
-- [x] #22 Foto com resolução baixa para o tamanho escolhido avisa que vai sair borrada, sem impedir
-- [x] #23 As páginas do pedido e da senha terminam com Fazer outro pedido (na mesma loja; na senha, só quando ela já tem pedido) e Meus pedidos (o início)
-- [x] #24 Os botões de ação ficam num rodapé fixo, que não some no scroll: Voltar à esquerda e a ação principal da etapa à direita; as ações secundárias ficam na página
-- [x] #25 Na montagem, além dos tamanhos padrão, o cliente pode digitar um tamanho personalizado (largura × altura em cm), que recorta, mistura com os outros e leva a linha de corte como os padrões; recusa o que não cabe na folha e avisa se vai sair borrada
-- [x] #26 No PDF de mais de uma página, o cliente escolhe Todas ou Só algumas páginas (ex.: 10-20, 30-35); o preço e o limite da encadernação contam só essas, e no balcão chega o arquivo já cortado
-- [x] #27 Na cor, a opção Colorido só onde tem cor: o celular acha as páginas coloridas e mostra a lista para o cliente conferir e ajustar; as outras saem em preto e branco e o preço soma as duas
-- [x] #28 Vários PDFs numa encadernação só: cada PDF continua um arquivo do pedido, com a opção Encadernar junto com o arquivo anterior no acabamento
-- [x] #29 Encadernação e plastificação em etapas separadas, e o mesmo arquivo pode levar as duas; cada quadro mostra o preço da unidade e quanto soma naquele arquivo
-- [x] #30 A distância de cada loja na página inicial sai da posição real da loja, conferida no Google Maps, não da localização dos PDVs
-- [x] #31 Na montagem de fotos, 3 por folha de dois jeitos: em faixa (três vagas iguais, uma embaixo da outra) e 2 deitadas e 1 de pé (folha deitada, uma grande de pé e duas deitadas, as três no formato da 10x15)
+- [x] #2 O cliente vê a prévia do arquivo (as páginas do PDF ou a foto) antes de escolher as opções
+- [x] #3 A página inicial lista os setores com fila para o cliente escolher, com a distância de cada um, do mais perto para o mais longe
+- [x] #4 Padronizado como setor: o link é /setor/{codsetor} e só abre em setor com fila (tblsetor.indicadorfila, marcado nos setores de cópias)
+- [x] #5 Os setores "Xerox" passam a se chamar "Cópias" (Xerox é marca registrada)
+- [x] #6 O celular que já fez pedido lembra nome, celular e CPF/CNPJ do último: o próximo pedido já vem preenchido
+- [x] #7 A3 encaderna, só na borda menor, com os kits A3 até 200 folhas
+- [x] #8 Já estou na loja põe na fila sem conferir localização nem pedir o QR do totem
+- [x] #9 O card do atendimento mostra ao lado de cada arquivo o que fazer (papel, cor, lados, cópias, encadernação, plastificação), bem destacado
+- [x] #10 O negócio gerado do pedido mostra de qual pedido veio, com link para o detalhe do atendimento
+- [x] #11 O atendente pode adiantar o pedido de quem ainda não chegou na loja; o botão Pronto tira o card do meio e o põe no grupo Prontos da lateral; quando o cliente chega e toca Já estou na loja, ganha uma senha da fila de retirada (espera curta) e qualquer atendente chama; quem vai direto ao balcão, o atendente acha no Prontos, traz o card para o meio e dá Atendida
+- [x] #12 O papel da senha e a tela do totem convidam a ler o QR e mandar os arquivos; o pedido feito pela página da senha fica naquela senha, sem senha nova
+- [x] #13 Os textos das telas e as mensagens falam em cópias, não em xerox
+- [x] #14 Foto com resolução baixa para o tamanho escolhido avisa que vai sair borrada, sem impedir
+- [x] #15 As páginas do pedido e da senha terminam com Fazer outro pedido (na mesma loja; na senha, só quando ela já tem pedido) e Meus pedidos (o início)
+- [x] #16 No PDF de mais de uma página, o cliente escolhe Todas ou Só algumas páginas (ex.: 10-20, 30-35); o preço e o limite da encadernação contam só essas, e no balcão chega o arquivo já cortado
+- [x] #17 Na cor, a opção Colorido só onde tem cor: o celular acha as páginas coloridas e mostra a lista para o cliente conferir e ajustar; as outras saem em preto e branco e o preço soma as duas
+- [x] #18 Vários PDFs numa encadernação só: cada PDF continua um arquivo do pedido, com a opção Encadernar junto com o arquivo anterior no acabamento
+- [x] #19 A distância de cada loja na página inicial sai da posição real da loja, conferida no Google Maps, não da localização dos PDVs
+- [x] #20 Na montagem de fotos, 3 por folha de dois jeitos: em faixa (três vagas iguais, uma embaixo da outra) e 1 deitada e 2 de pé (folha em pé, uma grande deitada em cima e duas de pé embaixo, as três no formato da 10x15)
+- [x] #21 O cliente põe os arquivos numa lista só, em quadrados lado a lado (a foto inteira; o PDF com o nome e as páginas); o último quadrado, Adicionar, pergunta se vêm Fotos (da galeria) ou PDFs, vários de uma vez; cada quadrado mostra o envio, sai pelo X e abre a prévia no toque; o Continuar passa arquivo por arquivo
+- [x] #22 Na lista, a foto vai para a montagem das fotos e o PDF segue como documento; com fotos, a lista acaba no tamanho da folha delas (A4 ou A3), e o quadro tocado já segue, sem o Continuar
+- [x] #23 Cada documento mostra Arquivo 2 de 3 e passa pelas páginas e o Como vai sair?: uma tela só com cópias, tamanho (A4 ou A3), papel (sulfite, cartão ou fotográfico), cor, lados, encadernação (sem, sim ou junto com o anterior) e plastificação, o preço de cada uma e a conta do arquivo item por item (impressão, encadernação e plastificação) com o total; o primeiro já vem com só frente, 1 cópia, sem encadernação e sem plastificação, e do segundo em diante as opções vêm marcadas como as do anterior, sem atalho para pular as telas
+- [x] #24 A encadernação e a plastificação ficam no Como vai sair?, e o mesmo arquivo pode levar as duas; cada uma mostra o preço da unidade e quanto soma naquele arquivo
+- [x] #25 As fotos para imprimir vêm depois dos documentos, no tamanho de folha escolhido na lista: um layout para todas (N por folha, o mosaico, um tamanho padrão ou personalizado) e as folhas já vêm montadas, na ordem das fotos; o papel (cartão ou fotográfico; o sulfite desabilitado, Indisponível para fotos) se escolhe no Como vai sair?, junto com as cópias e o acabamento
+- [x] #26 Nas folhas, cada folha troca o seu layout, ganha folha nova ou sai; a foto tocada troca de tamanho (a folha dela vira misturada), gira, reenquadra, fica inteira ou preenchendo a vaga, ganha mais uma cópia ou sai; arrastar troca as fotos de lugar e tocar na vaga vazia escolhe a foto que vai nela (cada uma com quantas vezes já vai para o papel, ou fora) ou adiciona uma foto nova da galeria, que entra nessa vaga
+- [x] #27 Mexer numa folha rearruma só ela: o que não couber vai para uma folha nova logo depois, e as outras folhas não mudam
+- [x] #28 Enquanto monta, o cliente vê quantas folhas são e quanto custam; as fotos postas depois entram na mesma montagem, em folhas novas no fim
+- [x] #29 A montagem vira um PDF só, que entra no pedido como mais um arquivo; no Como vai sair? dele, as cópias são de todas as folhas
+- [x] #30 No tamanho da foto, além dos padrões, o cliente pode digitar um tamanho personalizado (largura × altura em cm), que recusa o que não cabe na folha e avisa se vai sair borrada
+- [x] #31 O cliente tira um arquivo pelo X na lista e no resumo; no resumo, o Alterar refaz as etapas daquele arquivo e volta para o resumo
+- [x] #32 Os botões Voltar (à esquerda) e a ação da etapa (à direita) ficam no fim da página e rolam com ela, sem rodapé fixo
+- [x] #33 O pedido em andamento fica guardado no celular: recarregar a página continua de onde parou; o rascunho sai ao enviar o pedido, no Começar de novo ou depois de 24 horas parado
+- [x] #34 No N por folha (para todas ou só na folha), as fotos que são menos que as vagas e dividem as vagas certinho se repetem até encher a folha, cada uma junto das cópias dela (1 foto no 6 por folha: 6 vezes; 2 fotos: 3 vezes cada); senão, uma vez cada (5 fotos no 9 por folha: 4 vagas vazias)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -133,4 +136,50 @@ Testes (dev, Chrome headless de celular, sem enviar pedido): contas do encaixe e
 15/12 — 3 por folha (AC #31; a Maria não achava como pôr 3 fotos numa folha). Decidido com o Fábio: os dois jeitos. Em faixa = grade 1×3 (A4: 20 × 9,4 cm). 2 deitadas e 1 de pé = mosaico com a folha deitada: a grande de pé à esquerda e duas deitadas à direita, as três no formato 2:3 da 10x15 (A4: 13,3 × 20 e 14,8 × 9,9 cm; A3: 19,1 × 28,7 e 21,3 × 14,2 cm). encaixe.js: GRADES com chave em texto ('1', '2', '3', 'mosaico', '4', '6', '9'); no mosaico a moldura segue a foto e o encaixe põe a de pé na grande e as deitadas nas pequenas (sobrando de um jeito só, entram giradas; no fim, uma ou duas deitadas deixam a grande vazia). A página tem deitada: true: o editor desenha a folha deitada e o PDF põe a folha girada numa página em pé (todas as páginas iguais para a copiadora). No editor, na folha de N por folha, a foto troca com qualquer vaga (no mosaico, a grande com a pequena), e a inteira gira junto quando a vaga muda de sentido. A cópia sugerida no mosaico é 1 (junta fotos diferentes).
 
 Teste de 15/12 (Chrome headless de celular, sem enviar pedido), 4 roteiros ok: mosaico A4 (medidas, moldura segue a foto, cópia sugerida 1, folha deitada no editor com a de pé na grande, troca grande × pequena e volta, sobra de pé sozinha na grande, PDF A4 em pé com a folha girada); em faixa A4 (1 folha, 3 vagas iguais, PDF de 1 página); regressão A4 (10x15 trocando, 4 por folha com vaga vazia e mover para ela); mosaico A3 (medidas, inteira indo para a vaga pequena gira junto, modo livre na folha deitada, PDF A3). Nenhum erro no console.
+
+15/12/2026, o fluxo refeito depois do teste do Fabio Rodrigues (pediu para pôr vários arquivos de uma vez e passar um por um). SetorPage.vue: a etapa 'arquivos' é a lista (dois input file multiple, um só handler); o caminho sai de proximo(): o primeiro documento sem 'configurado', depois as fotos (fotosPapel → montagem → como), depois preferencial/dados ou o resumo. 'como' junta lados, cópias, encadernação e plastificação; o total do arquivo vem do orcamento do servidor (contaDe). Foto para revelar não sobe sozinha: vai no PDF da montagem (chave 'montagem'), que deixa de valer quando as fotos, o papel ou as folhas mudam depois dela (montagemDesatualizada). Montagem: encaixe.js com o layout por folha (paginasDoLayout, trocarLayout, trocarTamanho → folha misturada, copiar, acrescentar); MgMontagemFotos recebe folha, fotos [{chave, arquivo}], precoFolha e devolve o estado (v-model:estado) para o rascunho. Rascunho: rascunhos[codsetor] na store (persisted state) e os arquivos no IndexedDB (src/utils/rascunho.js, chave codsetor:chave); o token com mais de 20 h sobe de novo (o servidor apaga em 24 h o arquivo sem pedido).
+
+16/12/2026, testes: (1) a lógica do encaixe em Node, todos os layouts no A4 e no A3 (todas as fotos, na ordem, dentro da folha, sem sobrepor, recorte certo), troca de layout, de tamanho, cópia, guardar e voltar; (2) dois roteiros no Chrome headless contra o dev (celular 390×844, setores 2 e 5), do arquivo ao envio (o POST do pedido interceptado, nada gravado), com recarregar no meio, Alterar, foto nova depois, tirar foto já montada, tirar a montagem, Começar de novo, arquivo grande e tipo recusado; (3) build de produção (quasar build -m pwa) num worktree. Bugs achados e corrigidos: trocar o tamanho de uma foto fora da primeira folha voltava o editor para a folha 1 (trocarTamanho devolvia o índice relativo); a foto nova, depois de recarregar a página, entrava no fim da montagem mas o editor abria na folha 1, e no modo livre ficava de fora.
+
+16/12/2026: saiu o Revelar/Documento da lista, a pedido do Fábio. Foto vai sempre para a montagem e PDF segue como documento (documentos e fotos saem do tipo do arquivo). Foto de RG ou comprovante entra na montagem, que não leva sulfite.
+
+16/12/2026: a cor saiu da etapa própria e virou o primeiro quadro do Como vai sair? (pedido do Fábio). O Colorido só nas páginas coloridas abre as miniaturas e volta para o Como vai sair?. O rascunho guardado na etapa da cor ou das coloridas volta no Como vai sair?.
+
+16/12/2026: o papel também entrou no Como vai sair? (pedido do Fábio), em duas fileiras de quadros: Tamanho (A4 ou A3) e Papel (sulfite, cartão ou fotográfico); os dois juntos dizem o papel do catálogo. Cor, lados, encadernação e plastificação aparecem depois do papel escolhido. As opções viraram quadros lado a lado, e as cópias vêm primeiro. O rascunho passou a lembrar o 'Sim, vou buscar lá': o F5 não pergunta a loja de novo.
+
+16/12/2026: 3 mm de branco entre as fotos em todos os layouts, para refilar na guilhotina (pedido do Fábio). No tamanho e na misturada, o espaço só quando não gasta folha a mais; senão as fotos encostam, com a linha de corte. Nos tamanhos padrão só a 10x15 no A4 encosta (com o espaço, cabiam 2 por folha em vez de 3), decidido com o Fábio. Conta conferida: A4 13x18 2 por folha com 3 mm; A3 10x15 6, 13x18 4, 15x21 2, 20x25 2, todos com 3 mm.
+
+16/12/2026, decidido com o Fábio: (1) a conta do arquivo no Como vai sair? sai item por item, com quantidade × preço = total (o orçamento do servidor manda o tipo de cada item: impressao com a cor, encadernacao, plastificacao); (2) o primeiro arquivo e a montagem já vêm com só frente, 1 cópia, sem encadernação e sem plastificação (papel e cor o cliente escolhe); (3) no editor da montagem, a faixa com a miniatura de cada folha no lugar das setas, com o + que põe mais uma folha (o botão Mais uma folha de baixo saiu); (4) a prévia do arquivo (PreviaArquivo) mostra as páginas lado a lado numa faixa que rola, cada página desenhada quando aparece, e o toque abre a página grande.
+
+16/12/2026: nas fotos para revelar, a primeira etapa pergunta só o tamanho da folha (A4 ou A3, com o a partir de quanto sai a folha); o tipo do papel saiu dela e foi para o Como vai sair?, na fileira Papel, como nos documentos (pedido do Fábio). Na montagem a fileira Tamanho não aparece (é o da folha, guardado no item da montagem em folha) e o sulfite fica desabilitado com o motivo. A montagem refeita mantém o tipo escolhido, no tamanho novo. A montagem não mostra mais o preço das folhas (depende do papel, que vem depois).
+
+16/12/2026: no quadro do tamanho das fotos, o A4 diz Tamanho tradicional e o A3 O dobro do tamanho, com a medida e o a partir de quanto sai a folha em letra pequena e cinza (pedido do Fábio). Teste (Chrome headless de celular contra o dev, setor 2, envio interceptado, nada gravado): 3 fotos, A4, 4 por folha, montagem sem preço, Como vai sair? sem a fileira Tamanho, sulfite desabilitado com o motivo, Escolha o papel ao continuar sem ele, fotográfico A4 R$ 3,00, F5 no Como vai sair? volta igual, resumo A4 fotográfico, Alterar para A3 mantém o fotográfico (R$ 10,00) e o pedido sai com a3-foto; documento continua com Tamanho e Papel e o sulfite liberado. Nenhum erro no console.
+
+16/12/2026: o mosaico girou (pedido do Fábio): 3 por folha, 1 deitada e 2 de pé, com a folha em pé como os outros layouts, a vaga grande deitada em cima na largura da folha e as duas de pé lado a lado embaixo, as mesmas medidas de antes (A4: 20 × 13,3 e 9,9 × 14,8 cm; A3: 28,7 × 19,1 e 21,3 × 14,2 cm). A deitada vai na grande e as de pé nas pequenas; sobrando de um jeito só, entram giradas, e com uma ou duas de pé a grande fica vazia. Saiu a página deitada (deitada, folhaDaPagina, o palco do editor por página e o giro da folha no PDF): todas as folhas são em pé. O ícone desenha a folha em pé. Teste: as contas em Node no A4 e no A3 (formato 2:3, dentro da folha, sem sobrepor, 3 mm entre as vagas, centrado, quem vai em cada vaga com 3, 2 e 5 fotos) e no Chrome de celular (opção, ícone em pé, editor e miniatura em pé, PDF de 1 folha em pé), sem erro no console.
+
+16/12/2026 (pedido do Fábio): no editor da montagem saíram o Folha N de M · A4 e o nome do layout embaixo das miniaturas (a miniatura marcada já diz a folha; o modo livre tem a explicação dele embaixo do palco); tituloDoLayout saiu do encaixe.js, só o editor usava. A gente não fala revelar, fala imprimir: o cabeçalho é Fotos para imprimir (N) e a pergunta de tirar a montagem diz As N fotos para imprimir e as folhas montadas saem do pedido (comentários também; a variável fotosRevelar ficou, porque outro chat mexe no mesmo arquivo). Teste no Chrome de celular repetido inteiro, sem erro no console.
+
+16/12/2026 (pedido do Fábio): no Como vai sair? da montagem o cabeçalho é Páginas para imprimir (N), N = as páginas montadas (no tamanho e na montagem continua Fotos para imprimir, N = as fotos). A legenda das cópias, nos documentos e na montagem, diz 1 cópia de 3 páginas, e com mais cópias 2 cópias de 3 páginas = total de 6 páginas. Teste no Chrome de celular: documento de 5 páginas com 1 e 2 cópias, os três cabeçalhos das fotos, montagem de 3 páginas com 1 e 2 cópias, e o roteiro inteiro de novo, sem erro no console.
+
+16/12/2026 (pedido do Fábio): no Papel das fotos, o sulfite desabilitado diz só Indisponível para fotos (o porquê, encharca e enrosca na copiadora, ficou no comentário do código). Teste repetido no Chrome de celular, sem erro no console.
+
+16/12/2026 (pedido do Fábio): no Como vai sair?, a encadernação e a plastificação aparecem assim que o tamanho está escolhido, antes do tipo do papel (no catálogo as duas são do tamanho: o mesmo kit e o mesmo preço em todos os papéis dele); na montagem, de início. A cor e os lados continuam esperando o tipo. As contas delas leem papelDoTamanho (o papel escolhido ou, sem ele, um do tamanho); o motivo de não ter virou Não existe no A4/A3. Teste no Chrome de celular: documento sem tamanho (nada aparece), só A4 (encadernar e plastificar com preço, sem cor e lados), marcar a encadernação antes do tipo e trocar para A3 (borda menor, até 200 folhas), A4 sulfite (cor e lados aparecem, encadernação continua marcada, conta com o kit), segundo documento junto com o anterior, montagem com o acabamento de início e a plastificação marcada antes do tipo, e o roteiro inteiro de novo, sem erro no console.
+
+Card "Você está a X km": botão "Ver no mapa" com o endereço da loja (o da pessoa da filial da unidade, que a API do setor passou a devolver: endereco, numero, cep, cidade, uf). iPhone abre o Mapas (maps.apple.com), Android o app de mapa padrão (geo:0,0?q=endereço), computador o Google Maps (linkMaps). Testado no Chrome headless com os três aparelhos, sem erro no console.
+
+Lista e tamanho das fotos numa tela só: os arquivos em quadrados lado a lado (col-4; foto pela miniatura, PDF com ícone, nome, páginas e a barra do envio no pé; X no canto e o refresh no PDF que não subiu); o último quadrado, Adicionar, abre a janela de baixo com Fotos ou PDFs. Com foto na lista, embaixo vem "As fotos, em qual tamanho de folha?" (A4/A3, sem navegar); o Continuar sem o tamanho recusa com "Escolha o tamanho da folha das fotos.". A etapa fotosTamanho saiu: o caminho das fotos começa na montagem, e o Alterar da montagem no resumo vai direto para ela. Prévia no celular (390×844) com 3 fotos e 1 PDF, sem erro no console.
+
+Com fotos na lista, tocar no A4/A3 já segue (como as outras etapas de quadro) e o Continuar some; só com PDFs, o Continuar fica. Documento que não subiu: o toque no tamanho marca e avisa para tentar de novo ou tirar da lista.
+
+Montagem: "Suas fotos" ganhou o quadrado Adicionar no fim (MgMontagemFotos emite adicionar; o SetorPage abre a galeria). As fotos novas entram em folhas novas no fim, no layout de todas, e o editor vai para a primeira delas (o acrescentar que já existia). Conferido: 2 fotos em 4 por folha (1 folha), +3 pelo Adicionar = 2 folhas A4 · 5 fotos, sem erro no console.
+
+Correção: a foto adicionada na montagem ia sempre para folha nova. Agora entra primeiro nas vagas vazias das folhas, na ordem, e só o que sobra abre folha nova no layout de todas; o editor abre na folha da primeira foto nova (no modo livre, sem vagas, continua em folha nova). Conferido: 2 fotos em 4 por folha, +1 = 1 folha · 3 fotos; +2 = 2 folhas · 5 fotos.
+
+Montagem: o quadro "Suas fotos" embaixo do editor saiu (e com ele o Adicionar que estava lá e o + de mais uma cópia, que continua tocando na foto da folha). O "Qual foto vai aqui?" da vaga vazia ganhou a etiqueta de quantas vezes cada foto vai para o papel (1×; fora em laranja) e o Adicionar no fim: abre a galeria, a primeira foto nova entra na vaga tocada e as outras nas vagas vazias ou em folha nova. Conferido: 3 fotos em 4 por folha, vaga vazia + 2 pela galeria = 2 folhas A4 · 5 fotos, a primeira na vaga tocada.
+
+Repetição no N por folha (encaixe.js: repetirNaFolha, usada pelo montarTodas, escolha para todas e as remontagens, e pelo trocarLayout, Layout desta folha). Foto nova que chega depois (Adicionar) não repete. Tamanho padrão e personalizado ficam como estavam. Conferido no Node: 1→6, 2→3+3, 3→2+2+2 no 6; 5 no 9 com 4 vazias; 3 no 9 = 3 cada; 1 no mosaico = 3; 7 no 6 = 2 folhas; folha de 2 fotos trocada para 6 = 3 cada. No navegador: 1 foto no 6 por folha = 1 folha A4 · 6 fotos, sem erro no console.
+
+Como vai sair?: o título da linha do papel virou "Escolha o Tipo de Papel" e o Continuar fica desabilitado enquanto o tipo do papel não foi escolhido (documentos e fotos). Conferido no navegador: desabilitado sem papel, habilita ao tocar no Cartão, sem erro no console.
+
+Ver no mapa: o link agora sai do linkMaps de @components/formatters (o mesmo do cartão de endereço do Pessoas), que passou a escolher o app: Mapas da Apple só no iPhone de verdade, Google Maps nos outros (no Android abre o app). O geo: saiu. O Chrome do computador simulando iPhone se diz iPhone mas tem navigator.userAgentData, que nenhum navegador do iPhone tem: abre o Google Maps. Teste final no navegador (lista em quadrados + Adicionar, PDF, tamanho que segue no toque, montagem 6 por folha com repetição, Layout desta folha, vaga + Adicionar, como da montagem com o Continuar desabilitado sem papel, recarregar, resumo, Alterar, troca para A3, envio, só PDF, mapa): tudo ok, sem erro no console; testes do encaixe no Node: 2112 ok.
 <!-- SECTION:NOTES:END -->

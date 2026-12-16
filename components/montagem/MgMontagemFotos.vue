@@ -1,16 +1,16 @@
 <script setup>
-// Montagem de fotos para imprimir (TASK-324): o cliente escolhe a folha (A4 ou A3), as fotos da
-// galeria e, para cada foto, o tamanho: um tamanho padrão (10x15, 13x18…) ou N por folha, com a
-// foto inteira ou preenchendo a vaga. A foto que vai ser cortada passa pela tela de corte, com a
-// moldura no meio. A escolha da foto anterior já vem marcada, e um atalho usa a mesma escolha em
-// todas as que faltam. O encaixe na folha é automático (encaixe.js), e o editor mostra as folhas
-// para o cliente ajustar. No fim, o PDF das folhas sai no evento `pronto`; o que fazer com ele
-// (subir num pedido, imprimir) é de quem usa.
-import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
+// Montagem de fotos para imprimir (TASK-324): as fotos chegam escolhidas e o cliente diz o layout
+// das folhas para todas, N por folha ou um tamanho (10x15, 13x18… ou o personalizado). As folhas
+// já vêm montadas, com as fotos na ordem, e o editor mostra uma por vez: cada folha troca o seu
+// layout, e a foto tocada troca de tamanho (a folha dela vira misturada), gira, enquadra, fica
+// inteira ou preenchendo, ganha mais uma cópia ou sai. Mexer numa folha rearruma só ela; o que não
+// couber vai para uma folha nova logo depois. As folhas e o preço aparecem enquanto o cliente
+// monta. No fim, o PDF das folhas sai no evento `pronto`; o que fazer com ele (subir num pedido,
+// imprimir) é de quem usa.
+import { ref, computed, watch, markRaw, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
-import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
-import MgMontagemCorte from './MgMontagemCorte.vue'
+import { formataReal } from '@components/formatters'
 import MgMontagemEditor from './MgMontagemEditor.vue'
 import {
   FOLHAS,
@@ -19,252 +19,293 @@ import {
   POR_FOLHA,
   DPI_MINIMO,
   MEDIDA_MINIMA,
+  MISTURADA,
   area,
   cabe,
   chaveDoTamanho,
-  corteCentral,
-  deitada,
-  dpiDaEscolha,
+  colocar,
+  copiar,
+  copiarPaginas,
+  dpiNoTamanho,
+  ehGrade,
+  guardarPaginas,
+  layoutCabe,
   medidaDe,
   montar,
-  proporcaoDoCorte,
+  montarTodas,
+  paginasDoLayout,
   quantasCabem,
+  restaurarPaginas,
+  soltar,
   tamanhoDe,
+  trocarLayout,
+  trocarTamanho,
   vagasDaGrade,
 } from './encaixe'
 import { lerFoto, liberarFoto, gerarPdf } from './imagens'
 
 const props = defineProps({
+  // a folha, 'A4' ou 'A3': vem do tamanho que quem usa já escolheu
+  folha: { type: String, required: true },
+  // as fotos, na ordem: [{ chave, arquivo }]; a chave é a da foto no estado guardado
+  fotos: { type: Array, required: true },
+  // o preço de uma folha, para mostrar enquanto monta
+  precoFolha: { type: Number, default: null },
   // o maior PDF que quem usa aceita, em bytes (o envio do pedido tem limite)
   tamanhoMaximo: { type: Number, default: null },
 })
-const emit = defineEmits(['pronto', 'cancelar'])
+// a montagem em dados simples, para quem usa guardar: devolvida, a montagem abre como estava
+// { folha, layout, fotos: [chaves], paginas, livre, antes }
+const estado = defineModel('estado', { type: Object, default: null })
+// adicionar: o cliente quer foto nova (o Adicionar da vaga vazia); quem usa abre a galeria, e
+// elas chegam pelo fotos
+const emit = defineEmits(['pronto', 'cancelar', 'adicionar'])
 
 const $q = useQuasar()
 
+const folha = computed(() => FOLHAS[props.folha])
+
 // ---- as etapas ----
-// folha → fotos → (para cada foto: tamanho ou N por folha → [encaixe] → [corte] → copias) → editor
-const etapa = ref('folha')
-const historico = ref([]) // [{ etapa, indice }]
-const indice = ref(0) // a foto da vez
+// layout (para todas) → editor; do editor, o layout da folha, o tamanho da foto e o personalizado
+const etapa = ref('lendo')
+const historico = ref([])
 const ir = (proxima) => {
-  historico.value.push({ etapa: etapa.value, indice: indice.value })
+  historico.value.push(etapa.value)
   etapa.value = proxima
   window.scrollTo({ top: 0 })
 }
 const voltar = () => {
   const anterior = historico.value.pop()
-  if (!anterior) {
+  if (!anterior || anterior === 'lendo') {
     emit('cancelar')
     return
   }
-  etapa.value = anterior.etapa
-  indice.value = anterior.indice
+  // das folhas, o Voltar vai para o layout de todas
+  if (etapa.value === 'editor' && anterior === 'layout') alvo.value = 'todas'
+  etapa.value = anterior
   window.scrollTo({ top: 0 })
-}
-const ETAPAS_DA_FOTO = ['tamanho', 'personalizado', 'encaixe', 'corte', 'copias']
-
-// ---- a folha ----
-const chaveFolha = ref(null)
-const folha = computed(() => FOLHAS[chaveFolha.value] || null)
-
-const escolherFolha = (chave) => {
-  if (chave !== chaveFolha.value) {
-    chaveFolha.value = chave
-    // o tamanho que não cabe na folha nova volta a ser escolhido; o recorte que preenche a vaga
-    // segue a vaga nova
-    for (const f of fotos.value) {
-      if (f.modo === 'tamanho' && !cabe(tamanhoDe(f.tamanho), folha.value)) f.definida = false
-      else if (f.modo === 'grade') ajustarCorte(f)
-    }
-  }
-  ir('fotos')
-  // a primeira vez, o toque já abre a galeria
-  if (!fotos.value.length) escolherFotos()
 }
 
 // ---- as fotos ----
-// { id, arquivo, nome, largura, altura, previa, modo: 'tamanho' | 'grade', tamanho, porFolha,
-//   preencher, girada, corte, copias, definida }
+// { id (a chave), arquivo, nome, largura, altura, previa }, na ordem de quem usa. A foto não muda:
+// fica fora da reatividade, e a mesma foto é o mesmo objeto em todas as folhas
+const lidas = new Map()
 const fotos = ref([])
-const fotoAtual = computed(() => fotos.value[indice.value] || null)
-const inputFotos = ref(null)
 const lendo = ref(false)
-let contador = 0
 
-const escolherFotos = () => inputFotos.value?.click()
-
-const aoEscolher = async (evento) => {
-  const arquivos = [...(evento.target.files || [])]
-  evento.target.value = ''
-  if (!arquivos.length) return
-  lendo.value = true
+const lerNovas = async () => {
   const novas = []
-  try {
-    for (const arquivo of arquivos) {
-      try {
-        const lida = await lerFoto(arquivo)
-        novas.push(
-          reactive({
-            id: ++contador,
-            ...lida,
-            modo: null,
-            tamanho: null,
-            porFolha: null,
-            preencher: null,
-            girada: false,
-            corte: null,
-            copias: 1,
-            definida: false,
-          }),
-        )
-      } catch (e) {
-        $q.notify({
-          color: 'red-5',
-          message: e.aviso ? e.message : `Não consegui abrir a foto ${arquivo.name}.`,
-          timeout: 6000,
-        })
-      }
+  for (const f of props.fotos) {
+    if (lidas.has(f.chave)) continue
+    try {
+      const lida = markRaw({ id: f.chave, ...(await lerFoto(f.arquivo)) })
+      lidas.set(f.chave, lida)
+      novas.push(lida)
+    } catch (e) {
+      lidas.set(f.chave, null)
+      $q.notify({
+        color: 'red-5',
+        message: e.aviso ? e.message : `Não consegui abrir a foto ${f.arquivo.name}.`,
+        timeout: 6000,
+      })
     }
-  } finally {
-    lendo.value = false
   }
-  if (!novas.length) return
-  fotos.value.push(...novas)
-  abrirFoto(fotos.value.indexOf(novas[0]))
+  return novas
 }
 
-const tirarFoto = (foto) => {
-  liberarFoto(foto)
-  fotos.value = fotos.value.filter((f) => f !== foto)
-  historico.value = historico.value.filter((h) => h.etapa === 'folha' || h.etapa === 'fotos')
+// as fotos de quem usa: as novas entram em folhas novas no fim; as que saíram, saem das folhas
+let sincronizando = Promise.resolve()
+const sincronizar = () => {
+  sincronizando = sincronizando.then(async () => {
+    lendo.value = true
+    try {
+      const chaves = new Set(props.fotos.map((f) => f.chave))
+      for (const [chave, lida] of [...lidas]) {
+        if (chaves.has(chave)) continue
+        lidas.delete(chave)
+        if (!lida) continue
+        paginas.value = semAFoto(paginas.value, lida, livre.value)
+        if (antesDoLivre) antesDoLivre = semAFoto(antesDoLivre, lida, false)
+        liberarFoto(lida)
+      }
+      const novas = await lerNovas()
+      fotos.value = props.fotos.map((f) => lidas.get(f.chave)).filter(Boolean)
+      if (novas.length && layout.value && paginas.value.length) acrescentar(novas)
+    } finally {
+      lendo.value = false
+    }
+  })
+  return sincronizando
 }
 
-// o recorte casa com a proporção pedida; se não casa (mudou o tamanho ou a folha), vai para o meio
-const ajustarCorte = (foto) => {
-  const p = proporcaoDoCorte(foto, folha.value)
-  const c = foto.corte
-  if (!p) {
-    foto.corte = { x: 0, y: 0, w: 1, h: 1 }
-    return
+// as fotos que chegaram depois: primeiro nas vagas vazias das folhas, na ordem; as que sobram, em
+// folhas novas no fim, no layout de quem começou. Devolve a folha onde ficou a primeira
+const encaixarNovas = (lista, novas) => {
+  const sobram = [...novas]
+  let primeira = null
+  lista.forEach((p, i) => {
+    while (p.vazias.length && sobram.length) {
+      colocar(p, p.vazias[0], { foto: sobram.shift() })
+      primeira ??= i
+    }
+  })
+  if (sobram.length) {
+    primeira ??= lista.length
+    lista.push(...montar(sobram, layout.value, folha.value))
   }
-  const atual = c ? (c.w * foto.largura) / (c.h * foto.altura) : null
-  if (!atual || Math.abs(atual - p) > 0.01) foto.corte = corteCentral(foto, p)
+  return primeira
 }
 
-// no N por folha a moldura começa na da vaga; no mosaico, segue a foto (a deitada vai numa vaga
-// deitada)
-const giradaDaGrade = (foto) => !!GRADES[foto.porFolha].mosaico && deitada(foto)
-
-// a escolha da foto anterior já vem marcada; a moldura segue a foto (deitada no tamanho padrão)
-const anteriorDe = (i) =>
-  [...fotos.value.slice(0, i)].reverse().find((f) => f.definida) ||
-  fotos.value.find((f, j) => j !== i && f.definida) ||
-  null
-
-const copiarEscolha = (foto, modelo) => {
-  foto.modo = modelo.modo
-  foto.tamanho = modelo.tamanho
-  foto.porFolha = modelo.porFolha
-  foto.preencher = modelo.preencher
-  foto.copias = modelo.copias
-  foto.girada = foto.modo === 'tamanho' ? deitada(foto) : giradaDaGrade(foto)
-  foto.corte = null
-  ajustarCorte(foto)
-}
-
-const abrirFoto = (i) => {
-  indice.value = i
-  const foto = fotos.value[i]
-  const modelo = anteriorDe(i)
-  if (!foto.definida && modelo) copiarEscolha(foto, modelo)
-  ir('tamanho')
-}
-
-// a foto terminou: a próxima que falta, ou as folhas
-const proxima = () => {
-  const depois = fotos.value.findIndex((f, j) => j > indice.value && !f.definida)
-  const qualquer = fotos.value.findIndex((f) => !f.definida)
-  const j = depois >= 0 ? depois : qualquer
-  if (j >= 0) abrirFoto(j)
-  else abrirEditor()
-}
-
-const continuar = () => {
-  const j = fotos.value.findIndex((f) => !f.definida)
-  if (j >= 0) abrirFoto(j)
-  else abrirEditor()
-}
-
-const faltam = computed(() => fotos.value.filter((f) => !f.definida).length)
-const modeloDaVez = computed(() => (fotoAtual.value ? anteriorDe(indice.value) : null))
-
-// o atalho: a escolha da anterior em todas as que faltam, com o recorte no meio (o editor ajusta)
-const usarEmTodas = () => {
-  const modelo = modeloDaVez.value
-  for (const f of fotos.value.filter((x) => !x.definida)) {
-    copiarEscolha(f, modelo)
-    f.definida = true
+// o editor abre na folha da primeira foto nova. No modo livre não tem vaga: elas entram soltas em
+// folhas novas, e também nas folhas guardadas para voltar ao encaixe
+const acrescentar = (novas) => {
+  const antes = paginas.value.length
+  if (livre.value && antesDoLivre) encaixarNovas(antesDoLivre, novas)
+  // veio do Adicionar de uma vaga: a primeira vai nela, se ela continua vazia
+  const v = vagaDaNova
+  vagaDaNova = null
+  const j = v ? paginas.value.indexOf(v.pagina) : -1
+  let resto = novas
+  let primeira = null
+  if (j >= 0 && v.pagina.vazias.includes(v.vazia)) {
+    colocar(v.pagina, v.vazia, { foto: novas[0] })
+    resto = novas.slice(1)
+    primeira = j
   }
-  abrirEditor()
+  const daOutra = resto.length ? encaixarNovas(paginas.value, resto) : null
+  indice.value = primeira ?? daOutra
+  if (livre.value) soltar(paginas.value.slice(antes))
 }
 
-const descricao = (foto) => {
-  if (!foto.modo) return null
-  let texto
-  if (foto.modo === 'tamanho') {
-    texto = medidaDe(foto.tamanho)
-  } else {
-    texto = `${tituloDaGrade(foto.porFolha)} · ${foto.preencher ? 'preenchendo a vaga' : 'inteira'}`
-  }
-  return `${texto} · ${foto.copias == 1 ? '1 cópia' : `${foto.copias} cópias`}`
+// a foto saiu: as vagas dela ficam vazias, e a folha que ficou sem foto nenhuma sai junto
+const semAFoto = (lista, foto, solta) =>
+  lista.filter((p) => {
+    const saem = p.itens.filter((i) => i.foto === foto)
+    if (!saem.length) return true
+    p.itens = p.itens.filter((i) => i.foto !== foto)
+    if (!solta) p.vazias.push(...saem.map(({ x, y, w, h }) => ({ x, y, w, h })))
+    return p.itens.length > 0
+  })
+
+// quantas vezes cada foto vai para o papel
+const vezes = computed(() => {
+  const n = new Map()
+  for (const p of paginas.value) for (const i of p.itens) n.set(i.foto, (n.get(i.foto) || 0) + 1)
+  return n
+})
+
+// ---- as folhas ----
+const layout = ref(null) // o de quem começou: as fotos novas e as folhas novas vêm nele
+const paginas = ref([])
+const indice = ref(0)
+const selecionado = ref(null)
+const livre = ref(false)
+let antesDoLivre = null
+
+const folhasComFoto = computed(() => paginas.value.filter((p) => p.itens.length))
+const totalFotos = computed(() => folhasComFoto.value.reduce((n, p) => n + p.itens.length, 0))
+const preco = computed(() =>
+  props.precoFolha ? props.precoFolha * folhasComFoto.value.length : null,
+)
+
+// ---- a escolha do layout (todas as fotos ou a folha da vez) e do tamanho (a foto tocada) ----
+const alvo = ref('todas') // 'todas' | 'folha' | 'foto'
+const itemDaVez = ref(null)
+
+const TITULOS = {
+  todas: 'Como ficam as fotos na folha?',
+  folha: 'Qual o layout desta folha?',
+  foto: 'Qual o tamanho desta foto?',
 }
 
-// ---- o tamanho da foto ----
+// o que está marcado agora: o layout de todas, o da folha ou o tamanho da foto
+const marcado = computed(() => {
+  if (alvo.value === 'todas') return layout.value
+  if (alvo.value === 'folha') return paginas.value[indice.value]?.layout
+  const i = itemDaVez.value
+  return i ? chaveDoTamanho(Math.round(i.w) / 10, Math.round(i.h) / 10) : null
+})
+
 const tituloDaGrade = (chave) => {
   const g = GRADES[chave]
   return g.nome ? `${g.n} por folha, ${g.nome}` : `${g.n} por folha`
 }
 const cm = (mm) => (Math.round(mm) / 10).toFixed(1).replace('.', ',')
 
-const cabemPorTamanho = computed(() =>
-  folha.value
-    ? Object.fromEntries(TAMANHOS.map((t) => [t.tamanho, quantasCabem(t, folha.value)]))
-    : {},
+const opcoesPorFolha = computed(() =>
+  POR_FOLHA.map((chave) => {
+    const [v, pequena] = vagasDaGrade(chave, folha.value)
+    return {
+      chave,
+      titulo: tituloDaGrade(chave),
+      icone: desenhoDaGrade(chave),
+      medida: GRADES[chave].mosaico
+        ? `Uma deitada de ${cm(v.w)} × ${cm(v.h)} cm e duas de pé de ` +
+          `${cm(pequena.w)} × ${cm(pequena.h)} cm`
+        : `Vagas de ${cm(v.w)} × ${cm(v.h)} cm`,
+    }
+  }),
 )
 
 // tamanho que não cabe na folha fica desabilitado, com o motivo; foto pequena avisa, sem impedir
 const opcoesTamanho = computed(() =>
   TAMANHOS.map((t) => {
-    const cabem = cabemPorTamanho.value[t.tamanho]
-    const borrada =
-      !!fotoAtual.value &&
-      dpiDaEscolha(fotoAtual.value, { modo: 'tamanho', tamanho: t.tamanho }, folha.value) <
-        DPI_MINIMO
+    const cabem = quantasCabem(t, folha.value)
+    const foto = alvo.value === 'foto' ? itemDaVez.value?.foto : null
     return {
       ...t,
       cabem,
-      borrada,
-      desabilitado: !cabem,
+      borrada: !!foto && !!cabem && dpiNoTamanho(foto, t.tamanho) < DPI_MINIMO,
       motivo: !cabem
-        ? chaveFolha.value === 'A4'
+        ? props.folha === 'A4'
           ? 'Não cabe no A4: só no A3'
-          : `Não cabe no ${chaveFolha.value}`
+          : `Não cabe no ${props.folha}`
         : null,
     }
   }),
 )
 
-const escolherTamanho = (t) => {
-  if (t.desabilitado) return
-  const foto = fotoAtual.value
-  if (foto.modo !== 'tamanho' || foto.tamanho !== t.tamanho) {
-    foto.modo = 'tamanho'
-    foto.tamanho = t.tamanho
-    foto.girada = deitada(foto)
+const abrirEscolha = (qual, item = null) => {
+  alvo.value = qual
+  itemDaVez.value = item
+  ir('layout')
+}
+
+// a escolha feita: todas as fotos nesse layout, a folha nele ou a foto nesse tamanho
+const escolher = (chave) => {
+  if (alvo.value === 'todas') {
+    // o mesmo layout de antes, com as folhas já montadas: volta para elas como estavam
+    if (chave !== layout.value || !paginas.value.length) {
+      layout.value = chave
+      paginas.value = montarTodas(fotos.value, chave, folha.value)
+      indice.value = 0
+      livre.value = false
+      antesDoLivre = null
+    }
+    selecionado.value = null
+    historico.value = ['layout']
+    etapa.value = 'editor'
+  } else if (alvo.value === 'folha') {
+    if (chave !== paginas.value[indice.value].layout) {
+      trocarLayout(paginas.value, indice.value, chave, folha.value)
+    }
+    selecionado.value = null
+    voltarAoEditor()
+  } else {
+    const item = itemDaVez.value
+    indice.value = trocarTamanho(paginas.value, indice.value, item, chave, folha.value)
+    selecionado.value = item
+    voltarAoEditor()
   }
-  ajustarCorte(foto)
-  ir('corte')
+  window.scrollTo({ top: 0 })
+}
+
+// volta ao editor sem deixar a escolha no caminho do Voltar
+const voltarAoEditor = () => {
+  while (historico.value.length && etapa.value !== 'editor') {
+    etapa.value = historico.value.pop()
+  }
+  etapa.value = 'editor'
 }
 
 // o ícone da opção: a folha em pé com as N vagas cheias. As medidas são as da folha (em cm), mas
@@ -292,25 +333,25 @@ const desenhoDaGrade = (chave) => {
   return `${d}@@fill-rule:evenodd|0 0 ${r(W)} ${r(H)}`
 }
 
-// o ícone do mosaico: a folha deitada, com a vaga grande de pé e as duas deitadas
+// o ícone do mosaico: a folha em pé, com a vaga grande deitada em cima e as duas de pé embaixo
 const desenhoDoMosaico = () => {
   const [grande, pequena] = vagasDaGrade('mosaico', folha.value)
-  const W = folha.value.altura / 10
-  const H = folha.value.largura / 10
-  const borda = H * 0.07
-  const espaco = H * 0.06
+  const W = folha.value.largura / 10
+  const H = folha.value.altura / 10
+  const borda = W * 0.07
+  const espaco = W * 0.06
   const r = (v) => +v.toFixed(2)
-  const larguras = W - 2 * borda - 3 * espaco
-  const wg = (larguras * grande.w) / (grande.w + pequena.w)
-  const wp = larguras - wg
-  const hg = H - 2 * borda - 2 * espaco
-  const hp = (hg - espaco) / 2
+  const alturas = H - 2 * borda - 3 * espaco
+  const hg = (alturas * grande.h) / (grande.h + pequena.h)
+  const hp = alturas - hg
+  const wg = W - 2 * borda - 2 * espaco
+  const wp = (wg - espaco) / 2
   const x = borda + espaco
   const y = borda + espaco
   const vagas = [
     [x, y, wg, hg],
-    [x + wg + espaco, y, wp, hp],
-    [x + wg + espaco, y + hp + espaco, wp, hp],
+    [x, y + hg + espaco, wp, hp],
+    [x + wp + espaco, y + hg + espaco, wp, hp],
   ]
   let d = `M0,0H${r(W)}V${r(H)}H0Z M${r(borda)},${r(borda)}V${r(H - borda)}H${r(W - borda)}V${r(borda)}Z`
   for (const [vx, vy, vw, vh] of vagas) d += ` M${r(vx)},${r(vy)}h${r(vw)}v${r(vh)}h${r(-vw)}Z`
@@ -319,20 +360,19 @@ const desenhoDoMosaico = () => {
 
 // ---- o tamanho personalizado: largura × altura em cm, que funciona igual aos padrões ----
 const personalizado = ref({ largura: null, altura: null })
-const personalizadoDaFoto = computed(() => {
-  const foto = fotoAtual.value
-  if (foto?.modo !== 'tamanho') return null
-  const t = tamanhoDe(foto.tamanho)
-  return t.personalizado ? t : null
-})
-
 const abrirPersonalizado = () => {
-  const t = personalizadoDaFoto.value
-  personalizado.value = t
+  const t = marcado.value && !ehGrade(marcado.value) ? tamanhoDe(marcado.value) : null
+  personalizado.value = t?.personalizado
     ? { largura: t.largura / 10, altura: t.altura / 10 }
     : { largura: null, altura: null }
   ir('personalizado')
 }
+const personalizadoMarcado = computed(() => {
+  const m = marcado.value
+  if (!m || ehGrade(m) || m === MISTURADA) return null
+  const t = tamanhoDe(m)
+  return t.personalizado ? t : null
+})
 
 const regraMedida = (v) => (!!v && v >= MEDIDA_MINIMA) || `No mínimo ${MEDIDA_MINIMA} cm`
 // o maior que cabe na folha, para dizer antes de recusar
@@ -350,190 +390,120 @@ const medidaCabe = computed(() => !!medida.value && cabe(medida.value, folha.val
 const medidaBorrada = computed(
   () =>
     medidaCabe.value &&
-    dpiDaEscolha(fotoAtual.value, { modo: 'tamanho', tamanho: medida.value.tamanho }, folha.value) <
-      DPI_MINIMO,
+    alvo.value === 'foto' &&
+    !!itemDaVez.value &&
+    dpiNoTamanho(itemDaVez.value.foto, medida.value.tamanho) < DPI_MINIMO,
 )
 
 const confirmarPersonalizado = () => {
   if (!medidaCabe.value) return
-  escolherTamanho(medida.value)
+  escolher(medida.value.tamanho)
 }
 
-const opcoesPorFolha = computed(() =>
-  POR_FOLHA.map((chave) => {
-    const [v, pequena] = vagasDaGrade(chave, folha.value)
-    const foto = fotoAtual.value
-    const borrada =
-      !!foto &&
-      dpiDaEscolha(foto, { modo: 'grade', porFolha: chave, preencher: true }, folha.value) <
-        DPI_MINIMO
-    return {
-      chave,
-      titulo: tituloDaGrade(chave),
-      icone: desenhoDaGrade(chave),
-      medida: GRADES[chave].mosaico
-        ? `Uma de pé de ${cm(v.w)} × ${cm(v.h)} cm e duas deitadas de ` +
-          `${cm(pequena.w)} × ${cm(pequena.h)} cm`
-        : `Vagas de ${cm(v.w)} × ${cm(v.h)} cm`,
-      borrada,
+// ---- as ações do editor ----
+const maisUmaCopia = (item) => {
+  indice.value = copiar(paginas.value, indice.value, item, folha.value)
+  selecionado.value = null
+}
+
+// a folha nova vem no layout da folha da vez (a misturada não tem vagas: vem no de quem começou)
+const adicionarFolha = () => {
+  const atual = paginas.value[indice.value]?.layout
+  const l = atual && atual !== MISTURADA ? atual : layout.value
+  paginas.value.splice(indice.value + 1, 0, ...paginasDoLayout(l, [], folha.value))
+  indice.value++
+  selecionado.value = null
+}
+
+// a vaga vazia tocada: o cliente escolhe a foto que vai nela
+const vagaDaVez = ref(null)
+const escolhendoFoto = ref(false)
+const abrirVaga = (vazia) => {
+  vagaDaVez.value = vazia
+  escolhendoFoto.value = true
+}
+const porNaVaga = (foto) => {
+  const pagina = paginas.value[indice.value]
+  if (!pagina || !pagina.vazias.includes(vagaDaVez.value)) return
+  selecionado.value = colocar(pagina, vagaDaVez.value, { foto })
+  escolhendoFoto.value = false
+}
+// ou uma foto nova: quem usa abre a galeria, e a primeira que chegar vai nesta vaga
+let vagaDaNova = null
+const adicionarNaVaga = () => {
+  if (gerando.value) return
+  vagaDaNova = { pagina: paginas.value[indice.value], vazia: vagaDaVez.value }
+  escolhendoFoto.value = false
+  emit('adicionar')
+}
+
+// modo livre: guarda as folhas como estavam, para voltar ao encaixe
+const entrarLivre = () => {
+  antesDoLivre = copiarPaginas(paginas.value)
+  soltar(paginas.value)
+  selecionado.value = null
+  livre.value = true
+}
+const voltarAoEncaixe = () => {
+  paginas.value = antesDoLivre || montarTodas(fotos.value, layout.value, folha.value)
+  antesDoLivre = null
+  selecionado.value = null
+  livre.value = false
+}
+
+// ---- o estado, para quem usa guardar ----
+const guardar = () => {
+  estado.value = {
+    folha: props.folha,
+    layout: layout.value,
+    fotos: fotos.value.map((f) => f.id),
+    paginas: guardarPaginas(paginas.value),
+    livre: livre.value,
+    antes: antesDoLivre ? guardarPaginas(antesDoLivre) : null,
+  }
+}
+watch([paginas, layout, livre], guardar, { deep: true })
+
+// a folha mudou (o cliente trocou o papel): monta de novo no mesmo layout, se ele couber
+watch(
+  () => props.folha,
+  () => {
+    if (!layout.value) return
+    selecionado.value = null
+    livre.value = false
+    antesDoLivre = null
+    if (layoutCabe(layout.value, folha.value)) {
+      paginas.value = montarTodas(fotos.value, layout.value, folha.value)
+      indice.value = 0
+    } else {
+      layout.value = null
+      paginas.value = []
+      historico.value = []
+      alvo.value = 'todas'
+      etapa.value = 'layout'
     }
-  }),
+  },
 )
 
-const escolherPorFolha = (chave) => {
-  const foto = fotoAtual.value
-  if (foto.modo !== 'grade' || foto.porFolha !== chave) {
-    foto.modo = 'grade'
-    foto.porFolha = chave
-    foto.girada = giradaDaGrade(foto)
-  }
-  ir('encaixe')
-}
-
-// os ícones da foto na vaga (não existem prontos): a vaga em pé, com a foto deitada inteira no
-// meio, ou cheia, com as sobras cortadas apagadas dos lados
-const ICONE_INTEIRA =
-  'M5,1.5H19V22.5H5Z M6.4,2.9V21.1H17.6V2.9ZM7.6,8.3H16.4V15.7H7.6ZM8.66,14.66L10.94,11.41L12.53,13.48L13.76,12.3L15.34,14.66ZM13.13,10.52a0.81,0.81 0 1 0 1.62,0a0.81,0.81 0 1 0 -1.62,0Z@@fill-rule:evenodd|0 0 24 24'
-const ICONE_PREENCHER =
-  'M5,1.5H19V22.5H5ZM6.8,19.6L10.2,11.2L12.8,15.6L14.6,13L17.2,19.6ZM14.2,6.8a1.5,1.5 0 1 0 3,0a1.5,1.5 0 1 0 -3,0Z@@fill-rule:evenodd&&M0,1.5H4.3V22.5H0Z M19.7,1.5H24V22.5H19.7Z@@opacity:0.3|0 0 24 24'
-
-const escolherEncaixe = (preencher) => {
-  const foto = fotoAtual.value
-  foto.preencher = preencher
-  ajustarCorte(foto)
-  ir(preencher ? 'corte' : 'copias')
-}
-
-// ---- o corte ----
-const girarMoldura = () => {
-  const foto = fotoAtual.value
-  foto.girada = !foto.girada
-  foto.corte = corteCentral(foto, proporcaoDoCorte(foto, folha.value))
-}
-const alturaCorte = computed(() => Math.round(Math.min(460, $q.screen.height * 0.55)))
-// a foto da vez, grande o bastante para conferir, sem empurrar as opções para longe
-const alturaFoto = computed(() => Math.round(Math.max(180, Math.min(360, $q.screen.height * 0.32))))
-
-// ---- as cópias ----
-const MAXIMO_COPIAS = 100
-const quantidade = ref(1)
-const regraCopias = (v) =>
-  (v >= 1 && v <= MAXIMO_COPIAS && Number.isInteger(+v)) || `De 1 a ${MAXIMO_COPIAS} cópias`
-
-// a etapa começa na quantidade que a foto já tem (a da anterior, na primeira vez)
-// a quantidade que vem no campo: a da foto, se ela já foi escolhida. No N por folha, a foto que
-// abre uma folha nova vem com a folha inteira (N) e a que entra numa folha começada vem com 1. O
-// mosaico junta fotos diferentes: não enche a folha com a mesma.
-const sugestaoDeCopias = (foto) => {
-  if (foto.definida || foto.modo !== 'grade' || GRADES[foto.porFolha].mosaico) {
-    return foto.copias || 1
-  }
-  const ocupadas = fotos.value
-    .filter((f) => f !== foto && f.definida && f.modo === 'grade' && f.porFolha === foto.porFolha)
-    .reduce((soma, f) => soma + (parseInt(f.copias) || 0), 0)
-  const { n } = GRADES[foto.porFolha]
-  return ocupadas % n === 0 ? n : 1
-}
-
-watch([etapa, indice], () => {
-  if (etapa.value === 'copias' && fotoAtual.value) {
-    quantidade.value = sugestaoDeCopias(fotoAtual.value)
-  }
-})
-
-const somarCopias = (n) => {
-  const atual = parseInt(quantidade.value) || 0
-  quantidade.value = Math.min(MAXIMO_COPIAS, Math.max(1, atual + n))
-}
-
-const confirmarQuantidade = () => {
-  if (regraCopias(quantidade.value) !== true) return
-  const foto = fotoAtual.value
-  foto.copias = parseInt(quantidade.value)
-  foto.definida = true
-  proxima()
-}
-
-// a foto já recortada, como vai sair no papel, para conferir junto das cópias
-const LADO_RECORTE = 900
-const recorte = computed(() => {
-  const foto = fotoAtual.value
-  if (etapa.value !== 'copias' || !foto?.corte) return null
-  const img = foto.previa
-  const sw = foto.corte.w * img.naturalWidth
-  const sh = foto.corte.h * img.naturalHeight
-  const escala = Math.min(1, LADO_RECORTE / Math.max(sw, sh))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(sw * escala))
-  canvas.height = Math.max(1, Math.round(sh * escala))
-  const ctx = canvas.getContext('2d')
-  ctx.drawImage(
-    img,
-    foto.corte.x * img.naturalWidth,
-    foto.corte.y * img.naturalHeight,
-    sw,
-    sh,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  )
-  return canvas.toDataURL('image/jpeg', 0.85)
-})
-
-// ---- o editor ----
-const paginas = ref([])
-const livre = ref(false)
-let montada = null
-
-// o que muda as folhas: mudou, monta de novo (o que foi ajustado no editor se perde)
-const assinatura = () =>
-  JSON.stringify([
-    chaveFolha.value,
-    fotos.value.map((f) => [
-      f.id,
-      f.modo,
-      f.tamanho,
-      f.porFolha,
-      f.preencher,
-      f.girada,
-      f.corte,
-      f.copias,
-    ]),
-  ])
-
-const remontar = () => {
-  paginas.value = montar(
-    fotos.value.filter((f) => f.definida),
-    folha.value,
-  )
-  livre.value = false
-  montada = assinatura()
-}
-
-const abrirEditor = () => {
-  if (assinatura() !== montada) remontar()
-  ir('editor')
-}
-
-const totalFotos = computed(() => paginas.value.reduce((n, p) => n + p.itens.length, 0))
+watch(() => props.fotos.map((f) => f.chave).join('|'), sincronizar)
 
 // ---- o PDF ----
 const gerando = ref(false)
 const progresso = ref({ atual: 0, total: 0 })
 
 const concluir = async () => {
-  if (gerando.value || !paginas.value.length) return
+  const daMontagem = folhasComFoto.value
+  if (gerando.value || !daMontagem.length) return
   gerando.value = true
-  progresso.value = { atual: 0, total: paginas.value.length }
+  progresso.value = { atual: 0, total: daMontagem.length }
   try {
-    const pdf = await gerarPdf(paginas.value, folha.value, {
+    const pdf = await gerarPdf(daMontagem, folha.value, {
       tamanhoMaximo: props.tamanhoMaximo,
       aoProgredir: (atual, total) => {
         progresso.value = { atual, total }
       },
     })
-    const n = paginas.value.length
+    const n = daMontagem.length
     const nome = `Fotos ${folha.value.tamanho} - ${n} ${n == 1 ? 'folha' : 'folhas'}.pdf`
     emit('pronto', {
       arquivo: new File([pdf], nome, { type: 'application/pdf' }),
@@ -551,150 +521,76 @@ const concluir = async () => {
   }
 }
 
+// abre como estava (o estado de quem usa) ou pede o layout de todas
+onMounted(async () => {
+  await sincronizar()
+  const e = estado.value
+  if (e?.paginas?.length && e.layout && e.folha === props.folha) {
+    const daChave = (chave) => lidas.get(chave) || null
+    layout.value = e.layout
+    paginas.value = restaurarPaginas(e.paginas, daChave).filter(
+      (p) => p.itens.length || p.vazias.length,
+    )
+    livre.value = !!e.livre
+    antesDoLivre = e.antes ? restaurarPaginas(e.antes, daChave) : null
+    // as fotos que chegaram depois de guardar entram no fim
+    const ja = new Set(e.fotos || [])
+    const novas = fotos.value.filter((f) => !ja.has(f.id))
+    if (novas.length) acrescentar(novas)
+    if (paginas.value.length) {
+      etapa.value = 'editor'
+      return
+    }
+  }
+  layout.value = null
+  alvo.value = 'todas'
+  etapa.value = 'layout'
+})
+
 onBeforeUnmount(() => {
-  for (const f of fotos.value) liberarFoto(f)
+  for (const f of lidas.values()) if (f) liberarFoto(f)
 })
 </script>
 
 <template>
   <div>
-    <input
-      ref="inputFotos"
-      type="file"
-      multiple
-      accept="image/jpeg,image/png,image/webp"
-      class="hidden"
-      @change="aoEscolher"
-    />
-
-    <!-- a foto da vez em cima de cada escolha dela: inteira, e já recortada nas cópias (no corte, a
-    própria tela mostra) -->
-    <div v-if="fotoAtual && ETAPAS_DA_FOTO.includes(etapa)" class="q-mb-md">
-      <q-card v-if="etapa !== 'corte'" flat bordered class="bg-grey-3 q-pa-sm">
-        <q-img
-          :src="recorte || fotoAtual.previa.src"
-          :alt="fotoAtual.nome"
-          fit="contain"
-          :style="{ height: `${alturaFoto}px` }"
-        />
-      </q-card>
-      <div class="q-mt-xs">
-        <div class="text-body2 ellipsis">{{ fotoAtual.nome }}</div>
-        <div class="text-caption text-grey-7">
-          Foto {{ indice + 1 }} de {{ fotos.length }} · folha {{ folha.tamanho }}
-        </div>
-      </div>
+    <!-- abrindo as fotos -->
+    <div v-if="etapa === 'lendo'" class="text-center q-pa-xl">
+      <q-spinner color="primary" size="40px" />
+      <div class="text-body2 text-grey-7 q-mt-sm">Abrindo as fotos…</div>
     </div>
 
-    <!-- 1. a folha -->
-    <template v-if="etapa === 'folha'">
-      <div class="text-h6">Em qual folha?</div>
+    <!-- 1. o layout (de todas, da folha) ou o tamanho (da foto) -->
+    <template v-else-if="etapa === 'layout'">
+      <div v-if="alvo === 'foto' && itemDaVez" class="q-mb-md">
+        <q-card flat bordered class="bg-grey-3 q-pa-sm">
+          <q-img
+            :src="itemDaVez.foto.previa.src"
+            :alt="itemDaVez.foto.nome"
+            fit="contain"
+            style="height: 180px"
+          />
+        </q-card>
+      </div>
+      <div class="text-h6">{{ TITULOS[alvo] }}</div>
       <div class="text-body2 text-grey-7 q-mb-md">
-        Você escolhe as fotos e o tamanho de cada uma, e elas se encaixam sozinhas na folha.
-      </div>
-      <q-list bordered separator class="rounded-borders bg-white">
-        <q-item
-          v-for="f in Object.values(FOLHAS)"
-          :key="f.tamanho"
-          v-ripple
-          clickable
-          :active="chaveFolha === f.tamanho"
-          active-class="bg-blue-1 text-primary"
-          class="q-py-md"
-          @click="escolherFolha(f.tamanho)"
-        >
-          <q-item-section avatar>
-            <q-icon name="crop_portrait" color="grey-6" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-body1">{{ f.tamanho }}</q-item-label>
-            <q-item-label caption>
-              {{ String(f.largura / 10).replace('.', ',') }} ×
-              {{ String(f.altura / 10).replace('.', ',') }} cm
-            </q-item-label>
-          </q-item-section>
-          <q-item-section side>
-            <q-icon
-              :name="chaveFolha === f.tamanho ? 'check_circle' : 'chevron_right'"
-              :color="chaveFolha === f.tamanho ? 'primary' : 'grey-5'"
-            />
-          </q-item-section>
-        </q-item>
-      </q-list>
-    </template>
-
-    <!-- 2. as fotos -->
-    <template v-else-if="etapa === 'fotos'">
-      <div v-if="lendo" class="text-center q-pa-xl">
-        <q-spinner color="primary" size="40px" />
-        <div class="text-body2 text-grey-7 q-mt-sm">Abrindo as fotos…</div>
+        <template v-if="alvo === 'todas'">
+          {{ fotos.length }} {{ fotos.length == 1 ? 'foto' : 'fotos' }} na folha
+          {{ folha.tamanho }}. Vale para todas; depois você muda o que quiser, folha por folha ou
+          foto por foto.
+        </template>
+        <template v-else-if="alvo === 'folha'">
+          Só esta folha muda; o que não couber vai para uma folha nova logo depois.
+        </template>
+        <template v-else>
+          A foto é recortada no formato. A folha dela se arruma de novo para caber os tamanhos
+          diferentes; o que não couber vai para uma folha nova logo depois.
+        </template>
       </div>
 
-      <q-card v-else-if="!fotos.length" flat bordered class="q-pa-lg text-center">
-        <q-icon name="add_photo_alternate" color="primary" size="64px" />
-        <div class="text-h6 q-mt-sm">Quais fotos?</div>
-        <div class="text-body2 text-grey-7 q-mt-sm">
-          Marque uma ou várias fotos na galeria. Depois você escolhe o tamanho de cada uma.
-        </div>
-        <q-btn
-          unelevated
-          color="primary"
-          size="lg"
-          icon="photo_library"
-          label="Escolher fotos"
-          class="q-mt-lg full-width"
-          @click="escolherFotos"
-        />
-      </q-card>
-
-      <template v-else>
-        <div class="text-h6 q-mb-sm">Suas fotos · folha {{ folha.tamanho }}</div>
-        <div class="row q-col-gutter-sm">
-          <div v-for="(f, i) in fotos" :key="f.id" class="col-6 col-sm-4">
-            <q-card flat bordered>
-              <q-img :src="f.previa.src" :ratio="1" class="cursor-pointer" @click="abrirFoto(i)" />
-              <q-item dense class="q-px-sm">
-                <q-item-section>
-                  <q-item-label caption :class="f.definida ? 'text-grey-8' : 'text-orange-9'">
-                    {{ f.definida ? descricao(f) : 'Falta escolher o tamanho' }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    size="sm"
-                    color="grey-7"
-                    icon="close"
-                    :aria-label="`Tirar a foto ${i + 1}`"
-                    @click="tirarFoto(f)"
-                  >
-                    <q-tooltip>Tirar a foto</q-tooltip>
-                  </q-btn>
-                </q-item-section>
-              </q-item>
-            </q-card>
-          </div>
-        </div>
-
-        <q-btn
-          outline
-          color="primary"
-          size="lg"
-          icon="add"
-          label="Adicionar fotos"
-          class="full-width q-mt-md"
-          @click="escolherFotos"
-        />
-      </template>
-    </template>
-
-    <!-- 3. o tamanho da foto: várias por folha à esquerda, os tamanhos padrão à direita -->
-    <template v-else-if="etapa === 'tamanho'">
-      <div class="text-h6 q-mb-sm">Qual o tamanho desta foto?</div>
       <div class="row q-col-gutter-md">
-        <div class="col-12 col-sm-6">
+        <!-- várias por folha (a foto sozinha só escolhe um tamanho) -->
+        <div v-if="alvo !== 'foto'" class="col-12 col-sm-6">
           <q-card flat bordered>
             <q-item-label header>Várias por folha</q-item-label>
             <q-list separator>
@@ -703,61 +599,46 @@ onBeforeUnmount(() => {
                 :key="o.chave"
                 v-ripple
                 clickable
-                :active="fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave"
+                :active="marcado === o.chave"
                 active-class="bg-blue-1 text-primary"
                 class="q-py-md"
-                @click="escolherPorFolha(o.chave)"
+                @click="escolher(o.chave)"
               >
                 <q-item-section avatar>
                   <q-icon
                     :name="o.icone"
                     size="40px"
-                    :color="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
-                        ? 'primary'
-                        : 'grey-6'
-                    "
+                    :color="marcado === o.chave ? 'primary' : 'grey-6'"
                   />
                 </q-item-section>
                 <q-item-section>
                   <q-item-label class="text-body1">{{ o.titulo }}</q-item-label>
                   <q-item-label caption>{{ o.medida }}</q-item-label>
-                  <q-item-label v-if="o.borrada" caption class="text-orange-9">
-                    Foto pequena para este tamanho: vai sair borrada
-                  </q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon
-                    :name="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
-                        ? 'check_circle'
-                        : 'chevron_right'
-                    "
-                    :color="
-                      fotoAtual.modo === 'grade' && fotoAtual.porFolha === o.chave
-                        ? 'primary'
-                        : 'grey-5'
-                    "
+                    :name="marcado === o.chave ? 'check_circle' : 'chevron_right'"
+                    :color="marcado === o.chave ? 'primary' : 'grey-5'"
                   />
                 </q-item-section>
               </q-item>
             </q-list>
           </q-card>
         </div>
-        <div class="col-12 col-sm-6">
+        <div class="col-12" :class="{ 'col-sm-6': alvo !== 'foto' }">
           <q-card flat bordered>
-            <q-item-label header>Tamanho padrão</q-item-label>
+            <q-item-label header>Tamanho de foto</q-item-label>
             <q-list separator>
               <q-item
                 v-for="t in opcoesTamanho"
                 :key="t.tamanho"
                 v-ripple
                 clickable
-                :disable="t.desabilitado"
-                :active="fotoAtual.modo === 'tamanho' && fotoAtual.tamanho === t.tamanho"
+                :disable="!t.cabem"
+                :active="marcado === t.tamanho"
                 active-class="bg-blue-1 text-primary"
                 class="q-py-md"
-                @click="escolherTamanho(t)"
+                @click="t.cabem && escolher(t.tamanho)"
               >
                 <q-item-section>
                   <q-item-label class="text-body1">
@@ -770,29 +651,21 @@ onBeforeUnmount(() => {
                       formato
                     </template>
                   </q-item-label>
-                  <q-item-label v-if="t.borrada && !t.desabilitado" caption class="text-orange-9">
+                  <q-item-label v-if="t.borrada" caption class="text-orange-9">
                     Foto pequena para este tamanho: vai sair borrada
                   </q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon
-                    :name="
-                      fotoAtual.modo === 'tamanho' && fotoAtual.tamanho === t.tamanho
-                        ? 'check_circle'
-                        : 'chevron_right'
-                    "
-                    :color="
-                      fotoAtual.modo === 'tamanho' && fotoAtual.tamanho === t.tamanho
-                        ? 'primary'
-                        : 'grey-5'
-                    "
+                    :name="marcado === t.tamanho ? 'check_circle' : 'chevron_right'"
+                    :color="marcado === t.tamanho ? 'primary' : 'grey-5'"
                   />
                 </q-item-section>
               </q-item>
               <q-item
                 v-ripple
                 clickable
-                :active="!!personalizadoDaFoto"
+                :active="!!personalizadoMarcado"
                 active-class="bg-blue-1 text-primary"
                 class="q-py-md"
                 @click="abrirPersonalizado"
@@ -800,16 +673,16 @@ onBeforeUnmount(() => {
                 <q-item-section>
                   <q-item-label class="text-body1">Tamanho personalizado</q-item-label>
                   <q-item-label caption>
-                    <template v-if="personalizadoDaFoto">
-                      {{ medidaDe(personalizadoDaFoto.tamanho) }}
+                    <template v-if="personalizadoMarcado">
+                      {{ medidaDe(personalizadoMarcado.tamanho) }}
                     </template>
                     <template v-else>Você digita a largura e a altura</template>
                   </q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-icon
-                    :name="personalizadoDaFoto ? 'check_circle' : 'chevron_right'"
-                    :color="personalizadoDaFoto ? 'primary' : 'grey-5'"
+                    :name="personalizadoMarcado ? 'check_circle' : 'chevron_right'"
+                    :color="personalizadoMarcado ? 'primary' : 'grey-5'"
                   />
                 </q-item-section>
               </q-item>
@@ -818,22 +691,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <q-btn
-        v-if="modeloDaVez && faltam > 1"
-        outline
-        no-caps
-        color="primary"
-        class="full-width q-mt-md q-py-sm"
-        @click="usarEmTodas"
-      >
-        <div>
-          <div>Usar em todas as que faltam ({{ faltam }})</div>
-          <div class="text-caption text-grey-7">{{ descricao(modeloDaVez) }}</div>
-        </div>
-      </q-btn>
+      <div class="row items-center no-wrap q-mt-lg">
+        <q-btn
+          flat
+          no-caps
+          color="grey-7"
+          icon="arrow_back"
+          label="Voltar"
+          :disable="lendo"
+          @click="voltar"
+        />
+      </div>
     </template>
 
-    <!-- 3a. o tamanho personalizado -->
+    <!-- 1a. o tamanho personalizado -->
     <q-form
       v-else-if="etapa === 'personalizado'"
       id="mg-montagem-personalizado"
@@ -879,117 +750,43 @@ onBeforeUnmount(() => {
           </template>
         </q-card-section>
       </q-card>
-    </q-form>
 
-    <!-- 3b. a foto na vaga: dois quadros lado a lado -->
-    <template v-else-if="etapa === 'encaixe'">
-      <div class="text-h6 q-mb-sm">Como a foto fica na vaga?</div>
-      <div class="row q-col-gutter-md">
-        <div class="col-6">
-          <q-card
-            v-ripple
-            flat
-            bordered
-            class="cursor-pointer full-height q-pa-md text-center"
-            :class="{ 'bg-blue-1': fotoAtual.preencher === false }"
-            @click="escolherEncaixe(false)"
-          >
-            <q-icon :name="ICONE_INTEIRA" color="primary" size="72px" />
-            <div class="text-h6 text-weight-bold text-primary q-mt-sm">Foto inteira</div>
-            <div class="text-body2 text-grey-8 q-mt-xs">
-              Aparece toda, e sobra borda branca na vaga
-            </div>
-          </q-card>
-        </div>
-        <div class="col-6">
-          <q-card
-            v-ripple
-            flat
-            bordered
-            class="cursor-pointer full-height q-pa-md text-center"
-            :class="{ 'bg-blue-1': fotoAtual.preencher === true }"
-            @click="escolherEncaixe(true)"
-          >
-            <q-icon :name="ICONE_PREENCHER" color="primary" size="72px" />
-            <div class="text-h6 text-weight-bold text-primary q-mt-sm">Preencher a vaga</div>
-            <div class="text-body2 text-grey-8 q-mt-xs">
-              Ocupa a vaga toda: as sobras da foto são cortadas, sem distorcer
-            </div>
-          </q-card>
-        </div>
+      <div class="row items-center no-wrap q-mt-lg">
+        <q-btn flat no-caps color="grey-7" icon="arrow_back" label="Voltar" @click="voltar" />
+        <q-btn
+          unelevated
+          color="primary"
+          size="lg"
+          label="Continuar"
+          type="submit"
+          class="col q-ml-sm"
+        />
       </div>
-    </template>
-
-    <!-- 4. o corte -->
-    <template v-else-if="etapa === 'corte'">
-      <div class="text-h6 q-mb-sm">Enquadre a foto</div>
-      <MgMontagemCorte
-        v-model:corte="fotoAtual.corte"
-        :imagem="fotoAtual.previa"
-        :proporcao="proporcaoDoCorte(fotoAtual, folha)"
-        :altura="alturaCorte"
-        pode-girar
-        @girar="girarMoldura"
-      />
-    </template>
-
-    <!-- 5. as cópias -->
-    <q-form
-      v-else-if="etapa === 'copias'"
-      id="mg-montagem-copias"
-      @submit.prevent="confirmarQuantidade"
-    >
-      <div class="text-h6 q-mb-sm">Quantas cópias desta foto?</div>
-      <q-card flat bordered class="q-mb-md">
-        <q-card-section>
-          <MgInput
-            v-model.number="quantidade"
-            type="number"
-            inputmode="numeric"
-            input-class="text-center text-h6"
-            hide-bottom-space
-            :rules="[regraCopias]"
-          >
-            <template #before>
-              <q-btn
-                round
-                outline
-                color="primary"
-                icon="remove"
-                tabindex="-1"
-                aria-label="Uma cópia a menos"
-                :disable="quantidade <= 1"
-                @click="somarCopias(-1)"
-              />
-            </template>
-            <template #after>
-              <q-btn
-                round
-                outline
-                color="primary"
-                icon="add"
-                tabindex="-1"
-                aria-label="Uma cópia a mais"
-                :disable="quantidade >= MAXIMO_COPIAS"
-                @click="somarCopias(1)"
-              />
-            </template>
-          </MgInput>
-        </q-card-section>
-      </q-card>
     </q-form>
 
-    <!-- 6. as folhas -->
+    <!-- 2. as folhas -->
     <template v-else-if="etapa === 'editor'">
       <MgMontagemEditor
         v-model:paginas="paginas"
         v-model:livre="livre"
+        v-model:indice="indice"
+        v-model:selecionado="selecionado"
         :folha="folha"
-        @reencaixar="remontar"
+        @tamanho="(item) => abrirEscolha('foto', item)"
+        @copia="maisUmaCopia"
+        @layout="abrirEscolha('folha')"
+        @adicionar-folha="adicionarFolha"
+        @vaga="abrirVaga"
+        @soltar="entrarLivre"
+        @reencaixar="voltarAoEncaixe"
       />
-      <div class="text-body2 text-grey-8 text-center q-mt-sm">
-        {{ paginas.length }} {{ paginas.length == 1 ? 'folha' : 'folhas' }} {{ folha.tamanho }} ·
-        {{ totalFotos }} {{ totalFotos == 1 ? 'foto' : 'fotos' }}
+
+      <div class="text-body1 text-center q-mt-md">
+        {{ folhasComFoto.length }} {{ folhasComFoto.length == 1 ? 'folha' : 'folhas' }}
+        {{ folha.tamanho }} · {{ totalFotos }} {{ totalFotos == 1 ? 'foto' : 'fotos' }}
+        <template v-if="preco !== null">
+          · <span class="text-weight-bold">{{ formataReal(preco) }}</span>
+        </template>
       </div>
 
       <div v-if="gerando" class="q-mt-md">
@@ -1003,83 +800,72 @@ onBeforeUnmount(() => {
           class="q-mt-xs"
         />
       </div>
-      <q-btn
-        v-else
-        outline
-        color="primary"
-        size="lg"
-        icon="photo_library"
-        label="Adicionar ou trocar fotos"
-        class="full-width q-mt-md"
-        @click="ir('fotos')"
-      />
-    </template>
 
-    <!-- o rodapé fixo, que não some no scroll: o Voltar e a ação principal da etapa -->
-    <div class="q-py-xl" />
-    <q-page-sticky position="bottom" expand>
-      <div class="full-width bg-white shadow-up-2">
-        <div class="row items-center no-wrap q-pa-sm" style="max-width: 600px; margin: auto">
-          <q-btn
-            flat
-            no-caps
-            color="grey-7"
-            icon="arrow_back"
-            label="Voltar"
-            :disable="gerando || lendo"
-            @click="voltar"
-          />
-          <q-btn
-            v-if="etapa === 'fotos' && fotos.length && !lendo"
-            unelevated
-            color="primary"
-            size="lg"
-            :label="faltam ? 'Continuar' : 'Ver as folhas'"
-            class="col q-ml-sm"
-            @click="continuar"
-          />
-          <q-btn
-            v-else-if="etapa === 'personalizado'"
-            unelevated
-            color="primary"
-            size="lg"
-            label="Continuar"
-            type="submit"
-            form="mg-montagem-personalizado"
-            class="col q-ml-sm"
-          />
-          <q-btn
-            v-else-if="etapa === 'corte'"
-            unelevated
-            color="primary"
-            size="lg"
-            label="Pronto"
-            class="col q-ml-sm"
-            @click="ir('copias')"
-          />
-          <q-btn
-            v-else-if="etapa === 'copias'"
-            unelevated
-            color="primary"
-            size="lg"
-            label="Continuar"
-            type="submit"
-            form="mg-montagem-copias"
-            class="col q-ml-sm"
-          />
-          <q-btn
-            v-else-if="etapa === 'editor'"
-            unelevated
-            color="primary"
-            size="lg"
-            label="Concluir"
-            class="col q-ml-sm"
-            :disable="!paginas.length"
-            :loading="gerando"
-            @click="concluir"
-          />
-        </div>
+      <div class="row items-center no-wrap q-mt-lg">
+        <q-btn
+          flat
+          no-caps
+          color="grey-7"
+          icon="arrow_back"
+          label="Voltar"
+          :disable="gerando || lendo"
+          @click="voltar"
+        />
+        <q-btn
+          unelevated
+          color="primary"
+          size="lg"
+          label="Concluir"
+          class="col q-ml-sm"
+          :disable="!folhasComFoto.length || lendo"
+          :loading="gerando"
+          @click="concluir"
+        />
       </div>
-    </q-page-sticky>
+
+      <!-- a vaga vazia tocada: qual foto vai nela -->
+      <q-dialog v-model="escolhendoFoto">
+        <q-card flat style="width: 600px; max-width: 100vw">
+          <q-card-section>
+            <div class="text-h6">Qual foto vai aqui?</div>
+          </q-card-section>
+          <q-card-section class="q-pt-none">
+            <div class="row q-col-gutter-sm">
+              <!-- quantas vezes cada foto já vai para o papel: a que está fora, de nenhuma folha -->
+              <div v-for="f in fotos" :key="f.id" class="col-4 col-sm-3">
+                <div v-ripple class="relative-position cursor-pointer" @click="porNaVaga(f)">
+                  <q-img :src="f.previa.src" :alt="f.nome" :ratio="1" class="rounded-borders" />
+                  <q-badge
+                    :color="vezes.get(f) ? 'grey-9' : 'orange-8'"
+                    :label="vezes.get(f) ? `${vezes.get(f)}×` : 'fora'"
+                    class="absolute-bottom-right q-ma-xs"
+                  />
+                </div>
+              </div>
+              <!-- uma foto nova, da galeria, nesta vaga -->
+              <div class="col-4 col-sm-3">
+                <q-card
+                  v-ripple
+                  flat
+                  bordered
+                  class="cursor-pointer text-primary"
+                  @click="adicionarNaVaga"
+                >
+                  <q-responsive :ratio="1">
+                    <div class="column flex-center">
+                      <q-icon name="add" size="40px" />
+                      <div class="text-weight-medium">Adicionar</div>
+                    </div>
+                  </q-responsive>
+                </q-card>
+              </div>
+            </div>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancelar" color="grey-8" tabindex="-1" />
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
+    </template>
   </div>
 </template>

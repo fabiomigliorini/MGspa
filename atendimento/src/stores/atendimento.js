@@ -5,9 +5,11 @@ import { api } from 'src/services/api'
 // (TASK-324). O celular guarda só os pedidos que fez (o token é o endereço da página do pedido)
 // e a prova de presença que o QR do totem deu: com ela o pedido entra na fila ao enviar, com a
 // espera contada da leitura. Usada, a prova sai: o próximo pedido lê o QR de novo.
+// O pedido em andamento também fica no celular, por setor (rascunhos): as opções, a ordem e a
+// montagem aqui; os arquivos no IndexedDB (src/utils/rascunho.js). Vale 24 horas.
 export const atendimentoStore = defineStore('atendimento', {
   persist: {
-    pick: ['pedidos', 'presencas', 'cliente'],
+    pick: ['pedidos', 'presencas', 'cliente', 'rascunhos'],
   },
 
   state: () => ({
@@ -25,6 +27,8 @@ export const atendimentoStore = defineStore('atendimento', {
     presencas: {},
     // o nome, o celular e o CPF/CNPJ do último pedido: o próximo já vem preenchido
     cliente: null,
+    // { codsetor: { salvo, ... } } — o pedido em andamento; salvo = Date.now() da última mudança
+    rascunhos: {},
   }),
 
   getters: {
@@ -128,6 +132,27 @@ export const atendimentoStore = defineStore('atendimento', {
       } finally {
         this.salvando = false
       }
+    },
+
+    // ------------------------------------------------------------------ O rascunho
+
+    // mais de 24 horas parado, o rascunho cai: o cliente começa de novo
+    rascunho(codsetor) {
+      const r = this.rascunhos[codsetor]
+      if (!r) return null
+      if (Date.now() - r.salvo > 24 * 60 * 60 * 1000) {
+        delete this.rascunhos[codsetor]
+        return null
+      }
+      return r
+    },
+
+    guardarRascunho(codsetor, rascunho) {
+      this.rascunhos[codsetor] = { ...rascunho, salvo: Date.now() }
+    },
+
+    apagarRascunho(codsetor) {
+      delete this.rascunhos[codsetor]
     },
 
     guardarPedido(token, pedido) {

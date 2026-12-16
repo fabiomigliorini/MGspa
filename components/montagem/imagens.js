@@ -63,6 +63,26 @@ export const lerFoto = async (arquivo) => {
   }
 }
 
+// a miniatura da foto para uma lista: pequena, para muitas fotos não pesarem no celular. Devolve o
+// endereço (blob:) da imagem; quem usa libera com URL.revokeObjectURL
+export const lerMiniatura = async (arquivo, lado = 160) => {
+  const url = URL.createObjectURL(arquivo)
+  try {
+    const img = await carregar(url)
+    const escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.naturalWidth * escala)
+    canvas.height = Math.round(img.naturalHeight * escala)
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    const blob = await paraBlob(canvas, 0.7)
+    canvas.width = 0
+    canvas.height = 0
+    return URL.createObjectURL(blob)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export const liberarFoto = (foto) => {
   if (foto.previa?.src?.startsWith('blob:')) URL.revokeObjectURL(foto.previa.src)
 }
@@ -98,12 +118,6 @@ const desenharFolha = async (pagina, folha, dpi, qualidade) => {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.imageSmoothingQuality = 'high'
   ctx.scale(pxPorMm, pxPorMm)
-  // a folha deitada (mosaico) entra girada na página em pé: todas as páginas do PDF saem do mesmo
-  // jeito para a copiadora
-  if (pagina.deitada) {
-    ctx.translate(folha.largura, 0)
-    ctx.rotate(Math.PI / 2)
-  }
 
   // cada original abre uma vez por folha e sai da memória no fim dela
   const abertas = new Map()
