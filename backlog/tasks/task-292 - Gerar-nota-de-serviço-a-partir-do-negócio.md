@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-11-30 15:39'
+updated_date: '2026-12-16 23:34'
 labels:
   - negocios
 dependencies:
@@ -54,6 +54,7 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #25 Orçamento mostra a unidade de negócio e o setor com o telefone fixo e o celular do setor, sem o CNPJ da filial
 - [ ] #26 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
 - [ ] #27 NBS e código de tributação nacional também no cadastro de produto do MGLara
+- [x] #28 Frete, seguro, outras e juros do negócio entram no valor e na descrição da nota de serviço, no botão do negócio e na nota consolidada
 <!-- AC:END -->
 
 ## Implementation Notes

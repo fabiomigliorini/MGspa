@@ -27,6 +27,16 @@ class NotaFiscalServicoNegocioService
 {
     const SERIE_PADRAO = 1;
 
+    // O que o negocio cobra alem do servico, rateado nos itens (o juros e' o do parcelamento),
+    // com o nome da linha na descricao. A NFS-e nao tem campo para nada disso: entra no valor
+    // do servico, como na NF-e entra no item
+    const ACRESCIMOS = [
+        'valorfrete' => 'Entrega',
+        'valorseguro' => 'Seguro',
+        'valoroutras' => 'Outras',
+        'valorjuros' => 'Juros',
+    ];
+
     // ------------------------------------------------------------------ negocio
 
     public static function doNegocio(int $codnegocio)
@@ -55,7 +65,8 @@ class NotaFiscalServicoNegocioService
 
     /**
      * Itens de servico do negocio agrupados por NBS + codigo, com a quantidade que sobrou das
-     * devolucoes. Recusa servico sem NBS ou codigo no cadastro.
+     * devolucoes. Recusa servico sem NBS ou codigo no cadastro. Frete, seguro, outras e juros
+     * dos itens (ACRESCIMOS) entram no valor do servico, cada um com uma linha na descricao.
      */
     public static function itensServico(Negocio $negocio): array
     {
@@ -86,12 +97,16 @@ class NotaFiscalServicoNegocioService
                 'codtributacaonacional' => $produto->codtributacaonacional,
                 'valorservico' => 0,
                 'valordesconto' => 0,
+                'acrescimos' => array_fill_keys(array_keys(static::ACRESCIMOS), 0),
                 'linhas' => [],
             ];
             $valor = round($item->valorprodutos * $perc, 2);
             $desconto = round(($item->valordesconto ?? 0) * $perc, 2);
             $grupos[$chave]['valorservico'] += $valor;
             $grupos[$chave]['valordesconto'] += $desconto;
+            foreach (static::ACRESCIMOS as $campo => $rotulo) {
+                $grupos[$chave]['acrescimos'][$campo] += round(($item->$campo ?? 0) * $perc, 2);
+            }
             $grupos[$chave]['linhas'][] = static::linhaDescricao(
                 trim($produto->produto . ' ' . ($item->ProdutoBarra->ProdutoVariacao->variacao ?? '')),
                 $quantidade,
@@ -102,6 +117,16 @@ class NotaFiscalServicoNegocioService
         if (!empty($semCadastro)) {
             throw new Exception('Serviço sem NBS ou código de tributação no cadastro do produto: ' . implode(', ', $semCadastro) . '!', 1);
         }
+        foreach ($grupos as &$g) {
+            foreach (static::ACRESCIMOS as $campo => $rotulo) {
+                $acrescimo = round($g['acrescimos'][$campo], 2);
+                if ($acrescimo != 0) {
+                    $g['valorservico'] += $acrescimo;
+                    $g['linhas'][] = "{$rotulo} = R$ " . number_format($acrescimo, 2, ',', '.');
+                }
+            }
+        }
+        unset($g);
         return array_values($grupos);
     }
 
@@ -200,8 +225,9 @@ class NotaFiscalServicoNegocioService
 
     /**
      * Linhas do consolidado: por mes e par NBS + codigo, o total dos negocios de servico da
-     * filial (vendas - devolucoes, pelo liquido do item) contra o total das notas de servico da
-     * filial com competencia no periodo (todas, menos as canceladas).
+     * filial (vendas - devolucoes, pelo liquido do item mais frete, seguro, outras e juros
+     * rateados nele, como no botao do negocio) contra o total das notas de servico da filial com
+     * competencia no periodo (todas, menos as canceladas).
      */
     public static function consolidado(int $codfilial, string $inicio, string $fim): array
     {
@@ -220,7 +246,12 @@ class NotaFiscalServicoNegocioService
                     n.lancamento,
                     nat.codoperacao,
                     npb.codprodutobarra,
-                    npb.valorprodutos - coalesce(npb.valordesconto, 0) as valor
+                    npb.valorprodutos
+                        - coalesce(npb.valordesconto, 0)
+                        + coalesce(npb.valorfrete, 0)
+                        + coalesce(npb.valorseguro, 0)
+                        + coalesce(npb.valoroutras, 0)
+                        + coalesce(npb.valorjuros, 0) as valor
                 from tblnegocio n
                 join tblnaturezaoperacao nat on nat.codnaturezaoperacao = n.codnaturezaoperacao
                 join tblnegocioprodutobarra npb on npb.codnegocio = n.codnegocio and npb.inativo is null
