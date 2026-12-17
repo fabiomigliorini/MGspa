@@ -6,6 +6,7 @@ import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@compone
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
 import CardArquivo from 'components/CardArquivo.vue'
+import MarcarPaginas from 'components/MarcarPaginas.vue'
 import PreviaArquivo from 'components/PreviaArquivo.vue'
 import MgMontagemFotos from '@components/montagem/MgMontagemFotos.vue'
 import { lerMiniatura } from '@components/montagem/imagens'
@@ -26,14 +27,14 @@ import {
 // montagem (várias por folha) e o PDF é documento. Depois passa PDF por PDF ("Arquivo 2 de 3"): as
 // páginas e o "Como vai sair?", com as cópias, o papel, a cor, os lados, a encadernação e a
 // plastificação numa tela só e o preço de cada uma; do segundo arquivo em diante as opções vêm
-// marcadas como as do anterior. As fotos para imprimir vêm depois: o tamanho da folha (na lista), e
-// a montagem das folhas, que vira um PDF só. No fim, o resumo com os dados, se está na loja e se é
-// preferencial: o Alterar refaz um arquivo e volta para o resumo, e o Enviar já envia. O pedido em andamento fica no
-// celular (o rascunho, por 24 horas): recarregar a página continua de onde parou. Quem está na loja
-// (diz no resumo, ou leu o QR do totem) entra na fila ao enviar; com o QR, a espera conta da
-// leitura. Quem veio pelo "Mandar os arquivos" da página da senha do papel (?senha=token) põe o
-// pedido naquela senha: o lugar e a fila continuam os do papel, então não tem a pergunta do
-// preferencial.
+// marcadas como as do anterior. As fotos para imprimir vêm depois: cada Fotos escolhido é uma
+// montagem, com o tamanho da folha e as folhas, que vira um PDF. No fim, o resumo com os dados, se
+// está na loja e se é preferencial: o Alterar refaz um arquivo e volta para o resumo, e o Enviar
+// já envia. O pedido em andamento fica no celular (o rascunho, por 24 horas): recarregar a página
+// continua de onde parou. Quem está na loja (diz no resumo, ou leu o QR do totem) entra na fila ao
+// enviar; com o QR, a espera conta da leitura. Quem veio pelo "Mandar os arquivos" da página da
+// senha do papel (?senha=token) põe o pedido naquela senha: o lugar e a fila continuam os do papel,
+// então não tem a pergunta do preferencial.
 
 const $q = useQuasar()
 const route = useRoute()
@@ -88,7 +89,7 @@ const linkDoMapa = computed(() => {
 })
 
 // ---- as etapas ----
-// arquivos → cada documento: [paginas] → como [→ coloridas, e volta] →
+// arquivos → cada documento: [paginas] → como →
 // as fotos para imprimir (o tamanho da folha se escolhe na lista): montagem → como →
 // resumo (com os dados, a loja e o preferencial)
 const etapa = ref('arquivos')
@@ -118,12 +119,7 @@ const voltar = () => {
 // os botões no fim da página, que rolam com ela: o Voltar e a ação principal da etapa (a montagem
 // tem os dela)
 const podeVoltar = computed(() => historico.value.length > 0 && etapa.value !== 'resumo')
-const temAcao = computed(
-  () =>
-    etapa.value === 'paginas' ||
-    (etapa.value === 'coloridas' && !procurando.value) ||
-    ['como', 'resumo'].includes(etapa.value),
-)
+const temAcao = computed(() => ['paginas', 'como', 'resumo'].includes(etapa.value))
 
 // ---- leu o QR do totem: o lugar na fila conta da leitura (a prova vale uma hora) ----
 const leituraQr = computed(() => {
@@ -139,22 +135,29 @@ const leituraQr = computed(() => {
 // a lista, na ordem em que o cliente pôs: { chave, nome, tamanho, tipo ('pdf' é documento,
 //   'imagem' vai para a montagem), arquivo (o que sobe), original (o PDF como veio), miniatura,
 //   token, enviado, paginas, paginasOriginal, paginasPrevia, selecao, progresso, erro, controle, deteccao, iniciado, configurado, opcoes: { papel, cor, paginascor,
-//   frenteverso, copias, encadernacao, encadernacaoanterior, plastificacao } }
+//   frenteverso, copias, encadernacao, encadernacaoanterior, plastificacao } }; a foto tem também
+//   o grupo, a chave da montagem dela
 const lista = ref([])
-// a montagem das fotos para imprimir: um arquivo a mais no pedido, o PDF das folhas, com as
-// mesmas opções dos outros, e a lista das fotos e das folhas de quando ficou pronto
-const CHAVE_MONTAGEM = 'montagem'
-const montagem = ref(null)
-const ehMontagem = (a) => a?.chave === CHAVE_MONTAGEM
+// as montagens das fotos para imprimir: cada "Fotos" escolhido abre uma (o + de dentro da
+// montagem põe a foto nela mesma). Montada, ela é um arquivo a mais no pedido, o PDF das folhas,
+// com as mesmas opções dos outros. Além dos campos do arquivo: montagem (true), tamanhoFotos (a
+// folha, A4 ou A3), estado (a montagem guardada, para abrir como estava) e, de quando ficou pronta,
+// as fotos, a folha e as folhas (folhasMontadas)
+const montagens = ref([])
+const ehMontagem = (a) => !!a?.montagem
 
 const documentos = computed(() => lista.value.filter((a) => a.tipo === 'pdf'))
-const fotosRevelar = computed(() => lista.value.filter((a) => a.tipo === 'imagem'))
-// os arquivos do pedido, na ordem: os documentos, e a montagem por último
-const arquivos = computed(() =>
-  montagem.value && fotosRevelar.value.length
-    ? [...documentos.value, montagem.value]
-    : documentos.value,
-)
+const fotosDe = (m) => lista.value.filter((a) => a.tipo === 'imagem' && a.grupo === m?.chave)
+// os arquivos do pedido, na ordem: os documentos, e as montagens prontas por último
+const arquivos = computed(() => [
+  ...documentos.value,
+  ...montagens.value.filter((m) => m.arquivo && fotosDe(m).length),
+])
+// os cards do resumo: os arquivos, e a montagem que ainda falta montar (voltou dela sem concluir)
+const noResumo = computed(() => [
+  ...documentos.value,
+  ...montagens.value.filter((m) => fotosDe(m).length),
+])
 const subindo = computed(() => arquivos.value.some((a) => !a.token && !a.erro))
 const comErro = computed(() => arquivos.value.filter((a) => a.erro))
 
@@ -272,7 +275,17 @@ const enviarArquivo = (item) => {
 // ---- a lista: os botões Fotos e PDFs, vários de uma vez ----
 const inputFotos = ref(null)
 const inputPdfs = ref(null)
-const escolherFotos = () => inputFotos.value?.click()
+// a montagem que recebe as fotos escolhidas; sem ela, as fotos abrem uma montagem nova
+let destinoFotos = null
+const escolherFotos = () => {
+  destinoFotos = null
+  inputFotos.value?.click()
+}
+// o + de dentro da montagem: as fotos vão para ela
+const maisFotos = () => {
+  destinoFotos = montagemAberta.value
+  inputFotos.value?.click()
+}
 const escolherPdfs = () => inputPdfs.value?.click()
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -281,9 +294,13 @@ const aoEscolher = (evento) => {
   evento.target.value = ''
   let recusados = 0
   const novos = []
+  let grupo = null
   for (const f of escolhidos) {
-    if (f.type === 'application/pdf' || TIPOS_FOTO.includes(f.type)) novos.push(adicionar(f))
-    else recusados++
+    if (f.type === 'application/pdf') novos.push(adicionar(f))
+    else if (TIPOS_FOTO.includes(f.type)) {
+      grupo ??= destinoFotos?.chave ?? novaMontagem().chave
+      novos.push(adicionar(f, grupo))
+    } else recusados++
   }
   if (['arquivos', 'resumo'].includes(etapa.value) && novos.length) seguirComNovos(novos)
   if (recusados) {
@@ -297,12 +314,13 @@ const aoEscolher = (evento) => {
   }
 }
 
-const adicionar = (f) => {
+const adicionar = (f, grupo = null) => {
   const pdf = f.type === 'application/pdf'
   const item = novoItem({
     nome: f.name,
     tamanho: f.size,
     tipo: pdf ? 'pdf' : 'imagem',
+    grupo,
     arquivo: f,
     original: f,
     paginasOriginal: pdf ? null : 1,
@@ -315,13 +333,9 @@ const adicionar = (f) => {
 }
 
 // escolheu os arquivos (no começo ou no "Quero imprimir mais um" do resumo): eles já seguem para
-// as etapas deles, sem lista. O PDF espera as páginas contadas, para saber se pergunta quais; as
-// fotos começam na folha A4, que se troca na montagem
+// as etapas deles, sem lista. O PDF espera as páginas contadas, para saber se pergunta quais
 const preparando = ref(false)
 const seguirComNovos = async (novos) => {
-  if (novos.some((a) => a.tipo === 'imagem') && !tamanhoFotos.value) {
-    tamanhoFotos.value = tamanhoFotoPadrao()
-  }
   preparando.value = true
   try {
     await Promise.all(novos.filter((a) => a.tipo === 'pdf').map(contar))
@@ -389,15 +403,15 @@ const tirar = (item) => {
   }
 }
 
-// tirar a montagem do resumo é tirar as fotos para imprimir
-const tirarMontagem = () => {
-  const n = fotosRevelar.value.length
+// tirar a montagem do resumo é tirar as fotos dela
+const tirarMontagem = (m) => {
+  const n = fotosDe(m).length
   $q.dialog({
     title: 'Tirar as fotos do pedido?',
     message: `${n == 1 ? 'A foto' : `As ${n} fotos`} para imprimir e as folhas montadas saem do pedido.`,
     cancel: true,
   }).onOk(() => {
-    for (const f of [...fotosRevelar.value]) tirar(f)
+    for (const f of fotosDe(m)) tirar(f)
   })
 }
 
@@ -415,24 +429,24 @@ const primeiraOpcao = (a) => (ehMontagem(a) ? 'montagem' : temPaginas(a) ? 'pagi
 const proximo = () => {
   const doc = documentos.value.find((a) => !a.configurado)
   if (doc) return [primeiraOpcao(doc), doc]
-  if (fotosRevelar.value.length) {
-    if (!montagem.value || montagemDesatualizada.value) return ['montagem', null]
-    if (!montagem.value.configurado) return ['como', montagem.value]
+  for (const m of montagens.value) {
+    if (!fotosDe(m).length) continue
+    if (!m.arquivo || desatualizada(m)) return ['montagem', m]
+    if (!m.configurado) return ['como', m]
   }
   return ['resumo', null]
 }
 const seguir = () => ir(...proximo())
 
 // o Alterar do resumo: o arquivo passa pelas etapas dele e volta para o resumo
-const alterar = (item) => ir(primeiraOpcao(item), ehMontagem(item) ? null : item)
+const alterar = (item) => ir(primeiraOpcao(item), item)
 
 // o que aparece em cima de cada etapa do arquivo: qual é ele
 const cabecalho = computed(() => {
   const e = etapa.value
   const a = atual.value
-  const fotos = `Fotos para imprimir (${fotosRevelar.value.length})`
-  if (e === 'montagem') return fotos
-  if (!a || !['paginas', 'coloridas', 'como'].includes(e)) return null
+  if (e === 'montagem') return `Fotos para imprimir (${fotosDe(a).length})`
+  if (!a || !['paginas', 'como'].includes(e)) return null
   // montada, as fotos viraram as páginas do PDF da montagem
   if (ehMontagem(a)) return `Páginas para imprimir (${paginasDe(a)})`
   return `Arquivo ${documentos.value.indexOf(a) + 1} de ${documentos.value.length}`
@@ -459,10 +473,83 @@ const aoContarPaginas = (n) => {
 const soAlgumas = ref(false)
 const textoPaginas = ref('')
 const cortando = ref(false)
+// as miniaturas marcadas e o campo andam juntos: o toque reescreve o campo, e o campo, quando
+// está certo, marca as miniaturas (errado, elas ficam como estavam; vazio, nenhuma)
+const paginasMarcadas = ref([])
+watch(textoPaginas, (t) => {
+  if (!t?.trim()) {
+    paginasMarcadas.value = []
+    return
+  }
+  const lidas = lerPaginas(t, atual.value?.paginasOriginal)
+  if (lidas.paginas) paginasMarcadas.value = lidas.paginas
+})
+const marcarPaginas = (lista) => {
+  paginasMarcadas.value = lista
+  textoPaginas.value = escreverPaginas(lista)
+}
+
+// os atalhos do Só algumas: marcar só as coloridas ou só as preto e branco. A busca é no arquivo
+// inteiro e fica guardada nele; no PDF grande ela demora, e o botão tocado mostra a contagem. Sair
+// da etapa ou voltar ao Todas para a busca no meio
+const buscandoCor = ref(null) // 'cor' ou 'pb' enquanto procura
+const progressoCor = ref({ feitas: 0, total: 0 })
+let buscaAtalho = 0
+watch([etapa, soAlgumas], () => {
+  buscaAtalho++
+  buscandoCor.value = null
+})
+const marcarPorCor = async (qual) => {
+  const a = atual.value
+  if (!a || buscandoCor.value) return
+  const n = ++buscaAtalho
+  if (a.deteccao?.arquivo !== a.original) {
+    buscandoCor.value = qual
+    progressoCor.value = { feitas: 0, total: a.paginasOriginal || 0 }
+    try {
+      const paginas = await acharColoridas(
+        a.original,
+        (feitas, total) => {
+          if (n === buscaAtalho) progressoCor.value = { feitas, total }
+        },
+        () => n !== buscaAtalho,
+      )
+      if (!paginas) return
+      a.deteccao = markRaw({ arquivo: a.original, paginas })
+    } catch {
+      if (n === buscaAtalho) {
+        $q.notify({
+          color: 'red-5',
+          message: 'Não consegui procurar as cores deste PDF aqui. Marque tocando nas páginas.',
+        })
+      }
+      return
+    } finally {
+      if (n === buscaAtalho) buscandoCor.value = null
+    }
+  }
+  if (n !== buscaAtalho) return
+  const lista = a.deteccao.paginas
+    .filter((p) => p.colorida === (qual === 'cor'))
+    .map((p) => p.pagina)
+  if (!lista.length) {
+    $q.notify({
+      color: 'red-5',
+      message:
+        qual === 'cor'
+          ? 'Não achei página colorida neste arquivo.'
+          : 'Todas as páginas deste arquivo têm cor.',
+    })
+    return
+  }
+  marcarPaginas(lista)
+}
 watch(etapa, (e) => {
   if (e !== 'paginas') return
   soAlgumas.value = !!atual.value?.selecao
   textoPaginas.value = atual.value?.selecao || ''
+  // o mesmo texto de outro arquivo não dispara o watch: as marcas saem deste
+  paginasMarcadas.value = lerPaginas(textoPaginas.value, atual.value?.paginasOriginal).paginas || []
 })
 const regraPaginas = (v) => lerPaginas(v, atual.value?.paginasOriginal).erro || true
 
@@ -532,7 +619,8 @@ const folhas = (a) => {
 const tituloDoArquivo = (a, i) => {
   if (ehMontagem(a)) {
     const n = a.paginasOriginal
-    return `Fotos (${fotosRevelar.value.length}) · ${n} ${n == 1 ? 'folha' : 'folhas'}`
+    const fotos = `Fotos (${fotosDe(a).length})`
+    return a.arquivo ? `${fotos} · ${n} ${n == 1 ? 'folha' : 'folhas'}` : fotos
   }
   const n = paginasDe(a)
   return `Arquivo ${i + 1}${n ? ` · ${n} ${n == 1 ? 'página' : 'páginas'}` : ''}`
@@ -654,82 +742,6 @@ const precoDoTipo = (tipo) => {
 
 const escolherCor = (cor) => {
   Object.assign(atual.value.opcoes, { cor, paginascor: null })
-}
-
-// ---- colorido só nas páginas coloridas: o celular acha, o cliente confere nas miniaturas ----
-const soColoridas = computed(() => !!atual.value?.opcoes.cor && !!atual.value.opcoes.paginascor)
-const procurando = ref(false)
-const progresso = ref({ feitas: 0, total: 0 })
-const miniaturas = ref([]) // as páginas do arquivo da vez: { pagina, miniatura, miniaturaPb, colorida }
-const marcadas = ref([]) // as que o cliente quer coloridas
-// a busca de um arquivo que ficou para trás para no meio
-let buscaCor = 0
-watch(etapa, (e) => {
-  if (e !== 'coloridas') buscaCor++
-})
-
-const abrirColoridas = async () => {
-  const a = atual.value
-  const n = ++buscaCor
-  ir('coloridas')
-  // a busca fica guardada no arquivo: voltar e avançar não procura de novo
-  if (a.deteccao?.arquivo !== a.arquivo) {
-    procurando.value = true
-    progresso.value = { feitas: 0, total: paginasDe(a) || 0 }
-    miniaturas.value = []
-    try {
-      const paginas = await acharColoridas(
-        a.arquivo,
-        (feitas, total) => {
-          if (n === buscaCor) progresso.value = { feitas, total }
-        },
-        () => n !== buscaCor,
-      )
-      if (!paginas) return
-      a.deteccao = markRaw({ arquivo: a.arquivo, paginas })
-    } catch {
-      if (n !== buscaCor) return
-      $q.notify({
-        color: 'red-5',
-        message:
-          'Não consegui abrir as páginas deste PDF aqui. Escolha Colorido ou Preto e branco.',
-      })
-      voltar()
-      return
-    } finally {
-      if (n === buscaCor) procurando.value = false
-    }
-  }
-  if (n !== buscaCor) return
-  miniaturas.value = a.deteccao.paginas
-  const lidas = a.opcoes.paginascor
-    ? lerPaginas(a.opcoes.paginascor, a.deteccao.paginas.length)
-    : {}
-  marcadas.value =
-    lidas.paginas || a.deteccao.paginas.filter((p) => p.colorida).map((p) => p.pagina)
-}
-
-const alternarColorida = (pagina) => {
-  const i = marcadas.value.indexOf(pagina)
-  if (i >= 0) marcadas.value.splice(i, 1)
-  else marcadas.value = [...marcadas.value, pagina].sort((x, y) => x - y)
-}
-
-const confirmarColoridas = () => {
-  if (!marcadas.value.length) {
-    $q.notify({
-      color: 'red-5',
-      message: 'Marque as páginas coloridas, ou volte e escolha Preto e branco.',
-    })
-    return
-  }
-  // todas marcadas é o colorido inteiro
-  const todas = marcadas.value.length === miniaturas.value.length
-  Object.assign(atual.value.opcoes, {
-    cor: true,
-    paginascor: todas ? null : escreverPaginas(marcadas.value),
-  })
-  voltar()
 }
 
 // ---- como vai sair: as cópias, o papel, a cor, os lados, o acabamento numa tela só ----
@@ -916,19 +928,22 @@ const confirmarComo = () => {
 
 // ---- as fotos para imprimir: a montagem, com o tamanho da folha (A4 ou A3) em cima dos layouts;
 // o tipo do papel fica para o como vai sair ----
-const tamanhoFotos = ref(null)
-// a montagem guardada (as folhas, o layout): voltar para ela, ou recarregar a página, abre como estava
-const estadoMontagem = ref(null)
-// o componente fica montado (escondido) depois de aberto: o Voltar volta para as folhas como estavam
-const montagemAberta = ref(false)
-watch(etapa, (e) => {
-  if (e !== 'montagem') return
-  // as fotos sem a folha ainda (o rascunho antigo) começam no A4
-  if (!tamanhoFotos.value) tamanhoFotos.value = tamanhoFotoPadrao()
-  montagemAberta.value = true
+// a montagem nova, das fotos escolhidas: começa no A4, e as opções vêm quando ficar pronta
+const novaMontagem = () => {
+  const m = novoItem({ montagem: true, iniciado: true, tamanhoFotos: tamanhoFotoPadrao() })
+  montagens.value.push(m)
+  return m
+}
+// a montagem da vez: o componente fica montado (escondido) depois de aberto, e o Voltar volta
+// para as folhas como estavam; a de outro grupo abre pelo estado guardado
+const montagemAberta = ref(null)
+watch([etapa, atual], ([e, a]) => {
+  if (e !== 'montagem' || !a) return
+  if (!a.tamanhoFotos) a.tamanhoFotos = tamanhoFotoPadrao()
+  montagemAberta.value = a
 })
 const fotosDaMontagem = computed(() =>
-  fotosRevelar.value.map((a) => ({ chave: a.chave, arquivo: a.arquivo })),
+  fotosDe(montagemAberta.value).map((a) => ({ chave: a.chave, arquivo: a.arquivo })),
 )
 // os tamanhos que têm papel para foto, e a partir de quanto sai a folha em cada um
 const tamanhosFoto = computed(() => [
@@ -953,63 +968,54 @@ const folhasFoto = computed(() =>
 )
 
 // a montagem pronta deixa de valer quando as fotos, o tamanho ou as folhas mudam depois dela
-const chavesDasFotos = computed(() => fotosRevelar.value.map((a) => a.chave).join('|'))
-const folhasDaMontagem = () => JSON.stringify(estadoMontagem.value?.paginas ?? null)
-const montagemDesatualizada = computed(() => {
-  const m = montagem.value
-  if (!m) return false
-  return (
-    m.fotos !== chavesDasFotos.value ||
-    m.folha !== tamanhoFotos.value ||
-    m.folhasMontadas !== folhasDaMontagem()
-  )
-})
+const chavesDasFotos = (m) =>
+  fotosDe(m)
+    .map((a) => a.chave)
+    .join('|')
+const folhasDaMontagem = (m) => JSON.stringify(m.estado?.paginas ?? null)
+const desatualizada = (m) =>
+  !!m.arquivo &&
+  (m.fotos !== chavesDasFotos(m) ||
+    m.folha !== m.tamanhoFotos ||
+    m.folhasMontadas !== folhasDaMontagem(m))
 
 const aoMontar = ({ arquivo, folhas }) => {
-  const antes = montagem.value
-  antes?.controle?.abort()
-  // montada de novo: o papel que já estava escolhido fica, no tamanho da folha nova
-  const papelAntes = papelDe(antes?.opcoes.papel)
-  const papelNovo = papelAntes ? papelDoTipo(tipoDoPapel(papelAntes), tamanhoFotos.value) : null
-  const item = novoItem({
-    chave: CHAVE_MONTAGEM,
+  const m = montagemAberta.value
+  if (!m) return
+  // montada de novo: o papel que já estava escolhido fica, no tamanho da folha nova. As fotos são
+  // outra coisa que os documentos: as opções não vêm do anterior
+  const papelAntes = m.arquivo ? papelDe(m.opcoes.papel) : null
+  const papelNovo = papelAntes ? papelDoTipo(tipoDoPapel(papelAntes), m.tamanhoFotos) : null
+  Object.assign(m, {
     nome: arquivo.name,
     tamanho: arquivo.size,
     arquivo,
     original: arquivo,
+    paginas: null,
     paginasOriginal: folhas,
     paginasPrevia: folhas,
-    fotos: chavesDasFotos.value,
-    folha: tamanhoFotos.value,
-    folhasMontadas: folhasDaMontagem(),
-    // as fotos são outra coisa que os documentos: as opções não vêm do anterior
-    iniciado: true,
-    opcoes: antes ? { ...antes.opcoes, papel: papelNovo?.papel ?? null } : opcoesPadrao(),
+    fotos: chavesDasFotos(m),
+    folha: m.tamanhoFotos,
+    folhasMontadas: folhasDaMontagem(m),
+    configurado: false,
+    opcoes: m.arquivo ? { ...m.opcoes, papel: papelNovo?.papel ?? null } : opcoesPadrao(),
   })
-  ajustar(item)
-  montagem.value = item
-  guardarArquivo(codsetor.value, CHAVE_MONTAGEM, arquivo)
-  enviarArquivo(item)
-  ir('como', item)
+  ajustar(m)
+  guardarArquivo(codsetor.value, m.chave, arquivo)
+  enviarArquivo(m)
+  ir('como', m)
 }
 
-// as fotos para imprimir acabaram: a montagem sai junto
-const descartarMontagem = () => {
-  if (montagem.value) {
-    consertarJunto(montagem.value)
-    esquecer(montagem.value)
-    montagem.value = null
-  }
-  estadoMontagem.value = null
-  montagemAberta.value = false
+// as fotos da montagem acabaram: ela sai junto
+const descartarMontagem = (m) => {
+  if (arquivos.value.includes(m)) consertarJunto(m)
+  esquecer(m)
+  montagens.value = montagens.value.filter((x) => x !== m)
+  if (montagemAberta.value === m) montagemAberta.value = null
 }
 watch(
-  () => fotosRevelar.value.length,
-  (n) => {
-    if (!n && (montagem.value || estadoMontagem.value || montagemAberta.value)) {
-      descartarMontagem()
-    }
-  },
+  () => montagens.value.filter((m) => !fotosDe(m).length),
+  (vazias) => vazias.forEach(descartarMontagem),
 )
 
 // ---- o preço: a conta é do servidor, com a faixa do total de cada papel no pedido ----
@@ -1031,7 +1037,7 @@ const payload = computed(() =>
     .map((a) => ({
       token: a.token,
       ...a.opcoes,
-      ...(ehMontagem(a) ? { fotos: fotosRevelar.value.length } : {}),
+      ...(ehMontagem(a) ? { fotos: fotosDe(a).length } : {}),
     })),
 )
 // as linhas da conta do arquivo: o que é cada item e quanto vai dele
@@ -1115,8 +1121,8 @@ const regraDocumento = (v) => {
 const naLoja = ref(null)
 
 // ---- enviar ----
-const fotosPendentes = computed(
-  () => fotosRevelar.value.length > 0 && (!montagem.value || montagemDesatualizada.value),
+const fotosPendentes = computed(() =>
+  montagens.value.some((m) => fotosDe(m).length && (!m.arquivo || desatualizada(m))),
 )
 const podeEnviar = computed(
   () =>
@@ -1169,20 +1175,26 @@ const CAMPOS_GUARDADOS = [
   'selecao',
   'iniciado',
   'configurado',
+  'grupo',
 ]
 const guardarItem = (a) => {
   const g = { opcoes: { ...a.opcoes }, cortado: a.arquivo !== a.original }
   for (const c of CAMPOS_GUARDADOS) g[c] = a[c]
   if (ehMontagem(a)) {
-    Object.assign(g, { fotos: a.fotos, folha: a.folha, folhasMontadas: a.folhasMontadas })
+    Object.assign(g, {
+      montagem: true,
+      tamanhoFotos: a.tamanhoFotos,
+      estado: a.estado,
+      fotos: a.fotos,
+      folha: a.folha,
+      folhasMontadas: a.folhasMontadas,
+    })
   }
   return g
 }
 const rascunho = computed(() => ({
   lista: lista.value.map(guardarItem),
-  montagem: montagem.value ? guardarItem(montagem.value) : null,
-  tamanhoFotos: tamanhoFotos.value,
-  estadoMontagem: estadoMontagem.value,
+  montagens: montagens.value.map(guardarItem),
   preferencial: preferencial.value,
   setorConfirmado: setorConfirmado.value,
   naLoja: naLoja.value,
@@ -1216,7 +1228,7 @@ const limparRascunho = () => {
 
 // o servidor apaga em 24 horas o arquivo que subiu e não virou pedido: o mais velho sobe de novo
 const VALIDADE_ENVIO = 20 * 60 * 60 * 1000
-const ETAPAS_DO_ARQUIVO = ['paginas', 'coloridas', 'como']
+const ETAPAS_DO_ARQUIVO = ['paginas', 'como', 'montagem']
 
 const restaurar = async () => {
   const r = sAtendimento.rascunho(codsetor.value)
@@ -1253,25 +1265,51 @@ const restaurar = async () => {
     limparRascunho()
     return
   }
-  const daMontagem =
-    r.montagem && itens.some((a) => a.tipo === 'imagem') ? await ler(r.montagem) : null
+  // a montagem que não foi montada, ou cujo PDF não voltou, abre de novo pelo estado guardado
+  const lerMontagem = async (g) =>
+    (g.fotos && (await ler(g))) ||
+    novoItem({
+      chave: g.chave,
+      montagem: true,
+      iniciado: true,
+      tamanhoFotos: g.tamanhoFotos ?? null,
+      estado: g.estado ?? null,
+    })
+  // o rascunho de antes tinha uma montagem só, com todas as fotos
+  const guardadas =
+    r.montagens ??
+    (itens.some((a) => a.tipo === 'imagem')
+      ? [
+          {
+            ...(r.montagem ?? { chave: 'montagem' }),
+            montagem: true,
+            tamanhoFotos: r.tamanhoFotos,
+            estado: r.estadoMontagem,
+          },
+        ]
+      : [])
+  const lidas = []
+  for (const g of guardadas) lidas.push(await lerMontagem(g))
+  for (const a of itens) {
+    if (a.tipo === 'imagem' && !a.grupo) a.grupo = lidas[0]?.chave ?? null
+  }
 
   lista.value = itens
-  montagem.value = daMontagem
-  tamanhoFotos.value =
-    r.tamanhoFotos ?? (itens.some((a) => a.tipo === 'imagem') ? tamanhoFotoPadrao() : null)
-  estadoMontagem.value = r.estadoMontagem ?? null
+  montagens.value = lidas.filter((m) => fotosDe(m).length)
+  for (const m of montagens.value) m.tamanhoFotos ??= tamanhoFotoPadrao()
   setorConfirmado.value = !!r.setorConfirmado
   naLoja.value = r.naLoja ?? null
   if (!senhaToken && r.preferencial != null) preferencial.value = r.preferencial
   dados.value = { ...dados.value, ...r.dados }
-  for (const a of [...itens, ...(daMontagem ? [daMontagem] : [])]) preparar(a)
+  for (const a of [...itens, ...montagens.value.filter((m) => m.arquivo)]) preparar(a)
 
-  // a etapa onde parou; as páginas coloridas voltam para o como vai sair (a busca não fica
-  // guardada), e o papel e a cor, que eram etapas, também; o preferencial e os dados, que eram
-  // etapas, são o resumo
-  const daChave = (chave) =>
-    chave === CHAVE_MONTAGEM ? daMontagem : itens.find((a) => a.chave === chave) || null
+  // a etapa onde parou; as páginas coloridas, o papel e a cor, que eram etapas, voltam para o como
+  // vai sair; o preferencial e os dados, que eram etapas, são o resumo
+  // a montagem do rascunho de antes não tinha a chave: é a única
+  const daChave = (chave, etapa) =>
+    [...itens, ...montagens.value].find((a) => a.chave === chave) ||
+    (etapa === 'montagem' && !chave ? montagens.value[0] : null) ||
+    null
   const deVolta = (e) =>
     ['coloridas', 'cor', 'papel'].includes(e)
       ? 'como'
@@ -1279,11 +1317,8 @@ const restaurar = async () => {
         ? 'resumo'
         : e
   const e = deVolta(r.etapa)
-  const a = daChave(r.atual)
-  const valeEtapa =
-    !!e &&
-    !(ETAPAS_DO_ARQUIVO.includes(e) && !a) &&
-    !(e === 'montagem' && !(tamanhoFotos.value && fotosRevelar.value.length))
+  const a = daChave(r.atual, e)
+  const valeEtapa = !!e && !(ETAPAS_DO_ARQUIVO.includes(e) && !a)
   if (perdidos || !valeEtapa || e === 'arquivos') {
     // sem a lista: com arquivos, segue para o que falta neles (o Voltar volta ao começo)
     historico.value = []
@@ -1292,7 +1327,7 @@ const restaurar = async () => {
     if (itens.length) seguir()
   } else {
     const volta = (r.historico || [])
-      .map((h) => ({ etapa: deVolta(h.etapa), atual: daChave(h.atual) }))
+      .map((h) => ({ etapa: deVolta(h.etapa), atual: daChave(h.atual, deVolta(h.etapa)) }))
       .filter((h) => !ETAPAS_DO_ARQUIVO.includes(h.etapa) || h.atual)
     const ultima = volta[volta.length - 1]
     if (ultima && ultima.etapa === e && ultima.atual === a) volta.pop()
@@ -1310,16 +1345,14 @@ const restaurar = async () => {
 
 // começar de novo: tudo sai do celular, e volta para o começo
 const limparTudo = () => {
-  for (const a of [...lista.value, montagem.value]) {
+  for (const a of [...lista.value, ...montagens.value]) {
     a?.controle?.abort()
     if (a?.miniatura) URL.revokeObjectURL(a.miniatura)
   }
   limparRascunho()
   lista.value = []
-  montagem.value = null
-  estadoMontagem.value = null
-  tamanhoFotos.value = null
-  montagemAberta.value = false
+  montagens.value = []
+  montagemAberta.value = null
   historico.value = []
   atual.value = null
   naLoja.value = !!leituraQr.value
@@ -1481,18 +1514,20 @@ onBeforeUnmount(() => {
             {{ cabecalho }}
           </div>
 
-          <!-- a montagem das fotos: fica montada (escondida) depois de aberta, e volta como estava -->
+          <!-- a montagem das fotos da vez: fica montada (escondida) depois de aberta, e volta como
+               estava; a de outro grupo abre pelo estado guardado dela -->
           <MgMontagemFotos
-            v-if="montagemAberta && tamanhoFotos && fotosRevelar.length"
+            v-if="montagemAberta && montagemAberta.tamanhoFotos && fotosDaMontagem.length"
             v-show="etapa === 'montagem'"
-            v-model:estado="estadoMontagem"
-            v-model:folha="tamanhoFotos"
+            :key="montagemAberta.chave"
+            v-model:estado="montagemAberta.estado"
+            v-model:folha="montagemAberta.tamanhoFotos"
             :folhas="folhasFoto"
             :fotos="fotosDaMontagem"
             :tamanho-maximo="setor.tamanhomaximo"
             @pronto="aoMontar"
             @cancelar="voltar"
-            @adicionar="escolherFotos"
+            @adicionar="maisFotos"
           />
 
           <!-- 1. o começo: Fotos ou PDFs; escolhidos, eles já seguem para as etapas deles -->
@@ -1567,8 +1602,8 @@ onBeforeUnmount(() => {
 
           <!-- 2. quais páginas: todas ou só algumas (o PDF chega no balcão já cortado) -->
           <template v-else-if="etapa === 'paginas'">
-            <!-- o arquivo inteiro, para conferir e achar os números das páginas -->
-            <q-card flat bordered class="q-pa-sm bg-grey-3 q-mb-md">
+            <!-- o arquivo inteiro, para conferir; no Só algumas, a grade das miniaturas mostra -->
+            <q-card v-if="!soAlgumas" flat bordered class="q-pa-sm bg-grey-3 q-mb-md">
               <PreviaArquivo :arquivo="atual.original" :altura="alturaPrevia" />
             </q-card>
             <div class="text-h6 q-mb-sm">Quais páginas vai imprimir?</div>
@@ -1632,60 +1667,65 @@ onBeforeUnmount(() => {
                     v-model="textoPaginas"
                     label="Quais páginas?"
                     hint="Ex.: 10-20, 30-35"
-                    autofocus
                     :rules="[regraPaginas]"
                   />
                 </q-card-section>
               </q-card>
-            </q-form>
-          </template>
-
-          <!-- 4a. as páginas coloridas: o celular sugere, o cliente toca para marcar ou desmarcar -->
-          <template v-else-if="etapa === 'coloridas'">
-            <div class="text-h6 q-mb-sm">Quais páginas saem coloridas?</div>
-            <div v-if="procurando" class="column items-center q-py-xl text-grey-8">
-              <q-spinner color="primary" size="40px" />
-              <div class="text-body2 q-mt-md">Procurando as páginas com cor…</div>
-              <div v-if="progresso.total" class="text-caption text-grey-7">
-                Página {{ progresso.feitas }} de {{ progresso.total }}
-              </div>
-            </div>
-            <template v-else>
-              <div class="text-body2 text-grey-8 q-mb-md">
-                <template v-if="marcadas.length">
-                  Coloridas: <b>{{ escreverPaginas(marcadas) }}</b> ({{ marcadas.length }} de
-                  {{ miniaturas.length }}).
+              <div class="text-body2 text-grey-8 q-my-md">
+                <template v-if="paginasMarcadas.length">
+                  Marcadas: <b>{{ escreverPaginas(paginasMarcadas) }}</b> ({{
+                    paginasMarcadas.length
+                  }}
+                  de {{ atual.paginasOriginal }} páginas).
                 </template>
-                <template v-else>Nenhuma página com cor marcada.</template>
-                Toque na página para marcar ou desmarcar; as outras saem em preto e branco.
+                <template v-else>Nenhuma página marcada.</template>
+                Toque na página para marcar ou desmarcar, escreva no campo ou marque só as coloridas
+                ou só as preto e branco.
               </div>
-              <div class="row q-col-gutter-sm">
-                <div v-for="p in miniaturas" :key="p.pagina" class="col-4 col-sm-3">
-                  <q-card
-                    v-ripple
-                    flat
-                    bordered
-                    class="cursor-pointer q-pa-xs"
-                    :class="marcadas.includes(p.pagina) ? 'bg-blue-1' : 'bg-white'"
-                    @click="alternarColorida(p.pagina)"
+              <div class="row q-col-gutter-sm q-mb-md">
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="palette"
+                    label="Coloridas"
+                    class="full-width"
+                    :loading="buscandoCor === 'cor'"
+                    :disable="!!buscandoCor"
+                    @click="marcarPorCor('cor')"
                   >
-                    <img
-                      :src="marcadas.includes(p.pagina) ? p.miniatura : p.miniaturaPb"
-                      :alt="`Página ${p.pagina}`"
-                      class="full-width block shadow-1"
-                    />
-                    <div class="row items-center no-wrap q-mt-xs">
-                      <q-icon
-                        :name="marcadas.includes(p.pagina) ? 'palette' : 'contrast'"
-                        :color="marcadas.includes(p.pagina) ? 'orange-8' : 'grey-6'"
-                        size="xs"
-                      />
-                      <div class="text-caption q-ml-xs ellipsis">Página {{ p.pagina }}</div>
-                    </div>
-                  </q-card>
+                    <template #loading>
+                      <q-spinner class="on-left" />
+                      {{ progressoCor.feitas }} de {{ progressoCor.total }}
+                    </template>
+                  </q-btn>
+                </div>
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="contrast"
+                    label="Preto e branco"
+                    class="full-width"
+                    :loading="buscandoCor === 'pb'"
+                    :disable="!!buscandoCor"
+                    @click="marcarPorCor('pb')"
+                  >
+                    <template #loading>
+                      <q-spinner class="on-left" />
+                      {{ progressoCor.feitas }} de {{ progressoCor.total }}
+                    </template>
+                  </q-btn>
                 </div>
               </div>
-            </template>
+              <MarcarPaginas
+                :arquivo="atual.original"
+                :model-value="paginasMarcadas"
+                @update:model-value="marcarPaginas"
+              />
+            </q-form>
           </template>
 
           <!-- 5. como vai sair: cópias, papel, cor, lados e acabamento, com o preço -->
@@ -1826,8 +1866,7 @@ onBeforeUnmount(() => {
 
             <!-- a cor e os lados dependem do tipo do papel: aparecem quando ele está escolhido -->
             <template v-if="papel">
-              <!-- a cor: só no papel que tem as duas; o colorido só nas páginas coloridas abre as
-                 miniaturas e volta para cá -->
+              <!-- a cor: só no papel que tem as duas -->
               <div v-if="papel.temcor" class="q-mb-md">
                 <div class="text-subtitle2 text-grey-8 q-mb-sm">Cor</div>
                 <div class="row q-col-gutter-sm">
@@ -1860,11 +1899,11 @@ onBeforeUnmount(() => {
                       flat
                       bordered
                       class="cursor-pointer full-height q-pa-sm text-center"
-                      :class="{ 'bg-blue-1': atual.opcoes.cor === true && !soColoridas }"
+                      :class="{ 'bg-blue-1': atual.opcoes.cor === true }"
                       @click="escolherCor(true)"
                     >
                       <q-icon
-                        v-if="atual.opcoes.cor === true && !soColoridas"
+                        v-if="atual.opcoes.cor === true"
                         name="check_circle"
                         color="primary"
                         size="20px"
@@ -1874,36 +1913,6 @@ onBeforeUnmount(() => {
                       <div class="text-body2 text-weight-medium q-mt-xs">Colorido</div>
                       <div class="text-caption text-grey-7">
                         {{ formataReal(papel.preco.cor) }} a página
-                      </div>
-                    </q-card>
-                  </div>
-                  <!-- o PDF de várias páginas: colorido só onde tem cor, o resto preto e branco -->
-                  <div v-if="atual.tipo === 'pdf' && paginasDe(atual) > 1" class="col">
-                    <q-card
-                      v-ripple
-                      flat
-                      bordered
-                      class="cursor-pointer full-height q-pa-sm text-center"
-                      :class="{ 'bg-blue-1': soColoridas }"
-                      @click="abrirColoridas"
-                    >
-                      <q-icon
-                        v-if="soColoridas"
-                        name="check_circle"
-                        color="primary"
-                        size="20px"
-                        class="absolute-top-right q-ma-xs"
-                      />
-                      <q-icon name="auto_awesome_mosaic" color="orange-8" size="32px" />
-                      <div class="text-body2 text-weight-medium q-mt-xs">Só as coloridas</div>
-                      <div v-if="soColoridas" class="text-caption text-primary">
-                        Páginas {{ atual.opcoes.paginascor }}
-                      </div>
-                      <div class="text-caption text-grey-7">
-                        {{ formataReal(papel.preco.cor) }} a colorida
-                      </div>
-                      <div class="text-caption text-grey-7">
-                        {{ formataReal(papel.preco.pb) }} a preto e branco
                       </div>
                     </q-card>
                   </div>
@@ -2384,7 +2393,7 @@ onBeforeUnmount(() => {
             <!-- um card por arquivo: a prévia em cima, o que vai ser feito embaixo -->
             <div class="text-h6 q-mt-lg q-mb-sm">Confira o pedido</div>
             <CardArquivo
-              v-for="(a, i) in arquivos"
+              v-for="(a, i) in noResumo"
               :key="a.chave"
               :arquivo="a.arquivo || false"
               :altura="alturaResumo"
@@ -2392,14 +2401,16 @@ onBeforeUnmount(() => {
               :descricao="a.configurado ? descricao(a.opcoes) : null"
               :valor="contaDe(a)?.valor ?? null"
             >
-              <q-item-label v-if="!a.configurado" class="text-body2 text-red-6 q-mt-xs">
+              <q-item-label
+                v-if="ehMontagem(a) && !a.arquivo"
+                class="text-body2 text-red-6 q-mt-xs"
+              >
+                Falta montar as folhas: toque em Alterar.
+              </q-item-label>
+              <q-item-label v-else-if="!a.configurado" class="text-body2 text-red-6 q-mt-xs">
                 Falta escolher como vai sair: toque em Alterar.
               </q-item-label>
-              <q-item-label
-                v-if="ehMontagem(a) && montagemDesatualizada"
-                caption
-                class="text-red-6"
-              >
+              <q-item-label v-if="ehMontagem(a) && desatualizada(a)" caption class="text-red-6">
                 As fotos mudaram: toque em Alterar e conclua a montagem de novo.
               </q-item-label>
               <q-item-label v-if="a.erro" caption class="text-red-6">{{ a.erro }}</q-item-label>
@@ -2407,7 +2418,7 @@ onBeforeUnmount(() => {
                 {{ contaDe(a).erro }}
               </q-item-label>
               <q-linear-progress
-                v-if="!a.token && !a.erro"
+                v-if="a.arquivo && !a.token && !a.erro"
                 :value="a.progresso"
                 :indeterminate="a.progresso >= 1"
                 color="primary"
@@ -2447,7 +2458,7 @@ onBeforeUnmount(() => {
                     size="sm"
                     color="grey-7"
                     icon="close"
-                    @click="ehMontagem(a) ? tirarMontagem() : tirar(a)"
+                    @click="ehMontagem(a) ? tirarMontagem(a) : tirar(a)"
                   >
                     <q-tooltip>Tirar do pedido</q-tooltip>
                   </q-btn>
@@ -2537,15 +2548,6 @@ onBeforeUnmount(() => {
               label="Continuar"
               class="col q-ml-sm"
               @click="escolherTodas"
-            />
-            <q-btn
-              v-else-if="etapa === 'coloridas' && !procurando"
-              unelevated
-              color="primary"
-              size="lg"
-              label="Continuar"
-              class="col q-ml-sm"
-              @click="confirmarColoridas"
             />
             <q-btn
               v-else-if="etapa === 'como'"

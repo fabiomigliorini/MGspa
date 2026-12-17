@@ -435,11 +435,12 @@ export const paginasDoLayout = (layout, entradas, folha) => {
   return paginas
 }
 
-// no N por folha escolhido, as fotos que são menos que as vagas e dividem as vagas certinho se
-// repetem até encher a folha, cada uma junto das cópias dela (1 foto no 6 por folha: 6 vezes; 2
-// fotos: 3 vezes cada); senão, uma vez cada (5 fotos no 9 por folha: sobram 4 vagas vazias)
-const repetirNaFolha = (entradas, layout) => {
-  const n = GRADES[layout]?.n
+// no layout escolhido (N por folha ou um tamanho), as fotos que são menos que as vagas e dividem as
+// vagas certinho se repetem até encher a folha, cada uma junto das cópias dela (1 foto no 6 por
+// folha: 6 vezes; 2 fotos: 3 vezes cada; 1 foto 10x15 no A4: 3 vezes); senão, uma vez cada (5
+// fotos no 9 por folha: sobram 4 vagas vazias)
+const repetirNaFolha = (entradas, layout, folha) => {
+  const n = ehGrade(layout) ? GRADES[layout].n : vagasDoTamanho(layout, folha).length
   const k = entradas.length
   if (!n || !k || k >= n || n % k) return entradas
   return entradas.flatMap((e) => Array.from({ length: n / k }, () => e))
@@ -453,13 +454,14 @@ export const montar = (fotos, layout, folha) =>
     folha,
   )
 
-// todas as fotos no layout escolhido para todas: no N por folha, repetidas até encher a folha
+// todas as fotos no layout escolhido para todas, repetidas até encher a folha
 export const montarTodas = (fotos, layout, folha) =>
   paginasDoLayout(
     layout,
     repetirNaFolha(
       fotos.map((foto) => ({ foto })),
       layout,
+      folha,
     ),
     folha,
   )
@@ -481,12 +483,12 @@ const misturar = (itens, folha) =>
     vazias: [],
   }))
 
-// a folha troca de layout: as fotos dela entram no novo (no N por folha, repetidas até encher a
-// folha), e o que não couber vai para folhas novas logo depois. Devolve quantas folhas ela virou
+// a folha troca de layout: as fotos dela entram no novo (repetidas até encher a folha), e o que
+// não couber vai para folhas novas logo depois. Devolve quantas folhas ela virou
 export const trocarLayout = (paginas, i, layout, folha) => {
   const novas = paginasDoLayout(
     layout,
-    repetirNaFolha(paginas[i].itens.map(entradaDe), layout),
+    repetirNaFolha(paginas[i].itens.map(entradaDe), layout, folha),
     folha,
   )
   paginas.splice(i, 1, ...novas)

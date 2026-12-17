@@ -660,7 +660,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="col-12" :class="{ 'col-sm-6': alvo !== 'foto' }">
           <q-card flat bordered>
-            <q-item-label header>Tamanho de foto</q-item-label>
+            <q-item-label header>Tamanhos Tradicionais de Porta Retrato</q-item-label>
             <q-list separator>
               <q-item
                 v-for="t in opcoesTamanho"
