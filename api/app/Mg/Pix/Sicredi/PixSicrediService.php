@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 use Mg\Pix\PixCob;
-use Mg\Pix\PixCobStatus;
 use Mg\Pix\PixService;
 use Mg\Portador\Portador;
 
@@ -61,14 +60,11 @@ class PixSicrediService
         Log::info('PixSicrediService::transmitirPixCob resposta', ['dadosPix' => $dadosPix]);
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
+        // o status nao vem do banco: quem marca e' o PixService (TASK-328)
         $pixCob->update([
             'location' => $dadosPix['location'] ?? $dadosPix['loc']['location'] ?? null,
             'qrcode' => $dadosPix['pixCopiaECola'] ?? null,
             'txid' => $dadosPix['txid'],
-            'codpixcobstatus' => $status->codpixcobstatus
         ]);
         return $pixCob;
     }
@@ -82,13 +78,10 @@ class PixSicrediService
         );
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
+        // o status que o banco manda nao e' gravado: paga e' a que tem PIX (TASK-328)
         $pixCob->update([
             'location' => $dadosPix['location'] ?? $dadosPix['loc']['location'] ?? $pixCob->location,
             'qrcode' => $dadosPix['pixCopiaECola'] ?? $pixCob->qrcode,
-            'codpixcobstatus' => $status->codpixcobstatus
         ]);
 
         if (isset($dadosPix['pix'])) {
@@ -101,7 +94,8 @@ class PixSicrediService
         return $pixCob;
     }
 
-    public static function cancelarPixCob(PixCob $pixCob): PixCob
+    // devolve o status que o banco respondeu; quem decide gravar e' o PixService (TASK-328)
+    public static function cancelarPixCob(PixCob $pixCob): ?string
     {
         $token = static::verificaTokenValido($pixCob->Portador);
         $dadosPix = PixSicrediApiService::cancelarPixCob(
@@ -110,15 +104,7 @@ class PixSicrediService
         );
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
-        $pixCob->update([
-            'codpixcobstatus' => $status->codpixcobstatus
-        ]);
-
-        $pixCob = $pixCob->fresh();
-        return $pixCob;
+        return $dadosPix['status'] ?? null;
     }
 
     public static function consultarPix(

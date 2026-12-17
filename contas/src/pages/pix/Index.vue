@@ -15,6 +15,7 @@ import { contextoCobranca, FORMAS_ADIANTAMENTO } from 'src/utils/cobranca'
 import MgAdiantamentoDialog from '@components/MgAdiantamentoDialog.vue'
 import LogoPagamento from '@components/cobranca/LogoPagamento.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
+import MgInputData from '@components/MgInputData.vue'
 import PixRecebidoItem from 'src/components/pix/PixRecebidoItem.vue'
 import PixDetalheDialog from 'src/components/pix/PixDetalheDialog.vue'
 import { logo } from '@components/cobranca/logos.js'
@@ -25,6 +26,7 @@ import {
   formataTimestamp,
   tempoRelativo,
 } from '@components/formatters'
+import { agora } from '@components/utils/datas'
 
 const $q = useQuasar()
 const store = usePixStore()
@@ -106,15 +108,20 @@ const desmarcar = (item) => {
   })
 }
 
-// Dialog consultar PIX
+// Dialog consultar PIX: abre com cada portador marcado e o início sugerido (de onde a última
+// consulta completa chegou, menos a folga) e só consulta quando o usuário confirma. Mudar o
+// início importa um período que ficou para trás (TASK-328)
 const dialogConsulta = ref(false)
 const portadoresConsulta = ref([])
+const consultaIniciada = ref(false)
 let consultaCancelada = false
+// o mesmo fim em todas as páginas de todos os portadores da consulta
+let fimConsulta = null
+
+const portadoresMarcados = computed(() => portadoresConsulta.value.filter((p) => p.marcado))
 
 const consultaFinalizada = computed(
-  () =>
-    portadoresConsulta.value.length > 0 &&
-    portadoresConsulta.value.every((p) => p.concluido || p.erro),
+  () => consultaIniciada.value && portadoresMarcados.value.every((p) => p.concluido || p.erro),
 )
 
 // totalizador do título: quantos já vieram, com + quando ainda há mais para carregar (sem contar
@@ -134,8 +141,9 @@ const carregarMais = (entry, chave) => {
 }
 
 // Consultar PIX
-const refresh = async () => {
+const abrirConsulta = async () => {
   consultaCancelada = false
+  consultaIniciada.value = false
   portadoresConsulta.value = []
   dialogConsulta.value = true
 
@@ -144,7 +152,9 @@ const refresh = async () => {
     portadoresConsulta.value = data.map((p) => ({
       codportador: p.codportador,
       portador: p.portador,
-      consultando: true,
+      inicio: p.inicio,
+      marcado: true,
+      consultando: false,
       concluido: false,
       erro: null,
       processados: 0,
@@ -155,14 +165,20 @@ const refresh = async () => {
   } catch (error) {
     dialogConsulta.value = false
     notifyError(error, 'Erro ao buscar portadores')
-    return
   }
+}
 
-  await Promise.all(portadoresConsulta.value.map((p) => consultarPortador(p)))
+const consultar = async () => {
+  consultaCancelada = false
+  consultaIniciada.value = true
+  fimConsulta = agora()
+  portadoresMarcados.value.forEach((p) => (p.consultando = true))
+
+  await Promise.all(portadoresMarcados.value.map((p) => consultarPortador(p)))
 
   if (consultaCancelada) return
 
-  if (!portadoresConsulta.value.some((p) => p.erro)) {
+  if (!portadoresMarcados.value.some((p) => p.erro)) {
     dialogConsulta.value = false
   }
 
@@ -173,6 +189,8 @@ const consultarPortador = async (p) => {
   try {
     while (!consultaCancelada) {
       const { data: ret } = await api.post('v1/pix/' + p.codportador + '/consultar', {
+        inicio: p.inicio,
+        fim: fimConsulta,
         pagina: p.paginaAtual,
       })
       p.processados += (ret.pix || []).length
@@ -399,7 +417,7 @@ onMounted(() => {
 
     <!-- FAB Refresh -->
     <q-page-sticky position="bottom-right" :offset="[18, 18]">
-      <q-btn fab icon="refresh" color="primary" :disable="dialogConsulta" @click="refresh()">
+      <q-btn fab icon="refresh" color="primary" :disable="dialogConsulta" @click="abrirConsulta()">
         <q-tooltip>Consultar Pix nos bancos</q-tooltip>
       </q-btn>
     </q-page-sticky>
@@ -426,44 +444,80 @@ onMounted(() => {
 
     <!-- Dialog Consultar PIX -->
     <q-dialog v-model="dialogConsulta">
-      <q-card bordered flat style="width: 500px; max-width: 90vw">
-        <q-item-label header class="text-h6">Consultar PIX</q-item-label>
-        <q-separator inset />
-        <q-card-section>
-          <div v-for="p in portadoresConsulta" :key="p.codportador" class="q-mb-md">
-            <div class="row items-center no-wrap q-mb-xs">
-              <div class="col text-body2 ellipsis">{{ p.portador }}</div>
-              <div class="col-auto q-ml-sm text-caption text-grey-7">
-                <template v-if="p.erro">Erro</template>
-                <template v-else-if="p.concluido">{{ p.processados }} pix</template>
-                <template v-else-if="p.consultando">
-                  Pg. {{ p.paginaAtual + 1 }}
-                  <template v-if="p.totalPaginas"> / {{ p.totalPaginas }}</template>
+      <q-card flat style="width: 600px; max-width: 90vw">
+        <q-form @submit.prevent="consultar()">
+          <q-item-label header class="text-h6">Consultar PIX</q-item-label>
+          <q-separator inset />
+          <template v-if="!consultaIniciada">
+            <q-card-section class="text-caption text-grey-7 q-pb-none">
+              Cada banco começa de onde a última consulta completa chegou. Para importar um período
+              que ficou para trás, mude o início.
+            </q-card-section>
+            <q-card-section>
+              <div class="row q-col-gutter-md items-center">
+                <template v-for="p in portadoresConsulta" :key="p.codportador">
+                  <div class="col-12 col-sm-6">
+                    <q-checkbox v-model="p.marcado" :label="p.portador" />
+                  </div>
+                  <div class="col-12 col-sm-6">
+                    <MgInputData
+                      v-model="p.inicio"
+                      type="timestamp"
+                      label="A partir de"
+                      :readonly="!p.marcado"
+                      :rules="[(v) => !p.marcado || !!v || 'Informe o início']"
+                    />
+                  </div>
                 </template>
               </div>
+            </q-card-section>
+          </template>
+          <q-card-section v-else>
+            <div v-for="p in portadoresMarcados" :key="p.codportador" class="q-mb-md">
+              <div class="row items-center no-wrap q-mb-xs">
+                <div class="col text-body2 ellipsis">{{ p.portador }}</div>
+                <div class="col-auto q-ml-sm text-caption text-grey-7">
+                  <template v-if="p.erro">Erro</template>
+                  <template v-else-if="p.concluido">{{ p.processados }} pix</template>
+                  <template v-else-if="p.consultando">
+                    Pg. {{ p.paginaAtual + 1 }}
+                    <template v-if="p.totalPaginas"> / {{ p.totalPaginas }}</template>
+                  </template>
+                </div>
+              </div>
+              <q-linear-progress
+                :value="p.progresso"
+                :color="p.erro ? 'red-5' : p.concluido ? 'green-5' : 'primary'"
+                :indeterminate="p.consultando && p.totalPaginas === null"
+                rounded
+                size="8px"
+              />
+              <div v-if="p.erro" class="text-caption text-red q-mt-xs">{{ p.erro }}</div>
             </div>
-            <q-linear-progress
-              :value="p.progresso"
-              :color="p.erro ? 'red-5' : p.concluido ? 'green-5' : 'primary'"
-              :indeterminate="p.consultando && p.totalPaginas === null"
-              rounded
-              size="8px"
+          </q-card-section>
+          <q-separator inset />
+          <q-card-actions align="right">
+            <template v-if="!consultaIniciada">
+              <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
+              <q-btn
+                flat
+                label="Consultar"
+                color="primary"
+                type="submit"
+                :disable="portadoresMarcados.length == 0"
+              />
+            </template>
+            <q-btn
+              v-else-if="!consultaFinalizada"
+              flat
+              label="Cancelar"
+              color="grey-8"
+              tabindex="-1"
+              @click="cancelarConsulta()"
             />
-            <div v-if="p.erro" class="text-caption text-red q-mt-xs">{{ p.erro }}</div>
-          </div>
-        </q-card-section>
-        <q-separator inset />
-        <q-card-actions align="right">
-          <q-btn
-            v-if="!consultaFinalizada"
-            flat
-            label="Cancelar"
-            color="grey-8"
-            tabindex="-1"
-            @click="cancelarConsulta()"
-          />
-          <q-btn v-else flat label="Fechar" color="grey-8" @click="dialogConsulta = false" />
-        </q-card-actions>
+            <q-btn v-else flat label="Fechar" color="grey-8" @click="dialogConsulta = false" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
   </q-page>

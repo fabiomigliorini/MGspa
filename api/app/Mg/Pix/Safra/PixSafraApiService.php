@@ -149,7 +149,13 @@ class PixSafraApiService
         string $fim = null,
         int $paginaAtual = 0
     ): array {
-        $data = [];
+        // No maximo 3 PIX por pagina: desde 07/12/2026 a resposta do Safra
+        // acima de ~1 KB vem quebrada. Com gzip o corpo chega com bytes
+        // trocados por EF BF BD (curl: "incorrect header check"); sem gzip o
+        // Akamai devolve 500. 3 PIX dao ~900 bytes; 4 ja' quebram (TASK-328)
+        $data = [
+            'paginacao.itensPorPagina' => 3,
+        ];
         if (!empty($inicio)) {
             $data['inicio'] = $inicio;
         }

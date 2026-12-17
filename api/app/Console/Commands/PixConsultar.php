@@ -44,22 +44,24 @@ class PixConsultar extends Command
     public function handle()
     {
         Log::info("Consultando PIX Recebidos");
-        $inicio = $this->option('inicio')??null;
+        // sem --inicio, cada portador comeca de onde a ultima consulta
+        // completa dele chegou; sem nenhuma ainda, as ultimas --horas (TASK-328)
+        $inicio = $this->option('inicio') ?? null;
         if (!empty($inicio)) {
             $inicio = Carbon::parse($inicio);
-        } else {
-            $horas = $this->option('horas')??null;
-            if (!empty($horas)) {
-                $inicio = Carbon::now()->subHours($horas);
-            }
         }
-        $fim = $this->option('fim')??null;
+        $horas = intval($this->option('horas') ?? 96);
+        $fim = $this->option('fim') ?? null;
         if (!empty($fim)) {
             $fim = Carbon::parse($fim);
         } else {
             $fim = Carbon::now();
         }
-        $pagina = $this->option('pagina')??0;
+        if ($fim->gt(Carbon::now())) {
+            $fim = Carbon::now();
+        }
+        $umaPagina = $this->option('pagina') !== null;
+        $pagina = intval($this->option('pagina') ?? 0);
 
         $qry = Portador::ativo()->whereNotNull('pixdict')->orderBy('codportador');
         if ($codportador = $this->option('codportador')) {
@@ -68,25 +70,32 @@ class PixConsultar extends Command
         $portadores = $qry->get();
         foreach ($portadores as $portador) {
             try {
-                Log::info("Consultando PIX Recebidos Portador {$portador->codportador} ({$portador->portador})");
+                $inicioPortador = $inicio ?? PixService::inicioConsulta($portador, $horas);
+                Log::info("Consultando PIX Recebidos Portador {$portador->codportador} ({$portador->portador}) desde {$inicioPortador->format('Y-m-d H:i:s')}");
                 $processados = 0;
                 $paginaAtual = $pagina;
                 do {
                     $ret = PixService::consultarPix(
                         $portador,
-                        $inicio,
+                        $inicioPortador,
                         $fim,
                         $paginaAtual
                     );
-                    if ($pagina != null) {
-                        $continuar = false;
-                    } else {
-                        $pag = $ret['parametros']['paginacao'];
-                        $continuar = ($pag['paginaAtual'] < ($pag['quantidadeDePaginas'] - 1));
+                    $continuar = false;
+                    if (!$umaPagina) {
+                        // o BB sem nenhum PIX na janela volta sem paginacao
+                        $pag = $ret['parametros']['paginacao'] ?? null;
+                        $continuar = $pag && ($pag['paginaAtual'] < ($pag['quantidadeDePaginas'] - 1));
+                        if ($continuar) {
+                            $paginaAtual = $pag['paginaAtual'] + 1;
+                        }
                     }
-                    $paginaAtual = $pag['paginaAtual'] + 1;
                     $processados += count($ret['processados']);
                 } while ($continuar);
+                // todas as paginas vieram: a proxima consulta comeca dali
+                if (!$umaPagina) {
+                    PixService::consultaCompleta($portador, $fim);
+                }
                 Log::info("Processados {$processados} PIX Recebidos do Portador {$portador->codportador} ({$portador->portador})");
             } catch (\Exception $e) {
                 Log::warning("Erro ao consultar PIX do Portador {$portador->codportador} ({$portador->portador}): {$e->getMessage()}");

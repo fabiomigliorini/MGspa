@@ -208,21 +208,26 @@ class PixService
         }
         switch ($cob->Portador->Banco->numerobanco) {
             case 1:
-                return PixBbService::transmitirPixCob($cob);
+                PixBbService::transmitirPixCob($cob);
                 break;
 
             case 748:
-                return PixSicrediService::transmitirPixCob($cob);
+                PixSicrediService::transmitirPixCob($cob);
                 break;
 
             case 422:
-                return PixSafraService::transmitirPixCob($cob);
+                PixSafraService::transmitirPixCob($cob);
                 break;
 
             default:
                 throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
                 break;
         }
+        // ATIVA so' quando o banco devolveu o QR (TASK-328)
+        if (!empty($cob->qrcode) && $cob->PixCobStatus->pixcobstatus == 'NOVA') {
+            static::gravarStatus($cob, 'ATIVA');
+        }
+        return $cob;
     }
 
     public static function consultarPixCob(PixCob $cob)
@@ -232,21 +237,24 @@ class PixService
         }
         switch ($cob->Portador->Banco->numerobanco) {
             case 1:
-                $cob = PixBbService::consultarPixCob($cob);
+                PixBbService::consultarPixCob($cob);
                 break;
 
             case 748:
-                $cob = PixSicrediService::consultarPixCob($cob);
+                PixSicrediService::consultarPixCob($cob);
                 break;
 
             case 422:
-                $cob = PixSafraService::consultarPixCob($cob);
+                PixSafraService::consultarPixCob($cob);
                 break;
 
             default:
                 throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
                 break;
         }
+        // a consulta so' traz o PIX; o status e' o que a gente confere (TASK-328)
+        $cob->refresh();
+        static::conferirStatus($cob);
         return $cob;
     }
 
@@ -259,26 +267,69 @@ class PixService
         }
         switch ($cob->Portador->Banco->numerobanco) {
             case 1:
-                $cob = PixBbService::cancelarPixCob($cob);
+                $status = PixBbService::cancelarPixCob($cob);
                 break;
 
             case 748:
-                $cob = PixSicrediService::cancelarPixCob($cob);
+                $status = PixSicrediService::cancelarPixCob($cob);
                 break;
 
             case 422:
-                $cob = PixSafraService::cancelarPixCob($cob);
+                $status = PixSafraService::cancelarPixCob($cob);
                 break;
 
             default:
                 throw new \Exception("Sem integração definida para o Banco {$cob->Portador->Banco->numerobanco}!", 1);
                 break;
         }
-        // o banco devolveu outro status (ja' gravado): nao foi cancelada
-        if ($cob->PixCobStatus->pixcobstatus != 'REMOVIDA_PELO_USUARIO_RECEBEDOR') {
-            throw new \Exception("O banco não cancelou a cobrança: ela está {$cob->PixCobStatus->pixcobstatus}!", 1);
+        // cancelada so' quando o banco aceitou o nosso pedido; outra resposta
+        // nao e' gravada: a cobranca continua ATIVA ate' o PIX dela aparecer
+        // ou vencer pelo nosso relogio (TASK-328)
+        if ($status != 'REMOVIDA_PELO_USUARIO_RECEBEDOR') {
+            throw new \Exception("O banco não cancelou a cobrança: lá ela está {$status}!", 1);
         }
+        static::gravarStatus($cob, 'REMOVIDA_PELO_USUARIO_RECEBEDOR');
         return $cob;
+    }
+
+    // O status da cobranca e' o que a gente conferiu, nunca o que o banco
+    // manda: se o sistema do banco falhar, nao repetimos o erro aqui. O Safra
+    // ja' respondeu CONCLUIDA sem o PIX e a venda ficou sem o pagamento
+    // (TASK-328). Paga = tem PIX gravado; ATIVA = o banco devolveu o QR;
+    // cancelada = o nosso pedido de cancelar aceito; vencida = nosso relogio.
+    public static function conferirStatus(PixCob $cob)
+    {
+        if ($cob->PixS()->exists()) {
+            static::gravarStatus($cob, 'CONCLUIDA');
+            return;
+        }
+        $status = $cob->PixCobStatus->pixcobstatus;
+        // CONCLUIDA sem PIX: copiada do banco antes da TASK-328
+        if ($status == 'CONCLUIDA') {
+            $status = 'ATIVA';
+        }
+        if ($status == 'ATIVA' && static::vencida($cob)) {
+            $status = 'EXPIRADO';
+        }
+        static::gravarStatus($cob, $status);
+    }
+
+    // vencida pelo nosso relogio: criacao + expiracao (o banco conta da
+    // transmissao, segundos depois)
+    public static function vencida(PixCob $cob): bool
+    {
+        return $cob->criacao->copy()->addSeconds($cob->expiracao)->isPast();
+    }
+
+    public static function gravarStatus(PixCob $cob, string $status)
+    {
+        $st = PixCobStatus::firstOrCreate([
+            'pixcobstatus' => $status
+        ]);
+        if ($cob->codpixcobstatus != $st->codpixcobstatus) {
+            $cob->update(['codpixcobstatus' => $st->codpixcobstatus]);
+        }
+        $cob->unsetRelation('PixCobStatus');
     }
 
     // fechar ou cancelar a venda (NegocioService::cancelarCobrancasAbertas):
@@ -357,6 +408,8 @@ class PixService
         // o PIX nao vira pagamento sozinho (TASK-219): so' o PIX QR da venda
         // paga a venda; o do boleto ja' entra usado (quem baixa e' o retorno)
         if (!empty($pix->codpixcob)) {
+            // PIX gravado: a cobranca dele esta' paga (TASK-328)
+            static::conferirStatus($pix->PixCob);
             static::processarPixCobNegocio($pix->PixCob);
         } else {
             PixUsoService::boleto($pix);
@@ -410,6 +463,36 @@ class PixService
             }
         }
         \Mg\Negocio\NegocioService::fecharSePago($cob->Negocio);
+    }
+
+    // folga para tras na consulta dos PIX recebidos: o PIX que o banco lista
+    // com atraso (TASK-328)
+    const FOLGA_CONSULTA_HORAS = 1;
+
+    // de onde a consulta dos PIX recebidos comeca: de onde a ultima consulta
+    // completa chegou (tblportador.pixconsultadoate), menos a folga. Sem
+    // nenhuma ainda, as ultimas $horas. Assim, o banco que ficar um dia fora
+    // do ar e' consultado de onde parou, e nao so' as ultimas horas (TASK-328)
+    public static function inicioConsulta(Portador $portador, int $horas = 36): Carbon
+    {
+        if (!empty($portador->pixconsultadoate)) {
+            return $portador->pixconsultadoate->copy()->subHours(static::FOLGA_CONSULTA_HORAS);
+        }
+        return Carbon::now()->subHours($horas);
+    }
+
+    // a consulta dos PIX recebidos veio completa (todas as paginas) ate' $fim:
+    // a proxima comeca dali. So' anda para frente. Buraco que sobrar (consulta
+    // manual que comecou depois) e' achado pela conciliacao bancaria (TASK-328)
+    public static function consultaCompleta(Portador $portador, Carbon $fim)
+    {
+        $fim = $fim->format('Y-m-d H:i:s');
+        DB::update('
+            update tblportador
+            set pixconsultadoate = ?
+            where codportador = ?
+            and (pixconsultadoate is null or pixconsultadoate < ?)
+        ', [$fim, $portador->codportador, $fim]);
     }
 
     public static function consultarPix(

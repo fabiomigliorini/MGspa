@@ -99,6 +99,7 @@ class Portador extends MgModel
         'criacao' => 'datetime',
         'emiteboleto' => 'boolean',
         'inativo' => 'datetime',
+        'pixconsultadoate' => 'datetime',
         'saldo' => 'float',
         'tolerancia' => 'float'
     ];

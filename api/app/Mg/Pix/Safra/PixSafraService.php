@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Log;
 
 use Mg\Filial\CertificadoService;
 use Mg\Pix\PixCob;
-use Mg\Pix\PixCobStatus;
 use Mg\Pix\PixService;
 use Mg\Portador\Portador;
 
@@ -63,14 +62,11 @@ class PixSafraService
         Log::info('PixSafraService::transmitirPixCob resposta', ['dadosPix' => $dadosPix]);
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
+        // o status nao vem do banco: quem marca e' o PixService (TASK-328)
         $pixCob->update([
             'location' => $dadosPix['location'] ?? $dadosPix['loc']['location'] ?? null,
             'qrcode' => $dadosPix['pixCopiaECola'] ?? null,
             'txid' => $dadosPix['txid'],
-            'codpixcobstatus' => $status->codpixcobstatus
         ]);
         return $pixCob;
     }
@@ -85,13 +81,12 @@ class PixSafraService
         );
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
+        // o status que o banco manda nao e' gravado: o Safra ja' respondeu
+        // CONCLUIDA sem a lista pix, no mesmo segundo do pagamento, e a venda
+        // ficou sem o pagamento. Paga e' a que tem PIX (TASK-328)
         $pixCob->update([
             'location' => $dadosPix['location'] ?? $dadosPix['loc']['location'] ?? $pixCob->location,
             'qrcode' => $dadosPix['pixCopiaECola'] ?? $pixCob->qrcode,
-            'codpixcobstatus' => $status->codpixcobstatus
         ]);
 
         if (isset($dadosPix['pix'])) {
@@ -104,7 +99,8 @@ class PixSafraService
         return $pixCob;
     }
 
-    public static function cancelarPixCob(PixCob $pixCob): PixCob
+    // devolve o status que o banco respondeu; quem decide gravar e' o PixService (TASK-328)
+    public static function cancelarPixCob(PixCob $pixCob): ?string
     {
         $token = static::verificaTokenValido($pixCob->Portador);
         $dadosPix = PixSafraApiService::cancelarPixCob(
@@ -114,15 +110,7 @@ class PixSafraService
         );
         static::verificarErro($dadosPix);
 
-        $status = PixCobStatus::firstOrCreate([
-            'pixcobstatus' => $dadosPix['status']
-        ]);
-        $pixCob->update([
-            'codpixcobstatus' => $status->codpixcobstatus
-        ]);
-
-        $pixCob = $pixCob->fresh();
-        return $pixCob;
+        return $dadosPix['status'] ?? null;
     }
 
     public static function consultarPix(
@@ -133,9 +121,19 @@ class PixSafraService
     ): array {
         $token = static::verificaTokenValido($portador);
 
+        // O filtro de horario do GET /pix do Safra esta' 3 horas fora (visto em
+        // 17/12/2026, TASK-328): ele devolve os PIX de 3 horas DEPOIS do
+        // instante pedido, em qualquer formato (Z, -03:00, -04:00); o eco em
+        // parametros vem certo, e o horario dos PIX tambem. Pedindo das 18:00
+        // as 18:01Z veio o PIX das 21:00:16Z, e pedindo das 21:00 as 21:01Z
+        // nao veio nada. Parece que ele compara o nosso UTC com o horario do
+        // PIX em Brasilia. Por isso o inicio recua 3 horas: so' recua, nunca
+        // desconta, para que, se o Safra corrigir, a gente so' busque um pouco
+        // a mais. O fim continua agora (ele devolve ate' agora + 3 horas, que
+        // ainda nao aconteceu).
         $strInicio = null;
         if (!empty($inicio)) {
-            $strInicio = $inicio->toIso8601String();
+            $strInicio = $inicio->copy()->subHours(3)->toIso8601String();
         }
         $strFim = null;
         if (!empty($fim)) {

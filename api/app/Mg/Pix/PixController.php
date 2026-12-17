@@ -65,7 +65,14 @@ class PixController
         if ($request->codfilial) {
             $qry->where('codfilial', $request->codfilial);
         }
-        return response()->json($qry->get(['codportador', 'portador']), 200);
+        // a janela Consultar PIX sugere comecar de onde a ultima consulta
+        // completa chegou, menos a folga (TASK-328)
+        $ret = $qry->get(['codportador', 'portador', 'pixconsultadoate'])->map(fn ($p) => [
+            'codportador' => $p->codportador,
+            'portador' => $p->portador,
+            'inicio' => PixService::inicioConsulta($p)->format('Y-m-d H:i:s'),
+        ]);
+        return response()->json($ret, 200);
     }
 
     public function consultarPix(Request $request, $codportador)
@@ -81,6 +88,9 @@ class PixController
         } else {
             $fim = Carbon::now();
         }
+        if ($fim->gt(Carbon::now())) {
+            $fim = Carbon::now();
+        }
         $portador = Portador::findOrFail($codportador);
         $ret = PixService::consultarPix(
             $portador,
@@ -88,6 +98,13 @@ class PixController
             $fim,
             $request->pagina ?? 0
         );
+        // ultima pagina: a janela le as paginas em ordem e para no primeiro
+        // erro, entao chegar aqui e' ter vindo tudo. O BB sem nenhum PIX na
+        // janela volta sem paginacao (TASK-328)
+        $pag = $ret['parametros']['paginacao'] ?? null;
+        if (!$pag || $pag['paginaAtual'] >= ($pag['quantidadeDePaginas'] - 1)) {
+            PixService::consultaCompleta($portador, $fim);
+        }
         return response()->json([
             'success' => true,
             'pix' => PixResource::collection($ret['processados']),
