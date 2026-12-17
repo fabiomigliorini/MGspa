@@ -4,7 +4,7 @@ title: Passar a NFS-e de produção para a NT 009 e apagar o leiaute antigo
 status: To Do
 assignee: []
 created_date: '2026-11-26 23:09'
-updated_date: '2026-11-26 23:10'
+updated_date: '2026-12-17 17:30'
 labels:
   - notas
 dependencies: []
@@ -26,3 +26,9 @@ Os releases 1 e 2 da NT 009 da NFS-e Nacional entram em produção em 07/12/2026
 - [ ] #3 Código numa versão só: saem leiauteRtc(), o mg.nfse_leiaute_rtc do config e o NFSE_LEIAUTE_RTC do .env e do .env.example; NfseXmlService::dps sem o parâmetro $rtc e sem os ramos do leiaute antigo; consultarDps sempre com o identificador; validar sem a escolha de pasta
 - [ ] #4 Saem os comentários que apontam para esta task (NfseSefinService, config/mg.php, .env.example)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Consolidada na TASK-329 (Atualizar a NFS-e para a versão 1.02) em 17/12/2026: mesmo trabalho. Contexto e critérios foram para lá.
+<!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: TASK-292
 title: Gerar nota de serviço a partir do negócio
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-12-17 17:28'
+updated_date: '2026-12-17 17:33'
 labels:
   - negocios
 dependencies:
@@ -27,36 +27,35 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Itens de cópia, encadernação etc. classificados como serviço na tblproduto
-- [ ] #2 Código de tributação nacional, NBS etc. no cadastro do produto
-- [ ] #3 Fechar o negócio não gera mais NF-e/NFC-e dos itens que são serviço
-- [ ] #4 Endpoint que gera a nota de serviço dos itens de serviço do negócio, uma nota por NBS
-- [ ] #5 PDVs de xerox reclassificados para a FDF
-- [ ] #6 Pinpads novos da FDF vinculados aos PDVs
-- [ ] #7 Negócio guarda o setor (separação gerencial), além da filial (separação fiscal)
-- [ ] #8 Nota de produto em filial que não emite NF-e nasce em digitação e só é recusada ao enviar, antes de numerar
-- [ ] #9 Comprovante reduzido da nota de serviço para a impressora térmica (número, chave, QR Code de consulta), com botão na tela da nota de serviço ao lado do DANFSe A4
-- [ ] #10 Botão na tela do negócio para gerar a nota de serviço na hora, quando o usuário precisar, ao lado dos de Nova NFC-e e Nova NF-e
-- [ ] #11 Tela no notas para fechar o movimento: total dos negócios de serviço menos as notas de serviço já emitidas no período, por NBS, e botão que gera a nota consolidada sem tomador da diferença
-- [ ] #12 Cálculo das comissões lê o setor do negócio, não mais o do PDV
-- [ ] #13 PDV aceita gaveta de outra filial, com aviso no cadastro do PDV de que a gaveta é da filial X
-- [ ] #14 Cartão das maquinetas da FDF vai para um portador adquirente SafraPay da FDF, separado do da Migliorini
-- [ ] #15 Tabela produto → NBS/código de tributação dos 63 produtos de xerox, proposta por nós e aprovada pelo Fábio/contabilidade, aplicada por SQL no go-live
-- [ ] #16 Lista de Negócios sem NFC-e ignora os itens de serviço (negócio só de serviço pago no cartão/PIX não fica pendente para sempre)
-- [ ] #17 Cancelar o negócio recusa quando há nota de serviço ativa e exclui a que está em digitação, como já faz com NF-e/NFC-e
-- [ ] #18 Negócio só de serviço, ao fechar, imprime o romaneio (como a venda em dinheiro), mesmo pago no cartão/PIX
-- [ ] #19 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
-- [ ] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
-- [ ] #21 Setor do negócio escolhido no PDV como o local de estoque: nasce com o do PDV, muda no diálogo do negócio e não segue o PDV no Apropriar
+- [x] #1 Itens de cópia, encadernação etc. classificados como serviço na tblproduto
+- [x] #2 Código de tributação nacional, NBS etc. no cadastro do produto
+- [x] #3 Fechar o negócio não gera mais NF-e/NFC-e dos itens que são serviço
+- [x] #4 Endpoint que gera a nota de serviço dos itens de serviço do negócio, uma nota por NBS
+- [x] #5 PDVs de xerox reclassificados para a FDF
+- [x] #6 Pinpads novos da FDF vinculados aos PDVs
+- [x] #7 Negócio guarda o setor (separação gerencial), além da filial (separação fiscal)
+- [x] #8 Nota de produto em filial que não emite NF-e nasce em digitação e só é recusada ao enviar, antes de numerar
+- [x] #9 Comprovante reduzido da nota de serviço para a impressora térmica (número, chave, QR Code de consulta), com botão na tela da nota de serviço ao lado do DANFSe A4
+- [x] #10 Botão na tela do negócio para gerar a nota de serviço na hora, quando o usuário precisar, ao lado dos de Nova NFC-e e Nova NF-e
+- [x] #11 Tela no notas para fechar o movimento: total dos negócios de serviço menos as notas de serviço já emitidas no período, por NBS, e botão que gera a nota consolidada sem tomador da diferença
+- [x] #12 Cálculo das comissões lê o setor do negócio, não mais o do PDV
+- [x] #13 PDV aceita gaveta de outra filial, com aviso no cadastro do PDV de que a gaveta é da filial X
+- [x] #14 Cartão das maquinetas da FDF vai para um portador adquirente SafraPay da FDF, separado do da Migliorini
+- [x] #15 Tabela produto → NBS/código de tributação dos 63 produtos de xerox, proposta por nós e aprovada pelo Fábio/contabilidade, aplicada por SQL no go-live
+- [x] #16 Lista de Negócios sem NFC-e ignora os itens de serviço (negócio só de serviço pago no cartão/PIX não fica pendente para sempre)
+- [x] #17 Cancelar o negócio recusa quando há nota de serviço ativa e exclui a que está em digitação, como já faz com NF-e/NFC-e
+- [x] #18 Negócio só de serviço, ao fechar, imprime o romaneio (como a venda em dinheiro), mesmo pago no cartão/PIX
+- [x] #19 Permissões do negócio e do PDV conferidas pela filial da unidade de negócio do setor (Xerox Centro → Centro 103), não pela filial fiscal
+- [x] #20 PIX dos PDVs da FDF cai na conta da FDF no Safra
+- [x] #21 Setor do negócio escolhido no PDV como o local de estoque: nasce com o do PDV, muda no diálogo do negócio e não segue o PDV no Apropriar
 - [x] #22 Nota substituta e nota duplicada continuam ligadas ao negócio da nota de origem
-- [ ] #23 Mercadoria recusada ao fechar em negócio de local sem controle de estoque (Fdf)
-- [ ] #24 Comanda lida no caixa da mesma unidade de negócio vai para a filial e o local de quem lê
-- [ ] #25 Orçamento mostra a unidade de negócio e o setor com o telefone fixo e o celular do setor, sem o CNPJ da filial
-- [ ] #26 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
-- [ ] #27 NBS e código de tributação nacional também no cadastro de produto do MGLara
-- [x] #28 Frete, seguro, outras e juros do negócio entram no valor e na descrição da nota de serviço, no botão do negócio e na nota consolidada
-- [x] #29 Observações do negócio vão para as observações da nota de serviço gerada pelo botão do negócio, abaixo do Referente ao Negócio
-- [x] #30 Inscrição estadual do cliente sai nas observações da nota de serviço gerada pelo botão do negócio (o grupo do tomador na nota nacional não tem campo para ela)
+- [x] #23 Mercadoria recusada ao fechar em negócio de local sem controle de estoque (Fdf)
+- [x] #24 Comanda lida no caixa da mesma unidade de negócio vai para a filial e o local de quem lê
+- [x] #25 Orçamento mostra a unidade de negócio e o setor com o telefone fixo e o celular do setor, sem o CNPJ da filial
+- [x] #26 NBS e código de tributação nacional também no cadastro de produto do MGLara
+- [x] #27 Frete, seguro, outras e juros do negócio entram no valor e na descrição da nota de serviço, no botão do negócio e na nota consolidada
+- [x] #28 Observações do negócio vão para as observações da nota de serviço gerada pelo botão do negócio, abaixo do Referente ao Negócio
+- [x] #29 Inscrição estadual do cliente sai nas observações da nota de serviço gerada pelo botão do negócio (o grupo do tomador na nota nacional não tem campo para ela)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -224,4 +223,6 @@ Decisão (30/11/2026): os 63 produtos do xerox levam o mesmo par, NBS 1.1806.51.
 Teste e correção (30/11/2026, pedido do Fábio), com o par único: API em transação com rollback (38 verificações: 63 produtos num negócio = uma nota, acesso à internet, mercadoria junto, desconto, devolução, filial sem NFS-e, cancelamento, consolidado, XML da DPS nos dois leiautes com o par certo, cadastro do produto), nfse_xerox_produtos.sql partindo do produto ainda mercadoria e rodado duas vezes, e a tela Nota de Serviços do Período no Chrome sem tela. Corrigido: negócio com 100% de desconto no serviço gerava nota de valor líquido zero, que o formulário recusa e o Enviar numeraria; agora o Nova NFS-e recusa com mensagem (NotaFiscalServicoNegocioService::gerar). Em julho/2026 não houve nenhum caso. Não testado: envio à Sefin (o 13.04.01 já foi autorizado em homologação) e o botão na tela do negocios.
 
 17/12/2026: cliente reclamou que a IE não aparece na nota de serviço. O XSD da DPS (TCInfoPessoa, 1.01 e restrita) só tem CPF/CNPJ, NIF, CAEPF, IM, nome, endereço, telefone e e-mail: não tem IE. Decisão do Fábio: a IE vai nas observações (xInfComp, "Informações complementares" do DANFSe), só na nota gerada pelo botão do negócio, não na digitada no notas. NotaFiscalServicoNegocioService::gerar monta as observações: "Referente ao Negócio #N", "Inscrição Estadual do Tomador: <ie>" (como está no cadastro, sem máscara: o formataInscricaoEstadual corta quando o tamanho não bate) e as observações do negócio, uma por linha (na DPS a quebra vira " | "; no DANFSe volta a ser quebra de linha).
+
+17/12/2026: critérios conferidos no código e com o Fábio (#5, #6, #20 e #27 feitos e em produção). O #26 (fatura da FDF separada, com boleto da FDF) foi para a TASK-300. Task fechada.
 <!-- SECTION:NOTES:END -->

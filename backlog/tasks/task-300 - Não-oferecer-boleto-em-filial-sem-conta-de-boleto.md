@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-28 13:11'
-updated_date: '2026-11-28 14:02'
+updated_date: '2026-12-17 17:33'
 labels:
   - negocios
 dependencies: []
@@ -29,6 +29,7 @@ Onde mexer: a condição a prazo é escolhida no @components/cobranca/FormaPrazo
 - [ ] #1 A condição Boleto aparece desabilitada na venda a prazo, com 'Filial sem conta de boleto' embaixo, quando a filial do negócio não tem portador ativo que emita boleto
 - [ ] #2 Emite Boleto marcado no cadastro só nas contas que emitem boleto (BB com convênio)
 - [ ] #3 Fechar o negócio recusa Boleto em filial sem conta de boleto (lançado antes de trocar o local ou em PDV que ainda não sincronizou)
+- [ ] #4 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -54,4 +55,6 @@ Sincronização real (28/11/2026, a pedido do Fábio), Chrome headless no negoci
 Ajuste (28/11/2026, pedido do Fábio): a condição Boleto não some mais; aparece desabilitada com 'Filial sem conta de boleto' embaixo, como o Dinheiro no PDV sem gaveta. As teclas voltam a ser fixas (Fechamento 1, Boleto 2, Crediário 3) e a tecla 2 não escolhe nada nessa filial. O critério #1 mudou de texto.
 
 Decisão (28/11/2026, Fábio): o servidor também recusa no fechamento. PdvNegocioService::fechar, no laço das parcelas, ao lado da recusa de Boleto para Consumidor: parcela de Boleto que ainda vai virar título (sem título vivo; a venda reaberta com título vivo passa) em filial sem BoletoBbService::portadorDaFilial → 'A filial X não tem conta de boleto! Troque a condição do prazo.'
+
+17/12/2026: veio da TASK-292 (critério #26), a pedido do Fábio: a fatura da FDF esbarra na mesma falta de conta de boleto da FDF. Contexto no doc-8 (A prazo, 26/11/2026): o título do xerox a prazo nasce na FDF e o cliente recebe a fatura da FDF separada da da Migliorini; falta uma conta da FDF que emita boleto (o BB 12.329-3 está sem convênio).
 <!-- SECTION:NOTES:END -->
