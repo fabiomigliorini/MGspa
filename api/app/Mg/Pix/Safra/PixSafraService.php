@@ -5,6 +5,7 @@ namespace Mg\Pix\Safra;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 use Mg\Filial\CertificadoService;
 use Mg\Pix\PixCob;
@@ -152,6 +153,12 @@ class PixSafraService
             $pagina
         );
         static::verificarErro($ret);
+        // sem o eco dos parametros nao e' a lista de PIX nem o erro do padrao
+        // do Banco Central: mostra o que veio, em vez de a consulta parecer
+        // completa (pagina 76 desde 01/12, 17/12/2026, TASK-328)
+        if (!isset($ret['parametros'])) {
+            throw new \Exception('O Safra respondeu fora do padrão: ' . Str::limit(json_encode($ret, JSON_UNESCAPED_UNICODE), 300));
+        }
 
         $processados = collect([]);
         if (isset($ret['pix'])) {

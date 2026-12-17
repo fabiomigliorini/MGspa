@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-17 16:59'
-updated_date: '2026-12-17 17:58'
+updated_date: '2026-12-17 19:13'
 labels:
   - negocios
 dependencies: []
@@ -37,6 +37,7 @@ Regra decidida com o Fábio: no nosso banco de dados só entra o que a gente con
 - [x] #9 Consulta de PIX recebidos (automática, nos três bancos) começa de onde a última consulta completa chegou (o fim dela) menos 1 hora; portador sem horário gravado consulta as últimas 36 horas
 - [x] #10 Janela Consultar PIX do Contas não consulta sozinha: abre com cada portador marcado e o horário de início sugerido, e só consulta quando o usuário confirma
 - [x] #11 Filtro de horário do GET /pix do Safra, 3 horas fora, tratado no código do Safra com o porquê comentado
+- [x] #12 Resposta do Safra fora do padrão na consulta de PIX recebidos mostra na janela o que veio e não conta a consulta como completa
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -79,4 +80,6 @@ Página de 3 que quebra (17/12/2026, achado na consulta manual desde 01/12 no co
 - Teste (dev, só a chamada ao Safra, sem gravar): páginas 8, 9, 10, 441 e 442 com a paginação de 3 certa; a 9 voltou com os 3 PIX.
 
 Janela Consultar PIX refeita (17/12/2026, a pedido): lista estreita (320 px, altura fixa, só a lista rola), cada banco com o logo; clicar na linha marca/desmarca (marcada com fundo azul claro); marcada mostra o campo A partir de embaixo do nome, desmarcada mostra não consultar. GET v1/pix/portadores devolve também o codbanco, para o logo.
+
+Resposta fora do padrão (17/12/2026, produção, Contas, Consultar PIX do Safra FDF desde 01/12, página 76): Undefined array key parametros em PixController::consultarPix. O Safra respondeu um json sem parametros e sem detail/title, o verificarErro deixou passar; o controller tomou a falta de paginacao como última página (regra do BB sem PIX) e marcou pixconsultadoate antes de quebrar. PixSafraService::consultarPix agora recusa a resposta sem parametros com o que veio (até 300 caracteres), e nem a janela nem o pix:consultar contam a consulta como completa.
 <!-- SECTION:NOTES:END -->
