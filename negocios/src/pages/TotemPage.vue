@@ -42,6 +42,9 @@ const qr = ref(null)
 let timerSenha = null
 // os segundos que faltam para o "Pronto" se tocar sozinho, no próprio botão
 const restante = ref(0)
+// enquanto a senha sai (da API até o QR dela pronto): o spinner flutua por cima da tela
+// escurecida, sem mexer no lugar de nada, e os cards não aceitam outro toque
+const emitindo = ref(false)
 
 const avisarErro = (e, padrao) => {
   new Audio('/erro.mp3').play().catch(() => {})
@@ -49,7 +52,8 @@ const avisarErro = (e, padrao) => {
 }
 
 const emitir = async (fila) => {
-  if (sAtendimento.emitindo || senha.value) return
+  if (emitindo.value || senha.value) return
+  emitindo.value = true
   try {
     const ret = await sAtendimento.emitir(fila)
     qr.value = await QRCode.toDataURL(ret.url, { margin: 1, width: 320 })
@@ -62,6 +66,8 @@ const emitir = async (fila) => {
     }, 1000)
   } catch (e) {
     avisarErro(e, 'Não consegui emitir a senha. Chame o atendente.')
+  } finally {
+    emitindo.value = false
   }
 }
 
@@ -127,7 +133,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <q-page class="column bg-grey-2">
+  <q-page class="column bg-grey-2 relative-position">
     <!-- dispositivo inativo -->
     <div v-if="!ativo" class="col column flex-center text-center q-pa-xl">
       <q-icon name="gpp_bad" color="negative" size="120px" />
@@ -245,7 +251,7 @@ onUnmounted(() => {
               flat
               bordered
               class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              :class="{ 'no-pointer-events': emitindo }"
               v-ripple
               @click="emitir('preferencial')"
             >
@@ -262,7 +268,7 @@ onUnmounted(() => {
               flat
               bordered
               class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              :class="{ 'no-pointer-events': emitindo }"
               v-ripple
               @click="emitir('normal')"
             >
@@ -280,7 +286,7 @@ onUnmounted(() => {
               flat
               bordered
               class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'disabled no-pointer-events': sAtendimento.emitindo }"
+              :class="{ 'no-pointer-events': emitindo }"
               v-ripple
               @click="emitir('retirada')"
             >
@@ -293,7 +299,7 @@ onUnmounted(() => {
           </div>
           <!-- o pedido pelo celular: o link da loja com o código do minuto. Fica na mesma grade
           dos três botões, numa linha inteira, para as bordas alinharem -->
-          <div v-if="qrPedido && !sAtendimento.emitindo" class="col-12">
+          <div v-if="qrPedido" class="col-12">
             <q-card flat bordered class="row items-center no-wrap q-pa-md">
               <img
                 :src="qrPedido"
@@ -314,8 +320,9 @@ onUnmounted(() => {
             </q-card>
           </div>
         </div>
-        <q-spinner-dots v-if="sAtendimento.emitindo" color="primary" size="48px" class="q-mt-xl" />
       </div>
     </template>
+
+    <q-inner-loading :showing="emitindo" dark color="white" size="96px" />
   </q-page>
 </template>

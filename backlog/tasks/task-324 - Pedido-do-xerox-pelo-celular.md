@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-17 03:16'
+updated_date: '2026-12-17 18:36'
 labels:
   - negocios
 dependencies:
@@ -90,6 +90,7 @@ Decisões (14/12/2026):
 - [x] #46 No Só algumas, as páginas aparecem em miniatura, quatro por linha, com o número embaixo; tocar marca ou desmarca e escreve no campo, e o que se escreve no campo marca as miniaturas
 - [x] #47 No Só algumas, os botões Coloridas e Preto e branco marcam só as páginas com cor ou só as sem cor; enquanto procura, o botão tocado mostra o spinner com a contagem
 - [x] #48 Fotos escolhidas depois de uma montagem pronta abrem uma montagem nova, com tamanho, papel e cópias próprios e um card à parte no resumo, sem mexer na que já está feita; o + de dentro da montagem põe a foto nela mesma, e a montagem que ficou sem concluir aparece no resumo com Falta montar as folhas
+- [x] #49 Tocar numa fila do totem não esconde o QR do pedido nem faz a tela piscar ou pular: enquanto a senha sai, o spinner aparece flutuando no meio da tela, com o fundo escurecido
 <!-- AC:END -->
 
 ## Implementation Notes
