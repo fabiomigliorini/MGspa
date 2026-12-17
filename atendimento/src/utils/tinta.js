@@ -1,10 +1,11 @@
 // O branco de cada página do PDF (TASK-324), para o sulfite não receber página carregada de
-// tinta. A jato de tinta (o A4 colorido e todo A3) encharca o sulfite com tinta demais: o papel
-// enruga e enrosca na impressora. A regra do Fábio (17/12/2026), para o A4 sulfite em qualquer cor
-// e para o A3 sulfite: toda página que vai para o papel precisa ter branco (pixel sem impressão)
-// em pelo menos 50% da área no A4 e 80% no A3 (o A3 sulfite é para texto e projeto). Se uma página
-// fica abaixo, o sulfite fica desabilitado com o motivo, e sobram o cartão e o fotográfico, que
-// aguentam a tinta e não têm limite.
+// tinta na jato de tinta. A jato de tinta (o A4 colorido e todo A3) encharca o sulfite com tinta
+// demais: o papel enruga e enrosca na impressora. O A4 preto e branco sai na laser, que não molha
+// o papel, e não tem limite. A regra do Fábio (17/12/2026), para o sulfite que vai para a jato de
+// tinta: toda página que vai para o papel precisa ter branco (pixel sem impressão) em pelo menos
+// 50% da área no A4 colorido e 80% no A3 (o A3 sulfite é para texto e projeto). Se uma página fica
+// abaixo, no A4 o colorido fica desabilitado com o motivo (sobra o preto e branco) e no A3 o
+// sulfite; o cartão e o fotográfico aguentam a tinta e não têm limite.
 //
 // A conta: o celular desenha cada página com o pdf.js e olha todos os pixels. Branco é o pixel em
 // que nenhuma tinta passa de 10%: o fundo levemente acinzentado ou amarelado, a sujeira do
@@ -22,8 +23,13 @@
 // gigante (a planta em A0) desenha com no máximo 8 milhões de pixels (o A3 a 200 dpi tem 7,7). O
 // pdf.js só carrega quando chega um PDF.
 
-// o branco mínimo de cada página, de 0 a 1, no sulfite de cada tamanho
-export const BRANCO_MINIMO = { A4: 0.5, A3: 0.8 }
+// o branco mínimo de cada página no sulfite, de 0 a 1, no tamanho e na cor; null quando sai na
+// laser e não tem limite
+export const brancoMinimo = (tamanho, colorido) => {
+  if (tamanho === 'A3') return 0.8
+  if (tamanho === 'A4' && colorido) return 0.5
+  return null
+}
 
 // a tinta que ainda conta como branco, de 0 a 1, e o canal que corresponde a ela (230)
 const TINTA_DO_BRANCO = 0.1

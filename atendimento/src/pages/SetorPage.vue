@@ -14,7 +14,7 @@ import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
 import { abrirPdf, cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
 import { acharColoridas } from 'src/utils/coloridas'
-import { BRANCO_MINIMO, medirBranco } from 'src/utils/tinta'
+import { brancoMinimo, medirBranco } from 'src/utils/tinta'
 import {
   apagarArquivo,
   apagarArquivosDoSetor,
@@ -747,18 +747,16 @@ const motivoDoTipo = (tipo) => {
   if (!p) return `Não tem no ${tamanhoEscolhido.value}`
   // o sulfite não leva foto: encharca e enrosca na copiadora
   if (ehMontagem(atual.value) && !p.foto) return 'Indisponível para fotos'
-  // nem o documento com página carregada de tinta
-  if (!p.foto && tintaDaVez.value) return tintaDaVez.value.motivo
+  // nem o documento com página carregada de tinta, no A3 (o A4 trava só o colorido, na cor)
+  if (!p.foto && tintaDoSulfite.value) return tintaDoSulfite.value.motivo
   return null
 }
 // o sulfite e o branco das páginas escolhidas (src/utils/tinta.js): a página com menos branco que o
-// tamanho aceita deixa o sulfite desabilitado, com os números dela no PDF como veio (os que o
-// cliente usou no Quais páginas). Enquanto mede, o sulfite espera (conferindo); o PDF que não abre
-// aqui não é medido e o sulfite fica liberado: o atendente confere no balcão. null quando pode, ou
-// { motivo, conferindo }
-const tintaDaVez = computed(() => {
+// mínimo deixa a opção desabilitada, com os números dela no PDF como veio (os que o cliente usou
+// no Quais páginas). Enquanto mede, a opção espera (conferindo); o PDF que não abre aqui não é
+// medido e fica liberado: o atendente confere no balcão. null quando pode, ou { motivo, conferindo }
+const tintaPesada = (minimo) => {
   const a = atual.value
-  const minimo = BRANCO_MINIMO[tamanhoEscolhido.value]
   const t = a?.tinta
   if (!minimo || !t || t.falhou || ehMontagem(a)) return null
   const total = t.total ?? a.paginasOriginal
@@ -781,7 +779,11 @@ const tintaDaVez = computed(() => {
     return { motivo: `Conferindo as páginas (${t.brancos.length} de ${total})`, conferindo: true }
   }
   return null
-})
+}
+// o sulfite no tamanho escolhido, em qualquer cor: só o A3, que vai todo para a jato de tinta
+const tintaDoSulfite = computed(() => tintaPesada(brancoMinimo(tamanhoEscolhido.value, false)))
+// o sulfite colorido: no A4 só ele vai para a jato de tinta; o preto e branco sai na laser
+const tintaDoColorido = computed(() => tintaPesada(brancoMinimo(tamanhoEscolhido.value, true)))
 // o sulfite que já vinha marcado (o do arquivo anterior, o Alterar do resumo, a troca para o A3,
 // o F5) sai quando não pode, e o cliente escolhe outro. Enquanto as páginas são conferidas ele
 // fica marcado, e o Continuar espera
@@ -790,7 +792,7 @@ watch(
     etapa.value === 'como' &&
     !!tipoEscolhido.value &&
     !!motivoDoTipo(tipoEscolhido.value) &&
-    !tintaDaVez.value?.conferindo,
+    !tintaDoSulfite.value?.conferindo,
   (naoPode) => {
     if (!naoPode) return
     tipoEscolhido.value = null
@@ -816,7 +818,24 @@ const precoDoTipo = (tipo) => {
   return precos.length ? [`a partir de ${formataReal(Math.min(...precos))} ${unidade}`] : []
 }
 
+// o colorido do sulfite com página carregada de tinta fica desabilitado, com o motivo
+const motivoDaCor = (cor) => {
+  if (!cor || !papel.value || papel.value.foto) return null
+  return tintaDoColorido.value?.motivo ?? null
+}
+// o colorido que já vinha marcado sai quando não pode, como o sulfite acima
+watch(
+  () =>
+    etapa.value === 'como' &&
+    atual.value?.opcoes.cor === true &&
+    !!motivoDaCor(true) &&
+    !tintaDoColorido.value?.conferindo,
+  (naoPode) => {
+    if (naoPode) Object.assign(atual.value.opcoes, { cor: null, paginascor: null })
+  },
+)
 const escolherCor = (cor) => {
+  if (motivoDaCor(cor)) return
   Object.assign(atual.value.opcoes, { cor, paginascor: null })
 }
 
@@ -991,8 +1010,9 @@ const faltaComo = computed(() => {
 const confirmarComo = () => {
   if (regraCopias(quantidade.value) !== true) return
   atual.value.opcoes.copias = parseInt(quantidade.value)
-  // o sulfite que ficou marcado espera a tinta das páginas ser conferida
-  if (papel.value && !papel.value.foto && tintaDaVez.value?.conferindo) {
+  // o sulfite (ou o colorido dele) que ficou marcado espera a tinta das páginas ser conferida
+  const tinta = atual.value.opcoes.cor ? tintaDoColorido.value : tintaDoSulfite.value
+  if (papel.value && !papel.value.foto && tinta?.conferindo) {
     $q.notify({ color: 'red-5', message: 'Aguarde: estamos conferindo as páginas do arquivo.' })
     return
   }
@@ -1976,11 +1996,14 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="col">
                     <q-card
-                      v-ripple
+                      v-ripple="!motivoDaCor(true)"
                       flat
                       bordered
-                      class="cursor-pointer full-height q-pa-sm text-center"
-                      :class="{ 'bg-blue-1': atual.opcoes.cor === true }"
+                      class="full-height q-pa-sm text-center"
+                      :class="{
+                        'cursor-pointer': !motivoDaCor(true),
+                        'bg-blue-1': atual.opcoes.cor === true,
+                      }"
                       @click="escolherCor(true)"
                     >
                       <q-icon
@@ -1990,9 +2013,16 @@ onBeforeUnmount(() => {
                         size="20px"
                         class="absolute-top-right q-ma-xs"
                       />
-                      <q-icon name="palette" color="orange-8" size="32px" />
+                      <q-icon
+                        name="palette"
+                        :color="motivoDaCor(true) ? 'grey-4' : 'orange-8'"
+                        size="32px"
+                      />
                       <div class="text-body2 text-weight-medium q-mt-xs">Colorido</div>
-                      <div class="text-caption text-grey-7">
+                      <div v-if="motivoDaCor(true)" class="text-caption text-grey-6">
+                        {{ motivoDaCor(true) }}
+                      </div>
+                      <div v-else class="text-caption text-grey-7">
                         {{ formataReal(papel.preco.cor) }} a página
                       </div>
                     </q-card>
