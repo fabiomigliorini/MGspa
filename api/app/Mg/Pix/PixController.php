@@ -67,9 +67,10 @@ class PixController
         }
         // a janela Consultar PIX sugere comecar de onde a ultima consulta
         // completa chegou, menos a folga (TASK-328)
-        $ret = $qry->get(['codportador', 'portador', 'pixconsultadoate'])->map(fn ($p) => [
+        $ret = $qry->get(['codportador', 'portador', 'codbanco', 'pixconsultadoate'])->map(fn ($p) => [
             'codportador' => $p->codportador,
             'portador' => $p->portador,
+            'codbanco' => $p->codbanco,
             'inicio' => PixService::inicioConsulta($p)->format('Y-m-d H:i:s'),
         ]);
         return response()->json($ret, 200);

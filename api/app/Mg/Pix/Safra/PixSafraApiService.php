@@ -142,6 +142,14 @@ class PixSafraApiService
         );
     }
 
+    // Desde 07/12/2026 a resposta do Safra acima de ~1 KB vem quebrada. Com
+    // gzip o corpo chega com bytes trocados por EF BF BD (curl: "incorrect
+    // header check"); sem gzip o Akamai devolve 500. 3 PIX dao ~900 bytes; 4
+    // ja' quebram. Se mesmo os 3 passam de 1 KB (PIX com mensagem do pagador),
+    // busca os mesmos 3 um por pagina e devolve como se fosse a pagina de 3
+    // (TASK-328)
+    const ITENS_POR_PAGINA = 3;
+
     public static function consultarPix(
         Filial $filial,
         string $token,
@@ -149,12 +157,55 @@ class PixSafraApiService
         string $fim = null,
         int $paginaAtual = 0
     ): array {
-        // No maximo 3 PIX por pagina: desde 07/12/2026 a resposta do Safra
-        // acima de ~1 KB vem quebrada. Com gzip o corpo chega com bytes
-        // trocados por EF BF BD (curl: "incorrect header check"); sem gzip o
-        // Akamai devolve 500. 3 PIX dao ~900 bytes; 4 ja' quebram (TASK-328)
+        try {
+            return static::consultarPaginaPix($filial, $token, $inicio, $fim, $paginaAtual, static::ITENS_POR_PAGINA);
+        } catch (\Exception $e) {
+            if ($e->getCode() != CURLE_BAD_CONTENT_ENCODING) {
+                throw $e;
+            }
+        }
+        $pix = [];
+        $primeiro = $paginaAtual * static::ITENS_POR_PAGINA;
+        for ($item = $primeiro; $item < $primeiro + static::ITENS_POR_PAGINA; $item++) {
+            try {
+                $ret = static::consultarPaginaPix($filial, $token, $inicio, $fim, $item, 1);
+            } catch (\Exception $e) {
+                if ($e->getCode() != CURLE_BAD_CONTENT_ENCODING) {
+                    throw $e;
+                }
+                $n = $item + 1;
+                throw new \Exception("O Safra devolveu quebrado o {$n}º PIX da consulta, mesmo sozinho na página", $e->getCode());
+            }
+            // erro do padrao do Banco Central: devolve para quem chamou tratar
+            if (!isset($ret['parametros']['paginacao'])) {
+                return $ret;
+            }
+            $pix = array_merge($pix, $ret['pix'] ?? []);
+            $total = $ret['parametros']['paginacao']['quantidadeTotalDeItens'];
+            if ($item + 1 >= $total) {
+                break;
+            }
+        }
+        $ret['pix'] = $pix;
+        $ret['parametros']['paginacao'] = [
+            'paginaAtual' => $paginaAtual,
+            'itensPorPagina' => static::ITENS_POR_PAGINA,
+            'quantidadeDePaginas' => (int) ceil($total / static::ITENS_POR_PAGINA),
+            'quantidadeTotalDeItens' => $total,
+        ];
+        return $ret;
+    }
+
+    private static function consultarPaginaPix(
+        Filial $filial,
+        string $token,
+        ?string $inicio,
+        ?string $fim,
+        int $paginaAtual,
+        int $itensPorPagina
+    ): array {
         $data = [
-            'paginacao.itensPorPagina' => 3,
+            'paginacao.itensPorPagina' => $itensPorPagina,
         ];
         if (!empty($inicio)) {
             $data['inicio'] = $inicio;

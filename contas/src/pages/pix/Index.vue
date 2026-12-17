@@ -152,6 +152,7 @@ const abrirConsulta = async () => {
     portadoresConsulta.value = data.map((p) => ({
       codportador: p.codportador,
       portador: p.portador,
+      codbanco: p.codbanco,
       inicio: p.inicio,
       marcado: true,
       consultando: false,
@@ -444,35 +445,44 @@ onMounted(() => {
 
     <!-- Dialog Consultar PIX -->
     <q-dialog v-model="dialogConsulta">
-      <q-card flat style="width: 600px; max-width: 90vw">
-        <q-form @submit.prevent="consultar()">
+      <q-card flat style="width: 320px; max-width: 90vw; height: 600px; max-height: 85vh">
+        <q-form class="column no-wrap full-height" @submit.prevent="consultar()">
           <q-item-label header class="text-h6">Consultar PIX</q-item-label>
           <q-separator inset />
           <template v-if="!consultaIniciada">
-            <q-card-section class="text-caption text-grey-7 q-pb-none">
+            <q-card-section class="text-caption text-grey-7">
               Cada banco começa de onde a última consulta completa chegou. Para importar um período
               que ficou para trás, mude o início.
             </q-card-section>
-            <q-card-section>
-              <div class="row q-col-gutter-md items-center">
-                <template v-for="p in portadoresConsulta" :key="p.codportador">
-                  <div class="col-12 col-sm-6">
-                    <q-checkbox v-model="p.marcado" :label="p.portador" />
-                  </div>
-                  <div class="col-12 col-sm-6">
+            <q-list separator class="col scroll">
+              <q-item
+                v-for="p in portadoresConsulta"
+                :key="p.codportador"
+                clickable
+                :active="p.marcado"
+                active-class="bg-blue-1"
+                @click="p.marcado = !p.marcado"
+              >
+                <q-item-section avatar>
+                  <LogoPagamento :logo="logoBanco(p)" size="40px" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ p.portador }}</q-item-label>
+                  <div v-if="p.marcado" class="q-mt-sm" @click.stop>
                     <MgInputData
                       v-model="p.inicio"
                       type="timestamp"
                       label="A partir de"
-                      :readonly="!p.marcado"
-                      :rules="[(v) => !p.marcado || !!v || 'Informe o início']"
+                      hide-bottom-space
+                      :rules="[(v) => !!v || 'Informe o início']"
                     />
                   </div>
-                </template>
-              </div>
-            </q-card-section>
+                  <q-item-label v-else caption>não consultar</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
           </template>
-          <q-card-section v-else>
+          <q-card-section v-else class="col scroll">
             <div v-for="p in portadoresMarcados" :key="p.codportador" class="q-mb-md">
               <div class="row items-center no-wrap q-mb-xs">
                 <div class="col text-body2 ellipsis">{{ p.portador }}</div>

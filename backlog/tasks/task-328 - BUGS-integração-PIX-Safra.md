@@ -33,7 +33,7 @@ Regra decidida com o Fábio: no nosso banco de dados só entra o que a gente con
 - [x] #5 Cobrança só fica cancelada quando o nosso pedido de cancelar é aceito
 - [x] #6 Janela do QR não fecha nem para de consultar enquanto a cobrança não tem PIX
 - [x] #7 SQL em api/database acerta as cobranças já gravadas: com PIX = CONCLUIDA; CONCLUIDA sem PIX volta a ATIVA ou EXPIRADO pelo relógio (rodado no dev)
-- [x] #8 Consulta de PIX recebidos do Safra funciona apesar da resposta acima de ~1 KB vir quebrada (no máximo 3 PIX por página)
+- [x] #8 Consulta de PIX recebidos do Safra funciona apesar da resposta acima de ~1 KB vir quebrada (no máximo 3 PIX por página; se mesmo os 3 quebram, busca um por um)
 - [x] #9 Consulta de PIX recebidos (automática, nos três bancos) começa de onde a última consulta completa chegou (o fim dela) menos 1 hora; portador sem horário gravado consulta as últimas 36 horas
 - [x] #10 Janela Consultar PIX do Contas não consulta sozinha: abre com cada portador marcado e o horário de início sugerido, e só consulta quando o usuário confirma
 - [x] #11 Filtro de horário do GET /pix do Safra, 3 horas fora, tratado no código do Safra com o porquê comentado
@@ -72,4 +72,11 @@ Testes (17/12/2026, dev):
 - pix:consultar no agendador do dev: primeira passada de 36 horas no Safra com 210 PIX em 2 min 14 s, sem erro; a seguinte desde o horário gravado menos 1 hora, 18 PIX em 12 s. BB Imperial e Andre Maggi sem PIX não quebram mais. --pagina não avança o horário; a consulta completa avança.
 - Janela Consultar PIX (headless no contas-dev): abrir não consulta; início vazio recusa com Informe o início; desmarcado fica só leitura e não é consultado; nenhum marcado desabilita Consultar; Cancelar fecha sem consultar; Consultar usa o mesmo fim em todas as páginas e fecha sozinha sem erro; ao reabrir, o início é o fim da consulta menos 1 hora.
 - Não testado: pagar um QR de verdade pelo Negócios (precisa de alguém pagando).
+
+Página de 3 que quebra (17/12/2026, achado na consulta manual desde 01/12 no contas-dev):
+- Safra FDF, página 9 de 3 (1.326 PIX desde 01/12): os 3 PIX trazem a mensagem do pagador (infoPagador) e a página passa de 1 KB; veio quebrada (190 bytes EF BF BD, Error while processing content unencoding: incorrect header check). Os mesmos 3, um por página, vêm certos (426, 491 e 493 bytes).
+- PixSafraApiService::consultarPix: se a página de 3 quebra (curl 61, CURLE_BAD_CONTENT_ENCODING), busca os mesmos 3 com 1 por página e devolve como a página de 3 (paginacao refeita). Se um PIX quebra sozinho, o erro diz qual da consulta.
+- Teste (dev, só a chamada ao Safra, sem gravar): páginas 8, 9, 10, 441 e 442 com a paginação de 3 certa; a 9 voltou com os 3 PIX.
+
+Janela Consultar PIX refeita (17/12/2026, a pedido): lista estreita (320 px, altura fixa, só a lista rola), cada banco com o logo; clicar na linha marca/desmarca (marcada com fundo azul claro); marcada mostra o campo A partir de embaixo do nome, desmarcada mostra não consultar. GET v1/pix/portadores devolve também o codbanco, para o logo.
 <!-- SECTION:NOTES:END -->
