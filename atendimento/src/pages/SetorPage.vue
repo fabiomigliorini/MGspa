@@ -14,6 +14,7 @@ import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
 import { abrirPdf, cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
 import { acharColoridas } from 'src/utils/coloridas'
+import { BRANCO_MINIMO, medirBranco } from 'src/utils/tinta'
 import {
   apagarArquivo,
   apagarArquivosDoSetor,
@@ -134,7 +135,7 @@ const leituraQr = computed(() => {
 // ---- os arquivos ----
 // a lista, na ordem em que o cliente pôs: { chave, nome, tamanho, tipo ('pdf' é documento,
 //   'imagem' vai para a montagem), arquivo (o que sobe), original (o PDF como veio), miniatura,
-//   token, enviado, paginas, paginasOriginal, paginasPrevia, selecao, progresso, erro, controle, deteccao, iniciado, configurado, opcoes: { papel, cor, paginascor,
+//   token, enviado, paginas, paginasOriginal, paginasPrevia, selecao, progresso, erro, controle, deteccao, tinta, iniciado, configurado, opcoes: { papel, cor, paginascor,
 //   frenteverso, copias, encadernacao, encadernacaoanterior, plastificacao } }; a foto tem também
 //   o grupo, a chave da montagem dela
 const lista = ref([])
@@ -204,6 +205,7 @@ const novoItem = (dados) =>
     erro: null,
     controle: null,
     deteccao: null,
+    tinta: null,
     iniciado: false,
     configurado: false,
     opcoes: opcoesVazias(),
@@ -350,6 +352,7 @@ const seguirComNovos = async (novos) => {
 const preparar = (item) => {
   if (item.tipo !== 'pdf') return miniatura(item)
   contar(item)
+  if (!ehMontagem(item)) medirTinta(item)
   if (!item.token) enviarArquivo(item)
 }
 const contar = async (item) => {
@@ -360,6 +363,31 @@ const contar = async (item) => {
   if (!item.paginasOriginal) item.paginasOriginal = n
   if (!item.paginasPrevia && item.arquivo === item.original) item.paginasPrevia = n
 }
+// o branco de cada página, para o sulfite (as regras e a conta estão em src/utils/tinta.js). Mede
+// o PDF inteiro, como veio, assim que ele entra: corre enquanto o cliente escolhe as páginas, e o
+// Como vai sair? olha só as escolhidas. Um arquivo de cada vez; não vai para o rascunho (o F5
+// mede de novo). tinta: { arquivo (o original medido), brancos (de 0 a 1, um por página, na
+// ordem), total, falhou }
+let filaTinta = Promise.resolve()
+const medirTinta = (item) => {
+  if (item.tinta?.arquivo === item.original) return
+  item.tinta = { arquivo: item.original, brancos: [], total: null, falhou: false }
+  const tinta = item.tinta
+  filaTinta = filaTinta.then(async () => {
+    const parou = () => !lista.value.includes(item) || item.tinta !== tinta
+    if (parou()) return
+    const abriu = await medirBranco(
+      item.original,
+      (pagina, branco, total) => {
+        tinta.total = total
+        tinta.brancos.push(branco)
+      },
+      parou,
+    )
+    if (!abriu) tinta.falhou = true
+  })
+}
+
 // uma de cada vez: muitas fotos abertas juntas pesam no celular
 let filaMiniatura = Promise.resolve()
 const miniatura = (item) => {
@@ -719,8 +747,56 @@ const motivoDoTipo = (tipo) => {
   if (!p) return `Não tem no ${tamanhoEscolhido.value}`
   // o sulfite não leva foto: encharca e enrosca na copiadora
   if (ehMontagem(atual.value) && !p.foto) return 'Indisponível para fotos'
+  // nem o documento com página carregada de tinta
+  if (!p.foto && tintaDaVez.value) return tintaDaVez.value.motivo
   return null
 }
+// o sulfite e o branco das páginas escolhidas (src/utils/tinta.js): a página com menos branco que o
+// tamanho aceita deixa o sulfite desabilitado, com os números dela no PDF como veio (os que o
+// cliente usou no Quais páginas). Enquanto mede, o sulfite espera (conferindo); o PDF que não abre
+// aqui não é medido e o sulfite fica liberado: o atendente confere no balcão. null quando pode, ou
+// { motivo, conferindo }
+const tintaDaVez = computed(() => {
+  const a = atual.value
+  const minimo = BRANCO_MINIMO[tamanhoEscolhido.value]
+  const t = a?.tinta
+  if (!minimo || !t || t.falhou || ehMontagem(a)) return null
+  const total = t.total ?? a.paginasOriginal
+  if (!total) return { motivo: 'Conferindo as páginas…', conferindo: true }
+  const escolhidas = a.selecao
+    ? lerPaginas(a.selecao, a.paginasOriginal).paginas || []
+    : Array.from({ length: total }, (_, i) => i + 1)
+  const pesadas = escolhidas.filter((n) => t.brancos[n - 1] < minimo)
+  if (pesadas.length) {
+    const quais = escreverPaginas(pesadas)
+    const onde =
+      pesadas.length == 1
+        ? `na página ${quais}`
+        : quais.length <= 12
+          ? `nas páginas ${quais}`
+          : `em ${pesadas.length} páginas`
+    return { motivo: `Indisponível: muita tinta ${onde}`, conferindo: false }
+  }
+  if (escolhidas.some((n) => t.brancos[n - 1] === undefined)) {
+    return { motivo: `Conferindo as páginas (${t.brancos.length} de ${total})`, conferindo: true }
+  }
+  return null
+})
+// o sulfite que já vinha marcado (o do arquivo anterior, o Alterar do resumo, a troca para o A3,
+// o F5) sai quando não pode, e o cliente escolhe outro. Enquanto as páginas são conferidas ele
+// fica marcado, e o Continuar espera
+watch(
+  () =>
+    etapa.value === 'como' &&
+    !!tipoEscolhido.value &&
+    !!motivoDoTipo(tipoEscolhido.value) &&
+    !tintaDaVez.value?.conferindo,
+  (naoPode) => {
+    if (!naoPode) return
+    tipoEscolhido.value = null
+    aplicarPapel()
+  },
+)
 const escolherTipo = (tipo) => {
   if (motivoDoTipo(tipo)) return
   tipoEscolhido.value = tipo
@@ -915,6 +991,11 @@ const faltaComo = computed(() => {
 const confirmarComo = () => {
   if (regraCopias(quantidade.value) !== true) return
   atual.value.opcoes.copias = parseInt(quantidade.value)
+  // o sulfite que ficou marcado espera a tinta das páginas ser conferida
+  if (papel.value && !papel.value.foto && tintaDaVez.value?.conferindo) {
+    $q.notify({ color: 'red-5', message: 'Aguarde: estamos conferindo as páginas do arquivo.' })
+    return
+  }
   const falta = faltaComo.value
   if (falta.length) {
     tentouComo.value = true
