@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-11-21 18:28'
-updated_date: '2026-12-16 23:34'
+updated_date: '2026-12-17 17:28'
 labels:
   - negocios
 dependencies:
@@ -55,6 +55,8 @@ Origem: pedido do Fábio em 21/11/2026. Histórico das decisões nas notas.
 - [ ] #26 Fatura da FDF separada da fatura da Migliorini, com boleto da FDF
 - [ ] #27 NBS e código de tributação nacional também no cadastro de produto do MGLara
 - [x] #28 Frete, seguro, outras e juros do negócio entram no valor e na descrição da nota de serviço, no botão do negócio e na nota consolidada
+- [x] #29 Observações do negócio vão para as observações da nota de serviço gerada pelo botão do negócio, abaixo do Referente ao Negócio
+- [x] #30 Inscrição estadual do cliente sai nas observações da nota de serviço gerada pelo botão do negócio (o grupo do tomador na nota nacional não tem campo para ela)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -220,4 +222,6 @@ Pedido do Fábio (28/11/2026): o cadastro de produto do MGLara (produto/form) ga
 Decisão (30/11/2026): os 63 produtos do xerox levam o mesmo par, NBS 1.1806.51.00 + código 13.04.01 (reprografia), para o negócio e o consolidado saírem numa nota só e evitar confusão na operação. Não vai para a contabilidade aprovar. Antes eram 6 pares, mais o acesso à internet sem par (o Nova NFS-e recusava o negócio inteiro). Pesou: 83% da venda já é 13.04; em jul/2026, 14,9% dos negócios com xerox gerariam 2 ou 3 notas; encadernação (14.08) e plastificação (14.05) têm item próprio na lista, mas sem cópia junto e com nota modelo 55 são 158 de 66.783 negócios em jan–jul/2026 (0,24%, R$ 7.119 de R$ 854 mil). Descartados: 13.05.01 (gráfica; a regra geral da Cosit 68/2013 é Anexo II) e 17.02.02 (pode se misturar com as notas administrativas da FDF no consolidado). Referência: consulta SP RC 31972/2025 (papelaria do Simples: cópia + encadernação só no 13.04, sujeito só ao ISS). api/database/nfse_xerox_produtos.sql e doc-8 atualizados; rodado no dev. Nenhum código mudou: o sistema já agrupa pelo par.
 
 Teste e correção (30/11/2026, pedido do Fábio), com o par único: API em transação com rollback (38 verificações: 63 produtos num negócio = uma nota, acesso à internet, mercadoria junto, desconto, devolução, filial sem NFS-e, cancelamento, consolidado, XML da DPS nos dois leiautes com o par certo, cadastro do produto), nfse_xerox_produtos.sql partindo do produto ainda mercadoria e rodado duas vezes, e a tela Nota de Serviços do Período no Chrome sem tela. Corrigido: negócio com 100% de desconto no serviço gerava nota de valor líquido zero, que o formulário recusa e o Enviar numeraria; agora o Nova NFS-e recusa com mensagem (NotaFiscalServicoNegocioService::gerar). Em julho/2026 não houve nenhum caso. Não testado: envio à Sefin (o 13.04.01 já foi autorizado em homologação) e o botão na tela do negocios.
+
+17/12/2026: cliente reclamou que a IE não aparece na nota de serviço. O XSD da DPS (TCInfoPessoa, 1.01 e restrita) só tem CPF/CNPJ, NIF, CAEPF, IM, nome, endereço, telefone e e-mail: não tem IE. Decisão do Fábio: a IE vai nas observações (xInfComp, "Informações complementares" do DANFSe), só na nota gerada pelo botão do negócio, não na digitada no notas. NotaFiscalServicoNegocioService::gerar monta as observações: "Referente ao Negócio #N", "Inscrição Estadual do Tomador: <ie>" (como está no cadastro, sem máscara: o formataInscricaoEstadual corta quando o tamanho não bate) e as observações do negócio, uma por linha (na DPS a quebra vira " | "; no DANFSe volta a ser quebra de linha).
 <!-- SECTION:NOTES:END -->

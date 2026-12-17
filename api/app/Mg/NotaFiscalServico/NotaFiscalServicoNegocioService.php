@@ -165,9 +165,20 @@ class NotaFiscalServicoNegocioService
         $filial = Filial::findOrFail($negocio->codfilial);
         $competencia = Carbon::today()->toDateString();
         $codpessoa = static::tomador($negocio);
-        $retido = $codpessoa ? (bool) Pessoa::whereKey($codpessoa)->value('retemiss') : false;
+        $tomador = $codpessoa ? $negocio->Pessoa : null;
+        $retido = (bool) $tomador?->retemiss;
         $mes = FilialSimplesService::doMes($filial->codfilial, $competencia);
         $codnegocio = str_pad($negocio->codnegocio, 8, '0', STR_PAD_LEFT);
+        // o negocio e as observacoes dele vao nas observacoes (informacoes complementares), como na NF-e.
+        // A IE do tomador tambem: o grupo do tomador na DPS nao tem campo para ela
+        $observacoes = "Referente ao Negócio #{$codnegocio}";
+        $ie = trim((string) $tomador?->ie);
+        if ($ie !== '') {
+            $observacoes .= "\nInscrição Estadual do Tomador: {$ie}";
+        }
+        if (!empty(trim((string) $negocio->observacoes))) {
+            $observacoes .= "\n" . trim($negocio->observacoes);
+        }
 
         $notas = [];
         foreach ($grupos as $g) {
@@ -181,8 +192,7 @@ class NotaFiscalServicoNegocioService
                 'codtributacaonacional' => $g['codtributacaonacional'],
                 'codnbs' => $g['codnbs'],
                 'descricao' => static::cortar(implode("\n", $g['linhas'])),
-                // o negocio vai nas observacoes (informacoes complementares), como na NF-e
-                'observacoes' => "Referente ao Negócio #{$codnegocio}",
+                'observacoes' => static::cortar($observacoes),
                 'valorservico' => round($g['valorservico'], 2),
                 'valordescontoincondicionado' => round($g['valordesconto'], 2) ?: null,
                 'issretido' => $retido,
@@ -215,7 +225,7 @@ class NotaFiscalServicoNegocioService
         return $negocio->codpessoa;
     }
 
-    // A descricao da DPS vai ate 2000 caracteres
+    // A descricao e as observacoes (xInfComp) da DPS vao ate 2000 caracteres
     protected static function cortar(string $texto): string
     {
         return mb_strlen($texto) > 2000 ? mb_substr($texto, 0, 1997) . '...' : $texto;
