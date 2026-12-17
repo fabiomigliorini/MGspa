@@ -71,6 +71,8 @@ class AtendimentoPedidoController extends Controller
             // na mesma encadernação do arquivo anterior
             'arquivos.*.encadernacaoanterior' => 'boolean',
             'arquivos.*.plastificacao' => 'boolean',
+            // a montagem das fotos: quantas fotos tem
+            'arquivos.*.fotos' => 'nullable|integer|min:1|max:1000',
         ];
     }
 
@@ -105,6 +107,8 @@ class AtendimentoPedidoController extends Controller
             'cnpj' => 'nullable|string|max:20',
             // a prova do QR do totem: com ela o pedido entra direto na fila
             'presenca' => 'nullable|string|max:100',
+            // o cliente disse que esta' na loja: o pedido entra na fila ao enviar
+            'naloja' => 'nullable|boolean',
             // o pedido mandado pela pagina da senha do papel fica naquela senha
             'senha' => 'nullable|uuid',
         ], static::mensagens());
@@ -123,6 +127,18 @@ class AtendimentoPedidoController extends Controller
     public function pedido(Request $request, $token)
     {
         return ['data' => AtendimentoPedidoService::publico(static::pedidoPeloToken($token))];
+    }
+
+    /** O arquivo do pedido, para a previa na pagina do cliente: so' com o token do pedido. */
+    public function arquivoPublico($token, $codatendimentopedidoarquivo)
+    {
+        $arquivo = static::pedidoPeloToken($token)
+            ->AtendimentoPedidoArquivoS()
+            ->findOrFail($codatendimentopedidoarquivo);
+        abort_if($arquivo->apagado, 410, 'O arquivo deste pedido já foi apagado.');
+        $disco = Storage::disk(AtendimentoPedidoService::DISK);
+        abort_unless($disco->exists($arquivo->arquivo), 404, 'Arquivo não encontrado.');
+        return $disco->response($arquivo->arquivo, $arquivo->nome, [], 'inline');
     }
 
     public function chegada($token)

@@ -5,12 +5,13 @@ import { useQuasar } from 'quasar'
 import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
+import CardArquivo from 'components/CardArquivo.vue'
 import PreviaArquivo from 'components/PreviaArquivo.vue'
 import MgMontagemFotos from '@components/montagem/MgMontagemFotos.vue'
 import { lerMiniatura } from '@components/montagem/imagens'
 import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
-import { contarPaginas, cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
+import { abrirPdf, cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
 import { acharColoridas } from 'src/utils/coloridas'
 import {
   apagarArquivo,
@@ -25,13 +26,14 @@ import {
 // montagem (várias por folha) e o PDF é documento. Depois passa PDF por PDF ("Arquivo 2 de 3"): as
 // páginas e o "Como vai sair?", com as cópias, o papel, a cor, os lados, a encadernação e a
 // plastificação numa tela só e o preço de cada uma; do segundo arquivo em diante as opções vêm
-// marcadas como as do anterior. As fotos para imprimir vêm depois: o tamanho da folha, e a montagem
-// das folhas, que vira um PDF só. No fim, o preferencial, os dados e o resumo, onde o Alterar refaz um
-// arquivo e volta para o resumo. O pedido em andamento fica no celular (o rascunho, por 24 horas):
-// recarregar a página continua de onde parou. Quem leu o QR do totem já está na loja: o pedido
-// entra na fila ao enviar, com a espera contada da leitura. Quem veio pelo "Mandar os arquivos"
-// da página da senha do papel (?senha=token) põe o pedido naquela senha: o lugar e a fila continuam
-// os do papel, então não tem a pergunta do preferencial.
+// marcadas como as do anterior. As fotos para imprimir vêm depois: o tamanho da folha (na lista), e
+// a montagem das folhas, que vira um PDF só. No fim, o resumo com os dados, se está na loja e se é
+// preferencial: o Alterar refaz um arquivo e volta para o resumo, e o Enviar já envia. O pedido em andamento fica no
+// celular (o rascunho, por 24 horas): recarregar a página continua de onde parou. Quem está na loja
+// (diz no resumo, ou leu o QR do totem) entra na fila ao enviar; com o QR, a espera conta da
+// leitura. Quem veio pelo "Mandar os arquivos" da página da senha do papel (?senha=token) põe o
+// pedido naquela senha: o lugar e a fila continuam os do papel, então não tem a pergunta do
+// preferencial.
 
 const $q = useQuasar()
 const route = useRoute()
@@ -79,7 +81,7 @@ const conferirSetor = async () => {
     // sem localização: segue sem conferir
   }
 }
-// o endereço da loja no mapa: o linkMaps escolhe o app (o Mapas no iPhone, o Google Maps nos outros)
+// o endereço da loja no mapa: o linkMaps escolhe o app (Mapas no iPhone, Google Maps nos outros)
 const linkDoMapa = computed(() => {
   const s = setor.value
   return s?.endereco ? linkMaps(s.cidade, s.endereco, s.numero, s.cep) : null
@@ -88,7 +90,7 @@ const linkDoMapa = computed(() => {
 // ---- as etapas ----
 // arquivos → cada documento: [paginas] → como [→ coloridas, e volta] →
 // as fotos para imprimir (o tamanho da folha se escolhe na lista): montagem → como →
-// preferencial → dados → resumo
+// resumo (com os dados, a loja e o preferencial)
 const etapa = ref('arquivos')
 const historico = ref([]) // [{ etapa, atual }]
 const atual = ref(null) // o arquivo da vez
@@ -100,22 +102,27 @@ const ir = (proxima, item = atual.value) => {
   window.scrollTo({ top: 0 })
 }
 const voltar = () => {
-  const anterior = historico.value.pop()
+  const anterior = historico.value.at(-1)
   if (!anterior) return
+  // o primeiro passo volta para o começo: os arquivos escolhidos saem
+  if (anterior.etapa === 'arquivos' && lista.value.length) {
+    desistir()
+    return
+  }
+  historico.value.pop()
   etapa.value = anterior.etapa
   atual.value = anterior.atual
   window.scrollTo({ top: 0 })
 }
 
-// os botões no fim da página, que rolam com ela: o Voltar e a ação principal da etapa (as etapas
-// de quadro avançam no toque e levam só o Voltar; a montagem tem os dela)
+// os botões no fim da página, que rolam com ela: o Voltar e a ação principal da etapa (a montagem
+// tem os dela)
 const podeVoltar = computed(() => historico.value.length > 0 && etapa.value !== 'resumo')
 const temAcao = computed(
   () =>
-    (etapa.value === 'arquivos' && lista.value.length > 0 && !fotosRevelar.value.length) ||
-    (etapa.value === 'paginas' && soAlgumas.value) ||
+    etapa.value === 'paginas' ||
     (etapa.value === 'coloridas' && !procurando.value) ||
-    ['como', 'dados', 'resumo'].includes(etapa.value),
+    ['como', 'resumo'].includes(etapa.value),
 )
 
 // ---- leu o QR do totem: o lugar na fila conta da leitura (a prova vale uma hora) ----
@@ -273,10 +280,12 @@ const aoEscolher = (evento) => {
   const escolhidos = [...(evento.target.files || [])]
   evento.target.value = ''
   let recusados = 0
+  const novos = []
   for (const f of escolhidos) {
-    if (f.type === 'application/pdf' || TIPOS_FOTO.includes(f.type)) adicionar(f)
+    if (f.type === 'application/pdf' || TIPOS_FOTO.includes(f.type)) novos.push(adicionar(f))
     else recusados++
   }
+  if (['arquivos', 'resumo'].includes(etapa.value) && novos.length) seguirComNovos(novos)
   if (recusados) {
     $q.notify({
       color: 'red-5',
@@ -302,6 +311,24 @@ const adicionar = (f) => {
   lista.value.push(item)
   guardarArquivo(codsetor.value, item.chave, f)
   preparar(item)
+  return item
+}
+
+// escolheu os arquivos (no começo ou no "Quero imprimir mais um" do resumo): eles já seguem para
+// as etapas deles, sem lista. O PDF espera as páginas contadas, para saber se pergunta quais; as
+// fotos começam na folha A4, que se troca na montagem
+const preparando = ref(false)
+const seguirComNovos = async (novos) => {
+  if (novos.some((a) => a.tipo === 'imagem') && !tamanhoFotos.value) {
+    tamanhoFotos.value = tamanhoFotoPadrao()
+  }
+  preparando.value = true
+  try {
+    await Promise.all(novos.filter((a) => a.tipo === 'pdf').map(contar))
+  } finally {
+    preparando.value = false
+  }
+  if (['arquivos', 'resumo'].includes(etapa.value)) seguir()
 }
 
 // o que o arquivo precisa ao entrar na lista (e ao voltar do rascunho): as páginas contadas no
@@ -312,8 +339,9 @@ const preparar = (item) => {
   if (!item.token) enviarArquivo(item)
 }
 const contar = async (item) => {
-  if (item.paginasOriginal) return
-  const n = await contarPaginas(item.original)
+  if (item.paginasOriginal && item.formato) return
+  const { paginas: n, formato } = await abrirPdf(item.original)
+  if (formato) item.formato = formato
   if (!n) return
   if (!item.paginasOriginal) item.paginasOriginal = n
   if (!item.paginasPrevia && item.arquivo === item.original) item.paginasPrevia = n
@@ -354,7 +382,7 @@ const tirar = (item) => {
   consertarJunto(item)
   lista.value = lista.value.filter((a) => a !== item)
   esquecer(item)
-  // sem arquivo nenhum, volta para a lista
+  // sem arquivo nenhum, volta para o começo
   if (!lista.value.length && etapa.value !== 'arquivos') {
     historico.value = []
     etapa.value = 'arquivos'
@@ -373,33 +401,7 @@ const tirarMontagem = () => {
   })
 }
 
-// a prévia do arquivo tocado na lista
-const vendo = ref(null)
-const vendoPrevia = computed({
-  get: () => !!vendo.value,
-  set: (v) => {
-    if (!v) vendo.value = null
-  },
-})
-
-// a lista só segue com os documentos sem erro: o que não subiu, tenta de novo ou sai
-const podeContinuar = computed(
-  () => lista.value.length > 0 && !documentos.value.some((a) => a.erro),
-)
-// com fotos, a lista acaba no tamanho da folha delas: o quadro tocado já segue, sem o Continuar
-const escolherTamanhoFotos = (tamanho) => {
-  tamanhoFotos.value = tamanho
-  if (!podeContinuar.value) {
-    $q.notify({
-      color: 'red-5',
-      message: 'Algum arquivo não subiu: tente de novo ou tire da lista para continuar.',
-    })
-    return
-  }
-  seguir()
-}
-
-// o + da lista: pergunta se vêm fotos ou PDFs
+// o "Quero imprimir mais um" do resumo: pergunta se vêm fotos ou PDFs
 const adicionando = ref(false)
 
 // ---- o caminho: arquivo por arquivo, depois as fotos, depois os dados ----
@@ -409,7 +411,7 @@ const temPaginas = (a) => !ehMontagem(a) && a?.tipo === 'pdf' && (a.paginasOrigi
 const primeiraOpcao = (a) => (ehMontagem(a) ? 'montagem' : temPaginas(a) ? 'paginas' : 'como')
 
 // o que falta: o documento sem opções, as fotos sem montagem (ou que mudaram depois dela), as
-// opções da montagem; nada faltando, o resumo (ou, na primeira vez, o preferencial e os dados)
+// opções da montagem; nada faltando, o resumo com os dados
 const proximo = () => {
   const doc = documentos.value.find((a) => !a.configurado)
   if (doc) return [primeiraOpcao(doc), doc]
@@ -417,13 +419,12 @@ const proximo = () => {
     if (!montagem.value || montagemDesatualizada.value) return ['montagem', null]
     if (!montagem.value.configurado) return ['como', montagem.value]
   }
-  return [viuResumo.value ? 'resumo' : etapaDepoisDosArquivos(), null]
+  return ['resumo', null]
 }
 const seguir = () => ir(...proximo())
 
 // o Alterar do resumo: o arquivo passa pelas etapas dele e volta para o resumo
 const alterar = (item) => ir(primeiraOpcao(item), ehMontagem(item) ? null : item)
-const adicionarArquivos = () => ir('arquivos', null)
 
 // o que aparece em cima de cada etapa do arquivo: qual é ele
 const cabecalho = computed(() => {
@@ -434,12 +435,17 @@ const cabecalho = computed(() => {
   if (!a || !['paginas', 'coloridas', 'como'].includes(e)) return null
   // montada, as fotos viraram as páginas do PDF da montagem
   if (ehMontagem(a)) return `Páginas para imprimir (${paginasDe(a)})`
-  return `Arquivo ${documentos.value.indexOf(a) + 1} de ${documentos.value.length} · ${a.nome}`
+  return `Arquivo ${documentos.value.indexOf(a) + 1} de ${documentos.value.length}`
 })
 
 // a prévia acompanha o arquivo: grande o bastante para conferir sem empurrar as opções para longe
 const alturaPrevia = computed(() =>
   Math.round(Math.max(180, Math.min(360, $q.screen.height * 0.32))),
+)
+
+// no resumo, a prévia de cada arquivo é menor: a lista inteira cabe rolando
+const alturaResumo = computed(() =>
+  Math.round(Math.max(140, Math.min(220, $q.screen.height * 0.22))),
 )
 
 const aoContarPaginas = (n) => {
@@ -520,6 +526,16 @@ const folhas = (a) => {
   const n = paginasDe(a)
   if (!n) return null
   return a.opcoes.frenteverso ? Math.ceil(n / 2) : n
+}
+
+// o título do card no resumo: o que é, sem o nome do arquivo (a prévia mostra)
+const tituloDoArquivo = (a, i) => {
+  if (ehMontagem(a)) {
+    const n = a.paginasOriginal
+    return `Fotos (${fotosRevelar.value.length}) · ${n} ${n == 1 ? 'folha' : 'folhas'}`
+  }
+  const n = paginasDe(a)
+  return `Arquivo ${i + 1}${n ? ` · ${n} ${n == 1 ? 'página' : 'páginas'}` : ''}`
 }
 
 const descricao = (opcoes) => {
@@ -739,6 +755,11 @@ watch([etapa, atual], ([e, a]) => {
   const p = papelDe(a.opcoes.papel)
   tamanhoEscolhido.value = ehMontagem(a) ? a.folha : (p?.tamanho ?? null)
   tipoEscolhido.value = p ? tipoDoPapel(p) : null
+  // o PDF ainda não escolhido começa no tamanho da página dele (o do anterior não vale)
+  const formato = !ehMontagem(a) && !a.configurado ? a.formato : null
+  if (formato && formato !== tamanhoEscolhido.value && tamanhosDePapel.value.includes(formato)) {
+    escolherTamanho(formato)
+  }
   ajustar(a)
   quantidade.value = a.opcoes.copias || 1
   a.opcoes.copias = quantidade.value
@@ -893,15 +914,18 @@ const confirmarComo = () => {
   seguir()
 }
 
-// ---- as fotos para imprimir: o tamanho da folha (A4 ou A3) na lista, depois a montagem; o tipo
-// do papel fica para o como vai sair ----
+// ---- as fotos para imprimir: a montagem, com o tamanho da folha (A4 ou A3) em cima dos layouts;
+// o tipo do papel fica para o como vai sair ----
 const tamanhoFotos = ref(null)
 // a montagem guardada (as folhas, o layout): voltar para ela, ou recarregar a página, abre como estava
 const estadoMontagem = ref(null)
 // o componente fica montado (escondido) depois de aberto: o Voltar volta para as folhas como estavam
 const montagemAberta = ref(false)
 watch(etapa, (e) => {
-  if (e === 'montagem') montagemAberta.value = true
+  if (e !== 'montagem') return
+  // as fotos sem a folha ainda (o rascunho antigo) começam no A4
+  if (!tamanhoFotos.value) tamanhoFotos.value = tamanhoFotoPadrao()
+  montagemAberta.value = true
 })
 const fotosDaMontagem = computed(() =>
   fotosRevelar.value.map((a) => ({ chave: a.chave, arquivo: a.arquivo })),
@@ -916,6 +940,17 @@ const precoFolhaFoto = (tamanho) => {
     .map((p) => p.preco.unico ?? p.preco.pb)
   return precos.length ? `a partir de ${formataReal(Math.min(...precos))} a folha` : null
 }
+// as fotos começam no A4 (o tradicional), se a loja tem papel de foto nele
+const tamanhoFotoPadrao = () =>
+  tamanhosFoto.value.includes('A4') ? 'A4' : (tamanhosFoto.value[0] ?? 'A4')
+// as folhas que a montagem oferece, em quadros em cima dos layouts
+const folhasFoto = computed(() =>
+  tamanhosFoto.value.map((t) => ({
+    tamanho: t,
+    titulo: TAMANHOS_FOLHA[t],
+    detalhe: [MEDIDAS[t], precoFolhaFoto(t)].filter(Boolean),
+  })),
+)
 
 // a montagem pronta deixa de valer quando as fotos, o tamanho ou as folhas mudam depois dela
 const chavesDasFotos = computed(() => fotosRevelar.value.map((a) => a.chave).join('|'))
@@ -977,16 +1012,9 @@ watch(
   },
 )
 
-// quem já chegou ao resumo e voltou para pôr outro arquivo volta direto para ele
-const viuResumo = ref(false)
-watch(etapa, (e) => {
-  if (e === 'resumo') viuResumo.value = true
-})
-// a senha do papel já diz se é preferencial: dos arquivos vai direto aos dados
-const etapaDepoisDosArquivos = () => (senhaToken ? 'dados' : 'preferencial')
-
 // ---- o preço: a conta é do servidor, com a faixa do total de cada papel no pedido ----
-const preferencial = ref(null)
+// começa no normal, ou no preferencial se foi o que o cliente escolheu no último pedido
+const preferencial = ref(!!sAtendimento.cliente?.preferencial)
 const orcamento = ref(null)
 const calculando = ref(false)
 const completas = (o) =>
@@ -999,7 +1027,12 @@ const completas = (o) =>
 const payload = computed(() =>
   arquivos.value
     .filter((a) => a.token && completas(a.opcoes))
-    .map((a) => ({ token: a.token, ...a.opcoes })),
+    // a montagem leva quantas fotos tem: a página do pedido mostra "Fotos (6)", como o resumo
+    .map((a) => ({
+      token: a.token,
+      ...a.opcoes,
+      ...(ehMontagem(a) ? { fotos: fotosRevelar.value.length } : {}),
+    })),
 )
 // as linhas da conta do arquivo: o que é cada item e quanto vai dele
 const nomeDoItem = (item) =>
@@ -1053,22 +1086,22 @@ const calcular = () => {
     }
   }, 300)
 }
-watch(() => JSON.stringify([payload.value, preferencial.value]), calcular)
+// o preferencial muda a fila: a conta é refeita quando ele muda
+watch(() => JSON.stringify([payload.value, !!preferencial.value]), calcular)
 
 const FILAS = {
-  rapido: 'Você entra na fila do rápido.',
-  normal: 'Você entra na fila normal.',
-  preferencial: 'Você entra na fila preferencial.',
-}
-
-const escolherPreferencial = (sim) => {
-  preferencial.value = sim
-  ir('dados')
+  rapido: 'fila rápida',
+  normal: 'fila normal',
+  preferencial: 'fila preferencial',
 }
 
 // ---- os dados ----
 // o celular que já fez pedido lembra os dados do último
-const dados = ref({ nome: null, celular: null, cnpj: null, ...sAtendimento.cliente })
+const dados = ref({
+  nome: sAtendimento.cliente?.nome ?? null,
+  celular: sAtendimento.cliente?.celular ?? null,
+  cnpj: sAtendimento.cliente?.cnpj ?? null,
+})
 const regraNome = (v) => (!!v && v.trim().length >= 2) || 'Informe o seu nome'
 const regraCelular = (v) =>
   (!!v && v.replace(/\D/g, '').length >= 10) || 'Celular com DDD: (66) 99999-9999'
@@ -1076,6 +1109,10 @@ const regraDocumento = (v) => {
   const n = (v || '').replace(/[^0-9A-Za-z]/g, '')
   return !n || n.length === 11 || n.length === 14 || 'CPF com 11 números ou CNPJ com 14'
 }
+// já está na loja: o pedido entra na fila ao enviar; vai buscar depois: entra no "Já estou na
+// loja" da página do pedido. Quem leu o QR do totem vem no "Estou na loja"; quem veio pelo link,
+// no "Vou buscar depois". A senha do papel já está na fila
+const naLoja = ref(null)
 
 // ---- enviar ----
 const fotosPendentes = computed(
@@ -1083,6 +1120,7 @@ const fotosPendentes = computed(
 )
 const podeEnviar = computed(
   () =>
+    (!!senhaToken || (naLoja.value !== null && preferencial.value !== null)) &&
     arquivos.value.length > 0 &&
     arquivos.value.every((a) => a.configurado) &&
     !fotosPendentes.value &&
@@ -1104,6 +1142,7 @@ const enviar = async () => {
       celular: dados.value.celular,
       cnpj: dados.value.cnpj || null,
       senha: senhaToken,
+      naloja: !senhaToken && naLoja.value === true,
     })
     // o pedido foi: o rascunho sai do celular
     limparRascunho()
@@ -1126,6 +1165,7 @@ const CAMPOS_GUARDADOS = [
   'paginas',
   'paginasOriginal',
   'paginasPrevia',
+  'formato',
   'selecao',
   'iniciado',
   'configurado',
@@ -1144,8 +1184,8 @@ const rascunho = computed(() => ({
   tamanhoFotos: tamanhoFotos.value,
   estadoMontagem: estadoMontagem.value,
   preferencial: preferencial.value,
-  viuResumo: viuResumo.value,
   setorConfirmado: setorConfirmado.value,
+  naLoja: naLoja.value,
   dados: { ...dados.value },
   etapa: etapa.value,
   atual: atual.value?.chave ?? null,
@@ -1218,19 +1258,26 @@ const restaurar = async () => {
 
   lista.value = itens
   montagem.value = daMontagem
-  tamanhoFotos.value = r.tamanhoFotos ?? null
+  tamanhoFotos.value =
+    r.tamanhoFotos ?? (itens.some((a) => a.tipo === 'imagem') ? tamanhoFotoPadrao() : null)
   estadoMontagem.value = r.estadoMontagem ?? null
-  viuResumo.value = !!r.viuResumo
   setorConfirmado.value = !!r.setorConfirmado
-  if (!senhaToken && r.preferencial !== undefined) preferencial.value = r.preferencial
+  naLoja.value = r.naLoja ?? null
+  if (!senhaToken && r.preferencial != null) preferencial.value = r.preferencial
   dados.value = { ...dados.value, ...r.dados }
   for (const a of [...itens, ...(daMontagem ? [daMontagem] : [])]) preparar(a)
 
   // a etapa onde parou; as páginas coloridas voltam para o como vai sair (a busca não fica
-  // guardada), e o papel e a cor, que eram etapas, também
+  // guardada), e o papel e a cor, que eram etapas, também; o preferencial e os dados, que eram
+  // etapas, são o resumo
   const daChave = (chave) =>
     chave === CHAVE_MONTAGEM ? daMontagem : itens.find((a) => a.chave === chave) || null
-  const deVolta = (e) => (['coloridas', 'cor', 'papel'].includes(e) ? 'como' : e)
+  const deVolta = (e) =>
+    ['coloridas', 'cor', 'papel'].includes(e)
+      ? 'como'
+      : ['preferencial', 'dados'].includes(e)
+        ? 'resumo'
+        : e
   const e = deVolta(r.etapa)
   const a = daChave(r.atual)
   const valeEtapa =
@@ -1238,9 +1285,11 @@ const restaurar = async () => {
     !(ETAPAS_DO_ARQUIVO.includes(e) && !a) &&
     !(e === 'montagem' && !(tamanhoFotos.value && fotosRevelar.value.length))
   if (perdidos || !valeEtapa || e === 'arquivos') {
+    // sem a lista: com arquivos, segue para o que falta neles (o Voltar volta ao começo)
     historico.value = []
     atual.value = null
     etapa.value = 'arquivos'
+    if (itens.length) seguir()
   } else {
     const volta = (r.historico || [])
       .map((h) => ({ etapa: deVolta(h.etapa), atual: daChave(h.atual) }))
@@ -1259,31 +1308,48 @@ const restaurar = async () => {
   })
 }
 
-// começar de novo: tudo sai do celular, e a lista volta vazia
+// começar de novo: tudo sai do celular, e volta para o começo
+const limparTudo = () => {
+  for (const a of [...lista.value, montagem.value]) {
+    a?.controle?.abort()
+    if (a?.miniatura) URL.revokeObjectURL(a.miniatura)
+  }
+  limparRascunho()
+  lista.value = []
+  montagem.value = null
+  estadoMontagem.value = null
+  tamanhoFotos.value = null
+  montagemAberta.value = false
+  historico.value = []
+  atual.value = null
+  naLoja.value = !!leituraQr.value
+  if (!senhaToken) preferencial.value = !!sAtendimento.cliente?.preferencial
+  etapa.value = 'arquivos'
+  window.scrollTo({ top: 0 })
+  guardando = true
+}
+// em todas as etapas, sempre perguntando antes
 const comecarDeNovo = () => {
   $q.dialog({
     title: 'Começar de novo?',
+    message:
+      'Tem certeza que deseja abandonar tudo e recomeçar do zero? Os arquivos e as escolhas ' +
+      'deste pedido saem do celular.',
+    cancel: { label: 'Continuar o pedido', flat: true },
+    ok: { label: 'Começar de novo', flat: true, color: 'red-6' },
+  }).onOk(limparTudo)
+}
+// o Voltar do primeiro passo: volta para o começo sem os arquivos; com algum já escolhido, pergunta
+const desistir = () => {
+  if (!arquivos.value.some((a) => a.configurado)) {
+    limparTudo()
+    return
+  }
+  $q.dialog({
+    title: 'Voltar ao começo?',
     message: 'Os arquivos e as escolhas deste pedido saem do celular.',
     cancel: true,
-  }).onOk(() => {
-    for (const a of [...lista.value, montagem.value]) {
-      a?.controle?.abort()
-      if (a?.miniatura) URL.revokeObjectURL(a.miniatura)
-    }
-    limparRascunho()
-    lista.value = []
-    montagem.value = null
-    estadoMontagem.value = null
-    tamanhoFotos.value = null
-    montagemAberta.value = false
-    historico.value = []
-    atual.value = null
-    viuResumo.value = false
-    if (!senhaToken) preferencial.value = null
-    etapa.value = 'arquivos'
-    window.scrollTo({ top: 0 })
-    guardando = true
-  })
+  }).onOk(limparTudo)
 }
 
 onMounted(async () => {
@@ -1315,6 +1381,9 @@ onMounted(async () => {
   } catch {
     // o rascunho que não volta não impede o pedido novo
   }
+  // leu o QR do totem agora: está na loja, mesmo que o rascunho dissesse que ia buscar depois
+  if (codigo && leituraQr.value) naLoja.value = true
+  else if (naLoja.value === null) naLoja.value = !!leituraQr.value
   restaurando.value = false
   guardando = true
   conferirSetor()
@@ -1417,7 +1486,8 @@ onBeforeUnmount(() => {
             v-if="montagemAberta && tamanhoFotos && fotosRevelar.length"
             v-show="etapa === 'montagem'"
             v-model:estado="estadoMontagem"
-            :folha="tamanhoFotos"
+            v-model:folha="tamanhoFotos"
+            :folhas="folhasFoto"
             :fotos="fotosDaMontagem"
             :tamanho-maximo="setor.tamanhomaximo"
             @pronto="aoMontar"
@@ -1425,8 +1495,11 @@ onBeforeUnmount(() => {
             @adicionar="escolherFotos"
           />
 
-          <!-- 1. os arquivos: todos numa lista só, pelos botões Fotos e PDFs -->
+          <!-- 1. o começo: Fotos ou PDFs; escolhidos, eles já seguem para as etapas deles -->
           <template v-if="etapa === 'arquivos'">
+            <!-- a loja do pedido, para conferir antes de começar -->
+            <div class="text-center text-h6 q-mb-md">{{ setor.setor }}</div>
+
             <q-card v-if="meusPedidos.length && !lista.length" flat bordered class="q-mb-md">
               <q-item-label header>Seus pedidos em {{ setor.setor }}</q-item-label>
               <q-list separator>
@@ -1447,7 +1520,12 @@ onBeforeUnmount(() => {
               </q-list>
             </q-card>
 
-            <template v-if="!lista.length">
+            <!-- abrindo os PDFs escolhidos (as páginas contadas no celular) -->
+            <div v-if="preparando" class="column items-center q-py-xl text-grey-8">
+              <q-spinner color="primary" size="40px" />
+              <div class="text-body2 q-mt-sm">Abrindo os arquivos…</div>
+            </div>
+            <template v-else>
               <div class="text-h6 q-mb-md">O que vai imprimir?</div>
               <!-- um quadro por botão, como o preferencial -->
               <div class="row q-col-gutter-md">
@@ -1485,158 +1563,6 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </template>
-
-            <template v-else>
-              <div class="text-h6">Seus arquivos</div>
-              <div class="text-body2 text-grey-7 q-mb-sm">Toque no arquivo para ver.</div>
-              <!-- um quadrado por arquivo: a foto inteira; o PDF, o nome e as páginas -->
-              <div class="row q-col-gutter-sm">
-                <div v-for="a in lista" :key="a.chave" class="col-4 col-sm-3">
-                  <q-card
-                    v-ripple
-                    flat
-                    bordered
-                    class="cursor-pointer relative-position overflow-hidden"
-                    @click="vendo = a"
-                  >
-                    <q-img v-if="a.miniatura" :src="a.miniatura" :alt="a.nome" :ratio="1" />
-                    <q-responsive v-else :ratio="1">
-                      <div class="column flex-center text-center q-pa-xs">
-                        <q-icon
-                          :name="a.tipo === 'pdf' ? 'picture_as_pdf' : 'image'"
-                          :color="a.erro ? 'red-6' : 'grey-7'"
-                          size="40px"
-                        />
-                        <template v-if="a.tipo === 'pdf'">
-                          <div class="text-caption full-width ellipsis q-mt-xs">{{ a.nome }}</div>
-                          <div v-if="a.erro" class="text-caption text-red-6 ellipsis-2-lines">
-                            {{ a.erro }}
-                          </div>
-                          <div v-else class="text-caption text-grey-7">
-                            <template v-if="paginasDe(a)">
-                              {{ paginasDe(a) }} {{ paginasDe(a) == 1 ? 'página' : 'páginas' }}
-                            </template>
-                            <template v-else>Enviando…</template>
-                          </div>
-                        </template>
-                      </div>
-                    </q-responsive>
-                    <!-- o PDF subindo: a barra no pé do quadrado -->
-                    <q-linear-progress
-                      v-if="a.tipo === 'pdf' && !a.token && !a.erro"
-                      :value="a.progresso"
-                      :indeterminate="a.progresso >= 1"
-                      color="primary"
-                      class="absolute-bottom"
-                    />
-                    <q-btn
-                      v-if="a.erro"
-                      unelevated
-                      dense
-                      round
-                      size="sm"
-                      color="grey-9"
-                      icon="refresh"
-                      class="absolute-top-left q-ma-xs"
-                      :aria-label="`Mandar de novo ${a.nome}`"
-                      @click.stop="enviarArquivo(a)"
-                    />
-                    <q-btn
-                      unelevated
-                      dense
-                      round
-                      size="sm"
-                      color="grey-9"
-                      icon="close"
-                      class="absolute-top-right q-ma-xs"
-                      :aria-label="`Tirar ${a.nome} da lista`"
-                      @click.stop="tirar(a)"
-                    />
-                  </q-card>
-                </div>
-                <!-- o último quadrado: mais arquivos, fotos ou PDFs -->
-                <div class="col-4 col-sm-3">
-                  <q-card
-                    v-ripple
-                    flat
-                    bordered
-                    class="cursor-pointer text-primary"
-                    @click="adicionando = true"
-                  >
-                    <q-responsive :ratio="1">
-                      <div class="column flex-center">
-                        <q-icon name="add" size="40px" />
-                        <div class="text-weight-medium">Adicionar</div>
-                      </div>
-                    </q-responsive>
-                  </q-card>
-                </div>
-              </div>
-              <div v-if="documentos.some((a) => a.erro)" class="text-body2 text-red-6 q-mt-sm">
-                Algum arquivo não subiu: tente de novo ou tire da lista para continuar.
-              </div>
-
-              <!-- as fotos: o tamanho da folha; o papel fica para o como vai sair -->
-              <template v-if="fotosRevelar.length">
-                <div class="text-subtitle1 text-weight-medium q-mt-lg q-mb-sm">
-                  As fotos, em qual tamanho de folha?
-                </div>
-                <div class="row q-col-gutter-md">
-                  <div v-for="t in tamanhosFoto" :key="t" class="col-6">
-                    <q-card
-                      v-ripple
-                      flat
-                      bordered
-                      class="cursor-pointer full-height q-pa-md text-center"
-                      :class="{ 'bg-blue-1': tamanhoFotos === t }"
-                      @click="escolherTamanhoFotos(t)"
-                    >
-                      <div class="text-h4 text-weight-bold text-primary">{{ t }}</div>
-                      <div class="text-body1 text-weight-medium text-grey-9 q-mt-xs">
-                        {{ TAMANHOS_FOLHA[t] }}
-                      </div>
-                      <div class="text-caption text-grey-6 q-mt-sm">{{ MEDIDAS[t] }}</div>
-                      <div v-if="precoFolhaFoto(t)" class="text-caption text-grey-6">
-                        {{ precoFolhaFoto(t) }}
-                      </div>
-                    </q-card>
-                  </div>
-                </div>
-              </template>
-
-              <!-- o + da lista: fotos ou PDFs -->
-              <q-dialog v-model="adicionando" position="bottom">
-                <q-card flat style="width: 600px; max-width: 100vw">
-                  <q-item-label header class="text-h6">Adicionar o quê?</q-item-label>
-                  <q-list separator class="q-pb-md">
-                    <q-item v-close-popup clickable @click="escolherFotos">
-                      <q-item-section avatar>
-                        <q-icon :name="ICONE_MONTAGEM" color="primary" size="40px" />
-                      </q-item-section>
-                      <q-item-section>
-                        <q-item-label class="text-subtitle1 text-weight-medium">Fotos</q-item-label>
-                        <q-item-label caption>
-                          Da galeria, várias de uma vez, montadas em folhas de fotos
-                        </q-item-label>
-                      </q-item-section>
-                    </q-item>
-                    <q-item v-close-popup clickable @click="escolherPdfs">
-                      <q-item-section avatar>
-                        <q-icon name="picture_as_pdf" color="primary" size="40px" />
-                      </q-item-section>
-                      <q-item-section>
-                        <q-item-label class="text-subtitle1 text-weight-medium">PDFs</q-item-label>
-                        <q-item-label caption>
-                          Vários de uma vez. Word, PowerPoint ou Excel: salve como PDF antes (no
-                          computador: Arquivo › Salvar como › PDF; no celular: Compartilhar ›
-                          Imprimir › salvar em PDF).
-                        </q-item-label>
-                      </q-item-section>
-                    </q-item>
-                  </q-list>
-                </q-card>
-              </q-dialog>
-            </template>
           </template>
 
           <!-- 2. quais páginas: todas ou só algumas (o PDF chega no balcão já cortado) -->
@@ -1654,8 +1580,15 @@ onBeforeUnmount(() => {
                   bordered
                   class="cursor-pointer full-height q-pa-md text-center"
                   :class="{ 'bg-blue-1': !soAlgumas }"
-                  @click="escolherTodas"
+                  @click="soAlgumas = false"
                 >
+                  <q-icon
+                    v-if="!soAlgumas"
+                    name="check_circle"
+                    color="primary"
+                    size="20px"
+                    class="absolute-top-right q-ma-xs"
+                  />
                   <q-icon :name="ICONE_TODAS" color="primary" size="72px" />
                   <div class="text-h6 text-weight-bold text-primary q-mt-sm">Todas</div>
                   <div class="text-body2 text-grey-8 q-mt-xs">
@@ -1672,6 +1605,13 @@ onBeforeUnmount(() => {
                   :class="{ 'bg-blue-1': soAlgumas }"
                   @click="soAlgumas = true"
                 >
+                  <q-icon
+                    v-if="soAlgumas"
+                    name="check_circle"
+                    color="primary"
+                    size="20px"
+                    class="absolute-top-right q-ma-xs"
+                  />
                   <q-icon :name="ICONE_ALGUMAS" color="primary" size="72px" />
                   <div class="text-h6 text-weight-bold text-primary q-mt-sm">Só algumas</div>
                   <div class="text-body2 text-grey-8 q-mt-xs">
@@ -2307,231 +2247,234 @@ onBeforeUnmount(() => {
             </q-card>
           </q-form>
 
-          <!-- 7. preferencial: os mesmos dois botões do totem -->
-          <template v-else-if="etapa === 'preferencial'">
-            <div class="text-h6 q-mb-md">Qual o seu atendimento?</div>
-            <div class="row q-col-gutter-md">
-              <div class="col-12 col-sm-6">
-                <q-card
-                  v-ripple
-                  flat
-                  bordered
-                  class="cursor-pointer full-height q-pa-lg text-center"
-                  :class="{ 'bg-blue-1': preferencial === true }"
-                  @click="escolherPreferencial(true)"
-                >
-                  <q-icon name="accessible" color="deep-purple" size="64px" />
-                  <div class="text-h5 text-weight-bold text-deep-purple q-mt-sm">Preferencial</div>
-                  <div class="text-body2 text-grey-8 q-mt-sm">
-                    Idosos (60 anos ou mais), gestantes, lactantes, pessoas com criança de colo e
-                    pessoas com deficiência
-                  </div>
-                </q-card>
-              </div>
-              <div class="col-12 col-sm-6">
-                <q-card
-                  v-ripple
-                  flat
-                  bordered
-                  class="cursor-pointer full-height q-pa-lg text-center"
-                  :class="{ 'bg-blue-1': preferencial === false }"
-                  @click="escolherPreferencial(false)"
-                >
-                  <q-icon name="confirmation_number" color="primary" size="64px" />
-                  <div class="text-h5 text-weight-bold text-primary q-mt-sm">Normal</div>
-                  <div class="text-body2 text-grey-8 q-mt-sm">Todos os outros atendimentos</div>
-                </q-card>
-              </div>
-            </div>
-            <div class="text-caption text-grey-7 q-mt-sm">
-              O atendente pode conferir o preferencial no balcão.
-            </div>
-          </template>
-
-          <!-- 8. os dados -->
-          <template v-else-if="etapa === 'dados'">
+          <!-- 8. os dados e o resumo: o Enviar confere os dados e já envia; o Alterar refaz o
+               arquivo e volta para cá -->
+          <q-form v-else-if="etapa === 'resumo'" id="setor-resumo" @submit.prevent="enviar">
             <div class="text-h6 q-mb-md">Seus dados</div>
-            <q-form id="setor-dados" @submit.prevent="ir('resumo', null)">
-              <q-card flat bordered>
-                <q-card-section>
-                  <div class="row q-col-gutter-md">
-                    <div class="col-12">
-                      <MgInput
-                        v-model="dados.nome"
-                        label="Nome"
-                        maxlength="100"
-                        autocomplete="name"
-                        autofocus
-                        :rules="[regraNome]"
-                      />
-                    </div>
-                    <div class="col-12">
-                      <MgInput
-                        v-model="dados.celular"
-                        label="Celular"
-                        type="tel"
-                        mask="(##) #####-####"
-                        autocomplete="tel"
-                        :rules="[regraCelular]"
-                      />
-                    </div>
-                    <div class="col-12">
-                      <MgInput
-                        v-model="dados.cnpj"
-                        label="CPF ou CNPJ (opcional, para a nota)"
-                        inputmode="numeric"
-                        maxlength="18"
-                        :rules="[regraDocumento]"
-                      />
-                    </div>
-                  </div>
-                </q-card-section>
-              </q-card>
-            </q-form>
-          </template>
-
-          <!-- 9. o resumo: o Alterar refaz o arquivo e volta para cá -->
-          <template v-else-if="etapa === 'resumo'">
-            <div class="text-h6 q-mb-sm">Confira o pedido</div>
             <q-card flat bordered>
-              <q-list separator>
-                <q-item v-for="(a, i) in arquivos" :key="a.chave">
-                  <q-item-section avatar>
-                    <q-icon
-                      :name="
-                        a.erro
-                          ? 'error'
-                          : ehMontagem(a)
-                            ? ICONE_MONTAGEM
-                            : a.tipo === 'pdf'
-                              ? 'picture_as_pdf'
-                              : 'image'
-                      "
-                      :color="a.erro ? 'red-5' : 'grey-6'"
+              <q-card-section>
+                <div class="row q-col-gutter-md">
+                  <div class="col-12">
+                    <MgInput
+                      v-model="dados.nome"
+                      label="Nome"
+                      maxlength="100"
+                      autocomplete="name"
+                      :autofocus="!dados.nome"
+                      :rules="[regraNome]"
                     />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      <template v-if="ehMontagem(a)">
-                        {{ i + 1 }}. Fotos ({{ fotosRevelar.length }}) · {{ a.paginasOriginal }}
-                        {{ a.paginasOriginal == 1 ? 'folha' : 'folhas' }}
-                      </template>
-                      <template v-else>{{ i + 1 }}. {{ a.nome }}</template>
-                    </q-item-label>
-                    <q-item-label caption>{{ descricao(a.opcoes) }}</q-item-label>
-                    <q-item-label
-                      v-if="ehMontagem(a) && montagemDesatualizada"
-                      caption
-                      class="text-red-6"
-                    >
-                      As fotos mudaram: toque em Alterar e conclua a montagem de novo.
-                    </q-item-label>
-                    <q-item-label v-if="a.erro" caption class="text-red-6">{{
-                      a.erro
-                    }}</q-item-label>
-                    <q-item-label v-else-if="contaDe(a)?.erro" caption class="text-red-6">
-                      {{ contaDe(a).erro }}
-                    </q-item-label>
-                    <q-linear-progress
-                      v-if="!a.token && !a.erro"
-                      :value="a.progresso"
-                      :indeterminate="a.progresso >= 1"
-                      color="primary"
-                      rounded
-                      class="q-mt-xs"
+                  </div>
+                  <div class="col-12">
+                    <MgInput
+                      v-model="dados.celular"
+                      label="Celular"
+                      type="tel"
+                      mask="(##) #####-####"
+                      autocomplete="tel"
+                      :rules="[regraCelular]"
                     />
-                  </q-item-section>
-                  <q-item-section side>
-                    <div class="text-grey-10">
-                      <template v-if="contaDe(a)">{{ formataReal(contaDe(a).valor) }}</template>
-                    </div>
-                    <div class="row no-wrap">
-                      <q-btn
-                        v-if="a.erro"
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="refresh"
-                        @click="enviarArquivo(a)"
-                      >
-                        <q-tooltip>Tentar de novo</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        v-else
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="tune"
-                        @click="alterar(a)"
-                      >
-                        <q-tooltip>Alterar</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="close"
-                        @click="ehMontagem(a) ? tirarMontagem() : tirar(a)"
-                      >
-                        <q-tooltip>Tirar do pedido</q-tooltip>
-                      </q-btn>
-                    </div>
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section class="text-weight-bold">Total estimado</q-item-section>
-                  <q-item-section side class="text-weight-bold text-grey-10">
-                    <q-spinner v-if="calculando || subindo" color="primary" size="20px" />
-                    <template v-else-if="orcamento">{{ formataReal(orcamento.valor) }}</template>
-                  </q-item-section>
-                </q-item>
-              </q-list>
+                  </div>
+                  <div class="col-12">
+                    <MgInput
+                      v-model="dados.cnpj"
+                      label="CPF ou CNPJ (opcional, para a nota)"
+                      inputmode="numeric"
+                      maxlength="18"
+                      :rules="[regraDocumento]"
+                    />
+                  </div>
+                </div>
+              </q-card-section>
             </q-card>
-            <div class="row justify-between q-mt-xs">
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="add"
-                label="Adicionar arquivos"
-                @click="adicionarArquivos"
-              />
-              <q-btn flat no-caps color="grey-7" label="Começar de novo" @click="comecarDeNovo" />
-            </div>
 
-            <q-list class="q-mt-sm">
-              <q-item class="q-px-none">
-                <q-item-section avatar>
-                  <q-icon name="person" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ dados.nome }}</q-item-label>
-                  <q-item-label caption>
-                    {{ dados.celular }}{{ dados.cnpj ? ` · ${dados.cnpj}` : '' }}
-                    {{ preferencial ? '· preferencial' : '' }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
+            <!-- onde está e qual atendimento: a senha do papel já está na fila, e diz qual é -->
+            <template v-if="!senhaToken">
+              <div class="row q-col-gutter-sm q-mt-md">
+                <div class="col">
+                  <q-card
+                    v-ripple
+                    flat
+                    bordered
+                    class="cursor-pointer full-height q-pa-sm text-center"
+                    :class="{ 'bg-blue-1': naLoja === false }"
+                    @click="naLoja = false"
+                  >
+                    <q-icon
+                      v-if="naLoja === false"
+                      name="check_circle"
+                      color="primary"
+                      size="20px"
+                      class="absolute-top-right q-ma-xs"
+                    />
+                    <q-icon name="schedule" color="grey-7" size="32px" />
+                    <div class="text-body2 text-weight-medium q-mt-xs">Vou buscar depois</div>
+                    <div class="text-caption text-grey-7">Na loja, toque em "Já estou na loja"</div>
+                  </q-card>
+                </div>
+                <div class="col">
+                  <q-card
+                    v-ripple
+                    flat
+                    bordered
+                    class="cursor-pointer full-height q-pa-sm text-center"
+                    :class="{ 'bg-blue-1': naLoja === true }"
+                    @click="naLoja = true"
+                  >
+                    <q-icon
+                      v-if="naLoja === true"
+                      name="check_circle"
+                      color="primary"
+                      size="20px"
+                      class="absolute-top-right q-ma-xs"
+                    />
+                    <q-icon name="storefront" color="grey-7" size="32px" />
+                    <div class="text-body2 text-weight-medium q-mt-xs">Estou na loja</div>
+                    <div class="text-caption text-grey-7">Entra na fila ao enviar</div>
+                  </q-card>
+                </div>
+              </div>
+              <div class="row q-col-gutter-sm q-mt-xs">
+                <div class="col">
+                  <q-card
+                    v-ripple
+                    flat
+                    bordered
+                    class="cursor-pointer full-height q-pa-sm text-center"
+                    :class="{ 'bg-blue-1': preferencial === false }"
+                    @click="preferencial = false"
+                  >
+                    <q-icon
+                      v-if="preferencial === false"
+                      name="check_circle"
+                      color="primary"
+                      size="20px"
+                      class="absolute-top-right q-ma-xs"
+                    />
+                    <q-icon name="confirmation_number" color="grey-7" size="32px" />
+                    <div class="text-body2 text-weight-medium q-mt-xs">Atendimento normal</div>
+                    <div class="text-caption text-grey-7">Todos os outros atendimentos</div>
+                  </q-card>
+                </div>
+                <div class="col">
+                  <q-card
+                    v-ripple
+                    flat
+                    bordered
+                    class="cursor-pointer full-height q-pa-sm text-center"
+                    :class="{ 'bg-blue-1': preferencial === true }"
+                    @click="preferencial = true"
+                  >
+                    <q-icon
+                      v-if="preferencial === true"
+                      name="check_circle"
+                      color="primary"
+                      size="20px"
+                      class="absolute-top-right q-ma-xs"
+                    />
+                    <q-icon name="accessibility_new" color="grey-7" size="32px" />
+                    <div class="text-body2 text-weight-medium q-mt-xs">Sou preferencial</div>
+                  </q-card>
+                </div>
+              </div>
+              <div class="text-caption text-grey-7 q-mt-sm">
+                O atendente pode conferir o preferencial no balcão.
+              </div>
+            </template>
+
+            <!-- um card por arquivo: a prévia em cima, o que vai ser feito embaixo -->
+            <div class="text-h6 q-mt-lg q-mb-sm">Confira o pedido</div>
+            <CardArquivo
+              v-for="(a, i) in arquivos"
+              :key="a.chave"
+              :arquivo="a.arquivo || false"
+              :altura="alturaResumo"
+              :titulo="tituloDoArquivo(a, i)"
+              :descricao="a.configurado ? descricao(a.opcoes) : null"
+              :valor="contaDe(a)?.valor ?? null"
+            >
+              <q-item-label v-if="!a.configurado" class="text-body2 text-red-6 q-mt-xs">
+                Falta escolher como vai sair: toque em Alterar.
+              </q-item-label>
+              <q-item-label
+                v-if="ehMontagem(a) && montagemDesatualizada"
+                caption
+                class="text-red-6"
+              >
+                As fotos mudaram: toque em Alterar e conclua a montagem de novo.
+              </q-item-label>
+              <q-item-label v-if="a.erro" caption class="text-red-6">{{ a.erro }}</q-item-label>
+              <q-item-label v-else-if="contaDe(a)?.erro" caption class="text-red-6">
+                {{ contaDe(a).erro }}
+              </q-item-label>
+              <q-linear-progress
+                v-if="!a.token && !a.erro"
+                :value="a.progresso"
+                :indeterminate="a.progresso >= 1"
+                color="primary"
+                rounded
+                class="q-mt-xs"
+              />
+              <template #acoes>
+                <div class="row no-wrap">
+                  <q-btn
+                    v-if="a.erro"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="refresh"
+                    @click="enviarArquivo(a)"
+                  >
+                    <q-tooltip>Tentar de novo</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-else
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="tune"
+                    @click="alterar(a)"
+                  >
+                    <q-tooltip>Alterar</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     dense
                     round
                     size="sm"
                     color="grey-7"
-                    icon="edit"
-                    @click="ir(etapaDepoisDosArquivos(), null)"
+                    icon="close"
+                    @click="ehMontagem(a) ? tirarMontagem() : tirar(a)"
                   >
-                    <q-tooltip>Alterar</q-tooltip>
+                    <q-tooltip>Tirar do pedido</q-tooltip>
                   </q-btn>
+                </div>
+              </template>
+            </CardArquivo>
+
+            <!-- mais um arquivo: pergunta se é foto ou PDF, e ele passa pelas etapas dele -->
+            <q-btn
+              outline
+              no-caps
+              color="primary"
+              icon="add"
+              label="Quero imprimir mais um"
+              class="full-width"
+              @click="adicionando = true"
+            />
+
+            <q-card flat bordered class="q-mt-md">
+              <q-item>
+                <q-item-section class="text-weight-bold">Total estimado</q-item-section>
+                <q-item-section side class="text-weight-bold text-grey-10">
+                  <q-spinner v-if="calculando || subindo" color="primary" size="20px" />
+                  <template v-else-if="orcamento">{{ formataReal(orcamento.valor) }}</template>
                 </q-item-section>
               </q-item>
-            </q-list>
+            </q-card>
 
             <div v-if="orcamento?.erro" class="text-body2 text-red-6 q-mt-sm">
               {{ orcamento.erro }}
@@ -2540,14 +2483,18 @@ onBeforeUnmount(() => {
               <template v-if="senhaToken">
                 O pedido fica na sua senha {{ senhaPapel?.senha }}: a sua vez continua a mesma.
               </template>
+              <template v-else-if="naLoja === false">
+                Quando chegar na loja, toque em "Já estou na loja" na página do pedido para entrar
+                na {{ FILAS[orcamento.fila] }}.
+              </template>
               <template v-else>
-                {{ FILAS[orcamento.fila] }}
-                <template v-if="leituraQr">
+                Você entra na {{ FILAS[orcamento.fila] }}.
+                <template v-if="naLoja && leituraQr">
                   Como você já está na loja, o pedido entra na fila assim que enviar, com a espera
                   contada desde as {{ leituraQr }}.
                 </template>
-                <template v-else>
-                  Quando chegar na loja, toque em "Já estou na loja" na página do pedido.
+                <template v-else-if="naLoja">
+                  Como você já está na loja, o pedido entra na fila assim que enviar.
                 </template>
               </template>
               O atendente confere o valor no balcão.
@@ -2555,7 +2502,7 @@ onBeforeUnmount(() => {
             <div v-if="subindo" class="text-caption text-grey-7 q-mt-sm">
               Aguarde, enviando os arquivos…
             </div>
-          </template>
+          </q-form>
 
           <!-- os botões no fim da página: o Voltar e a ação da etapa (a montagem tem os dela) -->
           <div
@@ -2572,17 +2519,7 @@ onBeforeUnmount(() => {
               @click="voltar"
             />
             <q-btn
-              v-if="etapa === 'arquivos' && lista.length && !fotosRevelar.length"
-              unelevated
-              color="primary"
-              size="lg"
-              label="Continuar"
-              class="col q-ml-sm"
-              :disable="!podeContinuar"
-              @click="seguir"
-            />
-            <q-btn
-              v-else-if="etapa === 'paginas' && soAlgumas"
+              v-if="etapa === 'paginas' && soAlgumas"
               unelevated
               color="primary"
               size="lg"
@@ -2591,6 +2528,15 @@ onBeforeUnmount(() => {
               form="setor-paginas"
               class="col q-ml-sm"
               :loading="cortando"
+            />
+            <q-btn
+              v-else-if="etapa === 'paginas'"
+              unelevated
+              color="primary"
+              size="lg"
+              label="Continuar"
+              class="col q-ml-sm"
+              @click="escolherTodas"
             />
             <q-btn
               v-else-if="etapa === 'coloridas' && !procurando"
@@ -2613,49 +2559,55 @@ onBeforeUnmount(() => {
               :disable="!tipoEscolhido"
             />
             <q-btn
-              v-else-if="etapa === 'dados'"
-              unelevated
-              color="primary"
-              size="lg"
-              label="Continuar"
-              type="submit"
-              form="setor-dados"
-              class="col q-ml-sm"
-            />
-            <q-btn
               v-else-if="etapa === 'resumo'"
               unelevated
               color="primary"
               size="lg"
               label="Enviar pedido"
+              type="submit"
+              form="setor-resumo"
               class="col"
               :disable="!podeEnviar"
               :loading="sAtendimento.salvando"
-              @click="enviar"
             />
           </div>
 
-          <!-- começar de novo, discreto, embaixo da lista -->
-          <div v-if="etapa === 'arquivos' && lista.length" class="text-center q-mt-md">
+          <!-- começar de novo, discreto, no fim de todas as etapas (embaixo do Enviar no resumo, e
+               dos botões da montagem); o começo não tem o que abandonar -->
+          <div v-if="etapa !== 'arquivos'" class="text-center q-mt-md">
             <q-btn flat no-caps color="grey-7" label="Começar de novo" @click="comecarDeNovo" />
           </div>
 
-          <!-- a prévia do arquivo tocado na lista -->
-          <q-dialog v-model="vendoPrevia">
+          <!-- o "Quero imprimir mais um" do resumo: fotos ou PDFs -->
+          <q-dialog v-model="adicionando" position="bottom">
             <q-card flat style="width: 600px; max-width: 100vw">
-              <q-item-label header class="text-h6 ellipsis">{{ vendo?.nome }}</q-item-label>
-              <q-card-section class="q-pt-none">
-                <q-card flat bordered class="q-pa-sm bg-grey-3">
-                  <PreviaArquivo
-                    v-if="vendo"
-                    :arquivo="vendo.arquivo"
-                    :altura="Math.round($q.screen.height * 0.55)"
-                  />
-                </q-card>
-              </q-card-section>
-              <q-card-actions align="right">
-                <q-btn v-close-popup flat label="Fechar" color="grey-8" />
-              </q-card-actions>
+              <q-item-label header class="text-h6">Adicionar o quê?</q-item-label>
+              <q-list separator class="q-pb-md">
+                <q-item v-close-popup clickable @click="escolherFotos">
+                  <q-item-section avatar>
+                    <q-icon :name="ICONE_MONTAGEM" color="primary" size="40px" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-subtitle1 text-weight-medium">Fotos</q-item-label>
+                    <q-item-label caption>
+                      Da galeria, várias de uma vez, montadas em folhas de fotos
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-close-popup clickable @click="escolherPdfs">
+                  <q-item-section avatar>
+                    <q-icon name="picture_as_pdf" color="primary" size="40px" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-subtitle1 text-weight-medium">PDFs</q-item-label>
+                    <q-item-label caption>
+                      Vários de uma vez. Word, PowerPoint ou Excel: salve como PDF antes (no
+                      computador: Arquivo › Salvar como › PDF; no celular: Compartilhar › Imprimir ›
+                      salvar em PDF).
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
             </q-card>
           </q-dialog>
         </template>

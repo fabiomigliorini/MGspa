@@ -1965,6 +1965,9 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 Route::get('setor/{codsetor}', "{$p}@setor")->whereNumber('codsetor');
                 Route::post('setor/{codsetor}/orcamento', "{$p}@orcamento")->whereNumber('codsetor');
                 Route::get('pedido/{token}', "{$p}@pedido")->whereUuid('token');
+                Route::get('pedido/{token}/arquivo/{codatendimentopedidoarquivo}', "{$p}@arquivoPublico")
+                    ->whereUuid('token')
+                    ->whereNumber('codatendimentopedidoarquivo');
             });
             Route::middleware('throttle:60,1,atendimento-escrita')->group(function () use ($p) {
                 Route::post('setor/{codsetor}/arquivo', "{$p}@arquivo")->whereNumber('codsetor');

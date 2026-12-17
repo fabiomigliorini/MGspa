@@ -24,7 +24,8 @@
 --                              paginas e as suas opcoes de impressao (papel,
 --                              cor, frente e verso, copias, encadernacao e
 --                              plastificacao) e o
---                              valor. Sobe antes do pedido (sem
+--                              valor. A montagem das fotos sobe como um PDF
+--                              e guarda quantas fotos tem (fotos). Sobe antes do pedido (sem
 --                              codatendimentopedido e sem opcoes) para a
 --                              conta de paginas sair na hora; o envio do
 --                              pedido amarra e grava as opcoes.
@@ -132,6 +133,7 @@ CREATE TABLE IF NOT EXISTS tblatendimentopedidoarquivo (
     encadernacao boolean,
     encadernacaoanterior boolean,
     plastificacao boolean,
+    fotos integer,
     valor numeric(14, 2),
     apagado timestamp(0) without time zone,
     criacao timestamp(0) without time zone DEFAULT now(),
@@ -145,6 +147,8 @@ CREATE TABLE IF NOT EXISTS tblatendimentopedidoarquivo (
 -- a tabela que ja' existia antes do colorido so' nas paginas coloridas e da encadernacao junto
 ALTER TABLE tblatendimentopedidoarquivo ADD COLUMN IF NOT EXISTS paginascor text;
 ALTER TABLE tblatendimentopedidoarquivo ADD COLUMN IF NOT EXISTS encadernacaoanterior boolean;
+-- e antes de a montagem guardar quantas fotos tem
+ALTER TABLE tblatendimentopedidoarquivo ADD COLUMN IF NOT EXISTS fotos integer;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_tblatendimentopedidoarquivo_token
     ON tblatendimentopedidoarquivo (token);
@@ -166,6 +170,8 @@ COMMENT ON COLUMN tblatendimentopedidoarquivo.paginascor IS
     'Com cor, so estas paginas saem coloridas (ex.: 2-4, 9) e as outras em preto e branco; nulo = todas';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.encadernacaoanterior IS
     'Encaderna junto com o arquivo anterior do pedido: uma encadernacao so, o kit pela soma das folhas';
+COMMENT ON COLUMN tblatendimentopedidoarquivo.fotos IS
+    'A montagem das fotos (o PDF das folhas montadas no celular): quantas fotos tem; nulo = documento';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.valor IS
     'Valor estimado do arquivo no envio (a faixa sai do total do mesmo produto no pedido)';
 COMMENT ON COLUMN tblatendimentopedidoarquivo.apagado IS 'A rotina diaria apagou o arquivo do disco';

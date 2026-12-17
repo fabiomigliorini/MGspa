@@ -507,14 +507,12 @@ export function primeiraLetraMaiuscula(str) {
 // ---------- Diversos ----------
 
 // o endereço no mapa: no iPhone, o Mapas da Apple (o app de mapa dele); nos outros, o Google Maps,
-// que no Android abre o app. O Chrome do computador que simula um iPhone se diz iPhone, mas tem o
-// navigator.userAgentData, que nenhum navegador do iPhone tem
+// que no Android abre o app. Quem diz é o user agent: o que se diz iPhone abre o Mapas
 export function linkMaps(cidade, endereco, numero, cep) {
   const busca = encodeURIComponent(
     [endereco, numero, cidade, cep].filter(Boolean).join(","),
   );
-  const iphone =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.userAgentData;
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
   return iphone
     ? `https://maps.apple.com/?q=${busca}`
     : `https://www.google.com/maps/search/?api=1&query=${busca}`;

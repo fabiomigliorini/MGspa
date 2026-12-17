@@ -2,8 +2,9 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { formataCodigo, formataReal, formataTimestamp } from '@components/formatters'
+import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
+import CardArquivo from 'components/CardArquivo.vue'
 import SenhaVez from 'components/SenhaVez.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
@@ -74,6 +75,48 @@ const chegar = async () => {
   }
 }
 
+// ---- a loja no mapa, para quem ainda vai buscar ----
+const enderecoDaLoja = computed(() => {
+  const p = pedido.value
+  if (!p?.endereco) return null
+  const cidade = [p.cidade, p.uf].filter(Boolean).join('/')
+  return [[p.endereco, p.numero].filter(Boolean).join(', '), cidade].filter(Boolean).join(' · ')
+})
+const linkDoMapa = computed(() => {
+  const p = pedido.value
+  return p?.endereco ? linkMaps(p.cidade, p.endereco, p.numero, p.cep) : null
+})
+
+// ---- as prévias dos arquivos: o conteúdo no lugar do nome, baixadas uma vez só (a página se
+// atualiza sozinha). Por código: null baixando, false sem prévia (apagado ou sem conexão) ----
+const previas = ref({})
+// o título do card, como no resumo do passo a passo: a montagem conta as fotos e as folhas
+const tituloDoArquivo = (a, i) => {
+  const n = a.paginas
+  if (a.fotos) return `Fotos (${a.fotos}) · ${n} ${n == 1 ? 'folha' : 'folhas'}`
+  return `Arquivo ${i + 1} · ${n} ${n == 1 ? 'página' : 'páginas'}`
+}
+const alturaPrevia = computed(() =>
+  Math.round(Math.max(140, Math.min(220, $q.screen.height * 0.22))),
+)
+const baixarPrevias = async () => {
+  for (const a of pedido.value?.arquivos || []) {
+    const cod = a.codatendimentopedidoarquivo
+    if (!cod || cod in previas.value) continue
+    if (a.apagado) {
+      previas.value[cod] = false
+      continue
+    }
+    previas.value[cod] = null
+    try {
+      const blob = await sAtendimento.arquivoDoPedido(token.value, cod)
+      previas.value[cod] = new File([blob], a.nome, { type: blob.type || 'application/pdf' })
+    } catch {
+      previas.value[cod] = false
+    }
+  }
+}
+
 // ---- cancelar ----
 const podeCancelar = computed(() => ['aberto', 'fila', 'chamado'].includes(pedido.value?.situacao))
 const cancelar = () => {
@@ -96,6 +139,7 @@ onMounted(async () => {
   sAtendimento.pedido = null
   await carregar()
   if (desmontado) return
+  baixarPrevias()
   document.addEventListener('visibilitychange', aoVoltarATela)
   timer = setTimeout(atualizar, INTERVALO)
 })
@@ -159,6 +203,21 @@ onUnmounted(() => {
             @click="chegar"
           />
           <div v-if="motivo" class="text-body2 text-red-6 q-mt-md">{{ motivo }}</div>
+          <!-- onde fica a loja: ele ainda vai até lá -->
+          <div v-if="enderecoDaLoja" class="text-body2 text-grey-8 q-mt-lg">
+            <q-icon name="place" color="grey-6" />
+            {{ enderecoDaLoja }}
+          </div>
+          <q-btn
+            v-if="linkDoMapa"
+            flat
+            no-caps
+            color="primary"
+            icon="map"
+            label="Ver no mapa"
+            :href="linkDoMapa"
+            target="_blank"
+          />
         </q-card>
 
         <!-- na fila, chamado ou atendido: a senha -->
@@ -178,45 +237,37 @@ onUnmounted(() => {
           </div>
         </q-card>
 
-        <!-- o resumo -->
-        <q-card flat bordered class="q-mb-md">
-          <q-item-label header>Seu pedido</q-item-label>
-          <q-card-section v-if="!pedido.arquivos.length" class="text-grey-7 q-pt-none">
-            Os arquivos foram pelo WhatsApp.
-          </q-card-section>
-          <q-list>
-            <q-item v-for="(a, i) in pedido.arquivos" :key="i">
-              <q-item-section avatar>
-                <q-icon name="description" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="ellipsis">{{ a.nome }}</q-item-label>
-                <q-item-label caption>
-                  {{ a.paginas }} {{ a.paginas == 1 ? 'página' : 'páginas' }} · {{ a.opcoes }}
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>{{ formataReal(a.valor) }}</q-item-section>
-            </q-item>
-            <q-item v-if="pedido.preferencial">
-              <q-item-section avatar>
-                <q-icon name="accessible" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Preferencial</q-item-label>
-                <q-item-label caption>Fila</q-item-label>
-              </q-item-section>
-            </q-item>
-            <q-item v-if="pedido.arquivos.length">
-              <q-item-section avatar>
-                <q-icon name="payments" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ formataReal(pedido.valor) }}</q-item-label>
-                <q-item-label caption>Estimado; o atendente confere no balcão</q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
+        <!-- o resumo: um card por arquivo, como o Confira o pedido, e o total embaixo -->
+        <div class="text-h6 q-mb-sm">Seu pedido</div>
+        <q-card v-if="!pedido.arquivos.length" flat bordered class="q-mb-md">
+          <q-card-section class="text-grey-7">Os arquivos foram pelo WhatsApp.</q-card-section>
         </q-card>
+        <CardArquivo
+          v-for="(a, i) in pedido.arquivos"
+          :key="a.codatendimentopedidoarquivo ?? i"
+          :arquivo="previas[a.codatendimentopedidoarquivo] ?? null"
+          :altura="alturaPrevia"
+          :titulo="tituloDoArquivo(a, i)"
+          :descricao="a.opcoes"
+          :valor="a.valor"
+        />
+        <q-card v-if="pedido.arquivos.length || pedido.preferencial" flat bordered class="q-mb-md">
+          <q-item v-if="pedido.preferencial">
+            <q-item-section>Atendimento preferencial</q-item-section>
+            <q-item-section side>
+              <q-icon name="accessibility_new" color="grey-7" />
+            </q-item-section>
+          </q-item>
+          <q-item v-if="pedido.arquivos.length">
+            <q-item-section class="text-weight-bold">Total estimado</q-item-section>
+            <q-item-section side class="text-weight-bold text-grey-10">
+              {{ formataReal(pedido.valor) }}
+            </q-item-section>
+          </q-item>
+        </q-card>
+        <div v-if="pedido.arquivos.length" class="text-body2 text-grey-8 q-mb-md">
+          O atendente confere o valor no balcão.
+        </div>
 
         <div v-if="podeCancelar" class="text-center">
           <q-btn

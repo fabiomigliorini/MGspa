@@ -116,7 +116,7 @@ return [
         // de fotos nao oferece esse papel; sem a chave, leva.
         'papeis' => [
             'a4' => [
-                'descricao' => 'A4 comum',
+                'descricao' => 'A4 sulfite',
                 'tamanho' => 'A4',
                 'frenteverso' => true,
                 'foto' => false,

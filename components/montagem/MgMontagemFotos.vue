@@ -45,8 +45,11 @@ import {
 import { lerFoto, liberarFoto, gerarPdf } from './imagens'
 
 const props = defineProps({
-  // a folha, 'A4' ou 'A3': vem do tamanho que quem usa já escolheu
+  // a folha, 'A4' ou 'A3' (v-model:folha): troca nos quadros em cima dos layouts
   folha: { type: String, required: true },
+  // as folhas que o cliente pode escolher: [{ tamanho, titulo, detalhe: [linhas] }]; com uma só
+  // (ou nenhuma), os quadros não aparecem
+  folhas: { type: Array, default: () => [] },
   // as fotos, na ordem: [{ chave, arquivo }]; a chave é a da foto no estado guardado
   fotos: { type: Array, required: true },
   // o preço de uma folha, para mostrar enquanto monta
@@ -58,8 +61,8 @@ const props = defineProps({
 // { folha, layout, fotos: [chaves], paginas, livre, antes }
 const estado = defineModel('estado', { type: Object, default: null })
 // adicionar: o cliente quer foto nova (o Adicionar da vaga vazia); quem usa abre a galeria, e
-// elas chegam pelo fotos
-const emit = defineEmits(['pronto', 'cancelar', 'adicionar'])
+// elas chegam pelo fotos. update:folha: o cliente trocou a folha nos quadros
+const emit = defineEmits(['pronto', 'cancelar', 'adicionar', 'update:folha'])
 
 const $q = useQuasar()
 
@@ -538,6 +541,8 @@ onMounted(async () => {
     const novas = fotos.value.filter((f) => !ja.has(f.id))
     if (novas.length) acrescentar(novas)
     if (paginas.value.length) {
+      // o Voltar das folhas passa pelos layouts (onde se troca a folha) antes de sair
+      historico.value = ['layout']
       etapa.value = 'editor'
       return
     }
@@ -587,6 +592,34 @@ onBeforeUnmount(() => {
           diferentes; o que não couber vai para uma folha nova logo depois.
         </template>
       </div>
+
+      <!-- a folha, em cima dos layouts: trocar monta de novo no layout escolhido -->
+      <template v-if="alvo === 'todas' && folhas.length > 1">
+        <div class="text-subtitle2 text-grey-8 q-mb-sm">Tamanho da folha</div>
+        <div class="row q-col-gutter-md q-mb-md">
+          <div v-for="f in folhas" :key="f.tamanho" class="col-6">
+            <q-card
+              v-ripple
+              flat
+              bordered
+              class="cursor-pointer full-height q-pa-sm text-center"
+              :class="{ 'bg-blue-1': props.folha === f.tamanho }"
+              @click="emit('update:folha', f.tamanho)"
+            >
+              <q-icon
+                v-if="props.folha === f.tamanho"
+                name="check_circle"
+                color="primary"
+                size="20px"
+                class="absolute-top-right q-ma-xs"
+              />
+              <div class="text-h5 text-weight-bold text-primary">{{ f.tamanho }}</div>
+              <div class="text-body2 text-weight-medium text-grey-9">{{ f.titulo }}</div>
+              <div v-for="d in f.detalhe" :key="d" class="text-caption text-grey-6">{{ d }}</div>
+            </q-card>
+          </div>
+        </div>
+      </template>
 
       <div class="row q-col-gutter-md">
         <!-- várias por folha (a foto sozinha só escolhe um tamanho) -->

@@ -2,21 +2,25 @@
 // páginas, e o PDF é cortado no próprio celular, para chegar no balcão só com elas. O pdf-lib
 // só carrega quando alguém corta e o pdf.js quando chega um PDF: a página do setor abre leve.
 
-// quantas páginas o PDF tem, contadas no celular assim que ele entra na lista (o envio conta de
-// novo no servidor, e é essa que vale); null quando não abre: o envio diz o motivo
-export const contarPaginas = async (arquivo) => {
+// quantas páginas o PDF tem e o tamanho da primeira, lidos no celular assim que ele é escolhido
+// (o envio conta de novo no servidor, e é essa que vale). O tamanho é o do papel mais perto: o lado
+// maior a partir de 1100 pontos (entre o A4, 842, e o A3, 1191) é A3; menor, A4. Nulos quando não
+// abre: o envio diz o motivo
+export const abrirPdf = async (arquivo) => {
   try {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default
     const tarefa = pdfjs.getDocument({ data: await arquivo.arrayBuffer() })
     try {
-      return (await tarefa.promise).numPages
+      const doc = await tarefa.promise
+      const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 })
+      return { paginas: doc.numPages, formato: Math.max(width, height) >= 1100 ? 'A3' : 'A4' }
     } finally {
       tarefa.destroy()
     }
   } catch {
-    return null
+    return { paginas: null, formato: null }
   }
 }
 

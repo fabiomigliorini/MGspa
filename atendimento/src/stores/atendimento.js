@@ -117,14 +117,21 @@ export const atendimentoStore = defineStore('atendimento', {
     async enviarPedido(codsetor, dados) {
       this.salvando = true
       try {
-        const presenca = dados.senha ? null : this.presenca(codsetor)
+        // a prova do QR só vai com o "Estou na loja": quem vai buscar depois fica fora da fila
+        const presenca = dados.senha || !dados.naloja ? null : this.presenca(codsetor)
         const { data } = await api.post(`v1/atendimento/publico/setor/${codsetor}/pedido`, {
           ...dados,
           presenca,
         })
         this.pedido = data.data.pedido
         this.guardarPedido(data.data.token, this.pedido)
-        this.cliente = { nome: dados.nome, celular: dados.celular, cnpj: dados.cnpj }
+        // o preferencial também fica lembrado; o da senha do papel é do papel, não do cliente
+        this.cliente = {
+          nome: dados.nome,
+          celular: dados.celular,
+          cnpj: dados.cnpj,
+          preferencial: dados.senha ? !!this.cliente?.preferencial : !!dados.preferencial,
+        }
         if (presenca && this.pedido.situacao !== 'aberto') {
           delete this.presencas[codsetor]
         }
@@ -173,6 +180,14 @@ export const atendimentoStore = defineStore('atendimento', {
       this.pedidos = this.pedidos.slice(0, 20)
     },
 
+    // o arquivo do pedido, para a prévia na página do cliente (o PDF grande demora a baixar)
+    async arquivoDoPedido(token, codatendimentopedidoarquivo) {
+      const { data } = await api.get(
+        `v1/atendimento/publico/pedido/${token}/arquivo/${codatendimentopedidoarquivo}`,
+        { responseType: 'blob', timeout: 120000 },
+      )
+      return data
+    },
     async carregarPedido(token) {
       this.carregando = true
       try {

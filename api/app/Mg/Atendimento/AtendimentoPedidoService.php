@@ -703,6 +703,8 @@ class AtendimentoPedidoService
     /**
      * Envia o pedido: amarra os arquivos, cada um com as suas opções e o seu valor. Quem leu o QR
      * do totem já está na loja: o pedido entra direto na fila, com a espera contada da leitura.
+     * Quem disse que está na loja (naloja) também entra, com a espera contada do envio, como no
+     * "Já estou na loja" da página do pedido.
      */
     public static function criar(int $codsetor, array $dados): AtendimentoPedido
     {
@@ -752,6 +754,7 @@ class AtendimentoPedidoService
             'paginas' => $orcamento['paginas'],
             'valor' => $orcamento['valor'],
         ]);
+        $enviados = array_values($dados['arquivos'] ?? []);
         foreach ($modelos as $i => $modelo) {
             $arquivo = $orcamento['arquivos'][$i];
             $modelo->update([
@@ -764,6 +767,7 @@ class AtendimentoPedidoService
                 'encadernacao' => $arquivo['encadernacao'],
                 'encadernacaoanterior' => $arquivo['encadernacaoanterior'],
                 'plastificacao' => $arquivo['plastificacao'],
+                'fotos' => $enviados[$i]['fotos'] ?? null,
                 'valor' => $arquivo['valor'],
             ]);
         }
@@ -778,6 +782,8 @@ class AtendimentoPedidoService
         $leitura = static::presencaLida($codsetor, $dados['presenca'] ?? null);
         if ($leitura) {
             static::porNaFila($pedido, $orcamento['fila'], $leitura);
+        } elseif (!empty($dados['naloja'])) {
+            static::porNaFila($pedido, $orcamento['fila'], Carbon::now());
         }
         return $pedido->refresh();
     }
@@ -949,7 +955,7 @@ class AtendimentoPedidoService
     // ------------------------------------------------------------------
 
     /**
-     * As opções de um arquivo em texto: "A4 comum · colorido · frente e verso · 2 cópias ·
+     * As opções de um arquivo em texto: "A4 sulfite · colorido · frente e verso · 2 cópias ·
      * encadernação · plastificação".
      */
     public static function descricaoOpcoes(array $opcoes): string
@@ -995,6 +1001,8 @@ class AtendimentoPedidoService
         return [
             'nome' => $arquivo->nome,
             'paginas' => $arquivo->paginas,
+            // a montagem das fotos: quantas fotos tem
+            'fotos' => $arquivo->fotos,
             'opcoes' => static::descricaoOpcoes([
                 'papel' => $arquivo->papel,
                 'cor' => $arquivo->cor,
@@ -1037,9 +1045,19 @@ class AtendimentoPedidoService
             'chegada' => $pedido->chegada?->format('Y-m-d H:i:s'),
             'cancelado' => $pedido->cancelado?->format('Y-m-d H:i:s'),
             'whatsapp' => $pedido->indicadorwhatsapp,
-            'arquivos' => $pedido->AtendimentoPedidoArquivoS->map(fn($a) => static::arquivoComOpcoes($a))->all(),
+            // o codigo abre a previa (publico/pedido/{token}/arquivo/{codigo}) enquanto nao foi apagado
+            'arquivos' => $pedido->AtendimentoPedidoArquivoS->map(fn($a) => static::arquivoComOpcoes($a) + [
+                'codatendimentopedidoarquivo' => $a->codatendimentopedidoarquivo,
+                'apagado' => (bool) $a->apagado,
+            ])->all(),
             'senha' => $senha,
             'retirada' => (bool) $retirada,
+            // o endereco da loja, para quem ainda vai buscar
+            'endereco' => $setor->endereco,
+            'numero' => $setor->numero,
+            'cep' => $setor->cep,
+            'cidade' => $setor->cidade,
+            'uf' => $setor->uf,
         ];
     }
 
