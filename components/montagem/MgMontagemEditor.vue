@@ -1,18 +1,16 @@
 <script setup>
-// Editor da montagem de fotos (TASK-324): mostra as folhas montadas, uma por vez, e em cima a
-// faixa com a miniatura de cada folha (o toque escolhe a da vez; o + põe mais uma). Abre no
-// encaixe nas vagas, onde o cliente ajusta: arrasta uma foto sobre a outra para trocar de lugar
-// (ou para uma vaga vazia), toca na vaga vazia para pôr uma foto, e com a foto tocada troca o
-// tamanho, gira, enquadra, deixa inteira ou preenchendo, põe mais uma cópia ou tira. A folha da
-// vez troca de layout, e dá para pôr e tirar folhas. O botão "Mover à vontade" passa para o modo
-// livre: mover e mudar o tamanho de cada foto (sempre na proporção dela, sem distorcer).
-// O que precisa de outra tela (o tamanho, o layout, a foto da vaga) e o modo livre vão para quem
-// usa, pelos eventos.
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+// Editor de uma folha da montagem de fotos (TASK-324), em tela cheia: a folha ocupa o espaço que
+// sobra, as ações dela ficam no alto e as da foto tocada embaixo, sem rolar. No encaixe nas vagas,
+// o cliente arrasta uma foto sobre a outra para trocar de lugar (ou para uma vaga vazia), toca na
+// vaga vazia para pôr uma foto, e com a foto tocada troca o tamanho, gira, enquadra, deixa inteira
+// ou preenchendo, põe mais uma cópia ou tira. A folha troca de layout, sai ou passa para o modo
+// livre ("Mover à vontade"): mover e mudar o tamanho de cada foto (sempre na proporção dela, sem
+// distorcer). O que se escolhe fora da folha (o tamanho, o layout, a foto da vaga), o modo livre,
+// o Tirar folha, o Cancelar e o Confirmar vão para quem usa, pelos eventos.
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import Konva from 'konva'
 import MgMontagemCorte from './MgMontagemCorte.vue'
-import { desenharItem as desenharNaMiniatura } from './imagens'
 import {
   MARGEM,
   DPI_MINIMO,
@@ -30,30 +28,34 @@ import {
 const props = defineProps({
   // { tamanho, largura, altura } em mm
   folha: { type: Object, required: true },
+  // a folha que está aberta, nas paginas
+  indice: { type: Number, required: true },
 })
 const paginas = defineModel('paginas', { type: Array, required: true })
-const livre = defineModel('livre', { type: Boolean, default: false })
-// a folha da vez e a foto tocada: quem usa leva o cliente até a foto que mudou de folha
-const indice = defineModel('indice', { type: Number, default: 0 })
 const selecionado = defineModel('selecionado', { type: Object, default: null })
+// a foto que foi para outra folha: quem usa avisa, e o próximo toque aqui apaga
+const aviso = defineModel('aviso', { type: String, default: '' })
 const emit = defineEmits([
   'tamanho',
   'copia',
   'layout',
-  'adicionarFolha',
   'vaga',
   'soltar',
   'reencaixar',
+  'tirarFolha',
+  'cancelar',
+  'confirmar',
 ])
 
 const $q = useQuasar()
 
-const pagina = computed(() => paginas.value[indice.value] || null)
-const borradas = computed(() => paginas.value.flatMap((p) => p.itens).filter(borrada).length)
+const pagina = computed(() => paginas.value[props.indice] || null)
+const livre = computed(() => !!pagina.value?.livre)
+const borradas = computed(() => (pagina.value?.itens || []).filter(borrada).length)
 
 const borrada = (item) => dpi(item) < DPI_MINIMO
 
-// ---- o palco: a folha inteira cabendo na tela, em mm com a escala do palco ----
+// ---- o palco: a folha inteira cabendo no espaço que sobra, em mm com a escala do palco ----
 const caixa = ref(null)
 const palco = ref(null)
 let stage = null
@@ -62,11 +64,11 @@ let escala = 1
 let observador = null
 
 const medir = () => {
-  const largura = caixa.value.clientWidth - 16
-  // a folha inteira na tela, com folga para os botões
-  const alturaMaxima = Math.max(240, $q.screen.height - 300)
+  // a caixa cresce até onde começam os botões; a folha cabe inteira dentro dela
+  const largura = Math.max(100, caixa.value.clientWidth - 16)
+  const altura = Math.max(100, caixa.value.clientHeight - 16)
   const { largura: fl, altura: fa } = props.folha
-  const w = Math.max(200, Math.min(largura, (alturaMaxima * fl) / fa))
+  const w = Math.min(largura, (altura * fl) / fa)
   escala = w / fl
   return { width: w, height: fa * escala }
 }
@@ -337,31 +339,39 @@ const girarSelecionado = () => {
   }
 }
 
-// a última foto que sai leva a folha junto (menos a única folha da montagem)
+// a folha que fica sem foto nenhuma sai no Confirmar (menos a única folha da montagem)
 const tirarSelecionado = () => {
   tirar(pagina.value, selecionado.value, livre.value)
   selecionado.value = null
-  if (!pagina.value.itens.length && paginas.value.length > 1) tirarFolha()
 }
 
 const inteiraSelecionado = () => alternarInteira(selecionado.value)
 
-// ---- as ações da folha da vez ----
-const tirarFolha = () => {
-  paginas.value.splice(indice.value, 1)
-  indice.value = Math.max(0, Math.min(indice.value, paginas.value.length - 1))
+// ---- as perguntas por cima da folha: o voltar do celular fecha a que estiver aberta ----
+let pergunta = null
+const perguntar = (opcoes, aoConfirmar) => {
+  pergunta = $q
+    .dialog({ ...opcoes, cancel: true })
+    .onOk(aoConfirmar)
+    .onDismiss(() => {
+      pergunta = null
+    })
 }
+
+// ---- as ações da folha ----
 const confirmarTirarFolha = () => {
   if (!pagina.value.itens.length) {
-    tirarFolha()
+    emit('tirarFolha')
     return
   }
   const n = pagina.value.itens.length
-  $q.dialog({
-    title: 'Tirar esta folha?',
-    message: `${n == 1 ? 'A foto dela sai' : `As ${n} fotos dela saem`} da montagem.`,
-    cancel: true,
-  }).onOk(tirarFolha)
+  perguntar(
+    {
+      title: 'Tirar esta folha?',
+      message: `${n == 1 ? 'A foto dela sai' : `As ${n} fotos dela saem`} da montagem.`,
+    },
+    () => emit('tirarFolha'),
+  )
 }
 
 const enquadrando = ref(false)
@@ -375,266 +385,256 @@ const confirmarEnquadramento = () => {
   enquadrando.value = false
 }
 
-// ---- as miniaturas das folhas: a faixa em cima do palco ----
-const ALTURA_MINIATURA = 80
-const miniaturas = ref([])
-const faixa = ref(null)
-const fichas = []
-// a folha em JPEG pequeno, com as prévias das fotos; a vaga vazia em cinza
-const miniaturaDa = (p) => {
-  const f = props.folha
-  const pxPorMm = (ALTURA_MINIATURA * (window.devicePixelRatio || 1)) / f.altura
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(f.largura * pxPorMm)
-  canvas.height = Math.round(f.altura * pxPorMm)
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.scale(pxPorMm, pxPorMm)
-  ctx.fillStyle = '#e0e0e0'
-  for (const v of p.vazias) ctx.fillRect(v.x, v.y, v.w, v.h)
-  for (const item of p.itens) {
-    if (item.foto.previa?.complete) desenharNaMiniatura(ctx, item, item.foto.previa)
-  }
-  return {
-    src: canvas.toDataURL('image/jpeg', 0.8),
-    largura: (f.largura * ALTURA_MINIATURA) / f.altura,
-  }
-}
-let timerMiniaturas = null
-const desenharMiniaturas = () => {
-  clearTimeout(timerMiniaturas)
-  timerMiniaturas = setTimeout(() => {
-    miniaturas.value = paginas.value.map(miniaturaDa)
-  }, 150)
-}
-// a folha da vez sempre à vista na faixa
-const mostrarNaFaixa = async () => {
-  await nextTick()
-  const el = fichas[indice.value]
-  const f = faixa.value
-  if (!el || !f) return
-  if (el.offsetLeft < f.scrollLeft) f.scrollLeft = el.offsetLeft - 8
-  else if (el.offsetLeft + el.offsetWidth > f.scrollLeft + f.clientWidth) {
-    f.scrollLeft = el.offsetLeft + el.offsetWidth - f.clientWidth + 8
-  }
-}
-
 // ---- os modos ----
 const entrarLivre = () => emit('soltar')
 const voltarAoEncaixe = () => {
-  $q.dialog({
-    title: 'Voltar ao encaixe automático?',
-    message: 'As fotos voltam para as vagas e o que foi mudado no modo livre se perde.',
-    cancel: true,
-  }).onOk(() => emit('reencaixar'))
+  perguntar(
+    {
+      title: 'Voltar ao encaixe automático?',
+      message:
+        'As fotos desta folha voltam para as vagas e o que foi mudado no modo livre se perde.',
+    },
+    () => emit('reencaixar'),
+  )
 }
 
-// folha a menos (ou montou de novo com menos folhas): fica na última que existe
-watch(
-  () => paginas.value.length,
-  (n) => {
-    if (indice.value > n - 1) indice.value = Math.max(0, n - 1)
-  },
-)
-watch(indice, () => {
-  if (selecionado.value && !pagina.value?.itens.includes(selecionado.value)) {
-    selecionado.value = null
+// o voltar do celular, para quem usa: fecha o Enquadrar ou a pergunta aberta por cima da folha e
+// diz se fechou alguma
+const fecharJanela = () => {
+  if (enquadrando.value) {
+    enquadrando.value = false
+    return true
   }
-  mostrarNaFaixa()
-})
-watch(paginas, desenharMiniaturas, { deep: true, immediate: true })
-watch(() => [paginas.value, selecionado.value, livre.value, indice.value], desenhar, {
-  deep: true,
-})
+  if (pergunta) {
+    pergunta.hide()
+    return true
+  }
+  return false
+}
+defineExpose({ fecharJanela })
+
+watch(() => [pagina.value, selecionado.value], desenhar, { deep: true })
 
 onMounted(() => {
   montarPalco()
   observador = new ResizeObserver(() => {
-    if (stage && medir().width !== stage.width()) montarPalco()
+    if (!stage) return
+    const { width, height } = medir()
+    if (width !== stage.width() || height !== stage.height()) montarPalco()
   })
   observador.observe(caixa.value)
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(timerMiniaturas)
   observador?.disconnect()
   stage?.destroy()
 })
 </script>
 
 <template>
-  <div>
-    <!-- as folhas em miniatura: o toque escolhe a da vez (com o fundo azul); o + põe mais uma.
-         As margens automáticas centralizam a faixa curta e somem na comprida, que rola -->
-    <div ref="faixa" class="row no-wrap items-start scroll-x relative-position q-pb-xs">
-      <div
-        v-for="(m, i) in miniaturas"
-        :key="i"
-        :ref="(el) => (fichas[i] = el)"
-        class="column items-center cursor-pointer"
-        :class="{
-          'q-ml-auto': i === 0,
-          'q-mr-auto': livre && i === miniaturas.length - 1,
-          'q-mr-sm': !livre || i < miniaturas.length - 1,
-        }"
-        @click="indice = i"
-      >
-        <div class="rounded-borders q-pa-xs" :class="i === indice ? 'bg-primary' : 'bg-grey-4'">
-          <img
-            :src="m.src"
-            :alt="`Folha ${i + 1}`"
-            class="block shadow-1"
-            :style="{ width: `${m.largura}px`, height: `${ALTURA_MINIATURA}px` }"
-          />
-        </div>
-        <div
-          class="text-caption"
-          :class="i === indice ? 'text-primary text-weight-bold' : 'text-grey-8'"
-        >
-          {{ i + 1 }}
-        </div>
-      </div>
-      <div
-        v-if="!livre"
-        v-ripple
-        class="column items-center cursor-pointer relative-position q-mr-auto"
-        @click="emit('adicionarFolha')"
-      >
-        <div class="rounded-borders q-pa-xs bg-grey-3">
-          <div
-            class="row items-center justify-center bg-white shadow-1"
-            :style="{
-              width: `${(ALTURA_MINIATURA * 210) / 297}px`,
-              height: `${ALTURA_MINIATURA}px`,
-            }"
-          >
-            <q-icon name="add" color="primary" size="28px" />
-          </div>
-        </div>
-        <div class="text-caption text-grey-8">Mais uma</div>
-        <q-tooltip>Mais uma folha</q-tooltip>
-      </div>
-    </div>
-    <div ref="caixa" class="row justify-center bg-grey-4 rounded-borders q-pa-sm">
-      <div ref="palco" style="touch-action: none" />
-    </div>
-
-    <div v-if="selecionado" class="q-mt-sm">
-      <div class="row justify-center q-gutter-sm">
-        <q-btn
-          v-if="!livre"
-          outline
-          no-caps
-          color="primary"
-          icon="photo_size_select_large"
-          label="Tamanho"
-          @click="emit('tamanho', selecionado)"
-        />
-        <q-btn
-          outline
-          no-caps
-          color="primary"
-          icon="rotate_90_degrees_cw"
-          label="Girar"
-          @click="girarSelecionado"
-        />
-        <q-btn
-          v-if="!selecionado.conter"
-          outline
-          no-caps
-          color="primary"
-          icon="crop"
-          label="Enquadrar"
-          @click="enquadrar"
-        />
-        <q-btn
-          v-if="!livre"
-          outline
-          no-caps
-          color="primary"
-          :icon="selecionado.conter ? 'fit_screen' : 'zoom_out_map'"
-          :label="selecionado.conter ? 'Preencher' : 'Mostrar inteira'"
-          @click="inteiraSelecionado"
-        />
-        <q-btn
-          v-if="!livre"
-          outline
-          no-caps
-          color="primary"
-          icon="add"
-          label="Mais uma cópia"
-          @click="emit('copia', selecionado)"
-        />
-        <q-btn
-          outline
-          no-caps
-          color="red-5"
-          icon="delete"
-          label="Tirar"
-          @click="tirarSelecionado"
-        />
-      </div>
-      <div v-if="borrada(selecionado)" class="text-caption text-orange-9 text-center q-mt-xs">
-        Esta foto é pequena para este tamanho: vai sair borrada.
-      </div>
-    </div>
-    <div v-else class="text-caption text-grey-7 text-center q-mt-sm">
-      <template v-if="livre">
-        Toque numa foto para mover e puxe os cantos para mudar o tamanho.
-      </template>
-      <template v-else>
-        Toque numa foto para mudar o tamanho, girar, enquadrar, pôr mais uma cópia ou tirar. Arraste
-        uma foto sobre outra para trocar de lugar; toque no + da vaga vazia para pôr uma foto.
-      </template>
-    </div>
-
-    <div v-if="borradas && !selecionado" class="text-caption text-orange-9 text-center q-mt-xs">
-      <q-icon name="warning" />
-      {{ borradas == 1 ? '1 foto vai sair borrada' : `${borradas} fotos vão sair borradas` }}
-      (marcadas com !): a foto é pequena para o tamanho.
-    </div>
-
-    <!-- a folha da vez -->
-    <div v-if="!livre && !selecionado" class="row justify-center q-gutter-sm q-mt-sm">
-      <q-btn
-        outline
-        no-caps
-        color="primary"
-        icon="dashboard"
-        label="Layout desta folha"
-        @click="emit('layout')"
-      />
-      <q-btn
-        v-if="paginas.length > 1"
-        outline
-        no-caps
-        color="red-5"
-        icon="delete"
-        label="Tirar esta folha"
-        @click="confirmarTirarFolha"
-      />
-    </div>
-
-    <div class="row justify-center q-mt-sm">
+  <div class="column no-wrap">
+    <!-- a folha: o título e as ações dela, sempre à vista, com o nome embaixo como as da foto -->
+    <div class="col-auto row items-center no-wrap q-pr-sm">
+      <q-item-label header class="text-h6 col ellipsis">
+        Folha {{ indice + 1 }} de {{ paginas.length }}
+      </q-item-label>
       <q-btn
         v-if="!livre"
         flat
         no-caps
+        stack
+        size="12px"
+        padding="xs"
+        color="primary"
+        icon="dashboard"
+        label="Layout"
+        @click="emit('layout')"
+      >
+        <q-tooltip>Layout desta folha</q-tooltip>
+      </q-btn>
+      <q-btn
+        v-if="!livre"
+        flat
+        no-caps
+        stack
+        size="12px"
+        padding="xs"
         color="primary"
         icon="open_with"
-        label="Mover à vontade"
+        label="Mover"
         @click="entrarLivre"
-      />
+      >
+        <q-tooltip>Mover à vontade</q-tooltip>
+      </q-btn>
       <q-btn
         v-else
         flat
         no-caps
+        stack
+        size="12px"
+        padding="xs"
         color="primary"
         icon="grid_view"
-        label="Voltar ao encaixe automático"
+        label="Encaixar"
         @click="voltarAoEncaixe"
+      >
+        <q-tooltip>Voltar ao encaixe</q-tooltip>
+      </q-btn>
+      <q-btn
+        v-if="paginas.length > 1"
+        flat
+        no-caps
+        stack
+        size="12px"
+        padding="xs"
+        color="red-5"
+        icon="delete"
+        label="Tirar folha"
+        @click="confirmarTirarFolha"
       />
+    </div>
+    <q-separator inset class="col-auto" />
+
+    <!-- a folha: cresce até os botões; tocar ou arrastar apaga o aviso, e tocar no cinza em volta
+         solta a foto, como no branco da folha -->
+    <div
+      ref="caixa"
+      class="col row flex-center bg-grey-4 q-pa-sm overflow-hidden"
+      style="min-height: 0"
+      @pointerdown.capture="aviso = ''"
+      @click.self="selecionado = null"
+    >
+      <div ref="palco" style="touch-action: none" />
+    </div>
+
+    <!-- no computador, os botões juntos no meio, na largura do celular -->
+    <div
+      class="col-auto q-px-sm q-pt-sm self-center"
+      style="width: 100%; max-width: 600px"
+      @pointerdown.capture="aviso = ''"
+    >
+      <!-- o aviso e as fotos borradas -->
+      <div class="column flex-center text-center" style="min-height: 24px">
+        <div v-if="aviso" class="text-body2 text-primary">
+          <q-icon name="info" />
+          {{ aviso }}
+        </div>
+        <div v-else-if="selecionado && borrada(selecionado)" class="text-caption text-orange-9">
+          Esta foto é pequena para este tamanho: vai sair borrada.
+        </div>
+        <div v-else-if="!selecionado && borradas" class="text-caption text-orange-9">
+          <q-icon name="warning" />
+          {{ borradas == 1 ? '1 foto vai sair borrada' : `${borradas} fotos vão sair borradas` }}
+          (marcadas com !): a foto é pequena para o tamanho.
+        </div>
+      </div>
+
+      <!-- a foto tocada, ou como mexer: a mesma altura, para a folha não mudar de tamanho -->
+      <div class="column justify-center" style="min-height: 60px">
+        <div v-if="selecionado" class="row justify-around">
+          <q-btn
+            v-if="!livre"
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="primary"
+            icon="photo_size_select_large"
+            label="Tamanho"
+            @click="emit('tamanho', selecionado)"
+          />
+          <q-btn
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="primary"
+            icon="rotate_90_degrees_cw"
+            label="Girar"
+            @click="girarSelecionado"
+          />
+          <q-btn
+            v-if="!selecionado.conter"
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="primary"
+            icon="crop"
+            label="Enquadrar"
+            @click="enquadrar"
+          />
+          <q-btn
+            v-if="!livre"
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="primary"
+            :icon="selecionado.conter ? 'fit_screen' : 'zoom_out_map'"
+            :label="selecionado.conter ? 'Preencher' : 'Inteira'"
+            @click="inteiraSelecionado"
+          />
+          <q-btn
+            v-if="!livre"
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="primary"
+            icon="library_add"
+            label="Cópia"
+            @click="emit('copia', selecionado)"
+          >
+            <q-tooltip>Mais uma cópia</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            no-caps
+            stack
+            size="12px"
+            padding="xs"
+            color="red-5"
+            icon="delete"
+            label="Tirar"
+            @click="tirarSelecionado"
+          />
+        </div>
+        <div v-else class="text-caption text-grey-7 text-center">
+          <template v-if="livre">
+            Toque numa foto para mover e puxe os cantos para mudar o tamanho.
+          </template>
+          <template v-else>
+            Toque numa foto para mexer nela. Arraste uma sobre a outra para trocar de lugar; toque
+            no + da vaga vazia para pôr uma foto.
+          </template>
+        </div>
+      </div>
+
+      <!-- como o Voltar e o Continuar das etapas -->
+      <div class="row items-center no-wrap q-py-sm">
+        <q-btn
+          flat
+          no-caps
+          color="grey-7"
+          label="Cancelar"
+          tabindex="-1"
+          @click="emit('cancelar')"
+        />
+        <q-btn
+          unelevated
+          color="primary"
+          size="lg"
+          label="Confirmar"
+          class="col q-ml-sm"
+          @click="emit('confirmar')"
+        />
+      </div>
     </div>
 
     <q-dialog v-model="enquadrando">

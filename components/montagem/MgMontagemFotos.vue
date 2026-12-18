@@ -1,46 +1,40 @@
 <script setup>
 // Montagem de fotos para imprimir (TASK-324): as fotos chegam escolhidas e o cliente diz o layout
 // das folhas para todas, N por folha ou um tamanho (10x15, 13x18… ou o personalizado). As folhas
-// já vêm montadas, com as fotos na ordem, e o editor mostra uma por vez: cada folha troca o seu
-// layout, e a foto tocada troca de tamanho (a folha dela vira misturada), gira, enquadra, fica
-// inteira ou preenchendo, ganha mais uma cópia ou sai. Mexer numa folha rearruma só ela; o que não
-// couber vai para uma folha nova logo depois. As folhas e o preço aparecem enquanto o cliente
-// monta. No fim, o PDF das folhas sai no evento `pronto`; o que fazer com ele (subir num pedido,
-// imprimir) é de quem usa.
+// já vêm montadas, com as fotos na ordem, numa lista; tocar numa folha a abre no editor em tela
+// cheia, com Cancelar e Confirmar: a folha troca o seu layout, e a foto tocada troca de tamanho (a
+// folha dela vira misturada), gira, enquadra, fica inteira ou preenchendo, ganha mais uma cópia
+// ou sai. A escolha do layout da folha e do tamanho da foto abre ali mesmo, no lugar da folha.
+// Mexer numa folha rearruma só ela; o que não couber vai para uma folha nova logo depois, e o
+// editor fica na folha e avisa. As folhas e o preço aparecem enquanto o cliente monta, e o
+// Montar de novo volta ao começo. No fim, o PDF das folhas sai no evento `pronto`; o que fazer
+// com ele (subir num pedido, imprimir) é de quem usa.
 import { ref, computed, watch, markRaw, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
-import MgInputValor from '@components/MgInputValor.vue'
+import { useRouter } from 'vue-router'
 import { formataReal } from '@components/formatters'
 import MgMontagemEditor from './MgMontagemEditor.vue'
+import MgMontagemEscolha from './MgMontagemEscolha.vue'
+import MgMontagemFolhas from './MgMontagemFolhas.vue'
 import {
   FOLHAS,
-  TAMANHOS,
-  GRADES,
-  POR_FOLHA,
   DPI_MINIMO,
-  MEDIDA_MINIMA,
   MISTURADA,
-  area,
-  cabe,
   chaveDoTamanho,
   colocar,
   copiar,
+  copiarPagina,
   copiarPaginas,
-  dpiNoTamanho,
-  ehGrade,
+  dpi,
   guardarPaginas,
   layoutCabe,
-  medidaDe,
   montar,
   montarTodas,
   paginasDoLayout,
-  quantasCabem,
   restaurarPaginas,
   soltar,
-  tamanhoDe,
   trocarLayout,
   trocarTamanho,
-  vagasDaGrade,
 } from './encaixe'
 import { lerFoto, liberarFoto, gerarPdf } from './imagens'
 
@@ -58,34 +52,28 @@ const props = defineProps({
   tamanhoMaximo: { type: Number, default: null },
 })
 // a montagem em dados simples, para quem usa guardar: devolvida, a montagem abre como estava
-// { folha, layout, fotos: [chaves], paginas, livre, antes }
+// { folha, layout, fotos: [chaves], paginas } (o modo livre vai em cada folha; o guardado antes
+// dele tinha o livre e o antes da montagem toda)
 const estado = defineModel('estado', { type: Object, default: null })
 // adicionar: o cliente quer foto nova (o Adicionar da vaga vazia); quem usa abre a galeria, e
 // elas chegam pelo fotos. update:folha: o cliente trocou a folha nos quadros
 const emit = defineEmits(['pronto', 'cancelar', 'adicionar', 'update:folha'])
 
 const $q = useQuasar()
+const router = useRouter()
 
 const folha = computed(() => FOLHAS[props.folha])
 
 // ---- as etapas ----
-// layout (para todas) → editor; do editor, o layout da folha, o tamanho da foto e o personalizado
+// layout (para todas) → folhas. Das folhas, o Voltar vai para o layout de todas (onde se troca a
+// folha); do layout, sai
 const etapa = ref('lendo')
-const historico = ref([])
-const ir = (proxima) => {
-  historico.value.push(etapa.value)
-  etapa.value = proxima
-  window.scrollTo({ top: 0 })
-}
 const voltar = () => {
-  const anterior = historico.value.pop()
-  if (!anterior || anterior === 'lendo') {
+  if (etapa.value !== 'folhas') {
     emit('cancelar')
     return
   }
-  // das folhas, o Voltar vai para o layout de todas
-  if (etapa.value === 'editor' && anterior === 'layout') alvo.value = 'todas'
-  etapa.value = anterior
+  etapa.value = 'layout'
   window.scrollTo({ top: 0 })
 }
 
@@ -127,8 +115,8 @@ const sincronizar = () => {
         if (chaves.has(chave)) continue
         lidas.delete(chave)
         if (!lida) continue
-        paginas.value = semAFoto(paginas.value, lida, livre.value)
-        if (antesDoLivre) antesDoLivre = semAFoto(antesDoLivre, lida, false)
+        paginas.value = semAFoto(paginas.value, lida)
+        if (copiaAoAbrir) copiaAoAbrir = semAFoto(copiaAoAbrir, lida)
         liberarFoto(lida)
       }
       const novas = await lerNovas()
@@ -159,34 +147,38 @@ const encaixarNovas = (lista, novas) => {
   return primeira
 }
 
-// o editor abre na folha da primeira foto nova. No modo livre não tem vaga: elas entram soltas em
-// folhas novas, e também nas folhas guardadas para voltar ao encaixe
+// a folha no modo livre não tem vaga: elas vão para as outras. Com uma folha aberta no editor, a
+// que não ficou nela é avisada
 const acrescentar = (novas) => {
-  const antes = paginas.value.length
-  if (livre.value && antesDoLivre) encaixarNovas(antesDoLivre, novas)
   // veio do Adicionar de uma vaga: a primeira vai nela, se ela continua vazia
   const v = vagaDaNova
   vagaDaNova = null
-  const j = v ? paginas.value.indexOf(v.pagina) : -1
   let resto = novas
-  let primeira = null
-  if (j >= 0 && v.pagina.vazias.includes(v.vazia)) {
+  if (v && paginas.value.includes(v.pagina) && v.pagina.vazias.includes(v.vazia)) {
     colocar(v.pagina, v.vazia, { foto: novas[0] })
     resto = novas.slice(1)
-    primeira = j
   }
-  const daOutra = resto.length ? encaixarNovas(paginas.value, resto) : null
-  indice.value = primeira ?? daOutra
-  if (livre.value) soltar(paginas.value.slice(antes))
+  if (resto.length) encaixarNovas(paginas.value, resto)
+  const aberta = paginas.value[indice.value]
+  if (!aberta) return
+  const fora = novas.filter((f) => !aberta.itens.some((i) => i.foto === f))
+  if (!fora.length) return
+  const j = paginas.value.findIndex((p) => p.itens.some((i) => fora.includes(i.foto)))
+  aviso.value =
+    fora.length == 1
+      ? `A foto nova foi para a folha ${j + 1}`
+      : `As fotos novas foram para as folhas a partir da ${j + 1}`
 }
 
-// a foto saiu: as vagas dela ficam vazias, e a folha que ficou sem foto nenhuma sai junto
-const semAFoto = (lista, foto, solta) =>
+// a foto saiu: as vagas dela ficam vazias (no modo livre, somem), e a folha que ficou sem foto
+// nenhuma sai junto
+const semAFoto = (lista, foto) =>
   lista.filter((p) => {
+    if (p.antes) p.antes = semAFoto([p.antes], foto)[0] ?? null
     const saem = p.itens.filter((i) => i.foto === foto)
     if (!saem.length) return true
     p.itens = p.itens.filter((i) => i.foto !== foto)
-    if (!solta) p.vazias.push(...saem.map(({ x, y, w, h }) => ({ x, y, w, h })))
+    if (!p.livre) p.vazias.push(...saem.map(({ x, y, w, h }) => ({ x, y, w, h })))
     return p.itens.length > 0
   })
 
@@ -200,222 +192,213 @@ const vezes = computed(() => {
 // ---- as folhas ----
 const layout = ref(null) // o de quem começou: as fotos novas e as folhas novas vêm nele
 const paginas = ref([])
-const indice = ref(0)
+const indice = ref(null) // a folha aberta no editor
 const selecionado = ref(null)
-const livre = ref(false)
-let antesDoLivre = null
+const aviso = ref('') // a foto que foi para outra folha
+let copiaAoAbrir = null // as folhas como estavam ao abrir o editor: o Cancelar volta a elas
 
 const folhasComFoto = computed(() => paginas.value.filter((p) => p.itens.length))
 const totalFotos = computed(() => folhasComFoto.value.reduce((n, p) => n + p.itens.length, 0))
+// as fotos que vão sair borradas, de todas as folhas
+const borradas = computed(
+  () => paginas.value.flatMap((p) => p.itens).filter((i) => dpi(i) < DPI_MINIMO).length,
+)
 const preco = computed(() =>
   props.precoFolha ? props.precoFolha * folhasComFoto.value.length : null,
 )
 
-// ---- a escolha do layout (todas as fotos ou a folha da vez) e do tamanho (a foto tocada) ----
-const alvo = ref('todas') // 'todas' | 'folha' | 'foto'
-const itemDaVez = ref(null)
-
-const TITULOS = {
-  todas: 'Como ficam as fotos na folha?',
-  folha: 'Qual o layout desta folha?',
-  foto: 'Qual o tamanho desta foto?',
-}
-
-// o que está marcado agora: o layout de todas, o da folha ou o tamanho da foto
-const marcado = computed(() => {
-  if (alvo.value === 'todas') return layout.value
-  if (alvo.value === 'folha') return paginas.value[indice.value]?.layout
-  const i = itemDaVez.value
-  return i ? chaveDoTamanho(Math.round(i.w) / 10, Math.round(i.h) / 10) : null
-})
-
-const tituloDaGrade = (chave) => {
-  const g = GRADES[chave]
-  return g.nome ? `${g.n} por folha, ${g.nome}` : `${g.n} por folha`
-}
-const cm = (mm) => (Math.round(mm) / 10).toFixed(1).replace('.', ',')
-
-const opcoesPorFolha = computed(() =>
-  POR_FOLHA.map((chave) => {
-    const [v, pequena] = vagasDaGrade(chave, folha.value)
-    return {
-      chave,
-      titulo: tituloDaGrade(chave),
-      icone: desenhoDaGrade(chave),
-      medida: GRADES[chave].mosaico
-        ? `Uma deitada de ${cm(v.w)} × ${cm(v.h)} cm e duas de pé de ` +
-          `${cm(pequena.w)} × ${cm(pequena.h)} cm`
-        : `Vagas de ${cm(v.w)} × ${cm(v.h)} cm`,
-    }
-  }),
-)
-
-// tamanho que não cabe na folha fica desabilitado, com o motivo; foto pequena avisa, sem impedir
-const opcoesTamanho = computed(() =>
-  TAMANHOS.map((t) => {
-    const cabem = quantasCabem(t, folha.value)
-    const foto = alvo.value === 'foto' ? itemDaVez.value?.foto : null
-    return {
-      ...t,
-      cabem,
-      borrada: !!foto && !!cabem && dpiNoTamanho(foto, t.tamanho) < DPI_MINIMO,
-      motivo: !cabem
-        ? props.folha === 'A4'
-          ? 'Não cabe no A4: só no A3'
-          : `Não cabe no ${props.folha}`
-        : null,
-    }
-  }),
-)
-
-const abrirEscolha = (qual, item = null) => {
-  alvo.value = qual
-  itemDaVez.value = item
-  ir('layout')
-}
-
-// a escolha feita: todas as fotos nesse layout, a folha nele ou a foto nesse tamanho
-const escolher = (chave) => {
-  if (alvo.value === 'todas') {
-    // o mesmo layout de antes, com as folhas já montadas: volta para elas como estavam
-    if (chave !== layout.value || !paginas.value.length) {
-      layout.value = chave
-      paginas.value = montarTodas(fotos.value, chave, folha.value)
-      indice.value = 0
-      livre.value = false
-      antesDoLivre = null
-    }
-    selecionado.value = null
-    historico.value = ['layout']
-    etapa.value = 'editor'
-  } else if (alvo.value === 'folha') {
-    if (chave !== paginas.value[indice.value].layout) {
-      trocarLayout(paginas.value, indice.value, chave, folha.value)
-    }
-    selecionado.value = null
-    voltarAoEditor()
-  } else {
-    const item = itemDaVez.value
-    indice.value = trocarTamanho(paginas.value, indice.value, item, chave, folha.value)
-    selecionado.value = item
-    voltarAoEditor()
+// ---- a escolha: o layout de todas (na página) e, na folha aberta, o layout dela ou o tamanho da
+// foto tocada (na tela cheia, no lugar da folha) ----
+// todas as fotos nesse layout; o mesmo de antes, com as folhas já montadas, volta para elas como
+// estavam
+const escolherTodas = (chave) => {
+  if (chave !== layout.value || !paginas.value.length) {
+    layout.value = chave
+    paginas.value = montarTodas(fotos.value, chave, folha.value)
   }
+  selecionado.value = null
+  etapa.value = 'folhas'
   window.scrollTo({ top: 0 })
 }
 
-// volta ao editor sem deixar a escolha no caminho do Voltar
-const voltarAoEditor = () => {
-  while (historico.value.length && etapa.value !== 'editor') {
-    etapa.value = historico.value.pop()
-  }
-  etapa.value = 'editor'
+const escolha = ref(null) // { alvo: 'folha' | 'foto', item }, na tela cheia
+const escolhaAberta = ref(null)
+const abrirEscolha = (alvo, item = null) => {
+  aviso.value = ''
+  escolha.value = { alvo, item }
 }
-
-// o ícone da opção: a folha em pé com as N vagas cheias. As medidas são as da folha (em cm), mas
-// a borda e o espaço entre as vagas são exagerados para aparecer no tamanho de um ícone.
-const desenhoDaGrade = (chave) => {
-  if (GRADES[chave].mosaico) return desenhoDoMosaico()
-  const vagas = vagasDaGrade(chave, folha.value)
-  const colunas = new Set(vagas.map((v) => v.x)).size
-  const linhas = new Set(vagas.map((v) => v.y)).size
-  const W = folha.value.largura / 10
-  const H = folha.value.altura / 10
-  const borda = W * 0.07
-  const espaco = W * 0.06
-  const r = (v) => +v.toFixed(2)
-  const w = (W - 2 * borda - (colunas + 1) * espaco) / colunas
-  const h = (H - 2 * borda - (linhas + 1) * espaco) / linhas
-  let d = `M0,0H${r(W)}V${r(H)}H0Z M${r(borda)},${r(borda)}V${r(H - borda)}H${r(W - borda)}V${r(borda)}Z`
-  for (let l = 0; l < linhas; l++) {
-    for (let c = 0; c < colunas; c++) {
-      const x = borda + espaco + c * (w + espaco)
-      const y = borda + espaco + l * (h + espaco)
-      d += ` M${r(x)},${r(y)}h${r(w)}v${r(h)}h${r(-w)}Z`
+// o que está marcado: o layout da folha aberta ou o tamanho da foto
+const marcado = computed(() => {
+  const e = escolha.value
+  if (!e) return null
+  if (e.alvo === 'folha') return paginas.value[indice.value]?.layout
+  return chaveDoTamanho(Math.round(e.item.w) / 10, Math.round(e.item.h) / 10)
+})
+// a folha nesse layout ou a foto nesse tamanho; a tela cheia volta para a folha
+const escolherNaFolha = (chave) => {
+  const { alvo, item } = escolha.value
+  escolha.value = null
+  if (alvo === 'folha') {
+    if (chave !== paginas.value[indice.value].layout) {
+      const n = trocarLayout(paginas.value, indice.value, chave, folha.value)
+      avisarFora(n - 1)
     }
+    selecionado.value = null
+  } else {
+    const n = paginas.value.length
+    const j = trocarTamanho(paginas.value, indice.value, item, chave, folha.value)
+    avisarFora(paginas.value.length - n, j, 'A foto')
+    selecionado.value = j === indice.value ? item : null
   }
-  return `${d}@@fill-rule:evenodd|0 0 ${r(W)} ${r(H)}`
 }
 
-// o ícone do mosaico: a folha em pé, com a vaga grande deitada em cima e as duas de pé embaixo
-const desenhoDoMosaico = () => {
-  const [grande, pequena] = vagasDaGrade('mosaico', folha.value)
-  const W = folha.value.largura / 10
-  const H = folha.value.altura / 10
-  const borda = W * 0.07
-  const espaco = W * 0.06
-  const r = (v) => +v.toFixed(2)
-  const alturas = H - 2 * borda - 3 * espaco
-  const hg = (alturas * grande.h) / (grande.h + pequena.h)
-  const hp = alturas - hg
-  const wg = W - 2 * borda - 2 * espaco
-  const wp = (wg - espaco) / 2
-  const x = borda + espaco
-  const y = borda + espaco
-  const vagas = [
-    [x, y, wg, hg],
-    [x, y + hg + espaco, wp, hp],
-    [x + wp + espaco, y + hg + espaco, wp, hp],
-  ]
-  let d = `M0,0H${r(W)}V${r(H)}H0Z M${r(borda)},${r(borda)}V${r(H - borda)}H${r(W - borda)}V${r(borda)}Z`
-  for (const [vx, vy, vw, vh] of vagas) d += ` M${r(vx)},${r(vy)}h${r(vw)}v${r(vh)}h${r(-vw)}Z`
-  return `${d}@@fill-rule:evenodd|0 0 ${r(W)} ${r(H)}`
+// ---- o editor: uma folha aberta, em tela cheia ----
+// a cópia das folhas é de antes de abrir, para o Cancelar voltar a ela; o como estavam ao abrir
+// (com a folha nova do Mais uma folha), para o voltar do celular saber se a folha mudou
+const editor = ref(null)
+let comoAbriu = ''
+const assinatura = () => JSON.stringify(guardarPaginas(paginas.value))
+const abrirFolha = (i, copia = copiarPaginas(paginas.value)) => {
+  copiaAoAbrir = copia
+  selecionado.value = null
+  aviso.value = ''
+  indice.value = i
+  comoAbriu = assinatura()
+  empilhar()
 }
-
-// ---- o tamanho personalizado: largura × altura em cm, que funciona igual aos padrões ----
-const personalizado = ref({ largura: null, altura: null })
-const abrirPersonalizado = () => {
-  const t = marcado.value && !ehGrade(marcado.value) ? tamanhoDe(marcado.value) : null
-  personalizado.value = t?.personalizado
-    ? { largura: t.largura / 10, altura: t.altura / 10 }
-    : { largura: null, altura: null }
-  ir('personalizado')
+const fecharFolha = () => {
+  desempilhar()
+  copiaAoAbrir = null
+  escolha.value = null
+  selecionado.value = null
+  aviso.value = ''
+  indice.value = null
+  guardar()
 }
-const personalizadoMarcado = computed(() => {
-  const m = marcado.value
-  if (!m || ehGrade(m) || m === MISTURADA) return null
-  const t = tamanhoDe(m)
-  return t.personalizado ? t : null
+// a folha que ficou sem foto nenhuma sai (menos a única folha da montagem)
+const confirmarFolha = () => {
+  const p = paginas.value[indice.value]
+  if (p && !p.itens.length && paginas.value.length > 1) paginas.value.splice(indice.value, 1)
+  fecharFolha()
+}
+const cancelarFolha = () => {
+  if (copiaAoAbrir) paginas.value = copiaAoAbrir
+  fecharFolha()
+}
+// tirar a folha fecha o editor e fica: o Cancelar não passa por ela
+const tirarFolha = () => {
+  paginas.value.splice(indice.value, 1)
+  fecharFolha()
+}
+// fechar sem o Confirmar (o Esc) é o Cancelar; na escolha do layout ou do tamanho, é o Voltar dela
+const editorAberto = computed({
+  get: () => etapa.value === 'folhas' && !!paginas.value[indice.value],
+  set: (aberto) => {
+    if (aberto) return
+    if (escolha.value) escolhaAberta.value?.voltar()
+    else cancelarFolha()
+  },
 })
 
-const regraMedida = (v) => (!!v && v >= MEDIDA_MINIMA) || `No mínimo ${MEDIDA_MINIMA} cm`
-// o maior que cabe na folha, para dizer antes de recusar
-const maximoDaFolha = computed(() => {
-  const a = area(folha.value)
-  const cm = (mm) => String(mm / 10).replace('.', ',')
-  return `${cm(a.largura)} × ${cm(a.altura)} cm`
-})
-const medida = computed(() => {
-  const { largura, altura } = personalizado.value
-  if (regraMedida(largura) !== true || regraMedida(altura) !== true) return null
-  return tamanhoDe(chaveDoTamanho(largura, altura))
-})
-const medidaCabe = computed(() => !!medida.value && cabe(medida.value, folha.value))
-const medidaBorrada = computed(
-  () =>
-    medidaCabe.value &&
-    alvo.value === 'foto' &&
-    !!itemDaVez.value &&
-    dpiNoTamanho(itemDaVez.value.foto, medida.value.tamanho) < DPI_MINIMO,
-)
-
-const confirmarPersonalizado = () => {
-  if (!medidaCabe.value) return
-  escolher(medida.value.tamanho)
+// ---- o voltar do celular, com a tela cheia aberta ----
+// abrir a folha põe uma entrada no histórico, na mesma URL, e o voltar a tira: ele fecha o que
+// estiver por cima da folha, volta da escolha e, na folha, só fecha se ela não mudou; se mudou,
+// pergunta se descarta. Enquanto a entrada existe, o router não ouve o voltar: ele navegaria para a
+// mesma página e levaria a lista de folhas para o alto (e, sem a entrada, sairia do pedido)
+let noHistorico = false
+let saindo = false // o Confirmar e o Cancelar tirando a entrada: o voltar que vem não é do cliente
+let descartando = null
+const empilhar = () => {
+  if (noHistorico) return
+  window.history.pushState(window.history.state, '')
+  noHistorico = true
+  if (router) router.listening = false
+}
+const desempilhar = () => {
+  if (!noHistorico) return
+  noHistorico = false
+  saindo = true
+  window.history.back()
+}
+// o router volta a ouvir depois que todos ouviram este voltar (a ordem entre eles muda de um
+// navegador para outro), se a entrada não voltou
+const ouvirDeNovo = () =>
+  setTimeout(() => {
+    if (router && !noHistorico) router.listening = true
+  })
+const aoVoltar = () => {
+  if (!saindo && !noHistorico) return
+  ouvirDeNovo()
+  if (saindo) {
+    saindo = false
+    return
+  }
+  noHistorico = false
+  if (descartando) {
+    descartando.hide()
+  } else if (escolhendoFoto.value) {
+    escolhendoFoto.value = false
+  } else if (editor.value?.fecharJanela()) {
+    // fechou o Enquadrar ou a pergunta aberta por cima da folha
+  } else if (escolha.value) {
+    escolhaAberta.value?.voltar()
+  } else if (assinatura() === comoAbriu) {
+    cancelarFolha()
+    return
+  } else {
+    descartando = $q
+      .dialog({
+        title: 'Descartar o que mudou nesta folha?',
+        message: 'A folha volta a ficar como estava quando você abriu.',
+        ok: 'Descartar',
+        cancel: 'Continuar',
+      })
+      .onOk(cancelarFolha)
+      .onDismiss(() => {
+        descartando = null
+      })
+  }
+  // a tela cheia continua aberta: o próximo voltar também fica nela
+  empilhar()
+}
+// a mudança mandou foto para outra folha: o editor fica nesta e avisa. j é a folha onde ficou a
+// foto (o que) e novas, quantas folhas apareceram logo depois desta
+const avisarFora = (novas, j = indice.value, oQue = null) => {
+  if (j !== indice.value) aviso.value = `${oQue} foi para a folha ${j + 1}`
+  else if (novas == 1) aviso.value = `O que não coube foi para a folha ${indice.value + 2}`
+  else if (novas > 1) {
+    aviso.value = `O que não coube foi para as folhas ${indice.value + 2} a ${indice.value + novas + 1}`
+  } else aviso.value = ''
 }
 
-// ---- as ações do editor ----
 const maisUmaCopia = (item) => {
-  indice.value = copiar(paginas.value, indice.value, item, folha.value)
+  const n = paginas.value.length
+  const j = copiar(paginas.value, indice.value, item, folha.value)
+  avisarFora(paginas.value.length - n, j, 'A cópia')
   selecionado.value = null
 }
 
-// a folha nova vem no layout da folha da vez (a misturada não tem vagas: vem no de quem começou)
+// a folha nova vai no fim, no layout da última (a misturada não tem vagas: vem no de quem
+// começou), e já abre no editor: o Cancelar faz ela não ficar
 const adicionarFolha = () => {
-  const atual = paginas.value[indice.value]?.layout
-  const l = atual && atual !== MISTURADA ? atual : layout.value
-  paginas.value.splice(indice.value + 1, 0, ...paginasDoLayout(l, [], folha.value))
-  indice.value++
-  selecionado.value = null
+  const copia = copiarPaginas(paginas.value)
+  const ultima = paginas.value[paginas.value.length - 1]?.layout
+  const l = ultima && ultima !== MISTURADA ? ultima : layout.value
+  paginas.value.push(...paginasDoLayout(l, [], folha.value))
+  abrirFolha(paginas.value.length - 1, copia)
+}
+
+// volta ao começo: todas as fotos no layout de todas, na ordem, como quando a montagem abriu
+const montarDeNovo = () => {
+  $q.dialog({
+    title: 'Montar de novo?',
+    message:
+      'Todas as fotos voltam para as folhas como no começo, na ordem. As fotos tiradas voltam, e ' +
+      'as cópias a mais e os ajustes se perdem.',
+    cancel: true,
+  }).onOk(() => {
+    paginas.value = montarTodas(fotos.value, layout.value, folha.value)
+  })
 }
 
 // a vaga vazia tocada: o cliente escolhe a foto que vai nela
@@ -440,32 +423,40 @@ const adicionarNaVaga = () => {
   emit('adicionar')
 }
 
-// modo livre: guarda as folhas como estavam, para voltar ao encaixe
+// modo livre da folha aberta: ela guarda como estava, para voltar ao encaixe
 const entrarLivre = () => {
-  antesDoLivre = copiarPaginas(paginas.value)
-  soltar(paginas.value)
+  soltar(paginas.value[indice.value])
   selecionado.value = null
-  livre.value = true
+  aviso.value = ''
 }
+// sem o como estava (o guardado de antes do modo livre por folha), as fotos dela se encaixam de
+// novo no layout de quem começou
 const voltarAoEncaixe = () => {
-  paginas.value = antesDoLivre || montarTodas(fotos.value, layout.value, folha.value)
-  antesDoLivre = null
+  const p = paginas.value[indice.value]
+  const novas = p.antes
+    ? [copiarPagina(p.antes)]
+    : montar(
+        p.itens.map((i) => i.foto),
+        layout.value,
+        folha.value,
+      )
+  paginas.value.splice(indice.value, 1, ...novas)
+  avisarFora(novas.length - 1)
   selecionado.value = null
-  livre.value = false
 }
 
 // ---- o estado, para quem usa guardar ----
+// com uma folha aberta no editor, guarda só no Confirmar ou no Cancelar
 const guardar = () => {
+  if (indice.value !== null) return
   estado.value = {
     folha: props.folha,
     layout: layout.value,
     fotos: fotos.value.map((f) => f.id),
     paginas: guardarPaginas(paginas.value),
-    livre: livre.value,
-    antes: antesDoLivre ? guardarPaginas(antesDoLivre) : null,
   }
 }
-watch([paginas, layout, livre], guardar, { deep: true })
+watch([paginas, layout], guardar, { deep: true })
 
 // a folha mudou (o cliente trocou o papel): monta de novo no mesmo layout, se ele couber
 watch(
@@ -473,16 +464,14 @@ watch(
   () => {
     if (!layout.value) return
     selecionado.value = null
-    livre.value = false
-    antesDoLivre = null
+    indice.value = null
+    escolha.value = null
+    copiaAoAbrir = null
     if (layoutCabe(layout.value, folha.value)) {
       paginas.value = montarTodas(fotos.value, layout.value, folha.value)
-      indice.value = 0
     } else {
       layout.value = null
       paginas.value = []
-      historico.value = []
-      alvo.value = 'todas'
       etapa.value = 'layout'
     }
   },
@@ -526,6 +515,7 @@ const concluir = async () => {
 
 // abre como estava (o estado de quem usa) ou pede o layout de todas
 onMounted(async () => {
+  window.addEventListener('popstate', aoVoltar)
   await sincronizar()
   const e = estado.value
   if (e?.paginas?.length && e.layout && e.folha === props.folha) {
@@ -534,25 +524,24 @@ onMounted(async () => {
     paginas.value = restaurarPaginas(e.paginas, daChave).filter(
       (p) => p.itens.length || p.vazias.length,
     )
-    livre.value = !!e.livre
-    antesDoLivre = e.antes ? restaurarPaginas(e.antes, daChave) : null
+    // o guardado antes do modo livre por folha: livre era a montagem toda
+    if (e.livre) for (const p of paginas.value) p.livre = true
     // as fotos que chegaram depois de guardar entram no fim
     const ja = new Set(e.fotos || [])
     const novas = fotos.value.filter((f) => !ja.has(f.id))
     if (novas.length) acrescentar(novas)
     if (paginas.value.length) {
-      // o Voltar das folhas passa pelos layouts (onde se troca a folha) antes de sair
-      historico.value = ['layout']
-      etapa.value = 'editor'
+      etapa.value = 'folhas'
       return
     }
   }
   layout.value = null
-  alvo.value = 'todas'
   etapa.value = 'layout'
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('popstate', aoVoltar)
+  if (router && (noHistorico || saindo)) router.listening = true
   for (const f of lidas.values()) if (f) liberarFoto(f)
 })
 </script>
@@ -565,254 +554,47 @@ onBeforeUnmount(() => {
       <div class="text-body2 text-grey-7 q-mt-sm">Abrindo as fotos…</div>
     </div>
 
-    <!-- 1. o layout (de todas, da folha) ou o tamanho (da foto) -->
-    <template v-else-if="etapa === 'layout'">
-      <div v-if="alvo === 'foto' && itemDaVez" class="q-mb-md">
-        <q-card flat bordered class="bg-grey-3 q-pa-sm">
-          <q-img
-            :src="itemDaVez.foto.previa.src"
-            :alt="itemDaVez.foto.nome"
-            fit="contain"
-            style="height: 180px"
-          />
-        </q-card>
-      </div>
-      <div class="text-h6">{{ TITULOS[alvo] }}</div>
-      <div class="text-body2 text-grey-7 q-mb-md">
-        <template v-if="alvo === 'todas'">
-          {{ fotos.length }} {{ fotos.length == 1 ? 'foto' : 'fotos' }} na folha
-          {{ folha.tamanho }}. Vale para todas; depois você muda o que quiser, folha por folha ou
-          foto por foto.
-        </template>
-        <template v-else-if="alvo === 'folha'">
-          Só esta folha muda; o que não couber vai para uma folha nova logo depois.
-        </template>
-        <template v-else>
-          A foto é recortada no formato. A folha dela se arruma de novo para caber os tamanhos
-          diferentes; o que não couber vai para uma folha nova logo depois.
-        </template>
-      </div>
+    <!-- 1. o layout de todas (e, em cima, o tamanho da folha) -->
+    <MgMontagemEscolha
+      v-else-if="etapa === 'layout'"
+      alvo="todas"
+      :folha="folha"
+      :marcado="layout"
+      :quantas="fotos.length"
+      :folhas="folhas"
+      :disable="lendo"
+      @escolher="escolherTodas"
+      @voltar="voltar"
+      @trocar-folha="(tamanho) => emit('update:folha', tamanho)"
+    />
 
-      <!-- a folha, em cima dos layouts: trocar monta de novo no layout escolhido -->
-      <template v-if="alvo === 'todas' && folhas.length > 1">
-        <div class="text-subtitle2 text-grey-8 q-mb-sm">Tamanho da folha</div>
-        <div class="row q-col-gutter-md q-mb-md">
-          <div v-for="f in folhas" :key="f.tamanho" class="col-6">
-            <q-card
-              v-ripple
-              flat
-              bordered
-              class="cursor-pointer full-height q-pa-sm text-center"
-              :class="{ 'bg-blue-1': props.folha === f.tamanho }"
-              @click="emit('update:folha', f.tamanho)"
-            >
-              <q-icon
-                v-if="props.folha === f.tamanho"
-                name="check_circle"
-                color="primary"
-                size="20px"
-                class="absolute-top-right q-ma-xs"
-              />
-              <div class="text-h5 text-weight-bold text-primary">{{ f.tamanho }}</div>
-              <div class="text-body2 text-weight-medium text-grey-9">{{ f.titulo }}</div>
-              <div v-for="d in f.detalhe" :key="d" class="text-caption text-grey-6">{{ d }}</div>
-            </q-card>
-          </div>
-        </div>
-      </template>
+    <!-- 2. as folhas: tocar numa abre o editor -->
+    <template v-else-if="etapa === 'folhas'">
+      <div class="text-body2 text-grey-7 q-mb-md">Toque numa folha para mexer nas fotos dela.</div>
+      <MgMontagemFolhas
+        :paginas="paginas"
+        :folha="folha"
+        @abrir="abrirFolha"
+        @adicionar="adicionarFolha"
+      />
 
-      <div class="row q-col-gutter-md">
-        <!-- várias por folha (a foto sozinha só escolhe um tamanho) -->
-        <div v-if="alvo !== 'foto'" class="col-12 col-sm-6">
-          <q-card flat bordered>
-            <q-item-label header>Várias por folha</q-item-label>
-            <q-list separator>
-              <q-item
-                v-for="o in opcoesPorFolha"
-                :key="o.chave"
-                v-ripple
-                clickable
-                :active="marcado === o.chave"
-                active-class="bg-blue-1 text-primary"
-                class="q-py-md"
-                @click="escolher(o.chave)"
-              >
-                <q-item-section avatar>
-                  <q-icon
-                    :name="o.icone"
-                    size="40px"
-                    :color="marcado === o.chave ? 'primary' : 'grey-6'"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-body1">{{ o.titulo }}</q-item-label>
-                  <q-item-label caption>{{ o.medida }}</q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="marcado === o.chave ? 'check_circle' : 'chevron_right'"
-                    :color="marcado === o.chave ? 'primary' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-card>
-        </div>
-        <div class="col-12" :class="{ 'col-sm-6': alvo !== 'foto' }">
-          <q-card flat bordered>
-            <q-item-label header>Tamanhos Tradicionais de Porta Retrato</q-item-label>
-            <q-list separator>
-              <q-item
-                v-for="t in opcoesTamanho"
-                :key="t.tamanho"
-                v-ripple
-                clickable
-                :disable="!t.cabem"
-                :active="marcado === t.tamanho"
-                active-class="bg-blue-1 text-primary"
-                class="q-py-md"
-                @click="t.cabem && escolher(t.tamanho)"
-              >
-                <q-item-section>
-                  <q-item-label class="text-body1">
-                    {{ t.largura / 10 }} × {{ t.altura / 10 }} cm
-                  </q-item-label>
-                  <q-item-label caption>
-                    <template v-if="t.motivo">{{ t.motivo }}</template>
-                    <template v-else>
-                      Cabem {{ t.cabem }} por folha {{ folha.tamanho }}; a foto é recortada no
-                      formato
-                    </template>
-                  </q-item-label>
-                  <q-item-label v-if="t.borrada" caption class="text-orange-9">
-                    Foto pequena para este tamanho: vai sair borrada
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="marcado === t.tamanho ? 'check_circle' : 'chevron_right'"
-                    :color="marcado === t.tamanho ? 'primary' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-              <q-item
-                v-ripple
-                clickable
-                :active="!!personalizadoMarcado"
-                active-class="bg-blue-1 text-primary"
-                class="q-py-md"
-                @click="abrirPersonalizado"
-              >
-                <q-item-section>
-                  <q-item-label class="text-body1">Tamanho personalizado</q-item-label>
-                  <q-item-label caption>
-                    <template v-if="personalizadoMarcado">
-                      {{ medidaDe(personalizadoMarcado.tamanho) }}
-                    </template>
-                    <template v-else>Você digita a largura e a altura</template>
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-icon
-                    :name="personalizadoMarcado ? 'check_circle' : 'chevron_right'"
-                    :color="personalizadoMarcado ? 'primary' : 'grey-5'"
-                  />
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-card>
-        </div>
+      <div v-if="borradas" class="text-caption text-orange-9 text-center q-mt-md">
+        <q-icon name="warning" />
+        {{ borradas == 1 ? '1 foto vai sair borrada' : `${borradas} fotos vão sair borradas` }}
+        (as folhas com !): a foto é pequena para o tamanho.
       </div>
 
-      <div class="row items-center no-wrap q-mt-lg">
+      <div class="row justify-center q-mt-md">
         <q-btn
           flat
           no-caps
-          color="grey-7"
-          icon="arrow_back"
-          label="Voltar"
-          :disable="lendo"
-          @click="voltar"
-        />
-      </div>
-    </template>
-
-    <!-- 1a. o tamanho personalizado -->
-    <q-form
-      v-else-if="etapa === 'personalizado'"
-      id="mg-montagem-personalizado"
-      @submit.prevent="confirmarPersonalizado"
-    >
-      <div class="text-h6">Qual o tamanho da foto?</div>
-      <div class="text-caption text-grey-7 q-mb-sm">
-        Até {{ maximoDaFolha }} na folha {{ folha.tamanho }}. A foto é recortada no formato.
-      </div>
-      <q-card flat bordered>
-        <q-card-section>
-          <div class="row q-col-gutter-md">
-            <div class="col-6">
-              <MgInputValor
-                v-model="personalizado.largura"
-                label="Largura"
-                suffix="cm"
-                :decimals="1"
-                :rules="[regraMedida]"
-                autofocus
-              />
-            </div>
-            <div class="col-6">
-              <MgInputValor
-                v-model="personalizado.altura"
-                label="Altura"
-                suffix="cm"
-                :decimals="1"
-                :rules="[regraMedida]"
-              />
-            </div>
-          </div>
-          <div v-if="medida && !medidaCabe" class="text-body2 text-red-6">
-            Não cabe no {{ folha.tamanho }}: no máximo {{ maximoDaFolha }}.
-          </div>
-          <template v-else-if="medida">
-            <div class="text-body2 text-grey-8">
-              Cabem {{ quantasCabem(medida, folha) }} por folha {{ folha.tamanho }}.
-            </div>
-            <div v-if="medidaBorrada" class="text-body2 text-orange-9">
-              Foto pequena para este tamanho: vai sair borrada
-            </div>
-          </template>
-        </q-card-section>
-      </q-card>
-
-      <div class="row items-center no-wrap q-mt-lg">
-        <q-btn flat no-caps color="grey-7" icon="arrow_back" label="Voltar" @click="voltar" />
-        <q-btn
-          unelevated
           color="primary"
-          size="lg"
-          label="Continuar"
-          type="submit"
-          class="col q-ml-sm"
+          icon="restart_alt"
+          label="Montar de novo"
+          :disable="gerando || lendo"
+          @click="montarDeNovo"
         />
       </div>
-    </q-form>
-
-    <!-- 2. as folhas -->
-    <template v-else-if="etapa === 'editor'">
-      <MgMontagemEditor
-        v-model:paginas="paginas"
-        v-model:livre="livre"
-        v-model:indice="indice"
-        v-model:selecionado="selecionado"
-        :folha="folha"
-        @tamanho="(item) => abrirEscolha('foto', item)"
-        @copia="maisUmaCopia"
-        @layout="abrirEscolha('folha')"
-        @adicionar-folha="adicionarFolha"
-        @vaga="abrirVaga"
-        @soltar="entrarLivre"
-        @reencaixar="voltarAoEncaixe"
-      />
 
       <div class="text-body1 text-center q-mt-md">
         {{ folhasComFoto.length }} {{ folhasComFoto.length == 1 ? 'folha' : 'folhas' }}
@@ -900,5 +682,51 @@ onBeforeUnmount(() => {
         </q-card>
       </q-dialog>
     </template>
+
+    <!-- a folha aberta, em tela cheia -->
+    <q-dialog
+      v-model="editorAberto"
+      maximized
+      transition-show="slide-up"
+      transition-hide="slide-down"
+    >
+      <q-card flat class="column no-wrap full-height">
+        <!-- fechando (o deslizar para baixo), a janela sai vazia: a folha já pode ter saído -->
+        <!-- o layout da folha ou o tamanho da foto, no lugar da folha; o Voltar volta para ela -->
+        <div v-if="indice !== null && escolha" class="col scroll">
+          <MgMontagemEscolha
+            ref="escolhaAberta"
+            :alvo="escolha.alvo"
+            :item="escolha.item"
+            :folha="folha"
+            :marcado="marcado"
+            class="q-pa-md q-mx-auto"
+            style="max-width: 1086px"
+            @escolher="escolherNaFolha"
+            @voltar="escolha = null"
+          />
+        </div>
+        <MgMontagemEditor
+          v-else-if="indice !== null"
+          ref="editor"
+          v-model:paginas="paginas"
+          v-model:selecionado="selecionado"
+          v-model:aviso="aviso"
+          :indice="indice"
+          :folha="folha"
+          class="col"
+          style="min-height: 0"
+          @tamanho="(item) => abrirEscolha('foto', item)"
+          @copia="maisUmaCopia"
+          @layout="abrirEscolha('folha')"
+          @vaga="abrirVaga"
+          @soltar="entrarLivre"
+          @reencaixar="voltarAoEncaixe"
+          @tirar-folha="tirarFolha"
+          @cancelar="cancelarFolha"
+          @confirmar="confirmarFolha"
+        />
+      </q-card>
+    </q-dialog>
   </div>
 </template>

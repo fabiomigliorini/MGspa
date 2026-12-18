@@ -15,9 +15,10 @@
 // Mexer numa folha (o layout dela, o tamanho de uma foto, mais uma cópia) rearruma só ela: as
 // outras ficam como o cliente deixou.
 //
-// As páginas são { layout, itens, vazias }, onde cada item é uma foto numa vaga
+// As páginas são { layout, itens, vazias, livre, antes }, onde cada item é uma foto numa vaga
 // { id, foto, x, y, w, h, rot, corte, conter, linha }: a vaga (x, y, w, h), a foto girada 90° ou
-// não (rot), o recorte, se cabe inteira na vaga (conter) e se leva a linha de corte (linha).
+// não (rot), o recorte, se cabe inteira na vaga (conter) e se leva a linha de corte (linha). A
+// folha no modo livre (livre) guarda como estava no encaixe (antes), para voltar a ele.
 import { MaxRectsPacker } from 'maxrects-packer'
 
 export const FOLHAS = {
@@ -599,49 +600,56 @@ export const tirar = (pagina, item, livre) => {
   if (!livre) pagina.vazias.push({ x: item.x, y: item.y, w: item.w, h: item.h })
 }
 
-// modo livre: a foto inteira passa a ocupar só o que aparece dela, e as vagas somem
-export const soltar = (paginas) => {
-  for (const p of paginas) {
-    for (const item of p.itens) {
-      if (item.conter) Object.assign(item, desenho(item), { conter: false })
-    }
-    p.vazias = []
+// modo livre da folha: guarda como ela estava no encaixe, a foto inteira passa a ocupar só o que
+// aparece dela, e as vagas somem
+export const soltar = (pagina) => {
+  pagina.antes = copiarPagina(pagina)
+  for (const item of pagina.itens) {
+    if (item.conter) Object.assign(item, desenho(item), { conter: false })
   }
+  pagina.vazias = []
+  pagina.livre = true
 }
 
-// uma cópia das folhas, para voltar do modo livre como estavam
-export const copiarPaginas = (paginas) =>
-  paginas.map((p) => ({
-    ...p,
-    itens: p.itens.map((i) => ({ ...i, corte: { ...i.corte } })),
-    vazias: p.vazias.map((v) => ({ ...v })),
-  }))
+// uma cópia da folha, para voltar a ela como estava (o Cancelar do editor, o fim do modo livre)
+export const copiarPagina = (p) => ({
+  ...p,
+  itens: p.itens.map((i) => ({ ...i, corte: { ...i.corte } })),
+  vazias: p.vazias.map((v) => ({ ...v })),
+  antes: p.antes ? copiarPagina(p.antes) : null,
+})
+export const copiarPaginas = (paginas) => paginas.map(copiarPagina)
 
 // ---- guardar e voltar (o rascunho do pedido) ----
 // as folhas em dados simples: a foto vai pela chave dela
-export const guardarPaginas = (paginas) =>
-  paginas.map((p) => ({
-    layout: p.layout,
-    itens: p.itens.map(({ foto, x, y, w, h, rot, corte, conter, linha }) => ({
-      foto: foto.id,
-      x,
-      y,
-      w,
-      h,
-      rot,
-      corte: { ...corte },
-      conter,
-      linha,
-    })),
-    vazias: p.vazias.map((v) => ({ ...v })),
-  }))
+const guardarPagina = (p) => ({
+  layout: p.layout,
+  itens: p.itens.map(({ foto, x, y, w, h, rot, corte, conter, linha }) => ({
+    foto: foto.id,
+    x,
+    y,
+    w,
+    h,
+    rot,
+    corte: { ...corte },
+    conter,
+    linha,
+  })),
+  vazias: p.vazias.map((v) => ({ ...v })),
+  livre: !!p.livre,
+  antes: p.antes ? guardarPagina(p.antes) : null,
+})
+export const guardarPaginas = (paginas) => paginas.map(guardarPagina)
 
 // as folhas guardadas de volta, com as fotos pela chave; a foto que não está mais some da folha
+const restaurarPagina = (p, fotoDaChave) => ({
+  layout: p.layout,
+  itens: p.itens
+    .filter((i) => fotoDaChave(i.foto))
+    .map((i) => ({ ...i, id: novoId(), foto: fotoDaChave(i.foto), corte: { ...i.corte } })),
+  vazias: p.vazias.map((v) => ({ ...v })),
+  livre: !!p.livre,
+  antes: p.antes ? restaurarPagina(p.antes, fotoDaChave) : null,
+})
 export const restaurarPaginas = (guardadas, fotoDaChave) =>
-  guardadas.map((p) => ({
-    layout: p.layout,
-    itens: p.itens
-      .filter((i) => fotoDaChave(i.foto))
-      .map((i) => ({ ...i, id: novoId(), foto: fotoDaChave(i.foto), corte: { ...i.corte } })),
-    vazias: p.vazias.map((v) => ({ ...v })),
-  }))
+  guardadas.map((p) => restaurarPagina(p, fotoDaChave))
