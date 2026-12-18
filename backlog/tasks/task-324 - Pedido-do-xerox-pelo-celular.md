@@ -1,11 +1,11 @@
 ---
 id: TASK-324
 title: Pedido do xerox pelo celular
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-18 03:12'
+updated_date: '2026-12-18 10:06'
 labels:
   - negocios
 dependencies:
