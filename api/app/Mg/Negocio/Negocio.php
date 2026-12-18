@@ -42,6 +42,9 @@ class Negocio extends MgModel
     {
         static::updated(function (Negocio $negocio) {
             NegocioService::auditarTroca($negocio);
+            // o fechar, o cancelar e o reabrir entram na historia do atendimento de copias que
+            // gerou o negocio (TASK-331)
+            \Mg\Atendimento\AtendimentoEventoService::negocioMudou($negocio);
         });
 
         // setor do negocio (TASK-292): o PDV manda o escolhido no dialogo, como o local de estoque;

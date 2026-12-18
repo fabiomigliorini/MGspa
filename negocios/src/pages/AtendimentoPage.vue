@@ -13,6 +13,8 @@ import {
 import { paraDate } from '@components/utils/datas'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import AtendimentoTrabalho from 'components/atendimento/AtendimentoTrabalho.vue'
+import DialogClienteBalcao from 'components/atendimento/DialogClienteBalcao.vue'
+import LinhaDoTempo from 'components/atendimento/LinhaDoTempo.vue'
 import { useAcoesFila } from 'src/composables/useAcoesFila'
 import { db } from 'boot/db'
 import { atendimentoStore, situacao as situacaoDe } from 'stores/atendimento'
@@ -22,14 +24,20 @@ import { produtoStore } from 'stores/produto'
 // O atendimento de cópias (TASK-323/324): a fila e o detalhe são a mesma tela. Os painéis são os
 // da fila do setor do PDV (à esquerda o que está nas mãos da loja e as Últimas encerradas; à
 // direita quem espera e os números do dia); no meio, um atendimento por vez: a senha (com o
-// pedido dela) ou o pedido que ainda não chegou, com o resumo, o cliente, o histórico e um card
-// por trabalho (a prévia, o que fazer e a conta do preço). O endereço é o do atendimento
+// pedido dela) ou o pedido que ainda não chegou, com o resumo, a linha do tempo, o cliente e um
+// card por trabalho (a prévia, o que fazer e a conta do preço). O endereço é o do atendimento
 // (/atendimento/senha/…); a /fila abre o meu mais antigo ou a próxima da Fila.
-// A barra do rodapé tem sempre os mesmos sete botões, cada um fazendo uma coisa, e no mesmo lugar
-// o desfazer dele: Cancelar ↔ Desfazer cancelamento, Atender/Assumir/Adiantar, Não veio (volta
-// com a espera contando de agora), Devolver à fila (no mesmo lugar; no adiantado, volta para
-// fora da loja), Gerar negócio (o negócio cancelado libera de novo), Pronto ↔ Desfazer pronto e
-// Atendida ↔ Reabrir. O que não vale agora fica desabilitado, com o motivo.
+// A linha do tempo (TASK-331), numa coluna estreita à esquerda, junta a situação, o histórico e os
+// botões: os eventos um a um, do mais antigo ao mais novo, com o vai e volta, e embaixo as etapas
+// que faltam. A etapa que falta avança (Chamar ou Adiantar, Gerar ou Abrir negócio, Marcar pronto,
+// Entregar); o botão do último ponto mexe na situação de agora (Voltar para a fila, com o Não veio
+// e o Devolver; Assumir; Desfazer pronto; Reabrir). Avançar é direto; voltar pede confirmação. O
+// que não vale agora diz o motivo. O Cancelar fica avulso, no cabeçalho, com o Desfazer
+// cancelamento. Ao lado, o cliente e os trabalhos, dois por linha; na senha de retirada, o Veio
+// buscar: o serviço pronto que ela vem buscar.
+// O pedido da senha se monta e se altera no balcão (TASK-330): o Alterar pedido, no card do
+// cliente ao lado do lápis (o Montar pedido, na senha sem arquivos), abre o passo a passo do app
+// Atendimento numa aba nova; o nome, o CPF/CNPJ e as observações mudam no card do cliente.
 
 const $q = useQuasar()
 const route = useRoute()
@@ -110,14 +118,14 @@ const naoEMeu = computed(() => {
   if (grupo.value === 'outros') {
     return `Quem atende é ${item.value.usuariochamada || 'outro atendente'}: assuma antes`
   }
-  if (detalhe.value?.situacao === 'atendido') return 'Já atendida: reabra antes'
+  if (detalhe.value?.situacao === 'atendido') return 'Já entregue: reabra antes'
   if (detalhe.value?.situacao === 'cancelado') return 'Cancelada: desfaça o cancelamento antes'
   return null
 })
 
 const motivoCancelar = computed(() => {
   if (outroSetor.value) return outroSetor.value
-  if (detalhe.value?.situacao === 'atendido') return 'Já atendida: reabra antes'
+  if (detalhe.value?.situacao === 'atendido') return 'Já entregue: reabra antes'
   return null
 })
 
@@ -125,7 +133,7 @@ const motivoAtender = computed(() => {
   if (outroSetor.value) return outroSetor.value
   if (grupo.value === 'eu') return 'Você já atende'
   if (grupo.value === 'prontos') return 'Já está pronta'
-  if (detalhe.value?.situacao === 'atendido') return 'Já atendida'
+  if (detalhe.value?.situacao === 'atendido') return 'Já entregue'
   if (detalhe.value?.situacao === 'cancelado') return 'Cancelada'
   return null
 })
@@ -159,28 +167,231 @@ const motivoNegocio = computed(() => {
 const motivoPronto = computed(() => {
   if (grupo.value === 'eu') {
     return item.value.fila === 'retirada'
-      ? 'A retirada não fica pronta: dê Atendida ao entregar'
+      ? 'A retirada não fica pronta: dê Entregue ao entregar'
       : null
   }
   return naoEMeu.value
 })
 
-// encerrar exige o negócio fechado (cobrado). A retirada passa sem negócio; a que veio pelo
-// celular encerra junto o pronto, e aí vale o negócio dele.
+// entregar exige pelo menos um negócio fechado e nenhum aberto (o cancelado não conta). A
+// retirada passa sem negócio; a que veio buscar um pronto entrega os dois juntos, e aí vale o
+// negócio dele.
 const motivoAtendida = computed(() => {
   if (grupo.value !== 'eu' && grupo.value !== 'prontos') return naoEMeu.value
   const s = item.value
   if (retirada.value) {
     if (!s.origem || s.negociofechadoorigem) return null
-    return s.codnegocioorigem
-      ? `Feche o negócio ${formataCodigo(s.codnegocioorigem)} do ${pronto.value} antes`
+    return s.codnegocioabertoorigem
+      ? `Feche ou cancele o negócio ${formataCodigo(s.codnegocioabertoorigem)} do ${pronto.value}`
       : `Gere o negócio do ${pronto.value} e feche antes`
   }
   if (s.negociofechado) return null
-  return s.codnegocio
-    ? `Feche o negócio ${formataCodigo(s.codnegocio)} antes: ele está aberto`
-    : 'Gere o negócio e feche antes de encerrar'
+  return s.codnegocioaberto
+    ? `Feche ou cancele o negócio ${formataCodigo(s.codnegocioaberto)}`
+    : 'Gere o negócio e feche antes de entregar'
 })
+
+// ---- o pedido no balcão (TASK-330) ----
+// por que não monta nem altera o pedido: o do servidor (negócio, pronta, atendida, cancelada) ou o
+// do PDV (outro setor)
+const motivoPedido = computed(() => {
+  if (!senha.value) return 'Sem senha: o pedido de quem não chegou muda só pelo celular dele'
+  return outroSetor.value || senha.value.motivopedido || null
+})
+
+// a aba abre já no clique (o navegador bloqueia a que abre depois de esperar o servidor) e recebe
+// o endereço quando a chave da senha chega
+const abrindoPedido = ref(false)
+const abrirPedido = async () => {
+  if (motivoPedido.value || abrindoPedido.value) return
+  const aba = window.open('', '_blank')
+  abrindoPedido.value = true
+  try {
+    const url = await sAtendimento.enderecoDoPedido(senha.value.codatendimentosenha)
+    if (aba) {
+      aba.opener = null
+      aba.location.href = url
+    } else {
+      window.open(url, '_blank', 'noopener')
+    }
+  } catch (e) {
+    aba?.close()
+    acoes.avisarErro(e, 'Não consegui abrir o pedido.')
+  } finally {
+    abrindoPedido.value = false
+  }
+}
+
+// de onde veio o pedido: o celular, o WhatsApp ou o balcão (pelo PDV)
+const iconeOrigem = computed(() => {
+  if (pedido.value?.whatsapp) return 'mdi-whatsapp'
+  return pedido.value?.balcao ? 'storefront' : 'smartphone'
+})
+
+// o card do cliente: muda enquanto a senha não foi cancelada, mesmo depois do negócio
+const dialogCliente = ref(false)
+const motivoCliente = computed(() => {
+  if (!senha.value) return 'Sem senha: os dados são os que o cliente mandou pelo celular'
+  if (senha.value.fila === 'retirada') return 'Altere o cliente na senha do serviço'
+  if (senha.value.cancelada) return 'Senha cancelada'
+  if (detalhe.value.codsetor !== sAtendimento.fila?.codsetor) return 'Atendimento de outro setor'
+  return null
+})
+
+// ---- a linha do tempo (TASK-331) ----
+// o que cada etapa que falta faz agora: { acao, fazer } ou { motivo }. Quem decide se pode é a
+// mesma regra dos motivos acima; o servidor confere de novo.
+const cancelado = computed(() => detalhe.value?.situacao === 'cancelado')
+
+const faltaAtendimento = () => {
+  if (outroSetor.value) return { motivo: outroSetor.value }
+  if (grupo.value === 'fila') return { acao: 'Chamar', fazer: () => acoes.chamar(item.value) }
+  if (grupo.value === 'foradaloja') return { acao: 'Adiantar', fazer: adiantar }
+  return { motivo: motivoAtender.value }
+}
+
+const faltaPago = (p) => {
+  // o negócio aberto se fecha nele; sem negócio valendo, gera
+  const aberto = (p.negocios || []).find((n) => n.situacao === 'aberto')
+  if (aberto) {
+    return {
+      acao: `Abrir negócio ${formataCodigo(aberto.codnegocio)}`,
+      fazer: () => router.push(`/negocio/${aberto.codnegocio}`),
+    }
+  }
+  if (motivoNegocio.value) return { motivo: motivoNegocio.value }
+  return { acao: 'Gerar negócio', fazer: () => gerarNegocio(item.value) }
+}
+
+const faltaPronto = () => {
+  if (motivoPronto.value) return { motivo: motivoPronto.value }
+  return { acao: 'Marcar pronto', fazer: () => acoes.aprontar(item.value) }
+}
+
+const faltaEntregue = () => {
+  if (motivoAtendida.value) return { motivo: motivoAtendida.value }
+  return { acao: 'Entregar', fazer: () => acoes.atender(item.value) }
+}
+
+// o pedido fora da loja: o cliente pega a senha quando chega, não tem toque
+const FALTAS = {
+  fila: () => ({}),
+  atendimento: faltaAtendimento,
+  pago: faltaPago,
+  pronto: faltaPronto,
+  entregue: faltaEntregue,
+}
+
+// o botão do último ponto: o que muda a situação de agora; null quando não tem
+const agora = () => {
+  const s = detalhe.value?.situacao
+  if (s === 'atendido') {
+    return { label: 'Reabrir', icone: 'restore', motivo: motivoReabrir.value, fazer: reabrir }
+  }
+  if (s === 'pronto') {
+    return {
+      label: 'Desfazer pronto',
+      icone: 'undo',
+      motivo: grupo.value === 'prontos' ? null : naoEMeu.value || 'Atualizando a fila…',
+      fazer: desfazerPronto,
+    }
+  }
+  if (s === 'chamado') {
+    if (grupo.value === 'outros') {
+      return { label: 'Assumir', icone: 'front_hand', fazer: () => acoes.assumir(item.value) }
+    }
+    return {
+      label: 'Voltar para a fila',
+      icone: 'undo',
+      motivo: grupo.value === 'eu' ? null : motivoDevolver.value || 'Atualizando a fila…',
+      fazer: abrirVolta,
+    }
+  }
+  return null
+}
+
+const pontos = computed(() => {
+  const linha = detalhe.value?.linha || []
+  const ultima = linha.findLastIndex((p) => p.tipo === 'situacao')
+  return linha.map((p, i) => {
+    if (p.tipo === 'falta') {
+      const toque = cancelado.value ? {} : FALTAS[p.etapa]?.(p) || {}
+      return { ...p, acao: null, motivo: null, fazer: null, ...toque }
+    }
+    if (i === ultima) return { ...p, agora: agora() }
+    return p
+  })
+})
+
+const tocar = (o) => {
+  if (sAtendimento.salvando || gerando.value || !o.fazer) return
+  o.fazer()
+}
+
+// Na fila: a senha chamada volta, de um dos dois jeitos, cada um dizendo o que faz
+const dialogVolta = ref(false)
+const volta = ref(null)
+const abrirVolta = () => {
+  volta.value = motivoNaoVeio.value ? 'devolver' : 'naoveio'
+  dialogVolta.value = true
+}
+const voltar = async () => {
+  const s = item.value
+  dialogVolta.value = false
+  if (volta.value === 'naoveio') await acoes.devolver(s)
+  else await acoes.desfazerChamada(s)
+}
+
+// o pedido de quem ainda não chegou: o Adiantar pede confirmação
+const adiantar = () => {
+  const p = item.value.pedido
+  $q.dialog({
+    title: 'Adiantar',
+    message: `Adiantar o pedido de ${p.nome || 'cliente sem nome'}? O cliente ainda não chegou: a senha nasce em atendimento com você.`,
+    cancel: true,
+  }).onOk(() => acoes.adiantar(p))
+}
+
+const desfazerPronto = () => {
+  $q.dialog({
+    title: 'Desfazer pronto',
+    message: `Desfazer o pronto da senha ${item.value.senha}? Ela volta para o seu Eu atendo.`,
+    cancel: true,
+  }).onOk(() => acoes.desfazerPronto(item.value))
+}
+
+// ---- a senha de retirada: o Veio buscar (TASK-331) ----
+const origem = computed(() => detalhe.value?.origem || null)
+// os prontos do setor que esta retirada pode buscar: os que não têm outra retirada esperando
+const prontosParaBuscar = computed(() =>
+  (sAtendimento.fila?.prontos || []).filter(
+    (p) => p.fila !== 'retirada' && (!p.retirada || p.retirada === senha.value?.senha),
+  ),
+)
+const motivoOrigem = computed(() => {
+  if (outroSetor.value) return outroSetor.value
+  if (cancelado.value) return 'Cancelada: desfaça o cancelamento antes'
+  if (detalhe.value?.situacao === 'atendido') return 'Já entregue'
+  if (!prontosParaBuscar.value.length) return 'Nenhum serviço pronto no setor'
+  return null
+})
+const dialogOrigem = ref(false)
+const escolhida = ref(null)
+const abrirOrigem = () => {
+  escolhida.value = origem.value?.codatendimentosenha || null
+  dialogOrigem.value = true
+}
+const ligarOrigem = async () => {
+  const p = prontosParaBuscar.value.find((x) => x.codatendimentosenha === escolhida.value)
+  if (!p) return
+  dialogOrigem.value = false
+  const ok = await acoes.executar(
+    () => sAtendimento.ligarOrigem(senha.value.codatendimentosenha, p.codatendimentosenha),
+    `A senha ${senha.value.senha} veio buscar a ${p.senha}.`,
+    'Não consegui ligar a retirada ao serviço.',
+  )
+  if (ok) carregarDetalhe()
+}
 
 // ---- carregar ----
 const carregarDetalhe = async () => {
@@ -220,6 +431,37 @@ const atualizar = async () => {
 watch(grupo, (novo, antigo) => {
   if (novo !== antigo && sAtendimento.fila) carregarDetalhe()
 })
+
+// o pedido mudou fora daqui (a aba do Alterar pedido salvou, o cliente mandou os arquivos): a fila
+// traz a alteração, e o detalhe acompanha
+watch(
+  () => item.value?.pedido?.alteracao,
+  (nova) => {
+    if (nova && detalhe.value && detalhe.value.pedido?.alteracao !== nova) carregarDetalhe()
+  },
+)
+// o negócio da senha mudou (fechou, cancelou, outro foi gerado) ou a retirada ganhou o serviço: a
+// fila traz a mudança, e a linha do tempo acompanha
+watch(
+  () =>
+    item.value &&
+    [
+      item.value.codnegocio,
+      item.value.codnegocioaberto,
+      item.value.negociofechado,
+      item.value.codatendimentosenhaorigem,
+      item.value.negociofechadoorigem,
+      item.value.retirada,
+    ].join('|'),
+  (nova, antiga) => {
+    if (nova && antiga && nova !== antiga && detalhe.value) carregarDetalhe()
+  },
+)
+
+// voltou para o PDV (da aba do pedido): o detalhe vem como ficou
+const aoVoltar = () => {
+  if (codigo.value && !sAtendimento.salvando) carregarDetalhe()
+}
 
 // a /fila vai para o meu mais antigo ou para a próxima, assim que a fila chega
 watch(
@@ -308,7 +550,7 @@ const preencherNegocio = async (dados, uuid) => {
     $q.notify({
       color: 'orange-8',
       message:
-        `${dados.nome} pediu nota com o ${formataCnpjCpf(dados.cnpj, dados.fisica)}, ` +
+        `${dados.nome || 'O cliente'} pediu nota com o ${formataCnpjCpf(dados.cnpj, dados.fisica)}, ` +
         'que não está no cadastro do PDV: informe o cliente no negócio.',
       timeout: 0,
       actions: [{ icon: 'close', color: 'white' }],
@@ -357,6 +599,7 @@ const gerarNegocio = async (s) => {
 }
 
 onMounted(async () => {
+  window.addEventListener('focus', aoVoltar)
   await Promise.all([carregarFila(), carregarDetalhe()])
   if (!desmontado) timer = setTimeout(atualizar, INTERVALO)
 })
@@ -364,16 +607,13 @@ onMounted(async () => {
 onUnmounted(() => {
   desmontado = true
   clearTimeout(timer)
+  window.removeEventListener('focus', aoVoltar)
 })
 </script>
 
 <template>
   <q-page>
-    <div
-      v-if="detalhe"
-      class="q-pa-md"
-      style="max-width: 1086px; margin: auto; padding-bottom: 80px"
-    >
+    <div v-if="detalhe" class="q-pa-md" style="max-width: 1086px; margin: auto">
       <!-- cabeçalho -->
       <div class="row items-center q-mb-md">
         <div class="col-12 col-sm row items-center no-wrap">
@@ -387,23 +627,46 @@ onUnmounted(() => {
               <q-badge :color="situacao.cor" :label="detalhe.situacaodescricao" />
               <template v-if="quemAtende"> · {{ quemAtende }}</template>
               · {{ detalhe.setor }}
-              <template v-if="pedido"> · {{ pedido.nome }}</template>
+              <template v-if="pedido?.nome"> · {{ pedido.nome }}</template>
             </div>
           </div>
         </div>
+        <!-- o Cancelar fica avulso: o resto muda pela linha do tempo -->
         <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
-          <q-btn
-            v-if="senha?.codnegocio"
-            flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="shopping_cart"
-            :to="`/negocio/${senha.codnegocio}`"
-          >
-            <q-tooltip>Negócio {{ formataCodigo(senha.codnegocio) }}</q-tooltip>
-          </q-btn>
+          <div v-if="cancelado">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="restore"
+              :disable="!!outroSetor || sAtendimento.salvando"
+              @click="descancelar"
+            />
+            <q-tooltip>{{ outroSetor || 'Desfazer cancelamento' }}</q-tooltip>
+          </div>
+          <div v-else>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="block"
+              :disable="!!motivoCancelar || sAtendimento.salvando"
+              @click="
+                grupo === 'foradaloja'
+                  ? acoes.cancelarPedido(item.pedido)
+                  : acoes.cancelarSenha(item)
+              "
+            />
+            <q-tooltip>
+              {{
+                motivoCancelar || (grupo === 'foradaloja' ? 'Cancelar pedido' : 'Cancelar senha')
+              }}
+            </q-tooltip>
+          </div>
         </div>
       </div>
 
@@ -435,7 +698,7 @@ onUnmounted(() => {
               {{ pedido ? formataReal(pedido.valor) : '—' }}
             </div>
             <div class="text-caption text-grey-7">
-              {{ pedido ? 'pelo celular' : 'no balcão' }}
+              {{ pedido && !pedido.balcao ? 'pelo celular' : 'no balcão' }}
             </div>
           </q-card>
         </div>
@@ -454,18 +717,109 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="row q-col-gutter-md q-mb-md">
-        <!-- o cliente -->
-        <div class="col-12 col-md-7">
-          <q-card v-if="pedido" flat bordered class="full-height">
-            <q-item-label header>Cliente</q-item-label>
+      <div class="row q-col-gutter-md">
+        <!-- a linha do tempo: a situação, o histórico e o que dá para fazer agora (TASK-331) -->
+        <div class="col-12 col-md-4">
+          <LinhaDoTempo
+            :pontos="pontos"
+            :desabilitado="sAtendimento.salvando || !!gerando"
+            @tocar="tocar"
+          />
+        </div>
+
+        <!-- ao lado: o cliente e os trabalhos -->
+        <div class="col-12 col-md-8">
+          <!-- a senha de retirada: o serviço pronto que o cliente veio buscar -->
+          <q-card v-if="senha?.fila === 'retirada'" flat bordered class="q-mb-md">
+            <q-item-label header class="row items-center no-wrap">
+              Veio buscar
+              <q-space />
+              <div>
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  :color="origem ? 'grey-7' : 'primary'"
+                  :icon="origem ? 'edit' : 'link'"
+                  :disable="!!motivoOrigem || sAtendimento.salvando"
+                  @click="abrirOrigem"
+                />
+                <q-tooltip>{{ motivoOrigem || 'Informar o serviço que veio buscar' }}</q-tooltip>
+              </div>
+            </q-item-label>
             <q-item>
               <q-item-section avatar>
-                <q-icon :name="pedido.whatsapp ? 'mdi-whatsapp' : 'smartphone'" color="grey-6" />
+                <q-icon name="shopping_bag" color="grey-6" />
+              </q-item-section>
+              <q-item-section v-if="origem">
+                <q-item-label>
+                  <router-link :to="`/atendimento/senha/${origem.codatendimentosenha}`">
+                    Senha {{ origem.senha }}
+                  </router-link>
+                </q-item-label>
+                <q-item-label caption>
+                  <template v-if="origem.pronto"
+                    >Pronto às {{ formataTimestamp(origem.pronto, 0) }}</template
+                  >
+                  <template v-for="n in origem.negocios" :key="n.codnegocio">
+                    · negócio {{ formataCodigo(n.codnegocio) }} {{ n.situacao }}
+                  </template>
+                </q-item-label>
+              </q-item-section>
+              <q-item-section v-else>
+                <q-item-label>Não informado</q-item-label>
+                <q-item-label caption>
+                  A senha nasceu solta no totem: informe o serviço pronto que o cliente veio buscar.
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-card>
+
+          <!-- o cliente -->
+          <q-card v-if="pedido?.nome || pedido?.celular" flat bordered class="q-mb-md">
+            <q-item-label header class="row items-center no-wrap">
+              Cliente
+              <q-space />
+              <div class="row items-center no-wrap">
+                <div v-if="senha">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    :disable="!!motivoCliente || sAtendimento.salvando"
+                    @click="dialogCliente = true"
+                  />
+                  <q-tooltip>{{ motivoCliente || 'Alterar o cliente' }}</q-tooltip>
+                </div>
+                <div v-if="senha && pedido?.arquivos.length">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit_document"
+                    :loading="abrindoPedido"
+                    :disable="!!motivoPedido"
+                    @click="abrirPedido"
+                  />
+                  <q-tooltip>{{ motivoPedido || 'Alterar pedido' }}</q-tooltip>
+                </div>
+              </div>
+            </q-item-label>
+            <q-item>
+              <q-item-section avatar>
+                <q-icon :name="iconeOrigem" color="grey-6" />
               </q-item-section>
               <q-item-section>
-                <q-item-label class="text-subtitle1">{{ pedido.nome }}</q-item-label>
-                <q-item-label caption>{{ formataTelefone(pedido.celular) }}</q-item-label>
+                <q-item-label class="text-subtitle1">{{ pedido.nome || 'Sem nome' }}</q-item-label>
+                <q-item-label v-if="pedido.celular" caption>
+                  {{ formataTelefone(pedido.celular) }}
+                </q-item-label>
               </q-item-section>
             </q-item>
             <q-item v-if="pedido.cnpj">
@@ -477,157 +831,151 @@ onUnmounted(() => {
                 <q-item-label caption>Nota para</q-item-label>
               </q-item-section>
             </q-item>
+            <q-item v-if="pedido.observacoes">
+              <q-item-section avatar>
+                <q-icon name="chat" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label style="white-space: pre-line">{{ pedido.observacoes }}</q-item-label>
+                <q-item-label caption>Observação do cliente</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="pedido.observacoesatendimento">
+              <q-item-section avatar>
+                <q-icon name="sticky_note_2" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label style="white-space: pre-line">{{
+                  pedido.observacoesatendimento
+                }}</q-item-label>
+                <q-item-label caption>Observação do atendimento (só a loja vê)</q-item-label>
+              </q-item-section>
+            </q-item>
             <q-card-section class="q-pt-none q-gutter-xs">
               <q-badge v-if="pedido.whatsapp" color="green-7" label="WhatsApp" />
               <q-badge v-if="pedido.foradaloja" color="orange-8" label="Fora da loja" />
               <q-badge v-if="pedido.preferencial" color="deep-purple" label="Preferencial" />
             </q-card-section>
           </q-card>
-          <q-card v-else flat bordered class="full-height">
-            <q-item-label header>Cliente</q-item-label>
+          <!-- a retirada solta não tem cliente: quem ele é aparece no Veio buscar -->
+          <q-card v-else-if="senha?.fila !== 'retirada'" flat bordered class="q-mb-md">
+            <q-item-label header class="row items-center no-wrap">
+              Cliente
+              <q-space />
+              <div class="row items-center no-wrap">
+                <div v-if="senha">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    :disable="!!motivoCliente || sAtendimento.salvando"
+                    @click="dialogCliente = true"
+                  />
+                  <q-tooltip>{{ motivoCliente || 'Alterar o cliente' }}</q-tooltip>
+                </div>
+                <div v-if="senha && pedido?.arquivos.length">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit_document"
+                    :loading="abrindoPedido"
+                    :disable="!!motivoPedido"
+                    @click="abrirPedido"
+                  />
+                  <q-tooltip>{{ motivoPedido || 'Alterar pedido' }}</q-tooltip>
+                </div>
+              </div>
+            </q-item-label>
             <q-item>
               <q-item-section avatar>
                 <q-icon name="storefront" color="grey-6" />
               </q-item-section>
               <q-item-section>
                 <q-item-label>No balcão</q-item-label>
-                <q-item-label caption
-                  >Sem pedido pelo celular: os arquivos vêm no balcão</q-item-label
-                >
+                <q-item-label caption>Sem o nome do cliente</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="pedido?.cnpj">
+              <q-item-section avatar>
+                <q-icon name="receipt_long" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ formataCnpjCpf(pedido.cnpj, pedido.fisica) }}</q-item-label>
+                <q-item-label caption>Nota para</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="pedido?.observacoes">
+              <q-item-section avatar>
+                <q-icon name="chat" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label style="white-space: pre-line">{{ pedido.observacoes }}</q-item-label>
+                <q-item-label caption>Observação do cliente</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="pedido?.observacoesatendimento">
+              <q-item-section avatar>
+                <q-icon name="sticky_note_2" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label style="white-space: pre-line">{{
+                  pedido.observacoesatendimento
+                }}</q-item-label>
+                <q-item-label caption>Observação do atendimento (só a loja vê)</q-item-label>
               </q-item-section>
             </q-item>
           </q-card>
-        </div>
 
-        <!-- cada passo, com quem fez -->
-        <div class="col-12 col-md-5">
-          <q-card flat bordered class="full-height">
-            <q-item-label header>Histórico</q-item-label>
-            <q-list>
-              <q-item v-if="pedido">
-                <q-item-section avatar><q-icon name="smartphone" color="grey-6" /></q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ formataTimestamp(pedido.criacao, 2) }}</q-item-label>
-                  <q-item-label caption>
-                    {{ pedido.whatsapp ? 'Lugar guardado pelo WhatsApp' : 'Pedido pelo celular' }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-item v-if="pedido?.chegada">
-                <q-item-section avatar><q-icon name="storefront" color="grey-6" /></q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ formataTimestamp(pedido.chegada, 2) }}</q-item-label>
-                  <q-item-label caption>Cliente chegou na loja</q-item-label>
-                </q-item-section>
-              </q-item>
-              <template v-if="senha">
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="confirmation_number" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.emissao, 2) }}</q-item-label>
-                    <q-item-label caption>Senha {{ senha.senha }} na fila</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="senha.retorno">
-                  <q-item-section avatar><q-icon name="undo" color="grey-6" /></q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.retorno, 2) }}</q-item-label>
-                    <q-item-label caption>Não veio: voltou para a fila</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="senha.chamada">
-                  <q-item-section avatar><q-icon name="campaign" color="grey-6" /></q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.chamada, 2) }}</q-item-label>
-                    <q-item-label caption>
-                      Chamada<template v-if="senha.usuariochamada">
-                        por {{ senha.usuariochamada }}</template
-                      ><template v-if="senha.pdvchamada"> ({{ senha.pdvchamada }})</template>
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="senha.pronto">
-                  <q-item-section avatar>
-                    <q-icon name="inventory_2" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.pronto, 2) }}</q-item-label>
-                    <q-item-label caption>
-                      Pronto<template v-if="senha.usuariopronto">
-                        por {{ senha.usuariopronto }}</template
-                      >
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-for="r in detalhe.retiradas" :key="r.codatendimentosenha">
-                  <q-item-section avatar>
-                    <q-icon name="shopping_bag" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(r.emissao, 2) }}</q-item-label>
-                    <q-item-label caption>
-                      Veio buscar: senha {{ r.senha }}
-                      <template v-if="r.cancelada"> (cancelada)</template>
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="senha.atendida">
-                  <q-item-section avatar><q-icon name="done_all" color="grey-6" /></q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.atendida, 2) }}</q-item-label>
-                    <q-item-label caption>
-                      Atendida<template v-if="senha.usuarioatendida">
-                        por {{ senha.usuarioatendida }}</template
-                      >
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="senha.cancelada">
-                  <q-item-section avatar><q-icon name="block" color="grey-6" /></q-item-section>
-                  <q-item-section>
-                    <q-item-label>{{ formataTimestamp(senha.cancelada, 2) }}</q-item-label>
-                    <q-item-label caption>
-                      Cancelada<template v-if="senha.usuariocancelada">
-                        por {{ senha.usuariocancelada }}</template
-                      ><template v-else> pelo cliente</template>
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-              </template>
-              <q-item v-else-if="pedido?.cancelado">
-                <q-item-section avatar><q-icon name="block" color="grey-6" /></q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ formataTimestamp(pedido.cancelado, 2) }}</q-item-label>
-                  <q-item-label caption>
-                    Cancelado<template v-if="pedido.usuariocancelado">
-                      por {{ pedido.usuariocancelado }}</template
-                    ><template v-else> pelo cliente</template>
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-card>
+          <!-- um card por trabalho, dois por linha: a prévia, quantas cópias, o que fazer e a conta -->
+          <div v-if="pedido?.arquivos.length" class="row q-col-gutter-md q-mb-md">
+            <div
+              v-for="(a, i) in pedido.arquivos"
+              :key="a.codatendimentopedidoarquivo"
+              class="col-12 col-sm-6"
+            >
+              <AtendimentoTrabalho
+                :arquivo="a"
+                :numero="i + 1"
+                :total="pedido.arquivos.length"
+                class="full-height"
+              />
+            </div>
+          </div>
+          <!-- a senha sem arquivos (o papel do totem, o WhatsApp): o pedido se monta do zero -->
+          <MgEmptyState
+            v-if="senha && senha.fila !== 'retirada' && !pedido?.arquivos.length"
+            icon="note_add"
+            class="q-mb-md"
+          >
+            <template v-if="pedido?.whatsapp">Os arquivos estão no WhatsApp do cliente.</template>
+            <template v-else>Nenhum arquivo nesta senha.</template>
+            <div class="q-mt-sm">
+              <q-btn
+                flat
+                color="primary"
+                icon="add"
+                label="Montar pedido"
+                :loading="abrindoPedido"
+                :disable="!!motivoPedido"
+                @click="abrirPedido"
+              />
+              <q-tooltip v-if="motivoPedido">{{ motivoPedido }}</q-tooltip>
+            </div>
+          </MgEmptyState>
         </div>
       </div>
 
-      <!-- um card por trabalho: a prévia, o que fazer e a conta -->
-      <template v-if="pedido">
-        <AtendimentoTrabalho
-          v-for="(a, i) in pedido.arquivos"
-          :key="a.codatendimentopedidoarquivo"
-          :arquivo="a"
-          :numero="i + 1"
-          :total="pedido.arquivos.length"
-          class="q-mb-md"
-        />
-        <q-card v-if="!pedido.arquivos.length && pedido.whatsapp" flat bordered class="q-mb-md">
-          <q-card-section class="text-grey-7">
-            Os arquivos estão no WhatsApp do cliente.
-          </q-card-section>
-        </q-card>
-      </template>
+      <DialogClienteBalcao
+        v-model="dialogCliente"
+        :codatendimentosenha="senha?.codatendimentosenha ?? null"
+        :cliente="pedido"
+      />
     </div>
 
     <div v-else-if="sAtendimento.carregandoDetalhe" class="row justify-center q-pa-xl">
@@ -642,155 +990,86 @@ onUnmounted(() => {
       <MgEmptyState icon="confirmation_number">Ninguém esperando na fila.</MgEmptyState>
     </div>
 
-    <!-- a barra: sempre os mesmos sete lugares, cada um com a operação e, no mesmo lugar, o
-    desfazer dela. O que não vale agora fica desabilitado, com o motivo ao passar o mouse -->
-    <q-page-sticky v-if="detalhe" position="bottom" expand>
-      <div class="full-width bg-white">
-        <q-separator />
-        <div class="q-px-md q-py-sm" style="max-width: 1086px; margin: auto">
-          <div class="row items-center justify-end">
-            <div class="row items-center justify-end">
-              <!-- 1. Cancelar ↔ Desfazer cancelamento -->
-              <div v-if="detalhe.situacao === 'cancelado'">
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Desfazer cancelamento"
-                  :disable="!!outroSetor || sAtendimento.salvando"
-                  @click="descancelar"
-                />
-                <q-tooltip v-if="outroSetor">{{ outroSetor }}</q-tooltip>
-              </div>
-              <div v-else>
-                <q-btn
-                  flat
-                  color="grey-8"
-                  :label="grupo === 'foradaloja' ? 'Cancelar pedido' : 'Cancelar senha'"
-                  :disable="!!motivoCancelar || sAtendimento.salvando"
-                  @click="
-                    grupo === 'foradaloja'
-                      ? acoes.cancelarPedido(item.pedido)
-                      : acoes.cancelarSenha(item)
-                  "
-                />
-                <q-tooltip v-if="motivoCancelar">{{ motivoCancelar }}</q-tooltip>
-              </div>
+    <!-- Na fila: a senha chamada volta de um dos dois jeitos -->
+    <q-dialog v-model="dialogVolta">
+      <q-card flat style="width: 600px; max-width: 90vw">
+        <q-item-label header class="text-h6"
+          >Voltar a senha {{ item?.senha }} para a fila</q-item-label
+        >
+        <q-list>
+          <q-item tag="label" :disable="!!motivoNaoVeio" v-ripple>
+            <q-item-section avatar>
+              <q-radio v-model="volta" val="naoveio" :disable="!!motivoNaoVeio" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>Não veio</q-item-label>
+              <q-item-label caption>
+                <template v-if="motivoNaoVeio">{{ motivoNaoVeio }}.</template>
+                <template v-else>
+                  Chamou e o cliente não apareceu: ele pega a fila de novo, e a espera recomeça
+                  agora.
+                </template>
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+          <q-item tag="label" v-ripple>
+            <q-item-section avatar>
+              <q-radio v-model="volta" val="devolver" />
+            </q-item-section>
+            <q-item-section v-if="adiantado">
+              <q-item-label>Voltar para fora da loja</q-item-label>
+              <q-item-label caption>
+                O cliente ainda não chegou: o pedido volta para fora da loja e a senha do Adiantar
+                deixa de existir.
+              </q-item-label>
+            </q-item-section>
+            <q-item-section v-else>
+              <q-item-label>Devolver no mesmo lugar</q-item-label>
+              <q-item-label caption>
+                Chamou por engano: a senha volta para o topo, com a espera que já tinha.
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <q-card-actions align="right">
+          <q-btn flat color="grey-8" label="Cancelar" tabindex="-1" v-close-popup />
+          <q-btn flat color="primary" label="Voltar à fila" :disable="!volta" @click="voltar" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
-              <!-- 2. Atender / Assumir atendimento / Adiantar (desfaz: Devolver à fila) -->
-              <div v-if="grupo === 'outros'">
-                <q-btn
-                  flat
-                  color="primary"
-                  label="Assumir atendimento"
-                  :disable="sAtendimento.salvando"
-                  @click="acoes.assumir(item)"
-                />
-              </div>
-              <div v-else-if="grupo === 'foradaloja' || detalhe.situacao === 'aberto'">
-                <q-btn
-                  flat
-                  color="primary"
-                  label="Adiantar"
-                  :disable="grupo !== 'foradaloja' || sAtendimento.salvando"
-                  @click="acoes.adiantar(item.pedido)"
-                />
-                <q-tooltip v-if="grupo !== 'foradaloja'">{{ motivoAtender }}</q-tooltip>
-              </div>
-              <div v-else>
-                <q-btn
-                  flat
-                  color="primary"
-                  label="Atender"
-                  :disable="!!motivoAtender || sAtendimento.salvando"
-                  @click="acoes.chamar(item)"
-                />
-                <q-tooltip v-if="motivoAtender">{{ motivoAtender }}</q-tooltip>
-              </div>
-
-              <!-- 3. Não veio -->
-              <div>
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Não veio"
-                  :disable="!!motivoNaoVeio || sAtendimento.salvando"
-                  @click="acoes.devolver(item)"
-                />
-                <q-tooltip v-if="motivoNaoVeio">{{ motivoNaoVeio }}</q-tooltip>
-              </div>
-
-              <!-- 4. Devolver à fila (no adiantado, volta para fora da loja) -->
-              <div>
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Devolver à fila"
-                  :disable="!!motivoDevolver || sAtendimento.salvando"
-                  @click="acoes.desfazerChamada(item)"
-                />
-                <q-tooltip v-if="motivoDevolver">{{ motivoDevolver }}</q-tooltip>
-                <q-tooltip v-else-if="adiantado">O pedido volta para fora da loja</q-tooltip>
-              </div>
-
-              <!-- 5. Gerar negócio (o negócio cancelado libera de novo) -->
-              <div>
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Gerar negócio"
-                  :loading="gerando === item?.codatendimentosenha"
-                  :disable="!!motivoNegocio || sAtendimento.salvando"
-                  @click="gerarNegocio(item)"
-                />
-                <q-tooltip v-if="motivoNegocio">{{ motivoNegocio }}</q-tooltip>
-              </div>
-
-              <!-- 6. Pronto ↔ Desfazer pronto -->
-              <div v-if="grupo === 'prontos'">
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Desfazer pronto"
-                  :disable="sAtendimento.salvando"
-                  @click="acoes.desfazerPronto(item)"
-                />
-              </div>
-              <div v-else>
-                <q-btn
-                  flat
-                  color="grey-8"
-                  label="Pronto"
-                  :disable="!!motivoPronto || sAtendimento.salvando"
-                  @click="acoes.aprontar(item)"
-                />
-                <q-tooltip v-if="motivoPronto">{{ motivoPronto }}</q-tooltip>
-              </div>
-
-              <!-- 7. Atendida ↔ Reabrir -->
-              <div v-if="detalhe.situacao === 'atendido'">
-                <q-btn
-                  flat
-                  color="primary"
-                  label="Reabrir"
-                  :disable="!!motivoReabrir || sAtendimento.salvando"
-                  @click="reabrir"
-                />
-                <q-tooltip v-if="motivoReabrir">{{ motivoReabrir }}</q-tooltip>
-              </div>
-              <div v-else>
-                <q-btn
-                  flat
-                  color="primary"
-                  label="Atendida"
-                  :disable="!!motivoAtendida || sAtendimento.salvando"
-                  @click="acoes.atender(item)"
-                />
-                <q-tooltip v-if="motivoAtendida">{{ motivoAtendida }}</q-tooltip>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </q-page-sticky>
+    <!-- a retirada: o serviço pronto que o cliente veio buscar -->
+    <q-dialog v-model="dialogOrigem">
+      <q-card flat style="width: 600px; max-width: 90vw">
+        <q-item-label header class="text-h6">
+          O que a senha {{ senha?.senha }} veio buscar?
+        </q-item-label>
+        <q-list>
+          <q-item v-for="p in prontosParaBuscar" :key="p.codatendimentosenha" tag="label" v-ripple>
+            <q-item-section avatar>
+              <q-radio v-model="escolhida" :val="p.codatendimentosenha" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>
+                Senha {{ p.senha }}<template v-if="p.pedido?.nome"> · {{ p.pedido.nome }}</template>
+              </q-item-label>
+              <q-item-label caption>
+                Pronto às {{ formataTimestamp(p.pronto, 0) }}
+                <template v-if="p.pedido?.celular"
+                  >· {{ formataTelefone(p.pedido.celular) }}</template
+                >
+              </q-item-label>
+            </q-item-section>
+            <q-item-section v-if="p.pedido && !p.pedido.whatsapp" side>
+              {{ formataReal(p.pedido.valor) }}
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <q-card-actions align="right">
+          <q-btn flat color="grey-8" label="Cancelar" tabindex="-1" v-close-popup />
+          <q-btn flat color="primary" label="Ligar" :disable="!escolhida" @click="ligarOrigem" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>

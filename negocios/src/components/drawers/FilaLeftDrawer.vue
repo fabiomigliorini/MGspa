@@ -8,8 +8,8 @@ import { atendimentoStore, avatar, situacao as situacaoDe } from 'stores/atendim
 // O painel da esquerda da fila de cópias (TASK-323): o que já está nas mãos da loja. Eu atendo,
 // Outros atendem, os Prontos e as Últimas encerradas (quem espera fica no painel da direita).
 // O clique abre o atendimento no meio da tela (o endereço é o do detalhe); o clique duplo faz a
-// ação do grupo: Assumir atendimento ou Atendida. Nas Últimas, o Reabrir e o Desfazer
-// cancelamento ficam na barra do atendimento.
+// ação do grupo: Assumir atendimento ou Entregue. Nas Últimas, o Reabrir e o Desfazer
+// cancelamento ficam na linha do tempo e no cabeçalho do atendimento.
 const sAtendimento = atendimentoStore()
 const acoes = useAcoesFila()
 
@@ -44,7 +44,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
         <q-item-section>
           <q-item-label class="text-weight-medium">{{ s.senha }}</q-item-label>
           <q-item-label caption>
-            <template v-if="s.pedido">{{ s.pedido.nome }} · </template>
+            <template v-if="s.pedido?.nome">{{ s.pedido.nome }} · </template>
             chamada às {{ formataHora(s.chamada) }}
           </q-item-label>
         </q-item-section>
@@ -116,14 +116,14 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
               />
             </q-item-label>
             <q-item-label caption>
-              <template v-if="s.pedido">{{ s.pedido.nome }} · </template>
+              <template v-if="s.pedido?.nome">{{ s.pedido.nome }} · </template>
               pronto às {{ formataHora(s.pronto) }}
             </q-item-label>
           </q-item-section>
         </q-item>
       </template>
 
-      <!-- as cinco que o setor encerrou por último: o clique abre, a barra reabre ou desfaz -->
+      <!-- as cinco que o setor encerrou por último: o clique abre, o atendimento reabre ou desfaz -->
       <q-separator spaced />
       <q-item-label header>Últimas</q-item-label>
       <q-item
@@ -147,7 +147,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
           <q-item-label caption>
             <template v-if="u.senha && u.nome">{{ u.nome }} · </template>
             <template v-if="u.tipo === 'pedido'">pedido cancelado</template>
-            <template v-else>{{ u.situacao === 'cancelado' ? 'cancelada' : 'atendida' }}</template>
+            <template v-else>{{ u.situacao === 'cancelado' ? 'cancelada' : 'entregue' }}</template>
             {{ quando(u.fim) }}
           </q-item-label>
         </q-item-section>

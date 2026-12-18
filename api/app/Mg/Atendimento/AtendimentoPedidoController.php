@@ -73,6 +73,28 @@ class AtendimentoPedidoController extends Controller
             'arquivos.*.plastificacao' => 'boolean',
             // a montagem das fotos: quantas fotos tem
             'arquivos.*.fotos' => 'nullable|integer|min:1|max:1000',
+            // o balcao reabre (TASK-330): o PDF inteiro do So' algumas e quais paginas foram
+            'arquivos.*.original' => 'nullable|uuid',
+            'arquivos.*.selecao' => 'nullable|string|max:5000',
+            // e a montagem como ficou, com as fotos que subiram enquanto o cliente montava
+            'arquivos.*.montagem' => 'nullable|array',
+            'arquivos.*.montagem.versao' => 'nullable|integer',
+            'arquivos.*.montagem.folha' => 'nullable|string|max:10',
+            'arquivos.*.montagem.estado' => 'nullable|array',
+            'arquivos.*.montagem.fotos' => 'nullable|array|max:1000',
+            'arquivos.*.montagem.fotos.*.token' => 'nullable|string|max:40',
+            'arquivos.*.montagem.fotos.*.chave' => 'nullable|string|max:40',
+        ];
+    }
+
+    /** O nome, o celular, o CPF/CNPJ e a anotação do atendimento: tudo opcional (o balcão). */
+    protected static function regrasCliente(): array
+    {
+        return [
+            'nome' => 'nullable|string|max:100',
+            'celular' => ['nullable', 'string', 'regex:/^\D*(\d\D*){10,11}$/'],
+            'cnpj' => 'nullable|string|max:20',
+            'observacoesatendimento' => 'nullable|string|max:500',
         ];
     }
 
@@ -83,6 +105,8 @@ class AtendimentoPedidoController extends Controller
             'arquivos.max' => 'Até 20 arquivos por pedido.',
             'arquivos.*.papel.required' => 'Escolha o papel de cada arquivo.',
             'arquivos.*.copias.max' => 'Até 100 cópias pelo celular. Para mais, fale no balcão.',
+            'observacoes.max' => 'A observação vai até 500 letras.',
+            'observacoesatendimento.max' => 'A observação vai até 500 letras.',
             'nome.required' => 'Informe o seu nome.',
             'celular.required' => 'Informe o seu celular.',
             'celular.regex' => 'Celular com DDD: (66) 99999-9999.',
@@ -111,12 +135,30 @@ class AtendimentoPedidoController extends Controller
             'naloja' => 'nullable|boolean',
             // o pedido mandado pela pagina da senha do papel fica naquela senha
             'senha' => 'nullable|uuid',
+            // o que ele escreve no Confira o pedido (TASK-330)
+            'observacoes' => 'nullable|string|max:500',
         ], static::mensagens());
         $pedido = DB::transaction(fn() => AtendimentoPedidoService::criar((int) $codsetor, $dados));
         return response()->json(['data' => [
             'token' => $pedido->token,
             'pedido' => AtendimentoPedidoService::publico($pedido),
         ]], 201);
+    }
+
+    /** A foto da montagem: sobe enquanto o cliente monta as folhas (TASK-330). */
+    public function foto(Request $request, $codsetor)
+    {
+        $request->validate([
+            'foto' => 'required|file|max:' . AtendimentoPedidoService::TAMANHO_MAXIMO_KB,
+        ], [
+            'foto.required' => 'Escolha a foto.',
+            'foto.uploaded' => 'A foto não subiu: ela passa de 16 MB ou a conexão caiu.',
+            'foto.max' => 'A foto passa de 16 MB.',
+        ]);
+        $foto = DB::transaction(
+            fn() => AtendimentoPedidoService::subirFoto((int) $codsetor, $request->file('foto'))
+        );
+        return response()->json(['data' => ['token' => $foto->token]], 201);
     }
 
     protected static function pedidoPeloToken(string $token): AtendimentoPedido
@@ -233,6 +275,87 @@ class AtendimentoPedidoController extends Controller
         ], 201);
     }
 
+    // ------------------------------------------------------------------
+    // O pedido da senha no balcão (TASK-330)
+    // ------------------------------------------------------------------
+
+    protected static function senhaDoSetor(Request $request, $codatendimentosenha): AtendimentoSenha
+    {
+        $pdv = $request->attributes->get('pdv');
+        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
+        abort_unless($senha->codsetor == $pdv->codsetor, 403, 'Esta senha é de outro setor.');
+        return $senha;
+    }
+
+    /**
+     * O "Alterar pedido" e o "Montar pedido" do PDV: o endereço da aba nova, com a chave da senha
+     * (vale 4 horas). O uuid do dispositivo fica no PDV: no app Atendimento vale o login.
+     */
+    public function chaveBalcao(Request $request, $codatendimentosenha)
+    {
+        $senha = static::senhaDoSetor($request, $codatendimentosenha);
+        $motivo = AtendimentoPedidoService::motivoBalcao($senha);
+        abort_if($motivo !== null, 422, (string) $motivo);
+        $chave = AtendimentoPedidoService::chaveBalcao($senha);
+        return ['data' => ['url' => AtendimentoPedidoService::urlBalcao($senha, $chave)]];
+    }
+
+    /** O card do cliente no PDV: o nome, o celular, o CPF/CNPJ e a anotação do atendimento. */
+    public function cliente(Request $request, $codatendimentosenha)
+    {
+        $dados = $request->validate(static::regrasCliente(), static::mensagens());
+        $senha = static::senhaDoSetor($request, $codatendimentosenha);
+        DB::transaction(fn() => AtendimentoPedidoService::alterarCliente($senha, $dados));
+        return ['data' => AtendimentoListagemService::detalhe($senha->refresh(), null)];
+    }
+
+    /** O "Atender sem senha": a senha normal já em atendimento, sem papel. */
+    public function semSenha(Request $request)
+    {
+        $dados = $request->validate(static::regrasCliente(), static::mensagens());
+        $pdv = $request->attributes->get('pdv');
+        $senha = DB::transaction(fn() => AtendimentoPedidoService::semSenha($pdv, static::usuario(), $dados));
+        return response()->json([
+            'data' => [
+                'codatendimentosenha' => $senha->codatendimentosenha,
+                'senha' => $senha->senha,
+            ],
+            'fila' => AtendimentoSenhaService::fila($pdv, static::usuario()),
+        ], 201);
+    }
+
+    /** A senha da chave que o PDV deu: o app Atendimento manda junto o login. */
+    protected static function senhaDaChave(Request $request, $codatendimentosenha): AtendimentoSenha
+    {
+        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
+        AtendimentoPedidoService::conferirChave($senha, $request->header('X-Atendimento-Chave'));
+        return $senha;
+    }
+
+    /** O pedido da senha para o passo a passo do balcão. */
+    public function balcao(Request $request, $codatendimentosenha)
+    {
+        return ['data' => AtendimentoPedidoService::balcao(static::senhaDaChave($request, $codatendimentosenha))];
+    }
+
+    public function orcamentoBalcao(Request $request, $codatendimentosenha)
+    {
+        $dados = $request->validate(static::regrasOpcoes(), static::mensagens());
+        $senha = static::senhaDaChave($request, $codatendimentosenha);
+        return ['data' => AtendimentoPedidoService::orcamentoBalcao($senha, $dados['arquivos'])];
+    }
+
+    public function salvarBalcao(Request $request, $codatendimentosenha)
+    {
+        $dados = $request->validate(static::regrasOpcoes() + [
+            // a versao dos arquivos quando o balcao abriu: o que mudou depois recusa
+            'versao' => 'nullable|string|max:40',
+        ], static::mensagens());
+        $senha = static::senhaDaChave($request, $codatendimentosenha);
+        $pedido = DB::transaction(fn() => AtendimentoPedidoService::salvarBalcao($senha, $dados));
+        return ['data' => ['codatendimentopedido' => $pedido->codatendimentopedido]];
+    }
+
     /** O detalhe do pedido que nunca ganhou senha (a listagem). */
     public function detalhe(Request $request, $codatendimentopedido)
     {
@@ -244,6 +367,16 @@ class AtendimentoPedidoController extends Controller
     {
         $pedido = static::pedidoDoSetor($request, $codatendimentopedido);
         return ['data' => AtendimentoPedidoService::negocio($pedido)];
+    }
+
+    // rota assinada: o balcao reabre a montagem com a foto (TASK-330)
+    public function baixarFoto(Request $request, $codatendimentopedidofoto)
+    {
+        $foto = AtendimentoPedidoFoto::findOrFail($codatendimentopedidofoto);
+        abort_if($foto->apagado, 410, 'A foto já foi apagada.');
+        $disco = Storage::disk(AtendimentoPedidoService::DISK);
+        abort_unless($disco->exists($foto->arquivo), 404, 'Foto não encontrada.');
+        return $disco->response($foto->arquivo, $foto->nome, [], 'inline');
     }
 
     // rota assinada: o navegador do PDV baixa sem mandar o token

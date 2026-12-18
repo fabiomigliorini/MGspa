@@ -5,8 +5,8 @@ import { api } from 'src/services/api'
 // interceptor, sem ninguém logado) e a tela da fila do atendente, no PDV do xerox: a fila é a do
 // setor do dispositivo. O pedido pelo celular (TASK-324) chega na fila como senha, com o cliente,
 // as opções e os arquivos.
-// As respostas da fila chegam fora de ordem: a consulta de 5 em 5 s que saiu antes do Atendida
-// pode voltar depois dele e redesenhar a senha atendida. Cada consulta leva um número, e só
+// As respostas da fila chegam fora de ordem: a consulta de 5 em 5 s que saiu antes do Entregue
+// pode voltar depois dele e redesenhar a senha entregue. Cada consulta leva um número, e só
 // vale a resposta de uma consulta mais nova que a última aplicada.
 let consultaFila = 0
 let filaAplicada = 0
@@ -32,7 +32,7 @@ export const SITUACOES = [
   { value: 'fila', label: 'Na fila', cor: 'blue-grey-6', icone: 'hourglass_top' },
   { value: 'chamado', label: 'Em atendimento', cor: 'primary', icone: 'campaign' },
   { value: 'pronto', label: 'Pronto', cor: 'teal', icone: 'inventory_2' },
-  { value: 'atendido', label: 'Atendido', cor: 'green-7', icone: 'done_all' },
+  { value: 'atendido', label: 'Entregue', cor: 'green-7', icone: 'done_all' },
   { value: 'cancelado', label: 'Cancelado', cor: 'red-5', icone: 'block' },
   { value: 'aberto', label: 'Fora da loja', cor: 'grey-6', icone: 'smartphone' },
 ]
@@ -84,7 +84,7 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // onde o atendimento está na fila deste PDV: { grupo, item }, com o grupo eu, outros, fila,
-    // foradaloja ou prontos; null quando não está (atendido, cancelado, de outro setor). A senha
+    // foradaloja ou prontos; null quando não está (entregue, cancelado, de outro setor). A senha
     // se acha pelo código; o pedido, pelo dele (o adiantado já virou senha em Eu atendo).
     naFila(state) {
       return (codatendimentosenha, codatendimentopedido) => {
@@ -121,15 +121,26 @@ export const atendimentoStore = defineStore('atendimento', {
       return this.totem
     },
 
-    // { senha, fila, descricao, emissao, url, impressao, erroimpressao }
-    async emitir(fila) {
+    // { senha, fila, descricao, emissao, url, impressao, erroimpressao }. A retirada pode sair
+    // ligada ao serviço pronto que o cliente achou pelo final do celular (TASK-331)
+    async emitir(fila, codatendimentosenhaorigem = null) {
       this.emitindo = true
       try {
-        const { data } = await api.post('v1/atendimento/totem/senha', { fila })
+        const { data } = await api.post('v1/atendimento/totem/senha', {
+          fila,
+          codatendimentosenhaorigem,
+        })
         return data.data
       } finally {
         this.emitindo = false
       }
+    },
+
+    // o "Vim buscar": os serviços prontos pelos 4 últimos números do celular.
+    // [{ codatendimentosenha, nome, valor }]
+    async prontosPeloCelular(celular) {
+      const { data } = await api.get('v1/atendimento/totem/prontos', { params: { celular } })
+      return data.data
     },
 
     // ------------------------------------------------------------------ Fila
@@ -202,14 +213,23 @@ export const atendimentoStore = defineStore('atendimento', {
       return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/cancelada`)
     },
 
-    // devolve o card do negócio: [{ codatendimentosenha, senha, codatendimentopedido, nome, ... }]
-    async ligarNegocio(codatendimentosenha, codnegocio) {
+    // devolve o card do negócio: [{ codatendimentosenha, senha, codatendimentopedido, nome, ... }].
+    // O codnegocioorigem é o do Duplicar: a cópia de um negócio que já é da senha entra junto
+    async ligarNegocio(codatendimentosenha, codnegocio, codnegocioorigem = null) {
       const n = ++consultaFila
       const { data } = await api.put(`v1/atendimento/senha/${codatendimentosenha}/negocio`, {
         codnegocio,
+        codnegocioorigem,
       })
       this.aplicarFila(n, data.data)
       return data.negocio
+    },
+
+    // o "Veio buscar" da senha de retirada: o serviço pronto que o cliente veio buscar (TASK-331)
+    ligarOrigem(codatendimentosenha, codatendimentosenhaorigem) {
+      return this.acao('put', `v1/atendimento/senha/${codatendimentosenha}/origem`, {
+        codatendimentosenhaorigem,
+      })
     },
 
     // a senha pelo WhatsApp: { senha, nome, celular, url }
@@ -223,6 +243,41 @@ export const atendimentoStore = defineStore('atendimento', {
       } finally {
         this.salvando = false
       }
+    },
+
+    // ------------------------------------------------------------------ O pedido no balcão (TASK-330)
+
+    // o "Atender sem senha": a senha normal já em atendimento, sem papel; o nome, o celular, o
+    // CPF/CNPJ e a observação são opcionais. { codatendimentosenha, senha }
+    async atenderSemSenha(dados) {
+      this.salvando = true
+      const n = ++consultaFila
+      try {
+        const { data } = await api.post('v1/atendimento/balcao', dados)
+        this.aplicarFila(n, data.fila)
+        return data.data
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // o card do cliente: o nome, o celular, o CPF/CNPJ e a observação do atendimento. Devolve o
+    // detalhe da senha
+    async alterarCliente(codatendimentosenha, dados) {
+      this.salvando = true
+      try {
+        const { data } = await api.put(`v1/atendimento/senha/${codatendimentosenha}/cliente`, dados)
+        this.detalhe = data.data
+        return this.detalhe
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // o endereço da aba nova do Alterar pedido: o app Atendimento, com a chave da senha (4 horas)
+    async enderecoDoPedido(codatendimentosenha) {
+      const { data } = await api.post(`v1/atendimento/senha/${codatendimentosenha}/balcao`)
+      return data.data.url
     },
 
     // ------------------------------------------------------------------ Pedido pelo celular
@@ -287,7 +342,7 @@ export const atendimentoStore = defineStore('atendimento', {
       }
     },
 
-    // a atendida volta para "Eu atendo" de quem reabriu
+    // a entregue volta para "Eu atendo" de quem reabriu
     reabrir(codatendimentosenha) {
       return this.acaoDetalhe('delete', `v1/atendimento/senha/${codatendimentosenha}/atendida`)
     },

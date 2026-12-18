@@ -16,6 +16,12 @@ const routes = [
         component: () => import('pages/SetorPage.vue'),
         meta: { title: 'Imprimir pelo celular' },
       },
+      // o pedido da senha no balcão (TASK-330): o mesmo passo a passo, aberto pelo PDV
+      {
+        path: 'balcao/:codatendimentosenha(\\d+)',
+        component: () => import('pages/SetorPage.vue'),
+        meta: { title: 'Pedido da senha' },
+      },
       {
         path: 'pedido/:token',
         component: () => import('pages/PedidoPage.vue'),

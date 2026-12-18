@@ -27,6 +27,8 @@ class AtendimentoPedido extends MgModel
         'codusuariocancelado',
         'fisica',
         'nome',
+        'observacoes',
+        'observacoesatendimento',
         'paginas',
         'indicadorwhatsapp',
         'preferencial',
@@ -74,7 +76,9 @@ class AtendimentoPedido extends MgModel
     // Tabelas Filhas
     public function AtendimentoPedidoArquivoS()
     {
+        // os pedidos de antes da TASK-330 nao tem ordem: seguem a do envio
         return $this->hasMany(AtendimentoPedidoArquivo::class, 'codatendimentopedido', 'codatendimentopedido')
+            ->orderByRaw('ordem nulls first')
             ->orderBy('codatendimentopedidoarquivo');
     }
 }

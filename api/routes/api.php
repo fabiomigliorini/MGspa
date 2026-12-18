@@ -1902,6 +1902,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             // conta por IP junto com todas as outras rotas, e os celulares no wi-fi da loja
             // gastariam o limite do totem e da batida do ponto
             Route::post('totem/senha', "{$c}@emitir")->middleware('throttle:30,1,atendimento-totem');
+            // o "Vim buscar": o servico pronto pelo final do celular (TASK-331)
+            Route::get('totem/prontos', "{$c}@prontos")->middleware('throttle:30,1,atendimento-totem');
         });
         // o atendente, no PDV de copias: a fila e' a do setor do dispositivo
         Route::middleware('pdv')->group(function () use ($c) {
@@ -1920,6 +1922,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 Route::post('cancelada', "{$c}@cancelar");
                 Route::delete('cancelada', "{$c}@descancelar");
                 Route::put('negocio', "{$c}@ligarNegocio");
+                // a senha de retirada: o servico pronto que o cliente veio buscar (TASK-331)
+                Route::put('origem', "{$c}@ligarOrigem");
             });
         });
         // a listagem de atendimentos e o detalhe: logado, de qualquer setor
@@ -1944,6 +1948,13 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         // lugar de quem pediu pelo WhatsApp
         Route::middleware('pdv')->group(function () use ($p) {
             Route::post('whatsapp', "{$p}@whatsapp");
+            // o pedido da senha no balcao (TASK-330): o "Atender sem senha", o card do cliente e
+            // a chave da aba nova, que abre o passo a passo no app Atendimento
+            Route::post('balcao', "{$p}@semSenha");
+            Route::prefix('senha/{codatendimentosenha}')->whereNumber('codatendimentosenha')->group(function () use ($p) {
+                Route::put('cliente', "{$p}@cliente");
+                Route::post('balcao', "{$p}@chaveBalcao");
+            });
             Route::prefix('pedido/{codatendimentopedido}')->whereNumber('codatendimentopedido')->group(function () use ($p) {
                 Route::post('adiantado', "{$p}@adiantar");
                 Route::post('cancelamento', "{$p}@cancelarAtendente");
@@ -1952,6 +1963,15 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             });
         });
         Route::get('pedido/{codatendimentopedido}', "{$p}@detalhe")->whereNumber('codatendimentopedido');
+        // o passo a passo do balcao (app Atendimento): o login de quem usa o PDV e a chave da senha
+        Route::get('balcao/{codatendimentosenha}', "{$p}@balcao")->whereNumber('codatendimentosenha');
+        Route::put('balcao/{codatendimentosenha}', "{$p}@salvarBalcao")->whereNumber('codatendimentosenha');
+        Route::post('balcao/{codatendimentosenha}/orcamento', "{$p}@orcamentoBalcao")->whereNumber('codatendimentosenha');
+        // a foto da montagem: o balcao reabre pela rota assinada
+        Route::get('pedido/foto/{codatendimentopedidofoto}', "{$p}@baixarFoto")
+            ->whereNumber('codatendimentopedidofoto')
+            ->name('atendimento.pedido.foto')
+            ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
         // o arquivo do pedido: o navegador do PDV abre pela rota assinada
         Route::get('pedido/arquivo/{codatendimentopedidoarquivo}', "{$p}@baixarArquivo")
             ->whereNumber('codatendimentopedidoarquivo')
@@ -1975,6 +1995,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 Route::post('pedido/{token}/chegada', "{$p}@chegada")->whereUuid('token');
                 Route::post('pedido/{token}/cancelamento', "{$p}@cancelarCliente")->whereUuid('token');
             });
+            // as fotos da montagem sobem uma a uma enquanto o cliente monta: o contador e' outro,
+            // com folga para os celulares que montam ao mesmo tempo no wi-fi da loja (TASK-330)
+            Route::post('setor/{codsetor}/foto', "{$p}@foto")
+                ->whereNumber('codsetor')
+                ->middleware('throttle:600,1,atendimento-foto');
         });
     });
 

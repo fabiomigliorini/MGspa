@@ -9,8 +9,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 /**
  * A listagem de atendimentos (TASK-323): cada linha é um atendimento, a senha do balcão, a do
  * pedido pelo celular ou o pedido que nunca chegou. A senha de retirada que veio buscar um
- * serviço pronto é parte do atendimento dele e não vira linha. O detalhe reabre a atendida e
- * desfaz o cancelamento.
+ * serviço pronto é parte do atendimento dele e não vira linha. O detalhe traz a linha do tempo
+ * (TASK-331), reabre a entregue e desfaz o cancelamento.
  */
 class AtendimentoListagemService
 {
@@ -20,7 +20,7 @@ class AtendimentoListagemService
         'fila' => 'Na fila',
         'chamado' => 'Em atendimento',
         'pronto' => 'Pronto',
-        'atendido' => 'Atendido',
+        'atendido' => 'Entregue',
         'cancelado' => 'Cancelado',
         'aberto' => 'Fora da loja',
     ];
@@ -41,9 +41,10 @@ class AtendimentoListagemService
             select
                 s.codatendimentosenha, p.codatendimentopedido, s.codsetor, s.fila, s.numero,
                 coalesce(p.criacao, s.emissao) as inicio, s.emissao, s.chamada, s.pronto, s.atendida,
-                coalesce(s.cancelada, p.cancelado) as cancelada, s.codnegocio,
+                coalesce(s.cancelada, p.cancelado) as cancelada,
                 s.codusuariochamada, s.codusuariopronto, s.codusuarioatendida,
-                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada
+                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada,
+                p.observacoes, p.observacoesatendimento
             from tblatendimentosenha s
             left join tblatendimentopedido p on p.codatendimentosenha = s.codatendimentosenha
             where s.codatendimentosenhaorigem is null
@@ -51,9 +52,10 @@ class AtendimentoListagemService
             select
                 null, p.codatendimentopedido, p.codsetor, null, null,
                 p.criacao, null, null, null, null,
-                p.cancelado, null,
+                p.cancelado,
                 null, null, null,
-                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada
+                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada,
+                p.observacoes, p.observacoesatendimento
             from tblatendimentopedido p
             where p.codatendimentosenha is null
         ) a
@@ -137,19 +139,17 @@ class AtendimentoListagemService
             'cancelada' => $data($l->cancelada),
             'usuariochamada' => $l->usuariochamada,
             'usuarioatendida' => $l->usuarioatendida,
-            'codnegocio' => $l->codnegocio ? (int) $l->codnegocio : null,
             'nome' => $l->nome,
             'celular' => $l->celular,
             'valor' => $l->valor !== null ? (float) $l->valor : null,
             'paginas' => $l->paginas !== null ? (int) $l->paginas : null,
             'whatsapp' => (bool) $l->indicadorwhatsapp,
+            // o recado do cliente e a anotacao do atendimento (TASK-330)
+            'observacoes' => $l->observacoes,
+            'observacoesatendimento' => $l->observacoesatendimento,
         ];
     }
 
-    /**
-     * O detalhe de um atendimento: a senha (com o pedido dela) ou o pedido que nunca chegou.
-     * Traz quem fez cada passo e as retiradas que vieram buscar o pronto.
-     */
     /**
      * O pedido do detalhe, com a conta de cada arquivo: os produtos, as quantidades e os preços
      * de agora (os mesmos do "Gerar negócio"). Produto fora do cadastro deixa a conta de fora e
@@ -187,13 +187,18 @@ class AtendimentoListagemService
         return $ret;
     }
 
+    /**
+     * O detalhe de um atendimento: a senha (com o pedido dela) ou o pedido que nunca chegou, com
+     * a linha do tempo (TASK-331) e as retiradas que vieram buscar o pronto. A senha de retirada
+     * tem a linha do tempo dela e mostra o cliente e os trabalhos do serviço que veio buscar.
+     */
     public static function detalhe(?AtendimentoSenha $senha, ?AtendimentoPedido $pedido): array
     {
-        if ($senha && $senha->codatendimentosenhaorigem) {
-            // a retirada abre o atendimento do pronto que ela veio buscar
-            $senha = $senha->AtendimentoSenhaOrigem;
-        }
-        if ($senha) {
+        $origem = null;
+        if ($senha && $senha->fila === AtendimentoSenha::FILA_RETIRADA) {
+            $origem = $senha->AtendimentoSenhaOrigem;
+            $pedido = $origem?->AtendimentoPedido;
+        } elseif ($senha) {
             $pedido = $senha->AtendimentoPedido;
         } elseif ($pedido) {
             $senha = $pedido->AtendimentoSenha;
@@ -242,10 +247,22 @@ class AtendimentoListagemService
                 'usuarioatendida' => $senha->UsuarioAtendida?->usuario,
                 'cancelada' => $data($senha->cancelada),
                 'usuariocancelada' => $senha->UsuarioCancelada?->usuario,
-                'codnegocio' => $senha->codnegocio,
+                // por que o balcao nao monta nem altera o pedido; null quando pode (TASK-330)
+                'motivopedido' => AtendimentoPedidoService::motivoBalcao($senha),
             ] : null,
             'pedido' => $pedido ? static::pedidoComConta($pedido) : null,
             'retiradas' => $retiradas,
+            // a linha do tempo do PDV: a da senha (a retirada tem a dela) ou a do pedido que
+            // ainda nao tem senha
+            'linha' => AtendimentoEventoService::linha($senha, $origem ? null : $pedido, false),
+            // a senha de retirada: o servico pronto que ela veio buscar
+            'origem' => $origem ? [
+                'codatendimentosenha' => $origem->codatendimentosenha,
+                'senha' => $origem->senha,
+                'situacao' => AtendimentoSenhaService::situacao($origem),
+                'pronto' => $data($origem->pronto),
+                'negocios' => AtendimentoSenhaService::negocios($origem->codatendimentosenha),
+            ] : null,
         ];
     }
 }

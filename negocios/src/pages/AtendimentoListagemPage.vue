@@ -113,6 +113,14 @@ onUnmounted(() => clearTimeout(timer))
                   <div class="col-4 col-sm-2 text-body2 text-right ellipsis">
                     {{ formataTimestamp(a.inicio, 2) }}
                   </div>
+                  <!-- o recado do cliente e a anotação do atendimento (TASK-330) -->
+                  <div
+                    v-if="a.observacoes || a.observacoesatendimento"
+                    class="col-12 text-caption text-grey-7 ellipsis"
+                  >
+                    <q-icon name="chat" size="xs" class="q-mr-xs" />
+                    {{ [a.observacoes, a.observacoesatendimento].filter(Boolean).join(' · ') }}
+                  </div>
                 </div>
               </q-item-section>
             </q-item>

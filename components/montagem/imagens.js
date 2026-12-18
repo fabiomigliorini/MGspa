@@ -83,6 +83,48 @@ export const lerMiniatura = async (arquivo, lado = 160) => {
   }
 }
 
+// o lado maior que a foto precisa para encher um A3 (420 mm) a 300 dpi
+const LADO_A3 = 4961
+
+// a foto que sobe para o balcão reabrir a montagem (TASK-330): a que passa do necessário para um
+// A3 a 300 dpi, do limite do canvas do iPhone ou do tamanho que o servidor aceita vai reduzida,
+// em JPEG; as outras sobem como estão
+export const reduzirFoto = async (arquivo, tamanhoMaximo = null) => {
+  const url = URL.createObjectURL(arquivo)
+  try {
+    const img = await carregar(url)
+    const largura = img.naturalWidth
+    const altura = img.naturalHeight
+    const escala = Math.min(
+      1,
+      LADO_A3 / Math.max(largura, altura),
+      Math.sqrt(PIXELS_MAXIMO / (largura * altura)),
+    )
+    const tipoAceito = ['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)
+    if (escala >= 1 && tipoAceito && (!tamanhoMaximo || arquivo.size <= tamanhoMaximo)) {
+      return arquivo
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(largura * escala)
+    canvas.height = Math.round(altura * escala)
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    let blob = null
+    try {
+      for (const qualidade of [0.92, 0.85, 0.75]) {
+        blob = await paraBlob(canvas, qualidade)
+        if (!tamanhoMaximo || blob.size <= tamanhoMaximo) break
+      }
+    } finally {
+      canvas.width = 0
+      canvas.height = 0
+    }
+    const nome = arquivo.name.replace(/\.[^.]*$/, '') + '.jpg'
+    return new File([blob], nome, { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export const liberarFoto = (foto) => {
   if (foto.previa?.src?.startsWith('blob:')) URL.revokeObjectURL(foto.previa.src)
 }

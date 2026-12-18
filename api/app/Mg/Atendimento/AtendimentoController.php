@@ -27,12 +27,27 @@ class AtendimentoController extends Controller
     {
         $dados = $request->validate([
             'fila' => 'required|string|in:' . implode(',', AtendimentoSenha::FILAS_TOTEM),
+            // o "Vim buscar" que achou o servico pelo final do celular (TASK-331)
+            'codatendimentosenhaorigem' => 'nullable|integer',
         ]);
         $pdv = $request->attributes->get('pdv');
-        $senha = DB::transaction(fn() => AtendimentoSenhaService::emitir($pdv, $dados['fila']));
+        $senha = DB::transaction(fn() => AtendimentoSenhaService::emitir(
+            $pdv,
+            $dados['fila'],
+            isset($dados['codatendimentosenhaorigem']) ? (int) $dados['codatendimentosenhaorigem'] : null
+        ));
         // depois do commit: o MGprint baixa o papel pela rota assinada
         $erro = AtendimentoSenhaService::imprimir($senha, $pdv);
         return response()->json(['data' => AtendimentoSenhaService::emitida($senha, $erro)], 201);
+    }
+
+    /** O "Vim buscar": os serviços prontos do setor pelos 4 últimos números do celular. */
+    public function prontos(Request $request)
+    {
+        $dados = $request->validate([
+            'celular' => 'required|string|max:20',
+        ]);
+        return ['data' => AtendimentoSenhaService::prontosPeloCelular($request->attributes->get('pdv'), $dados['celular'])];
     }
 
     // ------------------------------------------------------------------
@@ -106,19 +121,42 @@ class AtendimentoController extends Controller
         return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::cancelar($s, $p, $u));
     }
 
+    /**
+     * O "Gerar negócio". Com o codnegocioorigem, é a cópia do Duplicar de um negócio que já é da
+     * senha: entra junto (TASK-331).
+     */
     public function ligarNegocio(Request $request, $codatendimentosenha)
     {
         $dados = $request->validate([
             'codnegocio' => 'required|integer',
+            'codnegocioorigem' => 'nullable|integer',
         ]);
         $ret = static::acao(
             $request,
             $codatendimentosenha,
-            fn($s, $p) => AtendimentoSenhaService::ligarNegocio($s, $p, (int) $dados['codnegocio'])
+            fn($s, $p) => AtendimentoSenhaService::ligarNegocio(
+                $s,
+                $p,
+                (int) $dados['codnegocio'],
+                isset($dados['codnegocioorigem']) ? (int) $dados['codnegocioorigem'] : null
+            )
         );
         // o card do negocio no PDV ja' abre com a senha, sem esperar o negocio voltar do servidor
         $ret['negocio'] = AtendimentoSenhaService::doNegocio((int) $dados['codnegocio']);
         return $ret;
+    }
+
+    /** O "Veio buscar" da senha de retirada: o serviço pronto que o cliente veio buscar. */
+    public function ligarOrigem(Request $request, $codatendimentosenha)
+    {
+        $dados = $request->validate([
+            'codatendimentosenhaorigem' => 'required|integer',
+        ]);
+        return static::acao(
+            $request,
+            $codatendimentosenha,
+            fn($s, $p) => AtendimentoSenhaService::ligarOrigem($s, $p, (int) $dados['codatendimentosenhaorigem'])
+        );
     }
 
     // ------------------------------------------------------------------
@@ -148,7 +186,7 @@ class AtendimentoController extends Controller
         return ['data' => AtendimentoListagemService::detalhe($senha, null)];
     }
 
-    /** O "Reabrir": a atendida volta para "Eu atendo" de quem reabriu. */
+    /** O "Reabrir": a entregue volta para "Eu atendo" de quem reabriu. */
     public function reabrir(Request $request, $codatendimentosenha)
     {
         $pdv = $request->attributes->get('pdv');

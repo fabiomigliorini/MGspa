@@ -9,7 +9,8 @@ import CardArquivo from 'components/CardArquivo.vue'
 import MarcarPaginas from 'components/MarcarPaginas.vue'
 import PreviaArquivo from 'components/PreviaArquivo.vue'
 import MgMontagemFotos from '@components/montagem/MgMontagemFotos.vue'
-import { lerMiniatura } from '@components/montagem/imagens'
+import { lerMiniatura, reduzirFoto } from '@components/montagem/imagens'
+import { VERSAO_ESTADO } from '@components/montagem/encaixe'
 import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
 import { abrirPdf, cortarPdf, escreverPaginas, lerPaginas } from 'src/utils/paginas'
@@ -36,14 +37,35 @@ import {
 // enviar; com o QR, a espera conta da leitura. Quem veio pelo "Mandar os arquivos" da página da
 // senha do papel (?senha=token) põe o pedido naquela senha: o lugar e a fila continuam os do papel,
 // então não tem a pergunta do preferencial.
+//
+// O balcão (TASK-330) abre o mesmo passo a passo pelo PDV, numa aba nova (/balcao/{senha}), com o
+// pedido da senha como está: a montagem volta como o cliente deixou e o Só algumas com as páginas
+// marcadas. Sem os dados do cliente, a loja e o preferencial (a fila é a da senha): o nome e as
+// observações se mudam no card do cliente, no PDV. O Salvar fecha a aba.
 
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const sAtendimento = atendimentoStore()
 
-const codsetor = computed(() => parseInt(route.params.codsetor))
+// ---- o balcão: a senha do PDV, com a chave que ele deu (TASK-330) ----
+const codsenhaBalcao = route.params.codatendimentosenha
+  ? parseInt(route.params.codatendimentosenha)
+  : null
+const balcao = !!codsenhaBalcao
+const chaveBalcao = ref(null)
+const erroBalcao = ref(null) // o que impede abrir: sem login, sem a chave, a senha não deixa
+const senhaBalcao = ref(null) // { codatendimentosenha, senha, fila, descricao, nome }
+const versaoBalcao = ref(null) // os arquivos do pedido quando abriu: o servidor recusa se mudaram
+const salvoBalcao = ref(false)
+const abrindoBalcao = ref({ atual: 0, total: 0 })
+
+const codsetor = computed(() =>
+  balcao ? (sAtendimento.setor?.codsetor ?? null) : parseInt(route.params.codsetor),
+)
 const setor = computed(() => sAtendimento.setor)
+// o rascunho e os arquivos guardados no aparelho: por setor; no balcão, por senha
+const chaveRascunho = computed(() => (balcao ? `b${codsenhaBalcao}` : codsetor.value))
 const naoEncontrada = ref(false)
 const erroSetor = ref(false)
 // o rascunho voltando do celular: a lista aparece já com os arquivos
@@ -55,7 +77,7 @@ const avisarErro = (e, padrao) => {
 
 // os pedidos que este celular já fez neste setor e ainda não acabaram
 const meusPedidos = computed(() =>
-  sAtendimento.pedidosEmAberto.filter((p) => p.codsetor == codsetor.value),
+  balcao ? [] : sAtendimento.pedidosEmAberto.filter((p) => p.codsetor == codsetor.value),
 )
 
 // ---- a senha do papel: o pedido fica nela ----
@@ -67,7 +89,7 @@ const longe = ref(null) // metros, quando está fora do raio
 const setorConfirmado = ref(false)
 const conferirSetor = async () => {
   // quem tem o papel da senha está na loja; quem já confirmou (o rascunho lembra) não vê de novo
-  if (setorConfirmado.value) return
+  if (setorConfirmado.value || balcao) return
   if (!setor.value?.latitude || senhaToken || sAtendimento.presenca(codsetor.value)) return
   try {
     // para conferir o setor, a posição de meio minuto atrás serve
@@ -126,6 +148,7 @@ const temAcao = computed(() => ['paginas', 'como', 'resumo'].includes(etapa.valu
 const leituraQr = computed(() => {
   // muda de etapa, confere de novo: a prova vence no meio do caminho
   void etapa.value
+  if (balcao) return null
   const prova = sAtendimento.presenca(codsetor.value)
   if (!prova) return null
   const lida = new Date((parseInt(prova.split('.')[0]) - 3600) * 1000)
@@ -146,6 +169,9 @@ const lista = ref([])
 // as fotos, a folha e as folhas (folhasMontadas)
 const montagens = ref([])
 const ehMontagem = (a) => !!a?.montagem
+// a montagem que o balcão reabre sem as folhas (é de antes, ou perdeu uma foto) e a foto avulsa
+// de antes da montagem: só as opções mudam (soOpcoes), e o papel é o de foto (TASK-330)
+const deFotos = (a) => ehMontagem(a) || !!a?.soOpcoes
 
 const documentos = computed(() => lista.value.filter((a) => a.tipo === 'pdf'))
 const fotosDe = (m) => lista.value.filter((a) => a.tipo === 'imagem' && a.grupo === m?.chave)
@@ -159,7 +185,15 @@ const noResumo = computed(() => [
   ...documentos.value,
   ...montagens.value.filter((m) => fotosDe(m).length),
 ])
-const subindo = computed(() => arquivos.value.some((a) => !a.token && !a.erro))
+// as fotos da montagem e o PDF inteiro do Só algumas também sobem: o balcão reabre com eles
+const fotosSubindo = computed(() =>
+  lista.value.filter((a) => a.tipo === 'imagem' && !a.token && !a.erro),
+)
+const subindo = computed(
+  () =>
+    arquivos.value.some((a) => (!a.token && !a.erro) || a.subindoOriginal) ||
+    fotosSubindo.value.length > 0,
+)
 const comErro = computed(() => arquivos.value.filter((a) => a.erro))
 
 const opcoesVazias = () => ({
@@ -197,6 +231,11 @@ const novoItem = (dados) =>
     miniatura: null,
     token: null,
     enviado: null,
+    // o PDF inteiro no servidor, quando o Só algumas cortou: o balcão reabre com as páginas
+    tokenOriginal: null,
+    enviadoOriginal: null,
+    controleOriginal: null,
+    subindoOriginal: false,
     paginas: null,
     paginasOriginal: null,
     paginasPrevia: null,
@@ -264,7 +303,13 @@ const enviarArquivo = (item) => {
           paginas: ret.paginas,
           tipo: ret.tipo,
         })
-        if (item.arquivo === item.original) item.paginasOriginal = ret.paginas
+        if (item.arquivo === item.original) {
+          Object.assign(item, {
+            paginasOriginal: ret.paginas,
+            tokenOriginal: ret.token,
+            enviadoOriginal: item.enviado,
+          })
+        }
       }
     } catch (e) {
       if (!controle.signal.aborted) {
@@ -273,6 +318,64 @@ const enviarArquivo = (item) => {
     }
   })
 }
+
+// cortou antes do PDF inteiro subir: ele sobe à parte, depois do cortado, só para o balcão reabrir
+// as páginas (TASK-330). O que passa do limite não sobe: o pedido vai sem ele
+const enviarOriginal = (item) => {
+  const maximo = setor.value?.tamanhomaximo
+  if (item.tokenOriginal || !item.original || (maximo && item.original.size > maximo)) return
+  const controle = new AbortController()
+  item.controleOriginal?.abort()
+  item.controleOriginal = controle
+  item.subindoOriginal = true
+  filaEnvio = filaEnvio.then(async () => {
+    try {
+      if (controle.signal.aborted || !lista.value.includes(item)) return
+      const ret = await sAtendimento.subirArquivo(
+        codsetor.value,
+        item.original,
+        null,
+        controle.signal,
+      )
+      if (!controle.signal.aborted) {
+        Object.assign(item, { tokenOriginal: ret.token, enviadoOriginal: Date.now() })
+      }
+    } catch {
+      // sem ele o pedido vai do mesmo jeito: só não reabre as páginas no balcão
+    } finally {
+      if (item.controleOriginal === controle) item.subindoOriginal = false
+    }
+  })
+}
+
+// as fotos da montagem sobem enquanto o cliente monta, uma de cada vez, numa fila delas (não
+// seguram os PDFs): o balcão reabre a montagem com elas (TASK-330). A grande vai reduzida
+let filaFotos = Promise.resolve()
+const enviarFoto = (item) => {
+  const controle = new AbortController()
+  item.controle?.abort()
+  Object.assign(item, { controle, token: null, enviado: null, erro: null, progresso: 0 })
+  filaFotos = filaFotos.then(async () => {
+    if (controle.signal.aborted || !lista.value.includes(item)) return
+    try {
+      const foto = await reduzirFoto(item.arquivo, setor.value?.tamanhomaximo)
+      if (controle.signal.aborted) return
+      const ret = await sAtendimento.subirFoto(
+        codsetor.value,
+        foto,
+        (p) => {
+          item.progresso = p
+        },
+        controle.signal,
+      )
+      if (!controle.signal.aborted) Object.assign(item, { token: ret.token, enviado: Date.now() })
+    } catch (e) {
+      if (!controle.signal.aborted) item.erro = extrairErro(e, 'A foto não subiu.')
+    }
+  })
+}
+const fotosComErro = (m) => fotosDe(m).filter((f) => f.erro)
+const fotosEnviadas = (m) => fotosDe(m).filter((f) => f.token).length
 
 // ---- a lista: os botões Fotos e PDFs, vários de uma vez ----
 const inputFotos = ref(null)
@@ -329,7 +432,7 @@ const adicionar = (f, grupo = null) => {
     paginasPrevia: pdf ? null : 1,
   })
   lista.value.push(item)
-  guardarArquivo(codsetor.value, item.chave, f)
+  guardarArquivo(chaveRascunho.value, item.chave, f)
   preparar(item)
   return item
 }
@@ -350,10 +453,17 @@ const seguirComNovos = async (novos) => {
 // o que o arquivo precisa ao entrar na lista (e ao voltar do rascunho): as páginas contadas no
 // celular, para já saber se pergunta quais, e o envio; a foto, a miniatura (ela sobe na montagem)
 const preparar = (item) => {
-  if (item.tipo !== 'pdf') return miniatura(item)
+  if (item.tipo !== 'pdf') {
+    miniatura(item)
+    if (!item.token) enviarFoto(item)
+    return
+  }
+  // a de antes que o balcão reabriu já está no servidor, e é de fotos: nada a contar nem medir
+  if (item.soOpcoes) return
   contar(item)
   if (!ehMontagem(item)) medirTinta(item)
   if (!item.token) enviarArquivo(item)
+  if (item.selecao) enviarOriginal(item)
 }
 const contar = async (item) => {
   if (item.paginasOriginal && item.formato) return
@@ -413,11 +523,12 @@ const consertarJunto = (item) => {
 // o arquivo que sai: o voltar não passa mais por ele, e o celular esquece
 const esquecer = (item) => {
   item.controle?.abort()
+  item.controleOriginal?.abort()
   historico.value = historico.value.filter((h) => h.atual !== item)
   if (atual.value === item) atual.value = null
   if (item.miniatura) URL.revokeObjectURL(item.miniatura)
-  apagarArquivo(codsetor.value, item.chave)
-  apagarArquivo(codsetor.value, `${item.chave}:cortado`)
+  apagarArquivo(chaveRascunho.value, item.chave)
+  apagarArquivo(chaveRascunho.value, `${item.chave}:cortado`)
 }
 
 const tirar = (item) => {
@@ -449,7 +560,7 @@ const adicionando = ref(false)
 // ---- o caminho: arquivo por arquivo, depois as fotos, depois os dados ----
 // o PDF de mais de uma página começa pelas páginas; a página só e a foto, pelo papel; as fotos,
 // pela montagem (o tamanho da folha já veio da lista)
-const temPaginas = (a) => !ehMontagem(a) && a?.tipo === 'pdf' && (a.paginasOriginal ?? 0) > 1
+const temPaginas = (a) => !deFotos(a) && a?.tipo === 'pdf' && (a.paginasOriginal ?? 0) > 1
 const primeiraOpcao = (a) => (ehMontagem(a) ? 'montagem' : temPaginas(a) ? 'paginas' : 'como')
 
 // o que falta: o documento sem opções, as fotos sem montagem (ou que mudaram depois dela), as
@@ -476,7 +587,7 @@ const cabecalho = computed(() => {
   if (e === 'montagem') return `Fotos para imprimir (${fotosDe(a).length})`
   if (!a || !['paginas', 'como'].includes(e)) return null
   // montada, as fotos viraram as páginas do PDF da montagem
-  if (ehMontagem(a)) return `Páginas para imprimir (${paginasDe(a)})`
+  if (deFotos(a)) return `Páginas para imprimir (${paginasDe(a)})`
   return `Arquivo ${documentos.value.indexOf(a) + 1} de ${documentos.value.length}`
 })
 
@@ -591,11 +702,13 @@ const trocarEnvio = (item, arquivo, selecao, paginas) => {
     paginasPrevia: paginas,
     selecao,
   })
-  if (selecao) guardarArquivo(codsetor.value, `${item.chave}:cortado`, arquivo)
-  else apagarArquivo(codsetor.value, `${item.chave}:cortado`)
+  if (selecao) guardarArquivo(chaveRascunho.value, `${item.chave}:cortado`, arquivo)
+  else apagarArquivo(chaveRascunho.value, `${item.chave}:cortado`)
   // as páginas mudaram: as coloridas marcadas não valem mais
   if (item.opcoes.paginascor) Object.assign(item.opcoes, { cor: null, paginascor: null })
   enviarArquivo(item)
+  // o PDF inteiro, que o cortado interrompeu, sobe depois dele
+  if (selecao) enviarOriginal(item)
 }
 
 const escolherTodas = () => {
@@ -645,6 +758,11 @@ const folhas = (a) => {
 
 // o título do card no resumo: o que é, sem o nome do arquivo (a prévia mostra)
 const tituloDoArquivo = (a, i) => {
+  if (a.soOpcoes) {
+    const n = paginasDe(a)
+    const folhas = `${n} ${n == 1 ? 'folha' : 'folhas'}`
+    return a.fotosAntigas ? `Fotos (${a.fotosAntigas}) · ${folhas}` : `Foto · ${folhas}`
+  }
   if (ehMontagem(a)) {
     const n = a.paginasOriginal
     const fotos = `Fotos (${fotosDe(a).length})`
@@ -746,7 +864,7 @@ const motivoDoTipo = (tipo) => {
   const p = papelDoTipo(tipo, tamanhoEscolhido.value)
   if (!p) return `Não tem no ${tamanhoEscolhido.value}`
   // o sulfite não leva foto: encharca e enrosca na copiadora
-  if (ehMontagem(atual.value) && !p.foto) return 'Indisponível para fotos'
+  if (deFotos(atual.value) && !p.foto) return 'Indisponível para fotos'
   // nem o documento com página carregada de tinta, no A3 (o A4 trava só o colorido, na cor)
   if (!p.foto && tintaDoSulfite.value) return tintaDoSulfite.value.motivo
   return null
@@ -758,7 +876,7 @@ const motivoDoTipo = (tipo) => {
 const tintaPesada = (minimo) => {
   const a = atual.value
   const t = a?.tinta
-  if (!minimo || !t || t.falhou || ehMontagem(a)) return null
+  if (!minimo || !t || t.falhou || deFotos(a)) return null
   const total = t.total ?? a.paginasOriginal
   if (!total) return { motivo: 'Conferindo as páginas…', conferindo: true }
   const escolhidas = a.selecao
@@ -806,7 +924,7 @@ const escolherTipo = (tipo) => {
 }
 // o preço do tipo no tamanho escolhido; sem o tamanho, o menor deles. A montagem cobra a folha
 const precoDoTipo = (tipo) => {
-  const unidade = ehMontagem(atual.value) ? 'a folha' : 'a página'
+  const unidade = deFotos(atual.value) ? 'a folha' : 'a página'
   const p = tamanhoEscolhido.value ? papelDoTipo(tipo, tamanhoEscolhido.value) : null
   if (p?.temcor) {
     return [`${formataReal(p.preco.pb)} preto e branco`, `${formataReal(p.preco.cor)} colorido`]
@@ -860,6 +978,7 @@ watch([etapa, atual], ([e, a]) => {
   if (e !== 'como' || !a) return
   tentouComo.value = false
   const p = papelDe(a.opcoes.papel)
+  // as folhas montadas já têm o tamanho: a montagem, o dela; a de antes, o do papel que tinha
   tamanhoEscolhido.value = ehMontagem(a) ? a.folha : (p?.tamanho ?? null)
   tipoEscolhido.value = p ? tipoDoPapel(p) : null
   // o PDF ainda não escolhido começa no tamanho da página dele (o do anterior não vale)
@@ -1073,7 +1192,15 @@ const chavesDasFotos = (m) =>
   fotosDe(m)
     .map((a) => a.chave)
     .join('|')
-const folhasDaMontagem = (m) => JSON.stringify(m.estado?.paginas ?? null)
+// em texto com as chaves em ordem: a montagem que volta do servidor (o jsonb reordena as chaves)
+// é a mesma que foi montada (TASK-330)
+const estavel = (v) =>
+  JSON.stringify(v, (_, x) =>
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : x,
+  )
+const folhasDaMontagem = (m) => estavel(m.estado?.paginas ?? null)
 const desatualizada = (m) =>
   !!m.arquivo &&
   (m.fotos !== chavesDasFotos(m) ||
@@ -1102,7 +1229,7 @@ const aoMontar = ({ arquivo, folhas }) => {
     opcoes: m.arquivo ? { ...m.opcoes, papel: papelNovo?.papel ?? null } : opcoesPadrao(),
   })
   ajustar(m)
-  guardarArquivo(codsetor.value, m.chave, arquivo)
+  guardarArquivo(chaveRascunho.value, m.chave, arquivo)
   enviarArquivo(m)
   ir('como', m)
 }
@@ -1139,6 +1266,7 @@ const payload = computed(() =>
       token: a.token,
       ...a.opcoes,
       ...(ehMontagem(a) ? { fotos: fotosDe(a).length } : {}),
+      ...(a.fotosAntigas ? { fotos: a.fotosAntigas } : {}),
     })),
 )
 // as linhas da conta do arquivo: o que é cada item e quanto vai dele
@@ -1155,7 +1283,7 @@ const nomeDoItem = (item) =>
 const quantidadeDoItem = (item) => {
   const n = item.quantidade
   if (item.tipo === 'encadernacao') return n == 1 ? '1 kit' : `${n} kits`
-  if (item.tipo === 'plastificacao' || ehMontagem(atual.value)) {
+  if (item.tipo === 'plastificacao' || deFotos(atual.value)) {
     return n == 1 ? '1 folha' : `${n} folhas`
   }
   return n == 1 ? '1 página' : `${n} páginas`
@@ -1181,7 +1309,10 @@ const calcular = () => {
   calculando.value = true
   timerOrcamento = setTimeout(async () => {
     try {
-      const ret = await sAtendimento.orcamento(codsetor.value, payload.value, !!preferencial.value)
+      // no balcão os arquivos já são do pedido da senha, e a fila é a dela
+      const ret = balcao
+        ? await sAtendimento.orcamentoBalcao(codsenhaBalcao, chaveBalcao.value, payload.value)
+        : await sAtendimento.orcamento(codsetor.value, payload.value, !!preferencial.value)
       if (n === contaOrcamento) orcamento.value = ret
     } catch (e) {
       if (n === contaOrcamento) {
@@ -1208,6 +1339,8 @@ const dados = ref({
   nome: sAtendimento.cliente?.nome ?? null,
   celular: sAtendimento.cliente?.celular ?? null,
   cnpj: sAtendimento.cliente?.cnpj ?? null,
+  // o que ele escreve no Confira o pedido para o atendente; não fica lembrado para o próximo
+  observacoes: null,
 })
 const regraNome = (v) => (!!v && v.trim().length >= 2) || 'Informe o seu nome'
 const regraCelular = (v) =>
@@ -1227,7 +1360,7 @@ const fotosPendentes = computed(() =>
 )
 const podeEnviar = computed(
   () =>
-    (!!senhaToken || (naLoja.value !== null && preferencial.value !== null)) &&
+    (!!senhaToken || balcao || (naLoja.value !== null && preferencial.value !== null)) &&
     arquivos.value.length > 0 &&
     arquivos.value.every((a) => a.configurado) &&
     !fotosPendentes.value &&
@@ -1239,15 +1372,37 @@ const podeEnviar = computed(
     payload.value.length === arquivos.value.length,
 )
 
+// os arquivos como vão no envio: as opções e, para o balcão reabrir (TASK-330), o PDF inteiro do
+// Só algumas e a montagem com as fotos. A montagem com foto que não subiu vai sem: o pedido segue,
+// e o balcão mexe só nas opções dela
+const arquivosDoEnvio = () =>
+  arquivos.value.map((a, i) => {
+    const p = { ...payload.value[i] }
+    if (a.selecao && a.tokenOriginal)
+      Object.assign(p, { original: a.tokenOriginal, selecao: a.selecao })
+    const fotos = ehMontagem(a) ? fotosDe(a) : []
+    if (fotos.length && a.estado && fotos.every((f) => f.token)) {
+      p.montagem = {
+        versao: VERSAO_ESTADO,
+        folha: a.folha,
+        estado: a.estado,
+        fotos: fotos.map((f) => ({ token: f.token, chave: f.chave })),
+      }
+    }
+    return p
+  })
+
 const enviar = async () => {
   if (sAtendimento.salvando || !podeEnviar.value) return
+  if (balcao) return salvarBalcao()
   try {
     const token = await sAtendimento.enviarPedido(codsetor.value, {
-      arquivos: payload.value,
+      arquivos: arquivosDoEnvio(),
       preferencial: !!preferencial.value,
       nome: dados.value.nome,
       celular: dados.value.celular,
       cnpj: dados.value.cnpj || null,
+      observacoes: dados.value.observacoes?.trim() || null,
       senha: senhaToken,
       naloja: !senhaToken && naLoja.value === true,
     })
@@ -1257,6 +1412,22 @@ const enviar = async () => {
   } catch (e) {
     avisarErro(e, 'Não consegui enviar o pedido. Tente de novo.')
   }
+}
+
+// o balcão salva o pedido da senha e fecha a aba: o PDV vê a mudança e atualiza o card
+const salvarBalcao = async () => {
+  try {
+    await sAtendimento.salvarBalcao(codsenhaBalcao, chaveBalcao.value, {
+      arquivos: arquivosDoEnvio(),
+      versao: versaoBalcao.value,
+    })
+  } catch (e) {
+    avisarErro(e, 'Não consegui salvar o pedido. Tente de novo.')
+    return
+  }
+  limparRascunho()
+  salvoBalcao.value = true
+  window.close()
 }
 
 // ---- o rascunho: o pedido em andamento fica no celular, por 24 horas ----
@@ -1277,6 +1448,10 @@ const CAMPOS_GUARDADOS = [
   'iniciado',
   'configurado',
   'grupo',
+  'tokenOriginal',
+  'enviadoOriginal',
+  'soOpcoes',
+  'fotosAntigas',
 ]
 const guardarItem = (a) => {
   const g = { opcoes: { ...a.opcoes }, cortado: a.arquivo !== a.original }
@@ -1303,6 +1478,8 @@ const rascunho = computed(() => ({
   etapa: etapa.value,
   atual: atual.value?.chave ?? null,
   historico: historico.value.map((h) => ({ etapa: h.etapa, atual: h.atual?.chave ?? null })),
+  // no balcão, o rascunho só vale enquanto o pedido no servidor é o mesmo
+  versao: versaoBalcao.value,
 }))
 // só guarda depois de ver se tinha rascunho; para de vez quando o pedido vai
 let guardando = false
@@ -1311,8 +1488,8 @@ const guardarRascunho = () => {
   timerRascunho = null
   if (!guardando) return
   const r = rascunho.value
-  if (r.lista.length) sAtendimento.guardarRascunho(codsetor.value, r)
-  else sAtendimento.apagarRascunho(codsetor.value)
+  if (r.lista.length) sAtendimento.guardarRascunho(chaveRascunho.value, r)
+  else sAtendimento.apagarRascunho(chaveRascunho.value)
 }
 watch(rascunho, () => {
   if (!guardando) return
@@ -1323,8 +1500,8 @@ const limparRascunho = () => {
   guardando = false
   clearTimeout(timerRascunho)
   timerRascunho = null
-  sAtendimento.apagarRascunho(codsetor.value)
-  apagarArquivosDoSetor(codsetor.value)
+  sAtendimento.apagarRascunho(chaveRascunho.value)
+  apagarArquivosDoSetor(chaveRascunho.value)
 }
 
 // o servidor apaga em 24 horas o arquivo que subiu e não virou pedido: o mais velho sobe de novo
@@ -1332,21 +1509,30 @@ const VALIDADE_ENVIO = 20 * 60 * 60 * 1000
 const ETAPAS_DO_ARQUIVO = ['paginas', 'como', 'montagem']
 
 const restaurar = async () => {
-  const r = sAtendimento.rascunho(codsetor.value)
-  if (!r?.lista?.length) return
-  const cod = codsetor.value
+  const r = sAtendimento.rascunho(chaveRascunho.value)
+  if (!r?.lista?.length) return false
+  // o balcão: o pedido mudou no servidor depois do rascunho, ele não vale mais
+  if (balcao && r.versao !== versaoBalcao.value) {
+    limparRascunho()
+    return false
+  }
+  const cod = chaveRascunho.value
   const ler = async (guardado) => {
     const { cortado, ...g } = guardado
     const original = await lerArquivo(cod, g.chave)
     if (!original) return null
     const arquivo = (cortado && (await lerArquivo(cod, `${g.chave}:cortado`))) || original
     const valido = !!g.token && Date.now() - (g.enviado || 0) < VALIDADE_ENVIO
+    const validoOriginal =
+      !!g.tokenOriginal && Date.now() - (g.enviadoOriginal || 0) < VALIDADE_ENVIO
     const item = novoItem({
       ...g,
       arquivo,
       original,
       token: valido ? g.token : null,
       enviado: valido ? g.enviado : null,
+      tokenOriginal: validoOriginal ? g.tokenOriginal : null,
+      enviadoOriginal: validoOriginal ? g.enviadoOriginal : null,
       opcoes: { ...opcoesVazias(), ...g.opcoes },
     })
     // o cortado não voltou: fica o PDF inteiro
@@ -1364,7 +1550,7 @@ const restaurar = async () => {
   }
   if (!itens.length) {
     limparRascunho()
-    return
+    return false
   }
   // a montagem que não foi montada, ou cujo PDF não voltou, abre de novo pelo estado guardado
   const lerMontagem = async (g) =>
@@ -1400,7 +1586,7 @@ const restaurar = async () => {
   for (const m of montagens.value) m.tamanhoFotos ??= tamanhoFotoPadrao()
   setorConfirmado.value = !!r.setorConfirmado
   naLoja.value = r.naLoja ?? null
-  if (!senhaToken && r.preferencial != null) preferencial.value = r.preferencial
+  if (!senhaToken && !balcao && r.preferencial != null) preferencial.value = r.preferencial
   dados.value = { ...dados.value, ...r.dados }
   for (const a of [...itens, ...montagens.value.filter((m) => m.arquivo)]) preparar(a)
 
@@ -1442,6 +1628,162 @@ const restaurar = async () => {
       : 'Voltamos ao pedido que você estava fazendo.',
     timeout: perdidos ? 8000 : 4000,
   })
+  return true
+}
+
+// ---- o balcão abre o pedido da senha como está (TASK-330) ----
+// cada arquivo vira o item do passo a passo, já escolhido: o documento com o PDF inteiro e as
+// páginas do Só algumas; a montagem com as fotos e as folhas como o cliente deixou; a de antes (sem
+// as folhas) e a foto avulsa, só nas opções. Tudo baixa para a aba e fica no rascunho dela
+const abrirDoServidor = async (doServidor) => {
+  const cod = chaveRascunho.value
+  abrindoBalcao.value = {
+    atual: 0,
+    total: doServidor.reduce(
+      (n, a) => n + 1 + (a.original ? 1 : 0) + (a.montagem?.fotos.length ?? 0),
+      0,
+    ),
+  }
+  const baixar = async (url, nome, tipo = null) => {
+    const blob = await sAtendimento.baixar(url)
+    abrindoBalcao.value.atual++
+    return new File([blob], nome, { type: tipo || blob.type })
+  }
+  const agora = Date.now()
+  const itens = []
+  const lidas = []
+  for (const a of doServidor) {
+    const arquivo = await baixar(a.url, a.nome, a.tipo === 'pdf' ? 'application/pdf' : null)
+    const base = {
+      nome: a.nome,
+      tamanho: arquivo.size,
+      tipo: 'pdf',
+      arquivo,
+      original: arquivo,
+      token: a.token,
+      enviado: agora,
+      paginas: a.paginas,
+      paginasOriginal: a.paginas,
+      paginasPrevia: a.paginas,
+      tokenOriginal: a.token,
+      enviadoOriginal: agora,
+      iniciado: true,
+      configurado: true,
+      opcoes: { ...opcoesVazias(), ...a.opcoes },
+    }
+    if (a.montagem) {
+      const m = novoItem({
+        ...base,
+        montagem: true,
+        tamanhoFotos: a.montagem.folha,
+        folha: a.montagem.folha,
+        estado: a.montagem.estado,
+      })
+      for (const f of a.montagem.fotos) {
+        const foto = await baixar(f.url, f.nome)
+        const item = novoItem({
+          ...(f.chave ? { chave: f.chave } : {}),
+          nome: f.nome,
+          tamanho: foto.size,
+          tipo: 'imagem',
+          grupo: m.chave,
+          arquivo: foto,
+          original: foto,
+          paginasOriginal: 1,
+          paginasPrevia: 1,
+          token: f.token,
+          enviado: agora,
+        })
+        itens.push(item)
+        guardarArquivo(cod, item.chave, foto)
+      }
+      lidas.push(m)
+      guardarArquivo(cod, m.chave, arquivo)
+    } else if (a.fotos || a.tipo === 'imagem') {
+      const item = novoItem({ ...base, soOpcoes: true, fotosAntigas: a.fotos })
+      itens.push(item)
+      guardarArquivo(cod, item.chave, arquivo)
+    } else {
+      const original = a.original
+        ? await baixar(a.original.url, a.original.nome, 'application/pdf')
+        : null
+      const item = novoItem({
+        ...base,
+        ...(original
+          ? {
+              original,
+              paginasOriginal: a.original.paginas,
+              selecao: a.selecao,
+              tokenOriginal: a.original.token,
+            }
+          : {}),
+      })
+      itens.push(item)
+      guardarArquivo(cod, item.chave, item.original)
+      if (original) guardarArquivo(cod, `${item.chave}:cortado`, arquivo)
+    }
+  }
+  lista.value = itens
+  montagens.value = lidas
+  // montada como está: as fotos, a folha e as folhas de agora
+  for (const m of montagens.value) {
+    Object.assign(m, { fotos: chavesDasFotos(m), folhasMontadas: folhasDaMontagem(m) })
+  }
+  for (const a of [...itens, ...montagens.value]) preparar(a)
+  historico.value = []
+  atual.value = null
+  // o pedido abre no Confira; a senha vazia, no começo
+  etapa.value = arquivos.value.length ? 'resumo' : 'arquivos'
+}
+
+// a chave vem depois do # (não vai para o servidor) e fica na aba, para o F5; o login é o do PDV
+const abrirBalcao = async () => {
+  const guardada = `atendimento-balcao-${codsenhaBalcao}`
+  const daUrl = new URLSearchParams(window.location.hash.slice(1)).get('chave')
+  if (daUrl) {
+    sessionStorage.setItem(guardada, daUrl)
+    router.replace({ hash: '' })
+  }
+  chaveBalcao.value = sessionStorage.getItem(guardada)
+  if (!chaveBalcao.value) {
+    erroBalcao.value = 'Abra o pedido pelo PDV de cópias, no Alterar pedido da senha.'
+  } else if (!sAtendimento.temLogin()) {
+    erroBalcao.value = 'Entre no PDV com o seu usuário e abra o pedido de novo por lá.'
+  }
+  if (erroBalcao.value) return
+  let dados
+  try {
+    dados = await sAtendimento.carregarBalcao(codsenhaBalcao, chaveBalcao.value)
+  } catch (e) {
+    const status = e.response?.status
+    if (status === 401) {
+      erroBalcao.value = 'O seu login venceu: entre de novo no PDV e abra o pedido por lá.'
+    } else if (status === 403 || status === 404) {
+      erroBalcao.value = extrairErro(e, 'Abra o pedido pelo PDV de cópias.')
+    } else {
+      erroSetor.value = true
+    }
+    return
+  }
+  sAtendimento.setor = dados.setor
+  senhaBalcao.value = dados.senha
+  versaoBalcao.value = dados.versao
+  preferencial.value = dados.senha.fila === 'preferencial'
+  if (dados.motivo) {
+    erroBalcao.value = dados.motivo
+    return
+  }
+  try {
+    const voltou = await restaurar()
+    if (!voltou) await abrirDoServidor(dados.arquivos)
+  } catch (e) {
+    erroBalcao.value = extrairErro(
+      e,
+      'Não consegui abrir os arquivos do pedido. Feche a aba e abra de novo pelo PDV.',
+    )
+    return
+  }
+  guardando = true
 }
 
 // começar de novo: tudo sai do celular, e volta para o começo
@@ -1457,7 +1799,7 @@ const limparTudo = () => {
   historico.value = []
   atual.value = null
   naLoja.value = !!leituraQr.value
-  if (!senhaToken) preferencial.value = !!sAtendimento.cliente?.preferencial
+  if (!senhaToken && !balcao) preferencial.value = !!sAtendimento.cliente?.preferencial
   etapa.value = 'arquivos'
   window.scrollTo({ top: 0 })
   guardando = true
@@ -1466,9 +1808,11 @@ const limparTudo = () => {
 const comecarDeNovo = () => {
   $q.dialog({
     title: 'Começar de novo?',
-    message:
-      'Tem certeza que deseja abandonar tudo e recomeçar do zero? Os arquivos e as escolhas ' +
-      'deste pedido saem do celular.',
+    message: balcao
+      ? 'Os arquivos e as escolhas saem desta aba e o pedido recomeça do zero. O pedido da senha ' +
+        'só muda quando você salvar.'
+      : 'Tem certeza que deseja abandonar tudo e recomeçar do zero? Os arquivos e as escolhas ' +
+        'deste pedido saem do celular.',
     cancel: { label: 'Continuar o pedido', flat: true },
     ok: { label: 'Começar de novo', flat: true, color: 'red-6' },
   }).onOk(limparTudo)
@@ -1487,6 +1831,14 @@ const desistir = () => {
 }
 
 onMounted(async () => {
+  if (balcao) {
+    try {
+      await abrirBalcao()
+    } finally {
+      restaurando.value = false
+    }
+    return
+  }
   const codigo = route.query.presenca
   try {
     await sAtendimento.carregarSetor(codsetor.value, typeof codigo === 'string' ? codigo : null)
@@ -1536,7 +1888,22 @@ onBeforeUnmount(() => {
 <template>
   <q-page>
     <div class="q-pa-md" style="max-width: 600px; margin: auto">
-      <q-card v-if="naoEncontrada" flat bordered class="q-pa-lg text-center">
+      <!-- o balcão salvou: a aba fecha sozinha; quando o navegador não deixa, avisa -->
+      <q-card v-if="salvoBalcao" flat bordered class="q-pa-lg text-center">
+        <q-icon name="check_circle" color="positive" size="72px" />
+        <div class="text-h6 q-mt-md">Pedido salvo</div>
+        <div class="text-body2 text-grey-7 q-mt-sm">
+          Pode fechar esta aba: o PDV já mostra o pedido como ficou.
+        </div>
+      </q-card>
+
+      <q-card v-else-if="erroBalcao" flat bordered class="q-pa-lg text-center">
+        <q-icon name="block" color="grey-5" size="72px" />
+        <div class="text-h6 q-mt-md">Não deu para abrir o pedido</div>
+        <div class="text-body2 text-grey-7 q-mt-sm">{{ erroBalcao }}</div>
+      </q-card>
+
+      <q-card v-else-if="naoEncontrada" flat bordered class="q-pa-lg text-center">
         <q-icon name="search_off" color="grey-5" size="72px" />
         <div class="text-h6 q-mt-md">Setor não encontrado</div>
         <div class="text-body2 text-grey-7 q-mt-sm">
@@ -1568,7 +1935,12 @@ onBeforeUnmount(() => {
           @change="aoEscolher"
         />
 
-        <div v-if="senhaPapel || leituraQr" class="text-center q-mb-md">
+        <div v-if="balcao" class="text-center text-caption text-grey-8 q-mb-md">
+          <q-icon name="storefront" />
+          Pedido da senha {{ senhaBalcao.senha }}
+          <template v-if="senhaBalcao.nome">· {{ senhaBalcao.nome }}</template>
+        </div>
+        <div v-else-if="senhaPapel || leituraQr" class="text-center q-mb-md">
           <div v-if="senhaPapel" class="text-caption text-positive">
             <q-icon name="check_circle" />
             O pedido fica na sua senha {{ senhaPapel.senha }}: o seu lugar na fila não muda.
@@ -1839,11 +2211,16 @@ onBeforeUnmount(() => {
               />
             </q-card>
             <div class="text-h6 q-mb-sm">Como vai sair?</div>
+            <!-- a montagem de antes, que o balcão reabriu sem as folhas -->
+            <div v-if="atual.soOpcoes" class="text-caption text-grey-7 q-mb-md">
+              Estas folhas foram montadas antes: dá para mudar só as opções. Para mexer nas fotos,
+              tire do pedido e monte de novo.
+            </div>
 
             <!-- cada escolha é uma fileira de quadros; o marcado fica azul, com o check -->
             <!-- as cópias -->
             <div class="text-subtitle2 text-grey-8 q-mb-sm">
-              {{ ehMontagem(atual) ? 'Cópias de todas as folhas' : 'Cópias' }}
+              {{ deFotos(atual) ? 'Cópias de todas as folhas' : 'Cópias' }}
             </div>
             <q-card flat bordered class="q-mb-md">
               <q-card-section>
@@ -1888,7 +2265,7 @@ onBeforeUnmount(() => {
 
             <!-- o papel: o tamanho e o tipo, cada um na sua fileira (o tamanho da montagem é o da
                  folha das fotos, escolhido antes de montar) -->
-            <div v-if="!ehMontagem(atual)" class="q-mb-md">
+            <div v-if="!deFotos(atual)" class="q-mb-md">
               <div class="text-subtitle2 text-grey-8 q-mb-sm">Tamanho</div>
               <div class="row q-col-gutter-sm">
                 <div v-for="t in tamanhosDePapel" :key="t" class="col">
@@ -2370,8 +2747,9 @@ onBeforeUnmount(() => {
           <!-- 8. os dados e o resumo: o Enviar confere os dados e já envia; o Alterar refaz o
                arquivo e volta para cá -->
           <q-form v-else-if="etapa === 'resumo'" id="setor-resumo" @submit.prevent="enviar">
-            <div class="text-h6 q-mb-md">Seus dados</div>
-            <q-card flat bordered>
+            <!-- no balcão, o nome e as observações se mudam no card do cliente, no PDV -->
+            <div v-if="!balcao" class="text-h6 q-mb-md">Seus dados</div>
+            <q-card v-if="!balcao" flat bordered>
               <q-card-section>
                 <div class="row q-col-gutter-md">
                   <div class="col-12">
@@ -2408,7 +2786,7 @@ onBeforeUnmount(() => {
             </q-card>
 
             <!-- onde está e qual atendimento: a senha do papel já está na fila, e diz qual é -->
-            <template v-if="!senhaToken">
+            <template v-if="!senhaToken && !balcao">
               <div class="row q-col-gutter-sm q-mt-md">
                 <div class="col">
                   <q-card
@@ -2502,7 +2880,7 @@ onBeforeUnmount(() => {
             </template>
 
             <!-- um card por arquivo: a prévia em cima, o que vai ser feito embaixo -->
-            <div class="text-h6 q-mt-lg q-mb-sm">Confira o pedido</div>
+            <div class="text-h6 q-mb-sm" :class="{ 'q-mt-lg': !balcao }">Confira o pedido</div>
             <CardArquivo
               v-for="(a, i) in noResumo"
               :key="a.chave"
@@ -2524,6 +2902,21 @@ onBeforeUnmount(() => {
               <q-item-label v-if="ehMontagem(a) && desatualizada(a)" caption class="text-red-6">
                 As fotos mudaram: toque em Alterar e conclua a montagem de novo.
               </q-item-label>
+              <!-- as fotos sobem para o balcão reabrir a montagem: a que não subiu não segura o
+                   pedido, só não reabre -->
+              <template v-if="ehMontagem(a)">
+                <q-item-label v-if="fotosComErro(a).length" caption class="text-red-6">
+                  {{
+                    fotosComErro(a).length == 1
+                      ? 'Uma foto não subiu'
+                      : `${fotosComErro(a).length} fotos não subiram`
+                  }}: o pedido vai, mas sem elas o balcão não consegue mexer nas folhas. Toque em
+                  Tentar de novo.
+                </q-item-label>
+                <q-item-label v-else-if="fotosEnviadas(a) < fotosDe(a).length" caption>
+                  Enviando as fotos ({{ fotosEnviadas(a) }} de {{ fotosDe(a).length }})…
+                </q-item-label>
+              </template>
               <q-item-label v-if="a.erro" caption class="text-red-6">{{ a.erro }}</q-item-label>
               <q-item-label v-else-if="contaDe(a)?.erro" caption class="text-red-6">
                 {{ contaDe(a).erro }}
@@ -2551,7 +2944,19 @@ onBeforeUnmount(() => {
                     <q-tooltip>Tentar de novo</q-tooltip>
                   </q-btn>
                   <q-btn
-                    v-else
+                    v-else-if="ehMontagem(a) && fotosComErro(a).length"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="refresh"
+                    @click="fotosComErro(a).forEach(enviarFoto)"
+                  >
+                    <q-tooltip>Tentar de novo as fotos</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="!a.erro"
                     flat
                     dense
                     round
@@ -2588,6 +2993,17 @@ onBeforeUnmount(() => {
               @click="adicionando = true"
             />
 
+            <!-- o recado dele para o atendente: aparece no PDV e na página do pedido -->
+            <MgInput
+              v-if="!balcao"
+              v-model="dados.observacoes"
+              type="textarea"
+              autogrow
+              label="Observação para o atendente (opcional)"
+              maxlength="500"
+              class="q-mt-md"
+            />
+
             <q-card flat bordered class="q-mt-md">
               <q-item>
                 <q-item-section class="text-weight-bold">Total estimado</q-item-section>
@@ -2600,6 +3016,12 @@ onBeforeUnmount(() => {
 
             <div v-if="orcamento?.erro" class="text-body2 text-red-6 q-mt-sm">
               {{ orcamento.erro }}
+            </div>
+            <div
+              v-else-if="balcao && orcamento && !calculando"
+              class="text-body2 text-grey-8 q-mt-sm"
+            >
+              O pedido fica na senha {{ senhaBalcao.senha }}: o lugar na fila não muda.
             </div>
             <div v-else-if="orcamento && !calculando" class="text-body2 text-grey-8 q-mt-sm">
               <template v-if="senhaToken">
@@ -2676,7 +3098,7 @@ onBeforeUnmount(() => {
               unelevated
               color="primary"
               size="lg"
-              label="Enviar pedido"
+              :label="balcao ? 'Salvar pedido' : 'Enviar pedido'"
               type="submit"
               form="setor-resumo"
               class="col"
@@ -2726,8 +3148,11 @@ onBeforeUnmount(() => {
         </template>
       </template>
 
-      <div v-else class="row justify-center q-pa-xl">
+      <div v-else class="column items-center q-pa-xl">
         <q-spinner color="primary" size="40px" />
+        <div v-if="abrindoBalcao.total" class="text-body2 text-grey-8 q-mt-sm">
+          Abrindo o pedido ({{ abrindoBalcao.atual }} de {{ abrindoBalcao.total }})…
+        </div>
       </div>
     </div>
   </q-page>

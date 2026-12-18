@@ -1,6 +1,19 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 
+// o login de quem usa o PDV: o cookie do SSO, no domínio de todos os apps (TASK-330)
+const tokenDoLogin = () => {
+  const cookie = document.cookie
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith('access_token='))
+  return cookie ? cookie.slice('access_token='.length) : null
+}
+const cabecalhosBalcao = (chave) => ({
+  Authorization: `Bearer ${tokenDoLogin()}`,
+  'X-Atendimento-Chave': chave,
+})
+
 // O app público de cópias, sem login: a vez da senha (TASK-323) e o pedido pelo celular
 // (TASK-324). O celular guarda só os pedidos que fez (o token é o endereço da página do pedido)
 // e a prova de presença que o QR do totem deu: com ela o pedido entra na fila ao enviar, com a
@@ -103,6 +116,19 @@ export const atendimentoStore = defineStore('atendimento', {
       return data.data
     },
 
+    // a foto da montagem sobe enquanto o cliente monta, para o balcão reabrir (TASK-330). Uma de
+    // cada vez, como os arquivos: { token }
+    async subirFoto(codsetor, foto, aoProgredir = null, signal = null) {
+      const form = new FormData()
+      form.append('foto', foto)
+      const { data } = await api.post(`v1/atendimento/publico/setor/${codsetor}/foto`, form, {
+        timeout: 300000,
+        signal,
+        onUploadProgress: (e) => aoProgredir?.(e.total ? e.loaded / e.total : 0),
+      })
+      return data.data
+    },
+
     // arquivos: [{ token, papel, cor, frenteverso, copias, encadernacao, plastificacao }]
     async orcamento(codsetor, arquivos, preferencial) {
       const { data } = await api.post(`v1/atendimento/publico/setor/${codsetor}/orcamento`, {
@@ -139,6 +165,50 @@ export const atendimentoStore = defineStore('atendimento', {
       } finally {
         this.salvando = false
       }
+    },
+
+    // ------------------------------------------------------------------ O balcão (TASK-330)
+    // O colaborador abre pelo PDV o pedido da senha numa aba nova: a chave (do PDV, vale 4 horas)
+    // diz qual senha, o login diz quem
+
+    temLogin() {
+      return !!tokenDoLogin()
+    },
+
+    // { setor, senha, motivo, versao, arquivos }
+    async carregarBalcao(codatendimentosenha, chave) {
+      const { data } = await api.get(`v1/atendimento/balcao/${codatendimentosenha}`, {
+        headers: cabecalhosBalcao(chave),
+      })
+      return data.data
+    },
+
+    // a conta do passo a passo com os arquivos que já são do pedido da senha
+    async orcamentoBalcao(codatendimentosenha, chave, arquivos) {
+      const { data } = await api.post(
+        `v1/atendimento/balcao/${codatendimentosenha}/orcamento`,
+        { arquivos },
+        { headers: cabecalhosBalcao(chave) },
+      )
+      return data.data
+    },
+
+    async salvarBalcao(codatendimentosenha, chave, dados) {
+      this.salvando = true
+      try {
+        const { data } = await api.put(`v1/atendimento/balcao/${codatendimentosenha}`, dados, {
+          headers: cabecalhosBalcao(chave),
+        })
+        return data.data
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // o arquivo e a foto do pedido, pela rota assinada que o balcão recebeu
+    async baixar(url) {
+      const { data } = await api.get(url, { responseType: 'blob', timeout: 120000 })
+      return data
     },
 
     // ------------------------------------------------------------------ O rascunho

@@ -1,17 +1,21 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { formataHora } from '@components/formatters'
 import MgEmptyState from '@components/MgEmptyState.vue'
+import DialogClienteBalcao from 'components/atendimento/DialogClienteBalcao.vue'
 import DialogWhatsapp from 'components/atendimento/DialogWhatsapp.vue'
 import { useAcoesFila } from 'src/composables/useAcoesFila'
 import { atendimentoStore, avatar, FILAS } from 'stores/atendimento'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
 // O painel da direita da fila de cópias (TASK-323): o cabeçalho da tela (o setor, a listagem, o
-// atualizar e a senha pelo WhatsApp), quem espera e os números do dia. Quem espera vem por fila,
-// cada uma com a meta; dentro dela, a ordem do peso (espera ÷ meta), e a primeira de todas é a
-// próxima. No fim, os pedidos de quem ainda está fora da loja, na ordem do envio. O clique abre
-// o atendimento no meio da tela; o clique duplo faz a ação: Atender ou Adiantar.
+// atualizar, a senha pelo WhatsApp e o atender sem senha), quem espera e os números do dia. Quem
+// espera vem por fila, cada uma com a meta; dentro dela, a ordem do peso (espera ÷ meta), e a
+// primeira de todas é a próxima. No fim, os pedidos de quem ainda está fora da loja, na ordem do
+// envio. O clique abre o atendimento no meio da tela; o clique duplo faz a ação: Atender ou
+// Adiantar.
+const router = useRouter()
 const sAtendimento = atendimentoStore()
 const sSinc = sincronizacaoStore()
 const acoes = useAcoesFila()
@@ -33,6 +37,11 @@ const foraDaLoja = computed(() => (fila.value?.fila || []).filter((f) => f.tipo 
 const minutos = (segundos) => Math.floor((segundos || 0) / 60)
 
 const dialogWhatsapp = ref(false)
+
+// o cliente chegou ao balcão sem senha (TASK-330): ela nasce em atendimento comigo e abre no meio
+const dialogSemSenha = ref(false)
+const aoAtenderSemSenha = (criada) =>
+  router.push(`/atendimento/senha/${criada.codatendimentosenha}`)
 
 const carregar = async () => {
   try {
@@ -81,6 +90,17 @@ const carregar = async () => {
       >
         <q-tooltip>Senha pelo WhatsApp</q-tooltip>
       </q-btn>
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
+        color="primary"
+        icon="person_add"
+        @click="dialogSemSenha = true"
+      >
+        <q-tooltip>Atender sem senha</q-tooltip>
+      </q-btn>
     </div>
 
     <q-list v-if="fila">
@@ -116,7 +136,7 @@ const carregar = async () => {
               />
             </q-item-label>
             <q-item-label caption>
-              <template v-if="s.pedido">{{ s.pedido.nome }} · </template>
+              <template v-if="s.pedido?.nome">{{ s.pedido.nome }} · </template>
               espera {{ minutos(s.espera) }} de {{ f.meta }} min
               <template v-if="s.retorno"> · voltou às {{ formataHora(s.retorno) }}</template>
             </q-item-label>
@@ -179,11 +199,12 @@ const carregar = async () => {
         </q-item-section>
         <q-item-section>
           <q-item-label>{{ fila.atendidas }}</q-item-label>
-          <q-item-label caption>Atendidas hoje</q-item-label>
+          <q-item-label caption>Entregues hoje</q-item-label>
         </q-item-section>
       </q-item>
     </q-list>
 
     <DialogWhatsapp v-model="dialogWhatsapp" />
+    <DialogClienteBalcao v-model="dialogSemSenha" @salvo="aoAtenderSemSenha" />
   </div>
 </template>

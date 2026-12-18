@@ -72,11 +72,12 @@ watch(
     <q-icon name="inventory_2" color="teal" size="64px" />
     <div class="text-h6 text-teal q-mt-sm">Seu serviço está pronto!</div>
     <div class="text-body2 text-grey-7 q-mt-sm">
-      Venha buscar no balcão de cópias. No totem, toque em "Vim buscar".
+      Venha buscar no balcão de cópias. No totem, toque em "Vim buscar" e digite os 4 últimos
+      números do seu celular.
     </div>
   </q-card>
 
-  <!-- atendida -->
+  <!-- entregue -->
   <q-card
     v-else-if="senha.situacao === 'atendida'"
     flat
@@ -84,7 +85,7 @@ watch(
     class="q-pa-lg text-center q-mb-md"
   >
     <q-icon name="check_circle" color="green-6" size="64px" />
-    <div class="text-h6 q-mt-sm">Atendimento concluído</div>
+    <div class="text-h6 q-mt-sm">Serviço entregue</div>
     <div class="text-body2 text-grey-7 q-mt-sm">Obrigado pela preferência!</div>
   </q-card>
 

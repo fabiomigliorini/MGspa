@@ -621,6 +621,10 @@ export const copiarPagina = (p) => ({
 export const copiarPaginas = (paginas) => paginas.map(copiarPagina)
 
 // ---- guardar e voltar (o rascunho do pedido) ----
+// a versão do estado guardado: o servidor guarda a montagem com ela, e o balcão só reabre a que
+// conhece (TASK-330). Mudou o formato do estado ou das folhas guardadas, aumente
+export const VERSAO_ESTADO = 1
+
 // as folhas em dados simples: a foto vai pela chave dela
 const guardarPagina = (p) => ({
   layout: p.layout,

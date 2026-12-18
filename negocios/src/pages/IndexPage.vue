@@ -4,6 +4,8 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { negocioStore } from 'stores/negocio'
 import { produtoStore } from 'stores/produto'
+import { atendimentoStore } from 'stores/atendimento'
+import { extrairErro } from '@components/extrairErro'
 import { useAuthStore } from 'stores/auth'
 import { useAuth } from 'src/composables/useAuth'
 import { pagarMeStore } from '@components/stores/pagarMeStore'
@@ -30,6 +32,7 @@ const route = useRoute()
 const router = useRouter()
 const sNegocio = negocioStore()
 const sProduto = produtoStore()
+const sAtendimento = atendimentoStore()
 const sAuth = useAuthStore()
 const { estaAutenticado, expiresAt } = useAuth()
 const sPagarMe = pagarMeStore()
@@ -121,14 +124,48 @@ const duplicar = async () => {
     ok: { label: 'OK', color: 'primary', flat: true },
   }).onOk(async () => {
     try {
+      // a senha do atendimento ligada ao original passa a ter a cópia também (TASK-331)
+      const original = sNegocio.negocio.codnegocio
+      const senhas = (sNegocio.negocio.AtendimentoS || []).map((a) => a.codatendimentosenha)
       await sNegocio.duplicar()
       router.push('/offline/' + sNegocio.negocio.uuid)
       let audio = new Audio('/novo.mp3')
       audio.play()
+      if (original && senhas.length) await ligarSenhasDaCopia(original, senhas)
     } catch (error) {
       console.log(error)
     }
   })
+}
+
+// a cópia precisa ir ao servidor antes, para ter o código. Sem conexão, ela fica sem a senha: o
+// card do atendimento não mostra a ligação que não existe
+const ligarSenhasDaCopia = async (original, senhas) => {
+  const uuid = sNegocio.negocio.uuid
+  const aplicar = async (cards) => {
+    if (sNegocio.negocio?.uuid === uuid) sNegocio.negocio.AtendimentoS = cards
+    await db.negocio.update(uuid, { AtendimentoS: cards })
+  }
+  try {
+    if (!sNegocio.negocio.codnegocio) await sNegocio.sincronizar(uuid)
+    const codnegocio =
+      sNegocio.negocio?.uuid === uuid
+        ? sNegocio.negocio.codnegocio
+        : (await db.negocio.get(uuid))?.codnegocio
+    if (!codnegocio) throw new Error('Sem conexão com o servidor.')
+    let cards = []
+    for (const codatendimentosenha of senhas) {
+      cards = await sAtendimento.ligarNegocio(codatendimentosenha, codnegocio, original)
+    }
+    await aplicar(cards)
+  } catch (e) {
+    await aplicar([])
+    Notify.create({
+      type: 'negative',
+      message: extrairErro(e, 'A cópia não ficou ligada à senha do atendimento.'),
+      actions: [{ icon: 'close', color: 'white' }],
+    })
+  }
 }
 
 const carregareOuCriarNegocio = async () => {

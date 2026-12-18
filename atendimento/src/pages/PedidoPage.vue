@@ -6,13 +6,15 @@ import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@compone
 import { extrairErro } from '@components/extrairErro'
 import CardArquivo from 'components/CardArquivo.vue'
 import SenhaVez from 'components/SenhaVez.vue'
+import LinhaDoTempo from 'components/LinhaDoTempo.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
 // A página do pedido pelo celular (TASK-324): o resumo, o "Já estou na loja" e, depois dele, a
 // senha e a vez, que se atualizam sozinhas. O cliente cancela daqui enquanto não foi atendido.
 // O atendente pode adiantar o pedido de quem ainda não chegou e deixar pronto: o "Já estou na
 // loja" do pronto dá a senha de retirada, que qualquer atendente chama. O pedido pelo WhatsApp
-// não tem arquivos aqui: eles foram pelo WhatsApp.
+// não tem arquivos aqui: eles foram pelo WhatsApp. Embaixo da vez, a linha do tempo do pedido,
+// a mesma do PDV, só para ler (TASK-331).
 
 const $q = useQuasar()
 const route = useRoute()
@@ -220,7 +222,7 @@ onUnmounted(() => {
           />
         </q-card>
 
-        <!-- na fila, chamado ou atendido: a senha -->
+        <!-- na fila, chamado ou entregue: a senha -->
         <SenhaVez v-else-if="pedido.senha" :senha="pedido.senha" />
 
         <!-- cancelado -->
@@ -236,6 +238,8 @@ onUnmounted(() => {
             Cancelado em {{ formataTimestamp(pedido.cancelado) }}.
           </div>
         </q-card>
+
+        <LinhaDoTempo v-if="pedido.linha" :pontos="pedido.linha" />
 
         <!-- o resumo: um card por arquivo, como o Confira o pedido, e o total embaixo -->
         <div class="text-h6 q-mb-sm">Seu pedido</div>
@@ -262,6 +266,18 @@ onUnmounted(() => {
             <q-item-section class="text-weight-bold">Total estimado</q-item-section>
             <q-item-section side class="text-weight-bold text-grey-10">
               {{ formataReal(pedido.valor) }}
+            </q-item-section>
+          </q-item>
+        </q-card>
+        <!-- o recado que ele escreveu no Confira o pedido (TASK-330) -->
+        <q-card v-if="pedido.observacoes" flat bordered class="q-mb-md">
+          <q-item>
+            <q-item-section avatar>
+              <q-icon name="chat" color="grey-6" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label style="white-space: pre-line">{{ pedido.observacoes }}</q-item-label>
+              <q-item-label caption>Observação para o atendente</q-item-label>
             </q-item-section>
           </q-item>
         </q-card>

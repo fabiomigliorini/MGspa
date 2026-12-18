@@ -23,7 +23,8 @@ const sNegocio = negocioStore()
         <q-item-section>
           <q-item-label lines="1">Senha {{ a.senha }} · {{ a.descricao }}</q-item-label>
           <q-item-label v-if="a.codatendimentopedido" caption>
-            Pedido {{ formataCodigo(a.codatendimentopedido) }} · {{ a.nome }}
+            Pedido {{ formataCodigo(a.codatendimentopedido)
+            }}<template v-if="a.nome"> · {{ a.nome }}</template>
           </q-item-label>
           <q-item-label v-else caption>Atendimento no balcão</q-item-label>
         </q-item-section>

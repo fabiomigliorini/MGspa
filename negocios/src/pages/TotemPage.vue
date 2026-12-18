@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import QRCode from 'qrcode'
-import { formataCodigo } from '@components/formatters'
+import { formataCodigo, formataNumero } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import { atendimentoStore } from 'stores/atendimento'
 import { sincronizacaoStore } from 'stores/sincronizacao'
@@ -14,6 +14,11 @@ import { sincronizacaoStore } from 'stores/sincronizacao'
 //
 // Embaixo, o QR do pedido pelo celular (TASK-324): o link da loja com um código que troca a
 // cada minuto. Quem lê aqui prova que está na loja e entra na fila sem a localização.
+//
+// O "Vim buscar" pede os 4 últimos números do celular e mostra os serviços prontos que batem,
+// com o nome abreviado e o valor, para o cliente escolher o dele: a senha T já sai ligada ao
+// serviço (TASK-331). Nenhum bate, ou o cliente não acha o dele, e a T sai solta: o atendente
+// liga depois.
 
 const $q = useQuasar()
 const sAtendimento = atendimentoStore()
@@ -51,11 +56,12 @@ const avisarErro = (e, padrao) => {
   $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
 }
 
-const emitir = async (fila) => {
+const emitir = async (fila, codatendimentosenhaorigem = null) => {
   if (emitindo.value || senha.value) return
   emitindo.value = true
   try {
-    const ret = await sAtendimento.emitir(fila)
+    const ret = await sAtendimento.emitir(fila, codatendimentosenhaorigem)
+    fecharBusca()
     qr.value = await QRCode.toDataURL(ret.url, { margin: 1, width: 320 })
     senha.value = ret
     clearInterval(timerSenha)
@@ -75,6 +81,73 @@ const fecharSenha = () => {
   clearInterval(timerSenha)
   senha.value = null
   qr.value = null
+}
+
+// ---- o "Vim buscar": os 4 últimos números do celular ----
+const TEMPO_BUSCA = 30000 // parado nesse tempo, o totem volta para as filas
+const buscando = ref(false)
+const digitos = ref('')
+// null = ainda digitando; [] nunca fica na tela: sem nenhum, a senha sai solta
+const prontos = ref(null)
+const procurando = ref(false)
+let timerBusca = null
+
+const mexeu = () => {
+  clearTimeout(timerBusca)
+  timerBusca = setTimeout(fecharBusca, TEMPO_BUSCA)
+}
+
+const abrirBusca = () => {
+  if (emitindo.value || senha.value) return
+  digitos.value = ''
+  prontos.value = null
+  buscando.value = true
+  mexeu()
+}
+
+const fecharBusca = () => {
+  clearTimeout(timerBusca)
+  buscando.value = false
+  digitos.value = ''
+  prontos.value = null
+}
+
+const digitar = (d) => {
+  mexeu()
+  if (procurando.value || digitos.value.length >= 4) return
+  digitos.value += d
+  if (digitos.value.length === 4) procurar()
+}
+
+const apagar = () => {
+  mexeu()
+  if (procurando.value) return
+  digitos.value = digitos.value.slice(0, -1)
+}
+
+const procurar = async () => {
+  procurando.value = true
+  try {
+    const lista = await sAtendimento.prontosPeloCelular(digitos.value)
+    if (!buscando.value) return
+    if (!lista.length) {
+      await emitir('retirada')
+      return
+    }
+    prontos.value = lista
+    mexeu()
+  } catch (e) {
+    digitos.value = ''
+    avisarErro(e, 'Não consegui procurar o seu serviço. Chame o atendente.')
+  } finally {
+    procurando.value = false
+  }
+}
+
+const redigitar = () => {
+  mexeu()
+  digitos.value = ''
+  prontos.value = null
 }
 
 // ---- o QR do pedido pelo celular ----
@@ -124,6 +197,7 @@ onMounted(async () => {
 onUnmounted(() => {
   desmontado = true
   clearInterval(timerSenha)
+  clearTimeout(timerBusca)
   clearTimeout(timerQr)
   window.removeEventListener('online', ficouOnline)
   window.removeEventListener('offline', ficouOffline)
@@ -237,6 +311,141 @@ onUnmounted(() => {
         />
       </div>
 
+      <!-- o "Vim buscar": os 4 últimos números do celular, depois os prontos que batem -->
+      <div v-else-if="buscando" class="col column flex-center q-pa-lg">
+        <template v-if="!prontos">
+          <div
+            class="text-weight-bold text-grey-9 text-center"
+            :class="compacto ? 'text-h5' : 'text-h4'"
+          >
+            Digite os 4 últimos números do seu celular
+          </div>
+          <div class="text-body1 text-grey-7 q-mt-sm text-center">
+            O celular que você deixou no pedido
+          </div>
+          <div class="row q-gutter-md justify-center" :class="compacto ? 'q-my-md' : 'q-my-lg'">
+            <q-card
+              v-for="i in 4"
+              :key="i"
+              flat
+              bordered
+              class="column flex-center text-weight-bold text-grey-10"
+              :class="i === digitos.length + 1 ? 'bg-blue-1' : 'bg-white'"
+              :style="{
+                width: compacto ? '56px' : '72px',
+                height: compacto ? '64px' : '84px',
+                fontSize: compacto ? '36px' : '48px',
+              }"
+            >
+              {{ digitos[i - 1] || '' }}
+            </q-card>
+          </div>
+          <div class="row q-col-gutter-md" style="width: 100%; max-width: 420px">
+            <div v-for="d in ['1', '2', '3', '4', '5', '6', '7', '8', '9']" :key="d" class="col-4">
+              <q-btn
+                unelevated
+                color="white"
+                text-color="grey-10"
+                class="full-width text-h4"
+                :style="{ height: compacto ? '56px' : '72px' }"
+                :label="d"
+                :disable="procurando"
+                @click="digitar(d)"
+              />
+            </div>
+            <div class="col-4">
+              <q-btn
+                flat
+                color="grey-8"
+                class="full-width"
+                :style="{ height: compacto ? '56px' : '72px' }"
+                icon="arrow_back"
+                label="Voltar"
+                :disable="procurando"
+                @click="fecharBusca"
+              />
+            </div>
+            <div class="col-4">
+              <q-btn
+                unelevated
+                color="white"
+                text-color="grey-10"
+                class="full-width text-h4"
+                :style="{ height: compacto ? '56px' : '72px' }"
+                label="0"
+                :disable="procurando"
+                @click="digitar('0')"
+              />
+            </div>
+            <div class="col-4">
+              <q-btn
+                flat
+                color="grey-8"
+                class="full-width"
+                :style="{ height: compacto ? '56px' : '72px' }"
+                icon="backspace"
+                :disable="procurando || !digitos.length"
+                @click="apagar"
+              />
+            </div>
+          </div>
+          <q-btn
+            flat
+            color="primary"
+            size="lg"
+            :class="compacto ? 'q-mt-sm' : 'q-mt-lg'"
+            label="Não deixei celular no pedido"
+            :disable="procurando"
+            @click="emitir('retirada')"
+          />
+        </template>
+
+        <template v-else>
+          <div
+            class="text-weight-bold text-grey-9 text-center"
+            :class="compacto ? 'text-h5 q-mb-md' : 'text-h4 q-mb-xl'"
+          >
+            Toque no seu serviço
+          </div>
+          <div class="row q-col-gutter-lg full-width justify-center" style="max-width: 1200px">
+            <div v-for="p in prontos" :key="p.codatendimentosenha" class="col-12 col-sm-4">
+              <q-card
+                flat
+                bordered
+                class="cursor-pointer full-height q-pa-lg text-center"
+                :class="{ 'no-pointer-events': emitindo }"
+                v-ripple
+                @click="emitir('retirada', p.codatendimentosenha)"
+              >
+                <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '48px' : '64px'" />
+                <div class="text-h4 text-weight-bold text-grey-10 q-mt-md">{{ p.nome }}</div>
+                <div v-if="p.valor !== null" class="text-h5 text-grey-8 q-mt-sm">
+                  R$ {{ formataNumero(p.valor) }}
+                </div>
+                <div v-else class="text-h6 text-grey-7 q-mt-sm">Pedido pelo WhatsApp</div>
+              </q-card>
+            </div>
+          </div>
+          <div class="row q-gutter-md justify-center" :class="compacto ? 'q-mt-md' : 'q-mt-xl'">
+            <q-btn
+              flat
+              color="grey-8"
+              size="lg"
+              icon="arrow_back"
+              label="Digitar de novo"
+              @click="redigitar"
+            />
+            <q-btn
+              flat
+              color="primary"
+              size="lg"
+              label="O meu não está aqui"
+              @click="emitir('retirada')"
+            />
+          </div>
+        </template>
+      </div>
+
       <!-- as filas -->
       <div v-else class="col column flex-center q-pa-lg">
         <div
@@ -288,7 +497,7 @@ onUnmounted(() => {
               class="cursor-pointer full-height q-pa-lg text-center"
               :class="{ 'no-pointer-events': emitindo }"
               v-ripple
-              @click="emitir('retirada')"
+              @click="abrirBusca"
             >
               <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '64px' : '96px'" />
               <div class="text-h4 text-weight-bold text-orange-8 q-mt-md">Vim buscar</div>
@@ -323,6 +532,6 @@ onUnmounted(() => {
       </div>
     </template>
 
-    <q-inner-loading :showing="emitindo" dark color="white" size="96px" />
+    <q-inner-loading :showing="emitindo || procurando" dark color="white" size="96px" />
   </q-page>
 </template>

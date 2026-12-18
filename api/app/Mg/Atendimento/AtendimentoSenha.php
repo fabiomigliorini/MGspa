@@ -4,13 +4,14 @@ namespace Mg\Atendimento;
 
 use Mg\Filial\Setor;
 use Mg\MgModel;
-use Mg\Negocio\Negocio;
 use Mg\Pdv\Pdv;
 use Mg\Usuario\Usuario;
 
 /**
  * Senha da fila de atendimento de cópias (TASK-323). O totem emite; o atendente toca na que
- * quer e chama, gera o negócio, marca pronta (o cliente vem buscar depois) e dá por atendida.
+ * quer e chama, gera o negócio, marca pronta (o cliente vem buscar depois) e entrega (a coluna
+ * atendida). A história fica na tblatendimentoevento e os negócios, na tblatendimentosenhanegocio
+ * (TASK-331).
  * O "Não veio" devolve a chamada para a fila, com a espera contando de novo (retorno). Não
  * vence: fica até ser atendida ou cancelada. O número é contínuo por setor e fila. A senha do
  * pedido pelo celular (TASK-324) nasce no "Já estou na loja", no adiantamento ou no WhatsApp;
@@ -53,7 +54,6 @@ class AtendimentoSenha extends MgModel
         'cancelada',
         'chamada',
         'codatendimentosenhaorigem',
-        'codnegocio',
         'codpdv',
         'codpdvchamada',
         'codsetor',
@@ -79,7 +79,6 @@ class AtendimentoSenha extends MgModel
         'chamada' => 'datetime',
         'codatendimentosenha' => 'integer',
         'codatendimentosenhaorigem' => 'integer',
-        'codnegocio' => 'integer',
         'codpdv' => 'integer',
         'codpdvchamada' => 'integer',
         'codsetor' => 'integer',
@@ -138,11 +137,6 @@ class AtendimentoSenha extends MgModel
         return $this->belongsTo(Usuario::class, 'codusuariocancelada', 'codusuario');
     }
 
-    public function Negocio()
-    {
-        return $this->belongsTo(Negocio::class, 'codnegocio', 'codnegocio');
-    }
-
     /** A senha de retirada: a do serviço pronto que o cliente veio buscar. */
     public function AtendimentoSenhaOrigem()
     {
@@ -154,5 +148,17 @@ class AtendimentoSenha extends MgModel
     public function AtendimentoPedido()
     {
         return $this->hasOne(AtendimentoPedido::class, 'codatendimentosenha', 'codatendimentosenha');
+    }
+
+    /** Os negócios da senha (TASK-331): o cancelado e o que nasceu no lugar dele, o duplicado. */
+    public function AtendimentoSenhaNegocioS()
+    {
+        return $this->hasMany(AtendimentoSenhaNegocio::class, 'codatendimentosenha', 'codatendimentosenha');
+    }
+
+    /** As senhas de retirada que vieram buscar este serviço pronto. */
+    public function AtendimentoSenhaRetiradaS()
+    {
+        return $this->hasMany(AtendimentoSenha::class, 'codatendimentosenhaorigem', 'codatendimentosenha');
     }
 }

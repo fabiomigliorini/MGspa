@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import SenhaVez from 'components/SenhaVez.vue'
+import LinhaDoTempo from 'components/LinhaDoTempo.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
 // A vez da senha (TASK-323): o QR do papel e da tela do totem abre esta página. Ela se
@@ -9,6 +10,7 @@ import { atendimentoStore } from 'stores/atendimento'
 // na frente é a posição na ordem de chamada de agora: muda quando chega alguém da fila
 // preferencial ou quando o tempo passa. A senha do totem sem pedido manda os arquivos daqui
 // ("Mandar os arquivos"): o pedido fica nesta senha, no mesmo lugar da fila (TASK-324).
+// Embaixo, a linha do tempo do atendimento, a mesma do PDV, só para ler (TASK-331).
 
 const route = useRoute()
 const sAtendimento = atendimentoStore()
@@ -38,7 +40,7 @@ let timer = null
 let desmontado = false
 const atualizar = async () => {
   const situacao = senha.value?.situacao
-  // atendida, cancelada ou que não existe não muda mais
+  // entregue, cancelada ou que não existe não muda mais
   if (naoEncontrada.value || ['atendida', 'cancelada'].includes(situacao)) return
   if (document.visibilityState === 'visible') await carregar()
   if (!desmontado) timer = setTimeout(atualizar, INTERVALO)
@@ -99,6 +101,8 @@ onUnmounted(() => {
             :to="{ path: `/setor/${senha.codsetor}`, query: { senha: route.params.token } }"
           />
         </q-card>
+
+        <LinhaDoTempo v-if="senha.linha" :pontos="senha.linha" />
 
         <div v-if="senha.pedido" class="text-center q-mb-md">
           <q-btn

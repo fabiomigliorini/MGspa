@@ -5,10 +5,10 @@ import { atendimentoStore } from 'stores/atendimento'
 
 // Os botões da fila de cópias (TASK-323), os mesmos na barra da tela e no clique duplo do painel
 // lateral: cada um faz uma coisa, avisa o que fez e mostra o motivo quando o servidor recusa.
-// Nenhum pula para outro atendimento: o mesmo segue no meio, com o desfazer na barra (a atendida
-// e a cancelada vão para as Últimas do painel). Cada operação tem como ser consertada: Atender e
-// Assumir pelo Devolver à fila, Adiantar pelo Devolver à fila (volta para fora da loja), Pronto
-// pelo Desfazer pronto, Atendida pelo Reabrir e Cancelar pelo Desfazer cancelamento.
+// Nenhum pula para outro atendimento: o mesmo segue no meio, com o desfazer na linha do tempo (a
+// entregue e a cancelada vão para as Últimas do painel). Cada operação tem como ser consertada:
+// Atender e Assumir pelo Devolver à fila, Adiantar pelo Devolver à fila (volta para fora da loja),
+// Pronto pelo Desfazer pronto, Entregue pelo Reabrir e Cancelar pelo Desfazer cancelamento.
 export function useAcoesFila() {
   const $q = useQuasar()
   const router = useRouter()
@@ -93,8 +93,8 @@ export function useAcoesFila() {
   const atender = (s) =>
     executar(
       () => sAtendimento.atender(s.codatendimentosenha),
-      `Senha ${s.senha} atendida.`,
-      'Não consegui dar a senha por atendida.',
+      `Senha ${s.senha} entregue.`,
+      'Não consegui dar a senha por entregue.',
     )
 
   // a senha com pedido cancela o pedido junto (o servidor faz)
@@ -154,6 +154,7 @@ export function useAcoesFila() {
 
   return {
     avisarErro,
+    executar,
     chamar,
     devolver,
     desfazerChamada,

@@ -1,10 +1,10 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 
-// A prévia de um arquivo do pedido de cópias (TASK-323/324), ao lado do que fazer com ele: a
+// A prévia de um arquivo do pedido de cópias (TASK-323/324), no topo do card do trabalho: a
 // página do PDF, uma de cada vez, ou a foto. O pdf.js só carrega quando aparece um PDF.
-// O clique na página abre o arquivo inteiro numa aba nova.
-
+// O clique na página abre o arquivo inteiro numa aba nova. A troca de página fica com quem usa
+// (v-model:pagina), que fica sabendo quantas são pelo evento total.
 const props = defineProps({
   // a rota assinada do arquivo
   url: { type: String, default: null },
@@ -13,11 +13,11 @@ const props = defineProps({
   // a altura máxima da página na tela
   altura: { type: Number, default: 300 },
 })
+const pagina = defineModel('pagina', { type: Number, default: 1 })
+const emit = defineEmits(['total'])
 
 const caixa = ref(null)
 const canvas = ref(null)
-const pagina = ref(1)
-const total = ref(0)
 const carregando = ref(true)
 const semPrevia = ref(false)
 
@@ -56,7 +56,7 @@ const abrir = async () => {
     return
   }
   if (props.tipo !== 'pdf') {
-    total.value = 1
+    emit('total', 1)
     carregando.value = false
     return
   }
@@ -72,7 +72,8 @@ const abrir = async () => {
     }
     tarefa = esta
     documento = doc
-    total.value = doc.numPages
+    emit('total', doc.numPages)
+    if (pagina.value > doc.numPages) pagina.value = 1
     carregando.value = false
     await nextTick()
     await desenhar()
@@ -85,11 +86,7 @@ const abrir = async () => {
   }
 }
 
-const irPara = (n) => {
-  if (n < 1 || n > total.value) return
-  pagina.value = n
-  desenhar()
-}
+watch(pagina, () => desenhar())
 
 onMounted(abrir)
 onBeforeUnmount(() => {
@@ -130,29 +127,6 @@ onBeforeUnmount(() => {
       <a :href="url" target="_blank" class="cursor-pointer">
         <canvas ref="canvas" class="rounded-borders shadow-1 bg-white" />
       </a>
-      <div v-if="total > 1" class="row items-center q-mt-xs">
-        <q-btn
-          flat
-          dense
-          round
-          size="sm"
-          color="grey-7"
-          icon="chevron_left"
-          :disable="pagina <= 1"
-          @click="irPara(pagina - 1)"
-        />
-        <div class="text-caption text-grey-7 q-mx-sm">{{ pagina }} / {{ total }}</div>
-        <q-btn
-          flat
-          dense
-          round
-          size="sm"
-          color="grey-7"
-          icon="chevron_right"
-          :disable="pagina >= total"
-          @click="irPara(pagina + 1)"
-        />
-      </div>
     </template>
   </div>
 </template>
