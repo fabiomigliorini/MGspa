@@ -361,21 +361,23 @@ class AtendimentoEventoService
             $pontos[$ultimaEntrega]['descricao'] = $cliente ? "Pela senha {$pela->senha}" : "pela {$pela->senha}";
         }
 
-        // as etapas que faltam: as do caminho padrão depois da situação de agora; o Pago falta
-        // enquanto não tem negócio fechado (ou ainda tem um aberto), mesmo depois do pronto
+        // as etapas que faltam: o caminho fixo, do status atual até o fim. Fora da loja é a primeira
+        // etapa do pedido feito pelo celular, no lugar do Na fila. Pago e Pronto não têm ordem entre
+        // si: o Pago falta enquanto não tem negócio fechado (ou ainda tem um aberto), mesmo depois
+        // do pronto
         $faltam = [];
         if (!in_array($agora, [static::ETAPA_ENTREGUE, static::ETAPA_CANCELADO], true)) {
+            $caminho = $retirada ? static::CAMINHO_RETIRADA : static::CAMINHO;
+            if ($agora === static::ETAPA_FORA) {
+                $caminho[0] = static::ETAPA_FORA;
+            }
+            $passou = array_search($agora, $caminho, true);
             $fechados = array_filter($negocios, fn($n) => $n['situacao'] === 'fechado');
             $abertos = array_filter($negocios, fn($n) => $n['situacao'] === 'aberto');
             $pago = !empty($fechados) && empty($abertos);
-            $caminho = $retirada ? static::CAMINHO_RETIRADA : static::CAMINHO;
-            $passou = $agora === static::ETAPA_FORA ? -1 : array_search($agora, $caminho, true);
             foreach ($caminho as $i => $etapa) {
-                $depois = $i > $passou;
-                if ($etapa === static::ETAPA_PAGO) {
-                    $depois = !$pago;
-                }
-                if (!$depois) {
+                $falta = $etapa === static::ETAPA_PAGO ? !$pago : $i > $passou;
+                if (!$falta) {
                     continue;
                 }
                 $falta = [

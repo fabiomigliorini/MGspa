@@ -273,9 +273,8 @@ const faltaEntregue = () => {
   return { acao: 'Entregar', fazer: () => acoes.atender(item.value) }
 }
 
-// o pedido fora da loja: o cliente pega a senha quando chega, não tem toque
+// o botão (ou o motivo) de cada etapa que falta
 const FALTAS = {
-  fila: () => ({}),
   atendimento: faltaAtendimento,
   pago: faltaPago,
   pronto: faltaPronto,

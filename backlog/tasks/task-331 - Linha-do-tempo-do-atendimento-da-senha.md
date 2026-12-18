@@ -80,7 +80,7 @@ Redesenho de 17/12/2026, depois do mockup aprovado pelo Fábio:
 - O ponto de status mostra o nome em negrito e, embaixo, a hora, o que houve e quem fez (o PDV no tooltip). Alteração (pedido, cliente, arquivos) é um ponto pequeno, uma linha só.
 - A etapa que falta traz o botão do próximo passo (Chamar, Adiantar, Gerar negócio, Abrir negócio #…, Marcar pronto, Entregar) ou o motivo em cinza; o mesmo motivo não se repete na etapa de baixo.
 - Desfazer fica no último status: Voltar para a fila (abre Não veio / Devolver), Assumir, Desfazer pronto, Reabrir.
-- API: AtendimentoEventoService::linha() devolve os pontos (situacao, evento, falta) em vez das etapas fixas; pedido fora da loja começa em Fora da loja ("Pedido enviado" para o cliente).
+- API: AtendimentoEventoService::linha() devolve os pontos (situacao, evento, falta) em vez das etapas fixas; pedido fora da loja começa em Fora da loja ("Pedido enviado" para o cliente). As etapas que faltam são as do caminho fixo, da etapa atual até o fim; no pedido pelo celular, Fora da loja ocupa o lugar do Na fila.
 - Tela do PDV: a linha do tempo numa coluna (col-md-4) e, ao lado (col-md-8), o card do Cliente com o Alterar pedido junto do lápis e os trabalhos 2 por linha.
 - Card do trabalho no estilo do card do Quasar: a prévia em cima, o botão redondo com o número de cópias (1 cópia azul, mais de uma vermelho) que abre o arquivo para imprimir, nome, páginas, papel e cor, a conta, e no rodapé a troca de página e o total.
 - No celular do cliente, a mesma linha: hora à esquerda, os pontos e as etapas que faltam em cinza.
