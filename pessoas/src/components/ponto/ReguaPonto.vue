@@ -152,11 +152,11 @@ const desenho = computed(() => {
 
   // a escala no fundo
   for (const [a, b] of escala.value) {
-    camadas.push({ a, b, cls: 'rounded-borders bg-blue-2' })
+    camadas.push({ a, b, cls: 'bg-blue-2' })
   }
   // as batidas por cima
   for (const p of desenhaPares) {
-    camadas.push({ a: p.a, b: p.b, cls: `rounded-borders ${p.cls}` })
+    camadas.push({ a: p.a, b: p.b, cls: p.cls })
   }
   // o que a escala pedia, já passou e ninguém bateu: vermelho
   for (const [a, b] of escala.value) {
@@ -186,8 +186,35 @@ const desenho = computed(() => {
       cls: ag >= b ? 'text-white' : 'text-blue-10',
     })
   }
-  return { camadas, rotulos }
+  return { trechos: emTrechos(camadas), rotulos }
 })
+
+// Cada trecho (o que a escala e as batidas cobrem sem buraco) é uma barra só, arredondada
+// nas pontas de fora; lá dentro as cores se encostam retas (TASK-336)
+function emTrechos(camadas) {
+  const trechos = []
+  for (const [a, b] of camadas.map((c) => [c.a, c.b]).sort((x, y) => x[0] - y[0])) {
+    const t = trechos[trechos.length - 1]
+    if (t && a <= t.b) t.b = Math.max(t.b, b)
+    else trechos.push({ a, b, camadas: [] })
+  }
+  for (const c of camadas) {
+    trechos.find((t) => c.a >= t.a && c.b <= t.b)?.camadas.push(c)
+  }
+  return trechos
+}
+
+// A posição da cor dentro do trecho
+const dentro = (t, c) => {
+  const ini = pos(t.a)
+  const larg = pos(t.b) - ini || 1
+  return {
+    left: `${((pos(c.a) - ini) / larg) * 100}%`,
+    width: `${((pos(c.b) - pos(c.a)) / larg) * 100}%`,
+    top: 0,
+    bottom: 0,
+  }
+}
 
 function rotuloPar(p) {
   if (p.aberto) {
@@ -229,6 +256,20 @@ const mostraAgora = computed(
       :class="c.cls"
       :style="estilo(c.a, c.b)"
     />
+    <div
+      v-for="(t, i) in desenho.trechos"
+      :key="'t' + i"
+      class="absolute rounded-borders overflow-hidden"
+      :style="estilo(t.a, t.b)"
+    >
+      <div
+        v-for="(c, j) in t.camadas"
+        :key="j"
+        class="absolute"
+        :class="c.cls"
+        :style="dentro(t, c)"
+      />
+    </div>
     <div
       v-for="(r, i) in desenho.rotulos"
       :key="'r' + i"
