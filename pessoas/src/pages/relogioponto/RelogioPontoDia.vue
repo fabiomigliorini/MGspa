@@ -16,11 +16,14 @@ import { pontoStore } from 'stores/ponto'
 import CabecalhoEscala from 'components/escala/CabecalhoEscala.vue'
 import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
+import DialogImportarArquivo from 'components/relogioponto/DialogImportarArquivo.vue'
 import DialogAfdRepp from 'components/ponto/DialogAfdRepp.vue'
 
 // Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
 // pessoa, com a escala do dia ao lado para conferir a folga. A importação também
-// roda sozinha a cada 15 minutos; o relógio inativo fica no fim, apagado.
+// roda sozinha a cada 15 minutos; o relógio inativo fica no fim, apagado. O Secullum
+// (TASK-86) não se lê pela rede: o RH sobe os arquivos AFD, e a batida vem com o número
+// do colaborador no ponto no lugar do PIS.
 
 const route = useRoute()
 const router = useRouter()
@@ -54,8 +57,10 @@ const carregar = () => {
 
 // --- a escala do dia ao lado da batida ---
 
-const textoEscala = (p) => {
-  if (!p.codcolaborador) return 'PIS sem colaborador'
+const textoEscala = (p, relogio) => {
+  if (!p.codcolaborador) {
+    return relogio?.porarquivo ? 'Número do ponto sem colaborador' : 'PIS sem colaborador'
+  }
   if (!p.escala) return 'Sem escala no dia'
   if (p.escala.tipo === 'F') return 'Folga, mas bateu ponto'
   if (p.escala.tipo === 'H') return 'Feriado'
@@ -97,6 +102,7 @@ const rotaLinha = (p) => {
 const dialogRelogio = ref(false)
 const relogioAberto = ref(null)
 const dialogImportar = ref(false)
+const dialogArquivo = ref(false)
 const dialogAfd = ref(false)
 
 const novoRelogio = () => {
@@ -112,6 +118,17 @@ const editarRelogio = (r) => {
 const importarRelogio = (r) => {
   relogioAberto.value = r
   dialogImportar.value = true
+}
+
+const importarArquivo = (r) => {
+  relogioAberto.value = r
+  dialogArquivo.value = true
+}
+
+// O nome na linha: a pessoa, o nome do cadastro do relógio, ou o número que veio
+const nomeLinha = (p, relogio) => {
+  if (p.pessoa || p.nomerelogio) return p.pessoa || p.nomerelogio
+  return relogio.porarquivo ? `Nº ${Number(p.pis)}` : `PIS ${formataPisPasep(p.pis)}`
 }
 
 const inativarRelogio = async (r) => {
@@ -180,7 +197,7 @@ onMounted(carregar)
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
-                  <div class="text-caption text-grey-7">PIS sem colaborador</div>
+                  <div class="text-caption text-grey-7">Sem colaborador</div>
                   <div class="text-h6" :class="dados.resumo.semcolaborador ? 'text-orange-8' : ''">
                     {{ dados.resumo.semcolaborador }}
                   </div>
@@ -222,7 +239,7 @@ onMounted(carregar)
                       Inativo desde {{ formataData(r.relogio.inativo) }} ·
                     </template>
                     {{ r.relogio.unidade }} · {{ r.relogio.nomemodelo }} ·
-                    {{ r.relogio.endereco }} ·
+                    <template v-if="r.relogio.endereco">{{ r.relogio.endereco }} ·</template>
                     <template v-if="r.relogio.ultimaleitura">
                       importado em {{ formataTimestamp(r.relogio.ultimaleitura) }}
                     </template>
@@ -241,6 +258,22 @@ onMounted(carregar)
                   <q-tooltip>Alterar o relógio</q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="r.relogio.porarquivo"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="upload_file"
+                  :disable="!!r.relogio.inativo"
+                  @click="importarArquivo(r.relogio)"
+                >
+                  <q-tooltip>
+                    {{ r.relogio.inativo ? 'Relógio inativo' : 'Importar os arquivos do Secullum' }}
+                  </q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-else
                   flat
                   dense
                   round
@@ -285,13 +318,15 @@ onMounted(carregar)
               </div>
 
               <q-list v-else separator>
-                <q-item v-for="p in r.pessoas" :key="p.pis" :to="rotaLinha(p)">
+                <q-item
+                  v-for="p in r.pessoas"
+                  :key="`${p.pis}-${p.codcolaborador}`"
+                  :to="rotaLinha(p)"
+                >
                   <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ p.pessoa || p.nomerelogio || `PIS ${formataPisPasep(p.pis)}` }}
-                    </q-item-label>
+                    <q-item-label class="ellipsis">{{ nomeLinha(p, r.relogio) }}</q-item-label>
                     <q-item-label caption :class="corEscala(p)">
-                      {{ textoEscala(p) }}
+                      {{ textoEscala(p, r.relogio) }}
                       <template v-if="!p.codpessoa && p.nomerelogio">
                         · PIS {{ formataPisPasep(p.pis) }}, nome do cadastro do relógio
                       </template>
@@ -364,6 +399,11 @@ onMounted(carregar)
           />
           <DialogImportarBatidas
             v-model="dialogImportar"
+            :relogio="relogioAberto"
+            @importado="carregar()"
+          />
+          <DialogImportarArquivo
+            v-model="dialogArquivo"
             :relogio="relogioAberto"
             @importado="carregar()"
           />

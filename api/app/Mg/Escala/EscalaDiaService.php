@@ -334,7 +334,8 @@ class EscalaDiaService
               AND p.pispasep IS NOT NULL
               AND NOT EXISTS (
                   SELECT 1 FROM tblbatida b
-                  WHERE b.pis = p.pispasep
+                  -- a do Secullum vem ligada ao colaborador, pelo número do ponto (TASK-86)
+                  WHERE (b.pis = p.pispasep OR b.codcolaborador = c.codcolaborador)
                     AND b.batida >= d.data
                     AND b.batida < d.data + 1
                     AND b.desconsiderada IS NOT TRUE

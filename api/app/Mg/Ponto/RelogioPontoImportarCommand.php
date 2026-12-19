@@ -14,6 +14,8 @@ use Mg\Escala\EscalaDiaService;
  * relógio novo (RelogioPontoService::aparelho).
  * Um relógio que não responde não segura os outros; enquanto ele não for lido,
  * a confirmação não avança (ou o RH inativa o relógio).
+ * O relógio lido por arquivo (TASK-86) fica de fora: o RH sobe o arquivo, e até
+ * lá ele também segura a confirmação.
  */
 class RelogioPontoImportarCommand extends Command
 {
@@ -24,7 +26,11 @@ class RelogioPontoImportarCommand extends Command
     public function handle(): int
     {
         $erros = 0;
-        foreach (RelogioPonto::ativo()->orderBy('codrelogioponto')->get() as $relogio) {
+        $relogios = RelogioPonto::ativo()
+            ->whereNotIn('modelo', RelogioPontoService::POR_ARQUIVO)
+            ->orderBy('codrelogioponto')
+            ->get();
+        foreach ($relogios as $relogio) {
             try {
                 $numero = RelogioPontoService::driver($relogio)->numeroFabricacao();
                 $antes = $relogio->codrelogioponto;

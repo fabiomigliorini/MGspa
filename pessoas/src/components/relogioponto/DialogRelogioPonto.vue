@@ -6,7 +6,8 @@ import MgSelectUnidadeNegocio from '@components/MgSelectUnidadeNegocio.vue'
 import { relogioPontoStore } from 'stores/relogioPonto'
 
 // Cadastro do relógio de ponto (TASK-307): criar e alterar no mesmo formulário.
-// Na alteração a senha vem em branco; em branco, fica a gravada.
+// Na alteração a senha vem em branco; em branco, fica a gravada. O relógio lido por
+// arquivo (TASK-86, o Secullum) não tem endereço, usuário nem senha: o RH sobe o AFD.
 
 const props = defineProps({
   relogio: { type: Object, default: null },
@@ -16,10 +17,14 @@ const dialog = defineModel({ type: Boolean, default: false })
 
 const sRelogio = relogioPontoStore()
 
-const MODELOS = [{ value: 'henry_superfacil', label: 'Henry SuperFácil' }]
+const MODELOS = [
+  { value: 'henry_superfacil', label: 'Henry SuperFácil' },
+  { value: 'secullum_arquivo', label: 'Secullum (arquivo AFD)' },
+]
 
 const model = ref({})
 const alterando = computed(() => !!model.value.codrelogioponto)
+const porArquivo = computed(() => model.value.modelo === 'secullum_arquivo')
 
 watch(dialog, (aberto) => {
   if (!aberto) return
@@ -78,10 +83,11 @@ const salvar = async () => {
                 label="Modelo"
                 emit-value
                 map-options
+                :hint="porArquivo ? 'Sem rede: o RH sobe o arquivo AFD gerado no Secullum' : ''"
                 :rules="[obrigatorio]"
               />
             </div>
-            <div class="col-12">
+            <div v-if="!porArquivo" class="col-12">
               <MgInput
                 v-model="model.endereco"
                 label="Endereço na rede"
@@ -90,7 +96,7 @@ const salvar = async () => {
                 :rules="[obrigatorio]"
               />
             </div>
-            <div class="col-6">
+            <div v-if="!porArquivo" class="col-6">
               <MgInput
                 v-model="model.usuario"
                 label="Usuário"
@@ -99,7 +105,7 @@ const salvar = async () => {
                 :rules="[obrigatorio]"
               />
             </div>
-            <div class="col-6">
+            <div v-if="!porArquivo" class="col-6">
               <MgInput
                 v-model="model.senha"
                 label="Senha"

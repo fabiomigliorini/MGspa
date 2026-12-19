@@ -11,6 +11,8 @@ class RelogioPontoResource extends JsonResource
         $ret = parent::toArray($request);
         $ret['unidade'] = $this->UnidadeNegocio->descricao ?? null;
         $ret['nomemodelo'] = RelogioPontoService::MODELOS[$this->modelo] ?? $this->modelo;
+        // o RH sobe o arquivo AFD em vez de ler pela rede (TASK-86)
+        $ret['porarquivo'] = RelogioPontoService::porArquivo($this->modelo);
         return $ret;
     }
 }

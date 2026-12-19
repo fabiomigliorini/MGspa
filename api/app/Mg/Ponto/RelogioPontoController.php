@@ -29,12 +29,14 @@ class RelogioPontoController extends Controller
         RelogioPontoService::autoriza();
         $relogio = RelogioPonto::findOrFail($codrelogioponto);
         $dados = $request->validated();
+        $porArquivo = RelogioPontoService::porArquivo($dados['modelo']);
         // a senha gravada não vai para outro endereço sem quem altera digitá-la de novo
-        if ($dados['endereco'] !== $relogio->endereco && empty($dados['senha'])) {
+        if (!$porArquivo && $dados['endereco'] !== $relogio->endereco && empty($dados['senha'])) {
             return response()->json(['message' => 'Trocou o endereço do relógio: digite a senha de novo.',
                 'errors' => ['senha' => ['Digite a senha de novo para o endereço novo.']]], 422);
         }
-        if (empty($dados['senha'])) {
+        // o lido por arquivo (TASK-86) fica sem senha; nos outros, em branco fica a gravada
+        if (!$porArquivo && empty($dados['senha'])) {
             unset($dados['senha']);
         }
         $relogio->fill($dados)->save();
@@ -81,6 +83,40 @@ class RelogioPontoController extends Controller
             DB::rollBack();
             throw $e;
         }
+        return response()->json(['data' => $ret]);
+    }
+
+    /** Os arquivos AFD gerados no Secullum, juntos (TASK-86): só no relógio lido por arquivo. */
+    public function importarArquivo(Request $request, int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $request->validate([
+            'arquivos' => 'required|array',
+            'arquivos.*' => 'required|file|max:20480',
+        ]);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $arquivos = array_map(fn($f) => [
+            'nome' => $f->getClientOriginalName(),
+            'conteudo' => $f->get(),
+        ], $request->file('arquivos'));
+
+        try {
+            $batidas = RelogioPontoService::lerArquivos($relogio, $arquivos);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $ret = RelogioPontoService::gravar($relogio, $batidas);
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        // do arquivo do celular: as manuais e as que já vieram pelo equipamento ficaram de fora
+        $ret['manuais'] = $batidas['manuais'];
+        $ret['repetidas'] = $batidas['repetidas'];
         return response()->json(['data' => $ret]);
     }
 }

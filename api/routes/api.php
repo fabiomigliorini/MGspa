@@ -1686,6 +1686,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');
+        // o arquivo AFD do Secullum (TASK-86)
+        Route::post('{codrelogioponto}/arquivo', "{$c}@importarArquivo")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/inativo', "{$c}@inativar")->whereNumber('codrelogioponto');
         Route::delete('{codrelogioponto}/inativo', "{$c}@ativar")->whereNumber('codrelogioponto');
     });

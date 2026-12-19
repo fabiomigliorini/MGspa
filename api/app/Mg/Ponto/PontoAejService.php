@@ -77,7 +77,7 @@ class PontoAejService
         $ap = PontoService::apuracoes($cods, $ini, $fim);
         $padroes = E::horariosPadrao($cods);
         $relogios = [];
-        foreach (DB::select('SELECT codrelogioponto, relogioponto, numerofabricacao FROM tblrelogioponto') as $r) {
+        foreach (DB::select('SELECT codrelogioponto, relogioponto, numerofabricacao, modelo FROM tblrelogioponto') as $r) {
             $relogios[(int) $r->codrelogioponto] = $r;
         }
         $compensatorias = static::folgasCompensatorias($cods, $ini, $fim);
@@ -143,7 +143,8 @@ class PontoAejService
                     if ($b['origem'] === 'O') {
                         $rel = $relogios[$b['codrelogioponto']] ?? null;
                         if (!$rel || !preg_match('/^\d{17}$/', (string) $rel->numerofabricacao)) {
-                            $semNumero[$b['relogio']] = true;
+                            // o lido por arquivo (Secullum, TASK-86) não tem de onde ler o número
+                            $semNumero[$b['relogio']] = $rel && RelogioPontoService::porArquivo($rel->modelo);
                             continue;
                         }
                         $idRep = $reps[$b['codrelogioponto']] ??= count($reps) + 1;
@@ -187,6 +188,10 @@ class PontoAejService
             }
         }
 
+        if ($porArquivo = array_keys(array_filter($semNumero))) {
+            abort(422, 'O AEJ leva o número de fabricação do relógio, e o relógio importado por arquivo do '
+                . 'Secullum não tem: ' . implode(', ', $porArquivo) . '.');
+        }
         if ($semNumero) {
             abort(422, 'O AEJ leva o número de fabricação do relógio, lido na importação, e ele '
                 . 'ainda não veio de: ' . implode(', ', array_keys($semNumero))

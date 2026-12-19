@@ -7,6 +7,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Cadastro do relógio de ponto. Na alteração, senha em branco mantém a gravada.
+ * O relógio lido por arquivo (TASK-86) não tem endereço, usuário nem senha.
  */
 class RelogioPontoRequest extends FormRequest
 {
@@ -17,6 +18,13 @@ class RelogioPontoRequest extends FormRequest
 
     public function rules(): array
     {
+        if (RelogioPontoService::porArquivo($this->input('modelo'))) {
+            return [
+                'relogioponto' => 'required|string|max:60',
+                'codunidadenegocio' => 'required|integer|exists:tblunidadenegocio,codunidadenegocio',
+                'modelo' => ['required', Rule::in(array_keys(RelogioPontoService::MODELOS))],
+            ];
+        }
         $criando = $this->route('codrelogioponto') === null;
         return [
             'relogioponto' => 'required|string|max:60',
@@ -26,5 +34,15 @@ class RelogioPontoRequest extends FormRequest
             'usuario' => 'required|string|max:20',
             'senha' => ($criando ? 'required' : 'nullable') . '|string|max:100',
         ];
+    }
+
+    /** No lido por arquivo, o que era da rede fica em branco (o relógio pode ter mudado de modelo). */
+    public function validated($key = null, $default = null)
+    {
+        $dados = parent::validated($key, $default);
+        if ($key === null && RelogioPontoService::porArquivo($dados['modelo'] ?? null)) {
+            $dados += ['endereco' => null, 'usuario' => null, 'senha' => null];
+        }
+        return $dados;
     }
 }
