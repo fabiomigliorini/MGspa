@@ -58,15 +58,15 @@ const tituloPositivo = () => valorTitulo.value > 0 || 'A comissão e os outros p
 
 <template>
   <q-dialog v-model="tituloDialog">
-    <q-card flat style="width: 400px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 90vw">
       <q-item-label header class="text-h6">Gerar título a pagar</q-item-label>
-      <q-form @submit.prevent="store.gerarTitulo">
+      <q-form class="col column no-wrap" @submit.prevent="store.gerarTitulo">
         <q-separator inset />
         <q-card-section class="text-caption text-grey-7 q-pb-none">
           Para {{ item?.pessoa }} ({{ item?.filial }}, {{ item?.contacontabil }}). Saldo do período:
           R$ {{ formataNumero(conta?.saldofinal ?? 0) }}.
         </q-card-section>
-        <q-card-section>
+        <q-card-section class="col scroll">
           <!-- os valores na coluna da direita, como uma conta: valor − comissão ± outros = título -->
           <div class="row q-col-gutter-md">
             <div class="col-6 offset-6">

@@ -75,58 +75,60 @@ const submit = async () => {
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card style="width: 500px; max-width: 95vw">
+    <q-card class="column no-wrap" style="width: 500px; max-width: 95vw">
       <q-item-label header class="text-h6">{{ isNovo ? 'Novo' : 'Editar' }} Conjunto</q-item-label>
 
       <q-separator inset />
 
-      <q-form @submit.prevent="submit">
-        <q-card-section class="q-gutter-md">
-          <MgInput
-            v-model="form.veiculoconjunto"
-            label="Nome *"
-            outlined
-            autofocus
-            maxlength="50"
-            :rules="[
-              (v) => !!v || 'Nome é obrigatório',
-              (v) => (v && v.length >= 5) || 'Mínimo 5 caracteres',
-            ]"
-          />
+      <q-form class="col column no-wrap" @submit.prevent="submit">
+        <div class="col scroll">
+          <q-card-section class="q-gutter-md">
+            <MgInput
+              v-model="form.veiculoconjunto"
+              label="Nome *"
+              outlined
+              autofocus
+              maxlength="50"
+              :rules="[
+                (v) => !!v || 'Nome é obrigatório',
+                (v) => (v && v.length >= 5) || 'Mínimo 5 caracteres',
+              ]"
+            />
 
-          <div class="text-caption text-grey-7">Veículos (mínimo 2)</div>
-          <div
-            v-for="(veiculo, index) in form.veiculos"
-            :key="index"
-            class="row items-center q-col-gutter-sm"
-          >
-            <div class="col">
-              <q-select
-                v-model="veiculo.codveiculo"
-                label="Veículo"
-                outlined
-                :options="veiculoOptions"
-                option-value="value"
-                option-label="label"
-                emit-value
-                map-options
-              />
+            <div class="text-caption text-grey-7">Veículos (mínimo 2)</div>
+            <div
+              v-for="(veiculo, index) in form.veiculos"
+              :key="index"
+              class="row items-center q-col-gutter-sm"
+            >
+              <div class="col">
+                <q-select
+                  v-model="veiculo.codveiculo"
+                  label="Veículo"
+                  outlined
+                  :options="veiculoOptions"
+                  option-value="value"
+                  option-label="label"
+                  emit-value
+                  map-options
+                />
+              </div>
+              <div class="col-auto">
+                <q-btn
+                  dense
+                  flat
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="delete"
+                  @click="delVeiculo(index)"
+                />
+              </div>
             </div>
-            <div class="col-auto">
-              <q-btn
-                dense
-                flat
-                round
-                size="sm"
-                color="grey-7"
-                icon="delete"
-                @click="delVeiculo(index)"
-              />
-            </div>
-          </div>
 
-          <q-btn flat color="primary" icon="add" label="Adicionar Veículo" @click="addVeiculo" />
-        </q-card-section>
+            <q-btn flat color="primary" icon="add" label="Adicionar Veículo" @click="addVeiculo" />
+          </q-card-section>
+        </div>
 
         <q-separator inset />
 

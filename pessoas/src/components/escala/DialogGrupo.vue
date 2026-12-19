@@ -215,8 +215,8 @@ const regrasVem = [(v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1) 
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 400px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6">
           {{ grupo ? 'Alterar o grupo' : 'Novo grupo de rodízio' }}
           <span v-if="setor || grupo?.setor" class="text-caption text-grey-7">
@@ -224,143 +224,145 @@ const regrasVem = [(v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1) 
           </span>
         </q-item-label>
         <q-separator inset />
-        <q-card-section>
-          <MgInput
-            v-model="model.grupo"
-            label="Nome do grupo"
-            hint="Ex.: Caixa Júnior"
-            maxlength="100"
-            autofocus
-            :rules="[obrigatorio]"
-          />
-          <div class="text-caption text-grey-7 q-mt-md">
-            Dias de folga do grupo. Vêm: quantos do grupo trabalham no dia, e os outros folgam; nos
-            dias sem número, quem sobra folga dividido por igual.
-          </div>
-          <div
-            v-for="d in DIAS_GRUPO"
-            :key="d.value"
-            class="row items-center no-wrap q-mb-xs"
-            style="min-height: 56px"
-          >
-            <q-checkbox v-model="model.dias" :val="d.value" :label="d.label" class="col" />
+        <div class="col scroll">
+          <q-card-section>
             <MgInput
-              v-if="model.dias.includes(d.value)"
-              v-model="model.vem[d.value]"
-              type="number"
-              min="1"
-              label="Vêm"
-              hide-bottom-space
-              style="width: 100px"
-              :rules="regrasVem"
+              v-model="model.grupo"
+              label="Nome do grupo"
+              hint="Ex.: Caixa Júnior"
+              maxlength="100"
+              autofocus
+              :rules="[obrigatorio]"
             />
-          </div>
-        </q-card-section>
+            <div class="text-caption text-grey-7 q-mt-md">
+              Dias de folga do grupo. Vêm: quantos do grupo trabalham no dia, e os outros folgam;
+              nos dias sem número, quem sobra folga dividido por igual.
+            </div>
+            <div
+              v-for="d in DIAS_GRUPO"
+              :key="d.value"
+              class="row items-center no-wrap q-mb-xs"
+              style="min-height: 56px"
+            >
+              <q-checkbox v-model="model.dias" :val="d.value" :label="d.label" class="col" />
+              <MgInput
+                v-if="model.dias.includes(d.value)"
+                v-model="model.vem[d.value]"
+                type="number"
+                min="1"
+                label="Vêm"
+                hide-bottom-space
+                style="width: 100px"
+                :rules="regrasVem"
+              />
+            </div>
+          </q-card-section>
 
-        <q-item-label header class="q-pb-sm">
-          No grupo, na ordem do rodízio
-          <div class="text-caption q-mt-xs">
-            <template v-if="comNumero">
-              No dia com número, vem quem veio há mais tempo; no empate, como no começo do grupo,
-              vale esta ordem.
-            </template>
-            <template v-else>Quem ainda não tem folga no rodízio entra nesta ordem.</template>
-            Quem é marcado entra no fim.
-          </div>
-        </q-item-label>
-        <q-list>
-          <q-item v-for="(c, i) in noGrupo" :key="c.codcolaborador">
-            <q-item-section side top>
-              <q-checkbox v-model="model.colaboradores" :val="c.codcolaborador" />
-            </q-item-section>
-            <q-item-section avatar>
-              <q-avatar size="24px" color="grey-3" text-color="grey-8">{{ i + 1 }}</q-avatar>
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ c.nome }}</q-item-label>
-              <q-item-label v-if="legenda(c)" caption>{{ legenda(c) }}</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <div class="row items-center no-wrap">
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="arrow_upward"
-                  :disable="i === 0"
-                  tabindex="-1"
-                  @click="mover(i, -1)"
-                >
-                  <q-tooltip>Subir</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="arrow_downward"
-                  :disable="i === noGrupo.length - 1"
-                  tabindex="-1"
-                  @click="mover(i, 1)"
-                >
-                  <q-tooltip>Descer</q-tooltip>
-                </q-btn>
-              </div>
-            </q-item-section>
-          </q-item>
-          <q-item v-if="!noGrupo.length">
-            <q-item-section class="text-grey-7">Ninguém marcado</q-item-section>
-          </q-item>
-        </q-list>
-
-        <template v-if="foraDoGrupo.length">
-          <q-item-label header class="q-pb-sm">Colegas do setor</q-item-label>
+          <q-item-label header class="q-pb-sm">
+            No grupo, na ordem do rodízio
+            <div class="text-caption q-mt-xs">
+              <template v-if="comNumero">
+                No dia com número, vem quem veio há mais tempo; no empate, como no começo do grupo,
+                vale esta ordem.
+              </template>
+              <template v-else>Quem ainda não tem folga no rodízio entra nesta ordem.</template>
+              Quem é marcado entra no fim.
+            </div>
+          </q-item-label>
           <q-list>
-            <q-item v-for="c in foraDoGrupo" :key="c.codcolaborador" v-ripple tag="label">
+            <q-item v-for="(c, i) in noGrupo" :key="c.codcolaborador">
               <q-item-section side top>
                 <q-checkbox v-model="model.colaboradores" :val="c.codcolaborador" />
+              </q-item-section>
+              <q-item-section avatar>
+                <q-avatar size="24px" color="grey-3" text-color="grey-8">{{ i + 1 }}</q-avatar>
               </q-item-section>
               <q-item-section>
                 <q-item-label>{{ c.nome }}</q-item-label>
                 <q-item-label v-if="legenda(c)" caption>{{ legenda(c) }}</q-item-label>
               </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="arrow_upward"
+                    :disable="i === 0"
+                    tabindex="-1"
+                    @click="mover(i, -1)"
+                  >
+                    <q-tooltip>Subir</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="arrow_downward"
+                    :disable="i === noGrupo.length - 1"
+                    tabindex="-1"
+                    @click="mover(i, 1)"
+                  >
+                    <q-tooltip>Descer</q-tooltip>
+                  </q-btn>
+                </div>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="!noGrupo.length">
+              <q-item-section class="text-grey-7">Ninguém marcado</q-item-section>
             </q-item>
           </q-list>
-        </template>
-        <q-card-section class="q-pt-sm">
-          <MgSelect
-            :model-value="null"
-            :options="opcoesBusca"
-            label="Incluir de outro setor ou unidade"
-            emit-value
-            map-options
-            use-input
-            hide-selected
-            input-debounce="0"
-            @filter="filtrarBusca"
-            @update:model-value="incluir"
-          >
-            <template #prepend>
-              <q-icon name="search" />
-            </template>
-            <template #option="scope">
-              <q-item v-bind="scope.itemProps">
+
+          <template v-if="foraDoGrupo.length">
+            <q-item-label header class="q-pb-sm">Colegas do setor</q-item-label>
+            <q-list>
+              <q-item v-for="c in foraDoGrupo" :key="c.codcolaborador" v-ripple tag="label">
+                <q-item-section side top>
+                  <q-checkbox v-model="model.colaboradores" :val="c.codcolaborador" />
+                </q-item-section>
                 <q-item-section>
-                  <q-item-label>{{ scope.opt.label }}</q-item-label>
-                  <q-item-label caption>{{ setorUnidade(scope.opt.colaborador) }}</q-item-label>
+                  <q-item-label>{{ c.nome }}</q-item-label>
+                  <q-item-label v-if="legenda(c)" caption>{{ legenda(c) }}</q-item-label>
                 </q-item-section>
               </q-item>
-            </template>
-            <template #no-option>
-              <q-item>
-                <q-item-section class="text-grey-7">Ninguém encontrado</q-item-section>
-              </q-item>
-            </template>
-          </MgSelect>
-        </q-card-section>
+            </q-list>
+          </template>
+          <q-card-section class="q-pt-sm">
+            <MgSelect
+              :model-value="null"
+              :options="opcoesBusca"
+              label="Incluir de outro setor ou unidade"
+              emit-value
+              map-options
+              use-input
+              hide-selected
+              input-debounce="0"
+              @filter="filtrarBusca"
+              @update:model-value="incluir"
+            >
+              <template #prepend>
+                <q-icon name="search" />
+              </template>
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section>
+                    <q-item-label>{{ scope.opt.label }}</q-item-label>
+                    <q-item-label caption>{{ setorUnidade(scope.opt.colaborador) }}</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+              <template #no-option>
+                <q-item>
+                  <q-item-section class="text-grey-7">Ninguém encontrado</q-item-section>
+                </q-item>
+              </template>
+            </MgSelect>
+          </q-card-section>
+        </div>
         <q-separator inset />
         <q-card-actions class="text-primary">
           <q-btn

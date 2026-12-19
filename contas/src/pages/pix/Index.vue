@@ -445,8 +445,8 @@ onMounted(() => {
 
     <!-- Dialog Consultar PIX -->
     <q-dialog v-model="dialogConsulta">
-      <q-card flat style="width: 320px; max-width: 90vw; height: 600px; max-height: 85vh">
-        <q-form class="column no-wrap full-height" @submit.prevent="consultar()">
+      <q-card flat class="column no-wrap" style="width: 320px; max-width: 90vw; height: 600px">
+        <q-form class="col column no-wrap" @submit.prevent="consultar()">
           <q-item-label header class="text-h6">Consultar PIX</q-item-label>
           <q-separator inset />
           <template v-if="!consultaIniciada">

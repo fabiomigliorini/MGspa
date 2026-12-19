@@ -549,7 +549,12 @@ const motivoPublicada = (v) =>
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat :style="`width: ${modo === 'editar' ? 600 : 400}px; max-width: 95vw`">
+    <!-- título e botões fixos; só o meio rola, e a barra não come o canto do card -->
+    <q-card
+      flat
+      class="column no-wrap"
+      :style="`width: ${modo === 'editar' ? 600 : 400}px; max-width: 95vw`"
+    >
       <q-item-label header class="text-h6 ellipsis" :class="subtitulo ? 'q-pb-none' : ''">
         {{ titulo }}
       </q-item-label>
@@ -564,175 +569,523 @@ const motivoPublicada = (v) =>
 
       <!-- VER -->
       <template v-else-if="modo === 'ver'">
-        <!-- A BARRA DO DIA: a mesma da linha da tela do dia e da do colaborador -->
-        <div class="q-px-md q-pt-md" :class="mostraContas ? '' : 'q-pb-md'">
-          <ReguaHoras :ini="faixaRegua.ini" :fim="faixaRegua.fim" />
-          <ReguaPonto
-            :trechos="trechosRegua"
-            :batidas="batidasRegua"
-            :ini="faixaRegua.ini"
-            :fim="faixaRegua.fim"
-            :agora="agoraRegua"
-            :texto="textoRegua"
-            :cor-texto="corRegua"
-          />
-        </div>
+        <div class="col scroll">
+          <!-- A BARRA DO DIA: a mesma da linha da tela do dia e da do colaborador -->
+          <div class="q-px-md q-pt-md" :class="mostraContas ? '' : 'q-pb-md'">
+            <ReguaHoras :ini="faixaRegua.ini" :fim="faixaRegua.fim" />
+            <ReguaPonto
+              :trechos="trechosRegua"
+              :batidas="batidasRegua"
+              :ini="faixaRegua.ini"
+              :fim="faixaRegua.fim"
+              :agora="agoraRegua"
+              :texto="textoRegua"
+              :cor-texto="corRegua"
+            />
+          </div>
 
-        <!-- AS CONTAS DO DIA -->
-        <div v-if="mostraContas" class="row q-px-md q-py-sm text-center">
-          <div class="col">
-            <div class="text-caption text-grey-7">Trab.</div>
-            <div>{{ formataHora(pdia.trabalhado) }}</div>
-          </div>
-          <div class="col">
-            <div class="text-caption text-grey-7">Saldo</div>
-            <div :class="corSaldoDia">{{ textoSaldoDia }}</div>
-          </div>
-          <div class="col">
-            <div class="text-caption text-grey-7">Extra</div>
-            <div :class="pdia.extra ? 'text-blue-8' : 'text-grey-5'">
-              {{ pdia.extra ? formataHora(pdia.extra) : '—' }}
+          <!-- AS CONTAS DO DIA -->
+          <div v-if="mostraContas" class="row q-px-md q-py-sm text-center">
+            <div class="col">
+              <div class="text-caption text-grey-7">Trab.</div>
+              <div>{{ formataHora(pdia.trabalhado) }}</div>
+            </div>
+            <div class="col">
+              <div class="text-caption text-grey-7">Saldo</div>
+              <div :class="corSaldoDia">{{ textoSaldoDia }}</div>
+            </div>
+            <div class="col">
+              <div class="text-caption text-grey-7">Extra</div>
+              <div :class="pdia.extra ? 'text-blue-8' : 'text-grey-5'">
+                {{ pdia.extra ? formataHora(pdia.extra) : '—' }}
+              </div>
+            </div>
+            <div class="col">
+              <div class="text-caption text-grey-7">Atraso</div>
+              <div :class="pdia.atraso ? 'text-negative' : 'text-grey-5'">
+                {{ pdia.atraso ? formataHora(pdia.atraso) : '—' }}
+              </div>
             </div>
           </div>
-          <div class="col">
-            <div class="text-caption text-grey-7">Atraso</div>
-            <div :class="pdia.atraso ? 'text-negative' : 'text-grey-5'">
-              {{ pdia.atraso ? formataHora(pdia.atraso) : '—' }}
-            </div>
-          </div>
-        </div>
-        <q-separator inset />
+          <q-separator inset />
 
-        <q-list>
-          <q-item v-if="det.afastamento">
-            <q-item-section avatar>
-              <q-icon name="healing" color="purple-5" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ det.afastamento }}</q-item-label>
-              <q-item-label caption>Afastado neste dia</q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <q-item>
-            <q-item-section avatar>
-              <q-icon name="schedule" color="grey-6" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ textoDoDia }}</q-item-label>
-              <q-item-label caption>
-                <template v-if="det.semana">
-                  {{ publicada ? 'Semana publicada' : 'Rascunho' }} ·
-                </template>
-                <template v-if="det.padrao?.length">
-                  o padrão é {{ textoHorario(det.padrao) }}
-                </template>
-                <template v-else>sem horário padrão</template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <q-item v-if="folgaComBatida">
-            <q-item-section avatar>
-              <q-icon name="warning" color="orange-8" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>Bateu ponto na folga: {{ det.batidas.horas.join(' · ') }}</q-item-label>
-              <q-item-label caption>
-                No {{ textoRelogios }}
-                <template v-if="podeConfirmar && det.dia.confirmada === null">
-                  · confirme se tirou a folga
-                </template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-          <q-item v-else-if="det.batidas && !ponto">
-            <q-item-section avatar>
-              <q-icon
-                :name="batidaImpar ? 'warning' : 'fingerprint'"
-                :color="batidaImpar ? 'orange-8' : 'grey-6'"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ det.batidas.horas.join(' · ') }}</q-item-label>
-              <q-item-label caption>
-                Batidas no {{ textoRelogios }}
-                <template v-if="batidaImpar">· número ímpar, falta uma entrada ou saída</template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <!-- AS BATIDAS: uma por linha, com a origem; o RH inclui e exclui (TASK-316) -->
-          <template v-if="ponto">
-            <q-item-label header class="row items-center no-wrap q-py-sm q-pr-sm">
-              <span class="col">Batidas</span>
-              <q-btn
-                v-if="ponto.rh && !pdia?.futuro"
-                flat
-                dense
-                round
-                size="sm"
-                color="primary"
-                icon="add"
-                :disable="sPonto.salvando"
-                @click="pedirBatida()"
-              >
-                <q-tooltip>Incluir batida</q-tooltip>
-              </q-btn>
-            </q-item-label>
-            <q-item v-if="!pdia?.batidas?.length">
+          <q-list>
+            <q-item v-if="det.afastamento">
               <q-item-section avatar>
-                <q-icon
-                  :name="pdia?.falta ? 'warning' : 'fingerprint'"
-                  :color="pdia?.falta ? 'red-5' : 'grey-6'"
-                />
+                <q-icon name="healing" color="purple-5" />
               </q-item-section>
               <q-item-section>
-                <q-item-label>Sem batida no dia</q-item-label>
+                <q-item-label>{{ det.afastamento }}</q-item-label>
+                <q-item-label caption>Afastado neste dia</q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item>
+              <q-item-section avatar>
+                <q-icon name="schedule" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ textoDoDia }}</q-item-label>
                 <q-item-label caption>
-                  {{
-                    pdia?.futuro ? 'O dia ainda não chegou' : 'Nem no relógio nem no dispositivo'
-                  }}
+                  <template v-if="det.semana">
+                    {{ publicada ? 'Semana publicada' : 'Rascunho' }} ·
+                  </template>
+                  <template v-if="det.padrao?.length">
+                    o padrão é {{ textoHorario(det.padrao) }}
+                  </template>
+                  <template v-else>sem horário padrão</template>
                 </q-item-label>
               </q-item-section>
             </q-item>
-            <q-item v-for="b in pdia?.batidas || []" :key="b.codbatida">
+
+            <q-item v-if="folgaComBatida">
               <q-item-section avatar>
-                <q-icon :name="iconeBatida(b)" color="grey-6" />
+                <q-icon name="warning" color="orange-8" />
               </q-item-section>
               <q-item-section>
-                <q-item-label :class="classeBatida(b)">{{ b.hora }}</q-item-label>
-                <q-item-label caption>{{ origemBatida(b) }}</q-item-label>
+                <q-item-label>
+                  Bateu ponto na folga: {{ det.batidas.horas.join(' · ') }}
+                </q-item-label>
+                <q-item-label caption>
+                  No {{ textoRelogios }}
+                  <template v-if="podeConfirmar && det.dia.confirmada === null">
+                    · confirme se tirou a folga
+                  </template>
+                </q-item-label>
               </q-item-section>
-              <q-item-section v-if="ponto.rh" side>
+            </q-item>
+            <q-item v-else-if="det.batidas && !ponto">
+              <q-item-section avatar>
+                <q-icon
+                  :name="batidaImpar ? 'warning' : 'fingerprint'"
+                  :color="batidaImpar ? 'orange-8' : 'grey-6'"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ det.batidas.horas.join(' · ') }}</q-item-label>
+                <q-item-label caption>
+                  Batidas no {{ textoRelogios }}
+                  <template v-if="batidaImpar">· número ímpar, falta uma entrada ou saída</template>
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <!-- AS BATIDAS: uma por linha, com a origem; o RH inclui e exclui (TASK-316) -->
+            <template v-if="ponto">
+              <q-item-label header class="row items-center no-wrap q-py-sm q-pr-sm">
+                <span class="col">Batidas</span>
                 <q-btn
-                  v-if="b.origem === 'I'"
+                  v-if="ponto.rh && !pdia?.futuro"
                   flat
                   dense
                   round
                   size="sm"
-                  color="grey-7"
-                  icon="close"
+                  color="primary"
+                  icon="add"
                   :disable="sPonto.salvando"
-                  @click="excluirBatida(b)"
+                  @click="pedirBatida()"
                 >
-                  <q-tooltip>Excluir a batida incluída</q-tooltip>
+                  <q-tooltip>Incluir batida</q-tooltip>
                 </q-btn>
+              </q-item-label>
+              <q-item v-if="!pdia?.batidas?.length">
+                <q-item-section avatar>
+                  <q-icon
+                    :name="pdia?.falta ? 'warning' : 'fingerprint'"
+                    :color="pdia?.falta ? 'red-5' : 'grey-6'"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>Sem batida no dia</q-item-label>
+                  <q-item-label caption>
+                    {{
+                      pdia?.futuro ? 'O dia ainda não chegou' : 'Nem no relógio nem no dispositivo'
+                    }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item v-for="b in pdia?.batidas || []" :key="b.codbatida">
+                <q-item-section avatar>
+                  <q-icon :name="iconeBatida(b)" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="classeBatida(b)">{{ b.hora }}</q-item-label>
+                  <q-item-label caption>{{ origemBatida(b) }}</q-item-label>
+                </q-item-section>
+                <q-item-section v-if="ponto.rh" side>
+                  <q-btn
+                    v-if="b.origem === 'I'"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="close"
+                    :disable="sPonto.salvando"
+                    @click="excluirBatida(b)"
+                  >
+                    <q-tooltip>Excluir a batida incluída</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-else-if="b.repetida"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="check_circle"
+                    :disable="sPonto.salvando"
+                    @click="valeEsta(b)"
+                  >
+                    <q-tooltip>Vale esta, não a repetida</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-else-if="b.forcada !== null"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="undo"
+                    :disable="sPonto.salvando"
+                    @click="automatico(b)"
+                  >
+                    <q-tooltip>
+                      {{ b.forcada ? 'Voltar a considerar' : 'Voltar à escolha automática' }}
+                    </q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-else
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="close"
+                    :disable="sPonto.salvando"
+                    @click="pedirDesconsiderar(b)"
+                  >
+                    <q-tooltip>Desconsiderar a batida (a original fica guardada)</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="imparDoDia">
+                <q-item-section avatar>
+                  <q-icon name="warning" color="orange-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-orange-8">?</q-item-label>
+                  <q-item-label caption>{{ textoFalta }}</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <!-- ATESTADOS E ABONOS DO DIA: o abono sai daqui; o resto, do cadastro da pessoa -->
+              <q-item v-for="a in pdia?.atestados || []" :key="'a' + a.codatestado">
+                <q-item-section avatar>
+                  <q-icon :name="tipoAtestado(a.tipo).icone" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ a.nome }}</q-item-label>
+                  <q-item-label caption>
+                    {{ a.horainicio ? `${a.horainicio}–${a.horafim}` : 'Dia inteiro' }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section v-if="a.tipo === 'abono' && ponto.ajusta" side>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="close"
+                    :disable="sPonto.salvando"
+                    @click="excluirAbono(a)"
+                  >
+                    <q-tooltip>Excluir o abono</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <!-- O QUE FALTA DECIDIR (gerente e RH) -->
+            <template v-if="temDecisao">
+              <q-item-label header class="q-py-sm">Decidir</q-item-label>
+
+              <template v-if="ponto.ajusta && (faltaSemJustificativa || atrasoDoDia)">
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon name="warning" color="orange-8" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label v-if="faltaSemJustificativa">
+                      Falta sem justificativa
+                    </q-item-label>
+                    <q-item-label v-else>Atraso de {{ formataHora(atrasoDoDia) }}</q-item-label>
+                    <q-item-label caption>
+                      Desconta
+                      {{ formataHora(faltaSemJustificativa ? pdia.carga : atrasoDoDia) }}
+                      na folha. Com atestado ou abono, não desconta
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+                <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    color="primary"
+                    label="Lançar atestado ou abono"
+                    :disable="sPonto.salvando"
+                    @click="pedirAtestado()"
+                  />
+                </div>
+              </template>
+
+              <template v-if="semanaDsr && det.podeeditar">
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon
+                      :name="dsrDecidido ? 'event_busy' : 'warning'"
+                      :color="dsrDecidido ? 'grey-6' : 'orange-8'"
+                    />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label v-if="semanaDsr.dsr === 'desconta'">
+                      DSR da semana de {{ textoSemana(semanaDsr.inicio) }} descontado
+                    </q-item-label>
+                    <q-item-label v-else-if="semanaDsr.dsr === 'mantem'">
+                      DSR da semana de {{ textoSemana(semanaDsr.inicio) }} mantido
+                    </q-item-label>
+                    <q-item-label v-else>
+                      Desconta o DSR da semana de {{ textoSemana(semanaDsr.inicio) }}?
+                    </q-item-label>
+                    <q-item-label caption>
+                      {{ textoFaltasSemana(semanaDsr) }}
+                      <template v-if="semanaDsr.mudou">
+                        · decidido antes com outras faltas: decida de novo
+                      </template>
+                      <template v-if="semanaDsr.motivo"> · motivo: {{ semanaDsr.motivo }}</template>
+                      <template v-if="ponto.dsrfechado">
+                        · o período do domingo está fechado</template
+                      >
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+                <div v-if="podeDsr" class="row justify-end q-px-md q-pb-sm q-gutter-sm">
+                  <q-btn
+                    v-if="dsrDecidido"
+                    flat
+                    dense
+                    no-caps
+                    label="Desfazer"
+                    color="grey-7"
+                    :disable="sPonto.salvando"
+                    @click="desfazerDsr()"
+                  />
+                  <template v-else>
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      label="Mantém"
+                      color="primary"
+                      :disable="sPonto.salvando"
+                      @click="decidirDsr(false)"
+                    />
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      label="Desconta"
+                      color="red-5"
+                      :disable="sPonto.salvando"
+                      @click="decidirDsr(true)"
+                    />
+                  </template>
+                </div>
+              </template>
+
+              <q-item v-if="ponto.ajusta && imparDoDia">
+                <q-item-section avatar>
+                  <q-icon name="warning" color="orange-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>Batida ímpar: {{ textoFalta.toLowerCase() }}</q-item-label>
+                  <q-item-label caption>
+                    <template v-if="ponto.rh">
+                      Inclua a batida que falta com o motivo, ou desconsidere a que sobrou. O
+                      colaborador dá o ciente no espelho
+                    </template>
+                    <template v-else>
+                      O RH inclui a batida que falta ou desconsidera a que sobrou
+                    </template>
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <!-- DIÁRIA DE CLT NO DIA -->
+              <template v-if="ponto.ajusta && pdia?.diaria">
+                <q-item>
+                  <q-item-section avatar>
+                    <q-icon
+                      name="payments"
+                      :color="pdia.diaria.ponto || !pdia.batidas.length ? 'grey-6' : 'orange-8'"
+                    />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Diária no {{ pdia.diaria.unidade }}</q-item-label>
+                    <q-item-label caption>{{ textoDiaria }}</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
+                  <q-btn
+                    v-if="pdia.diaria.ponto"
+                    flat
+                    dense
+                    no-caps
+                    label="Desfazer"
+                    color="grey-7"
+                    :disable="sPonto.salvando"
+                    @click="decidirDiaria(null)"
+                  />
+                  <q-btn
+                    v-if="pdia.diaria.ponto !== 'D'"
+                    flat
+                    dense
+                    no-caps
+                    label="Na diária"
+                    color="primary"
+                    :disable="sPonto.salvando"
+                    @click="decidirDiaria('D')"
+                  />
+                  <q-btn
+                    v-if="pdia.diaria.ponto !== 'P'"
+                    flat
+                    dense
+                    no-caps
+                    label="No ponto"
+                    color="primary"
+                    :disable="sPonto.salvando"
+                    @click="decidirDiaria('P')"
+                  />
+                </div>
+              </template>
+              <q-separator inset class="q-my-sm" />
+            </template>
+
+            <q-item v-if="det.dia?.motivo">
+              <q-item-section avatar>
+                <q-icon name="notes" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ det.dia.motivo }}</q-item-label>
+                <q-item-label caption>Motivo</q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item v-if="ultimaAntecedencia !== null">
+              <q-item-section avatar>
+                <q-icon name="warning" color="orange-8" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>
+                  Alterado com {{ ultimaAntecedencia }}
+                  {{ ultimaAntecedencia === 1 ? 'dia' : 'dias' }} de antecedência
+                </q-item-label>
+                <q-item-label caption>A convenção pede 10 dias</q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item v-for="a in det.alteracoes" :key="a.codescalaalteracao">
+              <q-item-section avatar>
+                <q-icon :name="a.troca ? 'swap_horiz' : 'edit'" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ a.usuario }}, em {{ formataTimestamp(a.criacao) }}</q-item-label>
+                <q-item-label caption>
+                  {{ textoRetrato(a.antes) }} → {{ textoRetrato(a.depois) }}
+                  <template v-if="a.troca">· troca com {{ nomeCurto(a.troca) }}</template>
+                  <template v-if="a.motivo"> · motivo: {{ a.motivo }}</template>
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item v-if="det.ciente">
+              <q-item-section avatar>
+                <q-icon
+                  :name="det.ciente.assinado ? 'draw' : 'pending_actions'"
+                  :color="det.ciente.assinado ? 'grey-6' : 'orange-8'"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label v-if="det.ciente.assinado">
+                  Assinado em {{ formataTimestamp(det.ciente.assinado) }}
+                </q-item-label>
+                <q-item-label v-else>Falta o ciente</q-item-label>
+                <q-item-label caption>Ciente de {{ nomeCurto(det.nome) }}</q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <!-- PAGA OU FOLGA (TASK-312) -->
+            <q-item v-if="pedeCompensacao">
+              <q-item-section avatar>
+                <q-icon
+                  :name="comp.compensacao ? 'event_repeat' : 'warning'"
+                  :color="comp.compensacao ? 'grey-6' : 'orange-8'"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ textoCompensacao }}</q-item-label>
+                <q-item-label caption>{{ legendaCompensacao }}</q-item-label>
+              </q-item-section>
+            </q-item>
+            <div
+              v-if="pedeCompensacao && det.podeeditar"
+              class="row justify-end q-px-md q-pb-sm q-gutter-sm"
+            >
+              <q-btn
+                v-if="comp.compensacao"
+                flat
+                dense
+                no-caps
+                label="Desfazer"
+                color="grey-7"
+                :disable="sPonto.salvando"
+                @click="marcarCompensacao(null)"
+              />
+              <q-btn
+                v-if="comp.compensacao !== 'P'"
+                flat
+                dense
+                no-caps
+                label="Paga"
+                color="primary"
+                :disable="sPonto.salvando"
+                @click="marcarCompensacao('P')"
+              />
+              <q-btn
+                v-if="comp.compensacao !== 'F'"
+                flat
+                dense
+                no-caps
+                label="Folga"
+                color="primary"
+                :disable="sPonto.salvando"
+                @click="marcarCompensacao('F')"
+              />
+            </div>
+
+            <!-- A FOLGA A MAIS: compensa o domingo ou feriado de dd/mm -->
+            <q-item v-if="comp.compensa">
+              <q-item-section avatar>
+                <q-icon name="event_repeat" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Compensa o {{ textoDescanso(comp.compensa) }}</q-item-label>
+                <q-item-label caption>Folga a mais do domingo ou feriado trabalhado</q-item-label>
+              </q-item-section>
+              <q-item-section v-if="det.podeeditar" side>
                 <q-btn
-                  v-else-if="b.repetida"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="check_circle"
-                  :disable="sPonto.salvando"
-                  @click="valeEsta(b)"
-                >
-                  <q-tooltip>Vale esta, não a repetida</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-else-if="b.forcada !== null"
                   flat
                   dense
                   round
@@ -740,452 +1093,110 @@ const motivoPublicada = (v) =>
                   color="grey-7"
                   icon="undo"
                   :disable="sPonto.salvando"
-                  @click="automatico(b)"
+                  @click="marcarCompensada(null)"
                 >
-                  <q-tooltip>
-                    {{ b.forcada ? 'Voltar a considerar' : 'Voltar à escolha automática' }}
-                  </q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-else
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="close"
-                  :disable="sPonto.salvando"
-                  @click="pedirDesconsiderar(b)"
-                >
-                  <q-tooltip>Desconsiderar a batida (a original fica guardada)</q-tooltip>
+                  <q-tooltip>Desfazer: esta folga não compensa</q-tooltip>
                 </q-btn>
               </q-item-section>
             </q-item>
-            <q-item v-if="imparDoDia">
-              <q-item-section avatar>
-                <q-icon name="warning" color="orange-8" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-orange-8">?</q-item-label>
-                <q-item-label caption>{{ textoFalta }}</q-item-label>
-              </q-item-section>
-            </q-item>
-
-            <!-- ATESTADOS E ABONOS DO DIA: o abono sai daqui; o resto, do cadastro da pessoa -->
-            <q-item v-for="a in pdia?.atestados || []" :key="'a' + a.codatestado">
-              <q-item-section avatar>
-                <q-icon :name="tipoAtestado(a.tipo).icone" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ a.nome }}</q-item-label>
-                <q-item-label caption>
-                  {{ a.horainicio ? `${a.horainicio}–${a.horafim}` : 'Dia inteiro' }}
-                </q-item-label>
-              </q-item-section>
-              <q-item-section v-if="a.tipo === 'abono' && ponto.ajusta" side>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="close"
-                  :disable="sPonto.salvando"
-                  @click="excluirAbono(a)"
-                >
-                  <q-tooltip>Excluir o abono</q-tooltip>
-                </q-btn>
-              </q-item-section>
-            </q-item>
-          </template>
-
-          <!-- O QUE FALTA DECIDIR (gerente e RH) -->
-          <template v-if="temDecisao">
-            <q-item-label header class="q-py-sm">Decidir</q-item-label>
-
-            <template v-if="ponto.ajusta && (faltaSemJustificativa || atrasoDoDia)">
+            <template v-else-if="comp.opcoes?.length && det.podeeditar">
               <q-item>
                 <q-item-section avatar>
-                  <q-icon name="warning" color="orange-8" />
+                  <q-icon name="event_repeat" color="grey-6" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label v-if="faltaSemJustificativa">Falta sem justificativa</q-item-label>
-                  <q-item-label v-else>Atraso de {{ formataHora(atrasoDoDia) }}</q-item-label>
-                  <q-item-label caption>
-                    Desconta
-                    {{ formataHora(faltaSemJustificativa ? pdia.carga : atrasoDoDia) }}
-                    na folha. Com atestado ou abono, não desconta
-                  </q-item-label>
+                  <q-item-label>É a folga a mais de um domingo ou feriado trabalhado?</q-item-label>
+                  <q-item-label caption>Marcados como Folga nos 15 dias antes</q-item-label>
                 </q-item-section>
               </q-item>
               <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
                 <q-btn
+                  v-for="o in comp.opcoes"
+                  :key="o.codescaladia"
                   flat
                   dense
                   no-caps
                   color="primary"
-                  label="Lançar atestado ou abono"
+                  :label="`Compensa o ${textoDescanso(o)}`"
                   :disable="sPonto.salvando"
-                  @click="pedirAtestado()"
+                  @click="marcarCompensada(o.codescaladia)"
                 />
               </div>
             </template>
 
-            <template v-if="semanaDsr && det.podeeditar">
-              <q-item>
-                <q-item-section avatar>
-                  <q-icon
-                    :name="dsrDecidido ? 'event_busy' : 'warning'"
-                    :color="dsrDecidido ? 'grey-6' : 'orange-8'"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label v-if="semanaDsr.dsr === 'desconta'">
-                    DSR da semana de {{ textoSemana(semanaDsr.inicio) }} descontado
-                  </q-item-label>
-                  <q-item-label v-else-if="semanaDsr.dsr === 'mantem'">
-                    DSR da semana de {{ textoSemana(semanaDsr.inicio) }} mantido
-                  </q-item-label>
-                  <q-item-label v-else>
-                    Desconta o DSR da semana de {{ textoSemana(semanaDsr.inicio) }}?
-                  </q-item-label>
-                  <q-item-label caption>
-                    {{ textoFaltasSemana(semanaDsr) }}
-                    <template v-if="semanaDsr.mudou">
-                      · decidido antes com outras faltas: decida de novo
-                    </template>
-                    <template v-if="semanaDsr.motivo"> · motivo: {{ semanaDsr.motivo }}</template>
-                    <template v-if="ponto.dsrfechado">
-                      · o período do domingo está fechado</template
-                    >
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <div v-if="podeDsr" class="row justify-end q-px-md q-pb-sm q-gutter-sm">
-                <q-btn
-                  v-if="dsrDecidido"
-                  flat
-                  dense
-                  no-caps
-                  label="Desfazer"
-                  color="grey-7"
-                  :disable="sPonto.salvando"
-                  @click="desfazerDsr()"
-                />
-                <template v-else>
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    label="Mantém"
-                    color="primary"
-                    :disable="sPonto.salvando"
-                    @click="decidirDsr(false)"
-                  />
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    label="Desconta"
-                    color="red-5"
-                    :disable="sPonto.salvando"
-                    @click="decidirDsr(true)"
-                  />
-                </template>
-              </div>
-            </template>
-
-            <q-item v-if="ponto.ajusta && imparDoDia">
+            <q-item v-if="podeConfirmar">
               <q-item-section avatar>
-                <q-icon name="warning" color="orange-8" />
+                <q-icon
+                  :name="
+                    det.dia.confirmada === true
+                      ? 'check_circle'
+                      : det.dia.confirmada === false
+                        ? 'cancel'
+                        : 'help'
+                  "
+                  :color="
+                    det.dia.confirmada === true
+                      ? 'green-6'
+                      : det.dia.confirmada === false
+                        ? 'red-5'
+                        : 'grey-6'
+                  "
+                />
               </q-item-section>
               <q-item-section>
-                <q-item-label>Batida ímpar: {{ textoFalta.toLowerCase() }}</q-item-label>
+                <q-item-label v-if="det.dia.confirmada === true">Tirou a folga</q-item-label>
+                <q-item-label v-else-if="det.dia.confirmada === false"
+                  >Não tirou a folga</q-item-label
+                >
+                <q-item-label v-else>Tirou a folga?</q-item-label>
                 <q-item-label caption>
-                  <template v-if="ponto.rh">
-                    Inclua a batida que falta com o motivo, ou desconsidere a que sobrou. O
-                    colaborador dá o ciente no espelho
+                  <template v-if="det.dia.confirmadapelorelogio">
+                    Confirmado pelo relógio em {{ formataTimestamp(det.dia.confirmacao) }}, sem
+                    batida no dia
                   </template>
-                  <template v-else>
-                    O RH inclui a batida que falta ou desconsidera a que sobrou
+                  <template v-else-if="det.dia.confirmacao">
+                    Confirmado em {{ formataTimestamp(det.dia.confirmacao) }}
                   </template>
+                  <template v-else>Sem confirmação, a folga conta como tirada</template>
                 </q-item-label>
               </q-item-section>
             </q-item>
-
-            <!-- DIÁRIA DE CLT NO DIA -->
-            <template v-if="ponto.ajusta && pdia?.diaria">
-              <q-item>
-                <q-item-section avatar>
-                  <q-icon
-                    name="payments"
-                    :color="pdia.diaria.ponto || !pdia.batidas.length ? 'grey-6' : 'orange-8'"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>Diária no {{ pdia.diaria.unidade }}</q-item-label>
-                  <q-item-label caption>{{ textoDiaria }}</q-item-label>
-                </q-item-section>
-              </q-item>
-              <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
-                <q-btn
-                  v-if="pdia.diaria.ponto"
-                  flat
-                  dense
-                  no-caps
-                  label="Desfazer"
-                  color="grey-7"
-                  :disable="sPonto.salvando"
-                  @click="decidirDiaria(null)"
-                />
-                <q-btn
-                  v-if="pdia.diaria.ponto !== 'D'"
-                  flat
-                  dense
-                  no-caps
-                  label="Na diária"
-                  color="primary"
-                  :disable="sPonto.salvando"
-                  @click="decidirDiaria('D')"
-                />
-                <q-btn
-                  v-if="pdia.diaria.ponto !== 'P'"
-                  flat
-                  dense
-                  no-caps
-                  label="No ponto"
-                  color="primary"
-                  :disable="sPonto.salvando"
-                  @click="decidirDiaria('P')"
-                />
-              </div>
-            </template>
-            <q-separator inset class="q-my-sm" />
-          </template>
-
-          <q-item v-if="det.dia?.motivo">
-            <q-item-section avatar>
-              <q-icon name="notes" color="grey-6" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ det.dia.motivo }}</q-item-label>
-              <q-item-label caption>Motivo</q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <q-item v-if="ultimaAntecedencia !== null">
-            <q-item-section avatar>
-              <q-icon name="warning" color="orange-8" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>
-                Alterado com {{ ultimaAntecedencia }}
-                {{ ultimaAntecedencia === 1 ? 'dia' : 'dias' }} de antecedência
-              </q-item-label>
-              <q-item-label caption>A convenção pede 10 dias</q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <q-item v-for="a in det.alteracoes" :key="a.codescalaalteracao">
-            <q-item-section avatar>
-              <q-icon :name="a.troca ? 'swap_horiz' : 'edit'" color="grey-6" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ a.usuario }}, em {{ formataTimestamp(a.criacao) }}</q-item-label>
-              <q-item-label caption>
-                {{ textoRetrato(a.antes) }} → {{ textoRetrato(a.depois) }}
-                <template v-if="a.troca">· troca com {{ nomeCurto(a.troca) }}</template>
-                <template v-if="a.motivo"> · motivo: {{ a.motivo }}</template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <q-item v-if="det.ciente">
-            <q-item-section avatar>
-              <q-icon
-                :name="det.ciente.assinado ? 'draw' : 'pending_actions'"
-                :color="det.ciente.assinado ? 'grey-6' : 'orange-8'"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label v-if="det.ciente.assinado">
-                Assinado em {{ formataTimestamp(det.ciente.assinado) }}
-              </q-item-label>
-              <q-item-label v-else>Falta o ciente</q-item-label>
-              <q-item-label caption>Ciente de {{ nomeCurto(det.nome) }}</q-item-label>
-            </q-item-section>
-          </q-item>
-
-          <!-- PAGA OU FOLGA (TASK-312) -->
-          <q-item v-if="pedeCompensacao">
-            <q-item-section avatar>
-              <q-icon
-                :name="comp.compensacao ? 'event_repeat' : 'warning'"
-                :color="comp.compensacao ? 'grey-6' : 'orange-8'"
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ textoCompensacao }}</q-item-label>
-              <q-item-label caption>{{ legendaCompensacao }}</q-item-label>
-            </q-item-section>
-          </q-item>
-          <div
-            v-if="pedeCompensacao && det.podeeditar"
-            class="row justify-end q-px-md q-pb-sm q-gutter-sm"
-          >
-            <q-btn
-              v-if="comp.compensacao"
-              flat
-              dense
-              no-caps
-              label="Desfazer"
-              color="grey-7"
-              :disable="sPonto.salvando"
-              @click="marcarCompensacao(null)"
-            />
-            <q-btn
-              v-if="comp.compensacao !== 'P'"
-              flat
-              dense
-              no-caps
-              label="Paga"
-              color="primary"
-              :disable="sPonto.salvando"
-              @click="marcarCompensacao('P')"
-            />
-            <q-btn
-              v-if="comp.compensacao !== 'F'"
-              flat
-              dense
-              no-caps
-              label="Folga"
-              color="primary"
-              :disable="sPonto.salvando"
-              @click="marcarCompensacao('F')"
-            />
-          </div>
-
-          <!-- A FOLGA A MAIS: compensa o domingo ou feriado de dd/mm -->
-          <q-item v-if="comp.compensa">
-            <q-item-section avatar>
-              <q-icon name="event_repeat" color="grey-6" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>Compensa o {{ textoDescanso(comp.compensa) }}</q-item-label>
-              <q-item-label caption>Folga a mais do domingo ou feriado trabalhado</q-item-label>
-            </q-item-section>
-            <q-item-section v-if="det.podeeditar" side>
+            <div v-if="podeConfirmar" class="row justify-end q-px-md q-pb-sm q-gutter-sm">
               <q-btn
-                flat
-                dense
-                round
-                size="sm"
-                color="grey-7"
-                icon="undo"
-                :disable="sPonto.salvando"
-                @click="marcarCompensada(null)"
-              >
-                <q-tooltip>Desfazer: esta folga não compensa</q-tooltip>
-              </q-btn>
-            </q-item-section>
-          </q-item>
-          <template v-else-if="comp.opcoes?.length && det.podeeditar">
-            <q-item>
-              <q-item-section avatar>
-                <q-icon name="event_repeat" color="grey-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>É a folga a mais de um domingo ou feriado trabalhado?</q-item-label>
-                <q-item-label caption>Marcados como Folga nos 15 dias antes</q-item-label>
-              </q-item-section>
-            </q-item>
-            <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
-              <q-btn
-                v-for="o in comp.opcoes"
-                :key="o.codescaladia"
+                v-if="det.dia.confirmada !== null"
                 flat
                 dense
                 no-caps
-                color="primary"
-                :label="`Compensa o ${textoDescanso(o)}`"
-                :disable="sPonto.salvando"
-                @click="marcarCompensada(o.codescaladia)"
+                label="Desfazer"
+                color="grey-7"
+                :disable="det.dia.confirmadapelorelogio"
+                @click="confirmar(null)"
+              >
+                <q-tooltip v-if="det.dia.confirmadapelorelogio">
+                  Sem batida no dia, o relógio confirma de novo. Se não tirou, marque Não tirou
+                </q-tooltip>
+              </q-btn>
+              <q-btn
+                v-if="det.dia.confirmada !== true"
+                flat
+                dense
+                no-caps
+                label="Tirou"
+                color="green-7"
+                @click="confirmar(true)"
+              />
+              <q-btn
+                v-if="det.dia.confirmada !== false"
+                flat
+                dense
+                no-caps
+                label="Não tirou"
+                color="red-5"
+                @click="confirmar(false)"
               />
             </div>
-          </template>
-
-          <q-item v-if="podeConfirmar">
-            <q-item-section avatar>
-              <q-icon
-                :name="
-                  det.dia.confirmada === true
-                    ? 'check_circle'
-                    : det.dia.confirmada === false
-                      ? 'cancel'
-                      : 'help'
-                "
-                :color="
-                  det.dia.confirmada === true
-                    ? 'green-6'
-                    : det.dia.confirmada === false
-                      ? 'red-5'
-                      : 'grey-6'
-                "
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label v-if="det.dia.confirmada === true">Tirou a folga</q-item-label>
-              <q-item-label v-else-if="det.dia.confirmada === false"
-                >Não tirou a folga</q-item-label
-              >
-              <q-item-label v-else>Tirou a folga?</q-item-label>
-              <q-item-label caption>
-                <template v-if="det.dia.confirmadapelorelogio">
-                  Confirmado pelo relógio em {{ formataTimestamp(det.dia.confirmacao) }}, sem batida
-                  no dia
-                </template>
-                <template v-else-if="det.dia.confirmacao">
-                  Confirmado em {{ formataTimestamp(det.dia.confirmacao) }}
-                </template>
-                <template v-else>Sem confirmação, a folga conta como tirada</template>
-              </q-item-label>
-            </q-item-section>
-          </q-item>
-          <div v-if="podeConfirmar" class="row justify-end q-px-md q-pb-sm q-gutter-sm">
-            <q-btn
-              v-if="det.dia.confirmada !== null"
-              flat
-              dense
-              no-caps
-              label="Desfazer"
-              color="grey-7"
-              :disable="det.dia.confirmadapelorelogio"
-              @click="confirmar(null)"
-            >
-              <q-tooltip v-if="det.dia.confirmadapelorelogio">
-                Sem batida no dia, o relógio confirma de novo. Se não tirou, marque Não tirou
-              </q-tooltip>
-            </q-btn>
-            <q-btn
-              v-if="det.dia.confirmada !== true"
-              flat
-              dense
-              no-caps
-              label="Tirou"
-              color="green-7"
-              @click="confirmar(true)"
-            />
-            <q-btn
-              v-if="det.dia.confirmada !== false"
-              flat
-              dense
-              no-caps
-              label="Não tirou"
-              color="red-5"
-              @click="confirmar(false)"
-            />
-          </div>
-        </q-list>
+          </q-list>
+        </div>
 
         <q-separator inset />
         <q-card-actions align="right" class="text-primary">
@@ -1201,8 +1212,8 @@ const motivoPublicada = (v) =>
       </template>
 
       <!-- EDITAR -->
-      <q-form v-else-if="modo === 'editar'" @submit.prevent="salvar()">
-        <q-card-section>
+      <q-form v-else-if="modo === 'editar'" class="col column no-wrap" @submit.prevent="salvar()">
+        <q-card-section class="col scroll">
           <q-option-group v-model="model.tipo" :options="opcoesTipo" type="radio" inline />
           <template v-if="model.tipo === 'T'">
             <EditorHorario v-model="model.horario" cabecalho class="q-mt-md" />
@@ -1251,8 +1262,12 @@ const motivoPublicada = (v) =>
       </q-form>
 
       <!-- TROCAR -->
-      <q-form v-else-if="modo === 'trocar'" @submit.prevent="salvarTroca()">
-        <q-card-section>
+      <q-form
+        v-else-if="modo === 'trocar'"
+        class="col column no-wrap"
+        @submit.prevent="salvarTroca()"
+      >
+        <q-card-section class="col scroll">
           <div class="text-body2 q-mb-md">
             {{ nomeCurto(det.nome) }} passa a folgar no dia do colega, e o colega folga neste dia.
             Os dois trabalham no horário padrão no dia em que folgavam.
@@ -1291,8 +1306,12 @@ const motivoPublicada = (v) =>
       </q-form>
 
       <!-- INCLUIR BATIDA (RH) -->
-      <q-form v-else-if="modo === 'incluir'" @submit.prevent="incluirBatida()">
-        <q-card-section>
+      <q-form
+        v-else-if="modo === 'incluir'"
+        class="col column no-wrap"
+        @submit.prevent="incluirBatida()"
+      >
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-4">
               <MgInput
@@ -1331,8 +1350,12 @@ const motivoPublicada = (v) =>
       </q-form>
 
       <!-- DESCONSIDERAR A BATIDA (RH): a original fica guardada -->
-      <q-form v-else-if="modo === 'desconsiderar'" @submit.prevent="desconsiderar()">
-        <q-card-section>
+      <q-form
+        v-else-if="modo === 'desconsiderar'"
+        class="col column no-wrap"
+        @submit.prevent="desconsiderar()"
+      >
+        <q-card-section class="col scroll">
           <div class="text-body2 q-mb-md">
             A batida das {{ form.batida?.hora }} fica guardada, mas sai da conta do dia.
           </div>
@@ -1358,8 +1381,12 @@ const motivoPublicada = (v) =>
       </q-form>
 
       <!-- ATESTADO OU ABONO DO DIA -->
-      <q-form v-else-if="modo === 'atestado'" @submit.prevent="salvarAtestado()">
-        <q-card-section>
+      <q-form
+        v-else-if="modo === 'atestado'"
+        class="col column no-wrap"
+        @submit.prevent="salvarAtestado()"
+      >
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgSelect

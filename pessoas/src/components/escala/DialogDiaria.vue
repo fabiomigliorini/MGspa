@@ -133,8 +133,8 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 600px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6 row items-center no-wrap">
           {{ atual ? 'Diária' : 'Lançar diária' }}
           <q-space />
@@ -153,97 +153,104 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
         </q-item-label>
         <q-separator inset />
 
-        <q-card-section>
-          <div
-            v-for="a in atual?.avisos || []"
-            :key="a"
-            class="row items-center no-wrap text-orange-8 q-mb-md"
-          >
-            <q-icon name="warning" size="20px" class="q-mr-sm" />
-            {{ a }}
-          </div>
-          <div class="row q-col-gutter-md">
-            <div class="col-12">
-              <MgSelectPessoa
-                v-model="model.codpessoa"
-                label="Quem trabalha"
-                :readonly="executada"
-                autofocus
-                :rules="[obrigatorio]"
-              />
+        <div class="col scroll">
+          <q-card-section>
+            <div
+              v-for="a in atual?.avisos || []"
+              :key="a"
+              class="row items-center no-wrap text-orange-8 q-mb-md"
+            >
+              <q-icon name="warning" size="20px" class="q-mr-sm" />
+              {{ a }}
             </div>
-            <div class="col-6">
-              <MgInputData
-                v-model="model.data"
-                type="date"
-                label="Dia"
-                :readonly="executada"
-                :rules="[obrigatorio]"
-              />
+            <div class="row q-col-gutter-md">
+              <div class="col-12">
+                <MgSelectPessoa
+                  v-model="model.codpessoa"
+                  label="Quem trabalha"
+                  :readonly="executada"
+                  autofocus
+                  :rules="[obrigatorio]"
+                />
+              </div>
+              <div class="col-6">
+                <MgInputData
+                  v-model="model.data"
+                  type="date"
+                  label="Dia"
+                  :readonly="executada"
+                  :rules="[obrigatorio]"
+                />
+              </div>
+              <div class="col-6">
+                <MgInputValor
+                  v-model="model.valor"
+                  label="Valor da diária"
+                  prefix="R$"
+                  :decimals="2"
+                  hint="Vazio = o valor do cadastro do colaborador"
+                />
+              </div>
+              <div class="col-6">
+                <MgSelectUnidadeNegocio v-model="model.codunidadenegocio" :rules="[obrigatorio]" />
+              </div>
+              <div class="col-6">
+                <MgSelectSetor v-model="model.codsetor" clearable />
+              </div>
+              <div class="col-12">
+                <EditorHorario v-model="model.horario" cabecalho />
+              </div>
+              <div class="col-12">
+                <MgInput v-model="model.observacao" label="Observação" maxlength="500" />
+              </div>
             </div>
-            <div class="col-6">
-              <MgInputValor
-                v-model="model.valor"
-                label="Valor da diária"
-                prefix="R$"
-                :decimals="2"
-                hint="Vazio = o valor do cadastro do colaborador"
-              />
-            </div>
-            <div class="col-6">
-              <MgSelectUnidadeNegocio v-model="model.codunidadenegocio" :rules="[obrigatorio]" />
-            </div>
-            <div class="col-6">
-              <MgSelectSetor v-model="model.codsetor" clearable />
-            </div>
-            <div class="col-12">
-              <EditorHorario v-model="model.horario" cabecalho />
-            </div>
-            <div class="col-12">
-              <MgInput v-model="model.observacao" label="Observação" maxlength="500" />
-            </div>
-          </div>
-        </q-card-section>
+          </q-card-section>
 
-        <template v-if="atual">
-          <q-separator inset />
-          <q-item-label header>Execução</q-item-label>
-          <q-list v-if="executada">
-            <q-item>
-              <q-item-section avatar>
-                <q-icon name="task_alt" color="green-6" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>
-                  Executada a {{ formataNumero(atual.percentual, 0) }}% · R$
-                  {{ formataNumero(atual.valorpagar) }}
-                </q-item-label>
-                <q-item-label caption>
-                  <a :href="urlTitulo" target="_blank">Título a pagar</a>
-                  <template v-if="atual.titulosaldo !== null && atual.titulosaldo !== undefined">
-                    · {{ Number(atual.titulosaldo) === 0 ? 'pago' : 'em aberto' }}
-                  </template>
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-btn flat dense no-caps label="Desfazer" color="red-5" @click="desfazer()" />
-              </q-item-section>
-            </q-item>
-          </q-list>
-          <div class="row items-center q-px-md q-pb-sm">
-            <q-option-group v-model="percentual" :options="opcoesPercentual" type="radio" inline />
-            <q-space />
-            <span v-if="futura" class="text-caption text-grey-7">executa no dia ou depois</span>
-            <q-btn
-              flat
-              no-caps
-              color="primary"
-              :label="executada ? 'Mudar o percentual' : 'Executar'"
-              :disable="sEscala.salvando || futura"
-              @click="executar()"
-            />
-          </div>
-        </template>
+          <template v-if="atual">
+            <q-separator inset />
+            <q-item-label header>Execução</q-item-label>
+            <q-list v-if="executada">
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="task_alt" color="green-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    Executada a {{ formataNumero(atual.percentual, 0) }}% · R$
+                    {{ formataNumero(atual.valorpagar) }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    <a :href="urlTitulo" target="_blank">Título a pagar</a>
+                    <template v-if="atual.titulosaldo !== null && atual.titulosaldo !== undefined">
+                      · {{ Number(atual.titulosaldo) === 0 ? 'pago' : 'em aberto' }}
+                    </template>
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn flat dense no-caps label="Desfazer" color="red-5" @click="desfazer()" />
+                </q-item-section>
+              </q-item>
+            </q-list>
+            <div class="row items-center q-px-md q-pb-sm">
+              <q-option-group
+                v-model="percentual"
+                :options="opcoesPercentual"
+                type="radio"
+                inline
+              />
+              <q-space />
+              <span v-if="futura" class="text-caption text-grey-7">executa no dia ou depois</span>
+              <q-btn
+                flat
+                no-caps
+                color="primary"
+                :label="executada ? 'Mudar o percentual' : 'Executar'"
+                :disable="sEscala.salvando || futura"
+                @click="executar()"
+              />
+            </div>
+          </template>
+        </div>
 
         <q-separator inset />
         <q-card-actions align="right" class="text-primary">

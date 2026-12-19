@@ -30,55 +30,57 @@ const observacao = defineModel('observacao', { type: String, default: '' })
 </script>
 
 <template>
-  <q-card flat style="width: 600px; max-width: 90vw">
-    <q-form @submit.prevent="emit('submit')">
+  <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
+    <q-form class="col column no-wrap" @submit.prevent="emit('submit')">
       <q-item-label header class="text-h6 row items-center no-wrap">
         {{ titulo }}
         <q-space />
         <span v-if="valor !== null" class="text-h6">R$ {{ formataNumero(valor) }}</span>
       </q-item-label>
       <q-separator inset />
-      <q-card-section>
-        <div class="row q-col-gutter-md">
-          <div class="col-xs-12 col-sm-4" v-if="comData">
-            <MgInputData
-              v-model="transacao"
-              type="timestamp"
-              default-time="keep"
-              :seconds="false"
-              label="Data"
-              :readonly="dataReadonly"
-              :bottom-slots="false"
-            />
+      <div class="col scroll">
+        <q-card-section>
+          <div class="row q-col-gutter-md">
+            <div class="col-xs-12 col-sm-4" v-if="comData">
+              <MgInputData
+                v-model="transacao"
+                type="timestamp"
+                default-time="keep"
+                :seconds="false"
+                label="Data"
+                :readonly="dataReadonly"
+                :bottom-slots="false"
+              />
+            </div>
+            <div class="col-xs-12" :class="comData ? 'col-sm-8' : ''">
+              <MgSelectPessoa
+                v-model="codpessoa"
+                label="Pessoa"
+                :autofocus="focoPessoa"
+                :bottom-slots="false"
+              />
+            </div>
+            <slot />
+            <div class="col-12" v-if="comReferente">
+              <MgInput
+                v-model="referente"
+                label="Referente a (sai no recibo)"
+                maxlength="255"
+                :bottom-slots="false"
+              />
+            </div>
+            <div class="col-12">
+              <MgInput
+                v-model="observacao"
+                label="Observação (interna)"
+                maxlength="300"
+                :bottom-slots="false"
+              />
+            </div>
           </div>
-          <div class="col-xs-12" :class="comData ? 'col-sm-8' : ''">
-            <MgSelectPessoa
-              v-model="codpessoa"
-              label="Pessoa"
-              :autofocus="focoPessoa"
-              :bottom-slots="false"
-            />
-          </div>
-          <slot />
-          <div class="col-12" v-if="comReferente">
-            <MgInput
-              v-model="referente"
-              label="Referente a (sai no recibo)"
-              maxlength="255"
-              :bottom-slots="false"
-            />
-          </div>
-          <div class="col-12">
-            <MgInput
-              v-model="observacao"
-              label="Observação (interna)"
-              maxlength="300"
-              :bottom-slots="false"
-            />
-          </div>
-        </div>
-      </q-card-section>
-      <slot name="rodape" />
+        </q-card-section>
+        <slot name="rodape" />
+      </div>
       <q-separator inset />
       <q-card-actions align="right">
         <slot name="acoes" />

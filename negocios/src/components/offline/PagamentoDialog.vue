@@ -136,7 +136,7 @@ const excluir = () => {
 </script>
 <template>
   <q-dialog v-model="sNegocio.dialog.pagamento">
-    <q-card flat style="width: 400px; max-width: 90vw" v-if="det">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 90vw" v-if="det">
       <q-item class="q-pt-md">
         <q-item-section avatar>
           <logo-pagamento v-bind="visual" size="44px" />
@@ -153,7 +153,7 @@ const excluir = () => {
 
       <q-separator inset />
 
-      <q-list v-if="ehParcelas">
+      <q-list v-if="ehParcelas" class="col scroll">
         <q-item v-for="np in det.parcelas" :key="np.uuid">
           <q-item-section>
             <q-item-label caption> Parcela {{ np.numero }}/{{ det.parcelas.length }} </q-item-label>
@@ -174,7 +174,7 @@ const excluir = () => {
         </q-item>
       </q-list>
 
-      <q-list v-else>
+      <q-list v-else class="col scroll">
         <q-item v-for="c in campos" :key="c.label">
           <q-item-section>
             <q-item-label caption>{{ c.label }}</q-item-label>

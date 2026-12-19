@@ -63,7 +63,7 @@ const assinar = async () => {
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
       <q-item-label header class="text-h6">Ciente do espelho do ponto</q-item-label>
       <q-separator inset />
 
@@ -71,7 +71,7 @@ const assinar = async () => {
         <q-spinner color="primary" size="32px" />
       </div>
 
-      <template v-else>
+      <div v-else class="col scroll">
         <q-list>
           <q-item>
             <q-item-section avatar>
@@ -112,7 +112,7 @@ const assinar = async () => {
         <q-card-section v-else class="text-grey-7">
           Só {{ ciente.nome }} assina o ciente, entrando com o usuário dele.
         </q-card-section>
-      </template>
+      </div>
 
       <q-separator inset />
       <q-card-actions align="right" class="text-primary">

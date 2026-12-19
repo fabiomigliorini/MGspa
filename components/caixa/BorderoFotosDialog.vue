@@ -68,10 +68,10 @@ onBeforeUnmount(limpar)
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 600px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
       <q-item-label header class="text-h6">Foto do borderô</q-item-label>
       <q-separator inset />
-      <q-card-section>
+      <q-card-section class="col scroll">
         <MgEmptyState v-if="!fotos.length && !podeAnexar" plain icon="no_photography">
           Sem a foto do borderô.
         </MgEmptyState>

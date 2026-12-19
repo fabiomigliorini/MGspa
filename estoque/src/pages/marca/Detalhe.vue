@@ -307,11 +307,11 @@ onMounted(carregar)
 
     <!-- Dialog de edição -->
     <q-dialog v-model="dialog">
-      <q-card bordered flat style="width: 460px; max-width: 90vw">
+      <q-card bordered flat class="column no-wrap" style="width: 460px; max-width: 90vw">
         <q-item-label header class="text-h6">Editar Marca</q-item-label>
-        <q-form @submit.prevent="salvar">
+        <q-form class="col column no-wrap" @submit.prevent="salvar">
           <q-separator inset />
-          <q-card-section v-if="model">
+          <q-card-section v-if="model" class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <MgInput

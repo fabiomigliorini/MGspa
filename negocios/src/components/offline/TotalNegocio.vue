@@ -402,9 +402,9 @@ const podeReceber = computed(() => faltando.value && sNegocio.podeEditar)
 <template>
   <!-- Editar Valores Desconto / Frete / etc -->
   <q-dialog v-model="sNegocio.dialog.valores">
-    <q-card style="width: 350px; max-width: 80vw">
-      <q-form ref="formItem" @submit="salvar()">
-        <q-card-section>
+    <q-card class="column no-wrap" style="width: 350px; max-width: 80vw">
+      <q-form ref="formItem" class="col column no-wrap" @submit="salvar()">
+        <q-card-section class="col scroll">
           <!-- sem :rules porque venda so' de vale nao tem mercadoria: cobrar
                obrigatorio aqui travava o dialog num campo readonly que
                ninguem consegue preencher. Quem garante que o negocio nao e'

@@ -70,11 +70,11 @@ watch(
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 800px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
+    <q-card flat class="column no-wrap" style="width: 800px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6 ellipsis">{{ titulo }}</q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <EditorHorario
             v-for="(d, i) in DIAS_GRUPO"
             :key="d.value"

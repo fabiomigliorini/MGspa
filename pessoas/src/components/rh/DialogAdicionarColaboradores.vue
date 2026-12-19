@@ -84,7 +84,7 @@ const submit = async () => {
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">
         Adicionar Colaboradores
         <span v-if="setorNome" class="text-grey-6 q-ml-xs">— {{ setorNome }}</span>
@@ -99,7 +99,7 @@ const submit = async () => {
         <span class="text-caption text-grey-7">{{ selecionados.length }} selecionado(s)</span>
       </q-card-section>
 
-      <q-card-section class="q-pt-none">
+      <q-card-section class="col scroll q-pt-none">
         <q-inner-loading :showing="carregando" style="min-height: 60px" />
         <q-list bordered separator v-if="!carregando && disponiveis.length > 0">
           <q-item v-for="c in disponiveis" :key="c.codcolaborador" tag="label" v-ripple clickable>

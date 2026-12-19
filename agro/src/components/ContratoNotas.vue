@@ -135,13 +135,13 @@ function excluirNota(nt) {
 
     <!-- Dialog Nota do plano (operação triangular) -->
     <q-dialog v-model="dialogNota">
-      <q-card flat style="width: 480px; max-width: 95vw">
-        <q-form @submit.prevent="salvarNota">
+      <q-card flat class="column no-wrap" style="width: 480px; max-width: 95vw">
+        <q-form class="col column no-wrap" @submit.prevent="salvarNota">
           <q-item-label header class="text-h6">{{
             isNovoNota ? 'Nova nota' : 'Editar nota'
           }}</q-item-label>
           <q-separator inset />
-          <q-card-section class="q-pt-md">
+          <q-card-section class="col scroll q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-4">
                 <MgInputValor

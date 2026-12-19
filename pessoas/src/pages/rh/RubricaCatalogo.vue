@@ -181,16 +181,16 @@ onMounted(() => {
 <template>
   <!-- DIALOG RUBRICA -->
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">
         <template v-if="isNovo">Nova Rubrica</template>
         <template v-else>Editar Rubrica</template>
       </q-item-label>
 
-      <q-form @submit.prevent="submit()">
+      <q-form class="col column no-wrap" @submit.prevent="submit()">
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <RubricaForm :cad="cad" />
         </q-card-section>
 

@@ -55,13 +55,13 @@ const salvar = async () => {
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 400px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6">
           {{ alterando ? 'Alterar relógio de ponto' : 'Novo relógio de ponto' }}
         </q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgInput

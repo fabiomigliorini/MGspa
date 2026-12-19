@@ -110,46 +110,48 @@ onBeforeUnmount(() => {
 
 <template>
   <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card flat style="width: 400px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
       <q-item-label header class="text-h6">Confirme com uma selfie</q-item-label>
       <q-separator inset />
 
-      <q-card-section v-if="modo === 'camera'">
-        <MgDesafioRosto
-          :codigo="atual.codigo"
-          :gestos="atual.gestos"
-          @confirmou="onDialogOK()"
-          @vencido="renovar()"
-        />
-      </q-card-section>
-
-      <q-card-section v-else-if="modo === 'qr'" class="column items-center q-gutter-y-md">
-        <template v-if="situacao === 'aguardando'">
-          <img :src="atual.qrcode" alt="QR code" style="width: 240px; height: 240px" />
-          <div class="text-center">
-            Leia o QR code com a câmera de qualquer celular e siga os passos na tela dele.
-          </div>
-          <div class="text-caption text-grey-7">
-            Esperando o celular · vale por {{ formataTempo(segundos) }}
-          </div>
-        </template>
-        <template v-else>
-          <q-icon name="error" color="red-5" size="48px" />
-          <div class="text-center">
-            {{ mensagem || (situacao === 'vencido' ? 'O código venceu.' : 'Não deu certo.') }}
-          </div>
-          <q-btn
-            flat
-            color="primary"
-            label="Gerar outro código"
-            :loading="renovando"
-            @click="renovar()"
+      <div class="col scroll">
+        <q-card-section v-if="modo === 'camera'">
+          <MgDesafioRosto
+            :codigo="atual.codigo"
+            :gestos="atual.gestos"
+            @confirmou="onDialogOK()"
+            @vencido="renovar()"
           />
-        </template>
-      </q-card-section>
+        </q-card-section>
 
-      <div v-else class="q-pa-lg flex flex-center">
-        <q-spinner color="primary" size="32px" />
+        <q-card-section v-else-if="modo === 'qr'" class="column items-center q-gutter-y-md">
+          <template v-if="situacao === 'aguardando'">
+            <img :src="atual.qrcode" alt="QR code" style="width: 240px; height: 240px" />
+            <div class="text-center">
+              Leia o QR code com a câmera de qualquer celular e siga os passos na tela dele.
+            </div>
+            <div class="text-caption text-grey-7">
+              Esperando o celular · vale por {{ formataTempo(segundos) }}
+            </div>
+          </template>
+          <template v-else>
+            <q-icon name="error" color="red-5" size="48px" />
+            <div class="text-center">
+              {{ mensagem || (situacao === 'vencido' ? 'O código venceu.' : 'Não deu certo.') }}
+            </div>
+            <q-btn
+              flat
+              color="primary"
+              label="Gerar outro código"
+              :loading="renovando"
+              @click="renovar()"
+            />
+          </template>
+        </q-card-section>
+
+        <div v-else class="q-pa-lg flex flex-center">
+          <q-spinner color="primary" size="32px" />
+        </div>
       </div>
 
       <q-separator inset />

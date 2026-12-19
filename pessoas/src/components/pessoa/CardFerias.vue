@@ -370,14 +370,14 @@ defineExpose({ nova })
 
   <!-- Dialog novo Colaborador Ferias -->
   <q-dialog v-model="dialogEditar">
-    <q-card bordered flat style="width: 600px; max-width: 90vw">
-      <q-form @submit="submit()">
+    <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
+      <q-form class="col column no-wrap" @submit="submit()">
         <q-item-label header class="text-h6">
           <template v-if="editarFerias">Editar Férias</template>
           <template v-else>Novas Férias</template>
         </q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <!-- DIAS -->
             <div class="col-3">

@@ -97,67 +97,70 @@ function estornar(e) {
     </q-card>
 
     <q-dialog v-model="dialog">
-      <q-card flat style="width: 600px; max-width: 95vw">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
         <q-item-label header class="text-h6">Entrega</q-item-label>
         <q-separator inset />
-        <q-list v-if="entregas.length" separator>
-          <q-item v-for="e in entregas" :key="e.codnegocioentrega">
-            <q-item-section avatar>
-              <q-icon :name="situacao(e).icone" :color="situacao(e).cor" />
-            </q-item-section>
-            <q-item-section :class="{ 'text-strike text-grey-6': e.inativo }">
-              <q-item-label>
-                {{ situacao(e).label }}
-                <template v-if="e.motivodescricao"> · {{ e.motivodescricao }}</template>
-              </q-item-label>
-              <q-item-label caption>
-                {{ formataTimestamp(e.data) }} · {{ e.usuariocriacao }}
-                <template v-if="e.recebedor">
-                  · {{ e.etapa === 'C' ? saidaDe(e).verbo : 'recebeu' }} {{ e.recebedor }}</template
-                >
-              </q-item-label>
-              <q-item-label caption v-if="e.justificativa">
-                Sem código: {{ e.justificativa }}
-              </q-item-label>
-              <q-item-label caption v-if="e.observacao">{{ e.observacao }}</q-item-label>
-            </q-item-section>
-            <q-item-section side v-if="!e.inativo">
-              <q-btn flat dense round size="sm" color="grey-7" icon="undo" @click="estornar(e)">
-                <q-tooltip>Estornar</q-tooltip>
-              </q-btn>
-            </q-item-section>
-          </q-item>
-        </q-list>
-        <q-separator v-if="entregas.length" />
-        <q-form ref="refForm" @submit.prevent="registrar">
-          <q-card-section>
-            <div class="row q-col-gutter-md">
-              <div class="col-12">
-                <q-option-group v-model="form.resultado" :options="RESULTADOS" type="radio" />
+        <q-form ref="refForm" class="col column no-wrap" @submit.prevent="registrar">
+          <div class="col scroll">
+            <q-list v-if="entregas.length" separator>
+              <q-item v-for="e in entregas" :key="e.codnegocioentrega">
+                <q-item-section avatar>
+                  <q-icon :name="situacao(e).icone" :color="situacao(e).cor" />
+                </q-item-section>
+                <q-item-section :class="{ 'text-strike text-grey-6': e.inativo }">
+                  <q-item-label>
+                    {{ situacao(e).label }}
+                    <template v-if="e.motivodescricao"> · {{ e.motivodescricao }}</template>
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ formataTimestamp(e.data) }} · {{ e.usuariocriacao }}
+                    <template v-if="e.recebedor">
+                      · {{ e.etapa === 'C' ? saidaDe(e).verbo : 'recebeu' }}
+                      {{ e.recebedor }}</template
+                    >
+                  </q-item-label>
+                  <q-item-label caption v-if="e.justificativa">
+                    Sem código: {{ e.justificativa }}
+                  </q-item-label>
+                  <q-item-label caption v-if="e.observacao">{{ e.observacao }}</q-item-label>
+                </q-item-section>
+                <q-item-section side v-if="!e.inativo">
+                  <q-btn flat dense round size="sm" color="grey-7" icon="undo" @click="estornar(e)">
+                    <q-tooltip>Estornar</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+              </q-item>
+            </q-list>
+            <q-separator v-if="entregas.length" />
+            <q-card-section>
+              <div class="row q-col-gutter-md">
+                <div class="col-12">
+                  <q-option-group v-model="form.resultado" :options="RESULTADOS" type="radio" />
+                </div>
+                <div class="col-12" v-if="MOTIVOS[form.resultado]">
+                  <div class="text-caption text-grey-7">Motivo</div>
+                  <q-option-group
+                    v-model="form.motivo"
+                    :options="MOTIVOS[form.resultado]"
+                    type="radio"
+                    inline
+                  />
+                </div>
+                <div class="col-12" v-if="form.resultado !== 'N'">
+                  <MgInput
+                    v-model="form.recebedor"
+                    label="Quem recebeu"
+                    maxlength="100"
+                    autofocus
+                    :rules="[(v) => !!v || 'Informe quem recebeu']"
+                  />
+                </div>
+                <div class="col-12">
+                  <MgInput v-model="form.observacao" label="Observação" maxlength="500" autogrow />
+                </div>
               </div>
-              <div class="col-12" v-if="MOTIVOS[form.resultado]">
-                <div class="text-caption text-grey-7">Motivo</div>
-                <q-option-group
-                  v-model="form.motivo"
-                  :options="MOTIVOS[form.resultado]"
-                  type="radio"
-                  inline
-                />
-              </div>
-              <div class="col-12" v-if="form.resultado !== 'N'">
-                <MgInput
-                  v-model="form.recebedor"
-                  label="Quem recebeu"
-                  maxlength="100"
-                  autofocus
-                  :rules="[(v) => !!v || 'Informe quem recebeu']"
-                />
-              </div>
-              <div class="col-12">
-                <MgInput v-model="form.observacao" label="Observação" maxlength="500" autogrow />
-              </div>
-            </div>
-          </q-card-section>
+            </q-card-section>
+          </div>
           <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Fechar" color="grey-8" tabindex="-1" v-close-popup />

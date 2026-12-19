@@ -692,14 +692,14 @@ onUnmounted(() => {
 
     <!-- VERIFICAR DUPLICADOS -->
     <q-dialog v-model="sNegocio.dialogVerificarDuplicados">
-      <q-card style="width: 500px; max-width: 90vw">
+      <q-card class="column no-wrap" style="width: 500px; max-width: 90vw">
         <q-item-label header class="text-h6 row items-center no-wrap">
           Produtos duplicados
           <q-space />
           <q-btn icon="close" flat round dense color="grey-7" v-close-popup />
         </q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div v-if="sNegocio.gruposDuplicadosPorBarras.length === 0" class="text-grey-7">
             Nenhum produto duplicado na lista.
           </div>

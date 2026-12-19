@@ -640,11 +640,11 @@ onBeforeUnmount(() => {
 
       <!-- a vaga vazia tocada: qual foto vai nela -->
       <q-dialog v-model="escolhendoFoto">
-        <q-card flat style="width: 600px; max-width: 100vw">
+        <q-card flat class="column no-wrap" style="width: 600px; max-width: 100vw">
           <q-card-section>
             <div class="text-h6">Qual foto vai aqui?</div>
           </q-card-section>
-          <q-card-section class="q-pt-none">
+          <q-card-section class="col scroll q-pt-none">
             <div class="row q-col-gutter-sm">
               <!-- quantas vezes cada foto já vai para o papel: a que está fora, de nenhuma folha -->
               <div v-for="f in fotos" :key="f.id" class="col-4 col-sm-3">

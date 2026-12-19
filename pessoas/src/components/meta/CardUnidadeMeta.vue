@@ -378,12 +378,12 @@ const removerFixo = (fixo) => {
 <template>
   <!-- DIALOG EDITAR UNIDADE -->
   <q-dialog v-model="dialogUnidade">
-    <q-card bordered flat style="width: 600px; max-width: 90vw">
+    <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">Editar Unidade</q-item-label>
 
-      <q-form @submit="salvarUnidade()">
+      <q-form class="col column no-wrap" @submit="salvarUnidade()">
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="text-subtitle2 text-grey-8 q-mb-sm">Meta da Loja</div>
           <div class="row q-col-gutter-md">
             <div class="col-3">

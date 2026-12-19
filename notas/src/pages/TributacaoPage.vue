@@ -833,7 +833,7 @@ const confirmarExclusaoTributo = () => {
 
     <!-- Dialog para Regra (Nova/Editar) -->
     <q-dialog v-model="regraDialog">
-      <q-card flat style="width: 800px; max-width: 95vw">
+      <q-card flat class="column no-wrap" style="width: 800px; max-width: 95vw">
         <q-item-label header class="text-h6">{{
           regraDialogMode === 'create' ? 'Nova Regra' : 'Editar Regra'
         }}</q-item-label>
@@ -846,7 +846,7 @@ const confirmarExclusaoTributo = () => {
           >{{ store.currentTributo.descricao }}</q-card-section
         >
 
-        <q-card-section class="q-pt-md q-pb-md">
+        <q-card-section class="col scroll q-pt-md q-pb-md">
           <!-- Chave de busca da regra - ORDEM DO MOTOR -->
           <div class="text-caption text-grey-7 q-mb-sm">
             Incide sobre (ordem de prioridade do motor)

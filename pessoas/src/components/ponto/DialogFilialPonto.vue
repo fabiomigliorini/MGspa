@@ -26,13 +26,13 @@ watch(dialog, async (aberto) => {
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 400px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
       <q-item-label header class="text-h6">{{ titulo }}</q-item-label>
       <q-separator inset />
       <div v-if="!filiais" class="q-pa-lg flex flex-center">
         <q-spinner color="primary" size="32px" />
       </div>
-      <q-list v-else separator>
+      <q-list v-else separator class="col scroll">
         <q-item v-for="f in filiais" :key="f.codfilial" clickable @click="emit('filial', f)">
           <q-item-section avatar>
             <q-icon :name="icone" color="grey-6" />

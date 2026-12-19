@@ -72,14 +72,14 @@ const juntaSemanas = (semanas) =>
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 600px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
       <q-item-label header class="text-h6">Ciente pendente</q-item-label>
       <q-separator inset />
       <div v-if="!lista" class="q-pa-lg flex flex-center">
         <q-spinner color="primary" size="32px" />
       </div>
       <div v-else-if="!pessoas.length" class="q-pa-md text-grey-7">Todos já deram o ciente.</div>
-      <q-list v-else separator>
+      <q-list v-else separator class="col scroll">
         <q-item v-for="p in pessoas" :key="p.codcolaborador">
           <q-item-section avatar>
             <q-icon name="pending_actions" color="orange-8" />

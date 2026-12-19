@@ -91,13 +91,13 @@ onMounted(store.carregar)
     </div>
 
     <q-dialog v-model="dialog">
-      <q-card flat style="width: 500px; max-width: 90vw">
-        <q-form @submit.prevent="store.salvar()">
+      <q-card flat class="column no-wrap" style="width: 500px; max-width: 90vw">
+        <q-form class="col column no-wrap" @submit.prevent="store.salvar()">
           <q-item-label header class="text-h6">{{
             isNovo ? 'Nova unidade' : 'Editar unidade'
           }}</q-item-label>
           <q-separator inset />
-          <q-card-section class="q-pt-md">
+          <q-card-section class="col scroll q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <MgInput

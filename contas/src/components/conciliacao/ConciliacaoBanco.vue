@@ -559,10 +559,10 @@ async function lancarDiferenca() {
 
   <!-- Detalhe da linha do extrato: a linha do OFX inteira -->
   <q-dialog v-model="dialogExtrato">
-    <q-card v-if="detalheExtrato" flat style="width: 400px; max-width: 90vw">
+    <q-card v-if="detalheExtrato" flat class="column no-wrap" style="width: 400px; max-width: 90vw">
       <q-item-label header class="text-h6">Linha do extrato</q-item-label>
       <q-separator inset />
-      <q-list>
+      <q-list class="col scroll">
         <q-item>
           <q-item-section avatar><q-icon name="description" color="grey-6" /></q-item-section>
           <q-item-section>

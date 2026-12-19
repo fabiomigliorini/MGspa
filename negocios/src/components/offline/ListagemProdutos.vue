@@ -212,10 +212,10 @@ const linkProduto = (codproduto) => {
   <template v-if="sNegocio.negocio">
     <!-- Editar Item -->
     <q-dialog v-model="dialogItem">
-      <div class="q-pa-md">
-        <q-card>
-          <q-form ref="formItem" @submit="salvar">
-            <q-card-section>
+      <div class="q-pa-md column no-wrap">
+        <q-card class="col column no-wrap">
+          <q-form ref="formItem" class="col column no-wrap" @submit="salvar">
+            <q-card-section class="col scroll">
               <div class="row justify-end q-col-gutter-md">
                 <div class="col-6">
                   <MgInputValor

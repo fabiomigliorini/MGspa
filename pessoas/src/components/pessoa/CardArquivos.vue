@@ -299,12 +299,12 @@ const buscarListagem = async () => {
 <template>
   <!-- Dialog Upload -->
   <q-dialog v-model="dialogUpload">
-    <q-card bordered flat style="width: 600px; max-width: 90vw">
+    <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6"> Novo Anexo </q-item-label>
 
       <q-separator inset />
 
-      <q-card-section>
+      <q-card-section class="col scroll">
         <q-file
           :model-value="files"
           @update:model-value="updateFiles"

@@ -1039,11 +1039,11 @@ onUnmounted(() => {
 
     <!-- a retirada: o serviço pronto que o cliente veio buscar -->
     <q-dialog v-model="dialogOrigem">
-      <q-card flat style="width: 600px; max-width: 90vw">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
         <q-item-label header class="text-h6">
           O que a senha {{ senha?.senha }} veio buscar?
         </q-item-label>
-        <q-list>
+        <q-list class="col scroll">
           <q-item v-for="p in prontosParaBuscar" :key="p.codatendimentosenha" tag="label" v-ripple>
             <q-item-section avatar>
               <q-radio v-model="escolhida" :val="p.codatendimentosenha" />

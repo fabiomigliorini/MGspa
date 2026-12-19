@@ -89,7 +89,7 @@ const close = () => emit('update:modelValue', false)
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card style="width: 500px; max-width: 95vw">
+    <q-card class="column no-wrap" style="width: 500px; max-width: 95vw">
       <q-item-label header class="text-h6">Consultar SEFAZ</q-item-label>
 
       <q-separator inset />
@@ -98,7 +98,7 @@ const close = () => emit('update:modelValue', false)
         >Selecione as filiais para buscar novos documentos</q-card-section
       >
 
-      <q-card-section style="max-height: 60vh" class="scroll q-pa-none">
+      <q-card-section class="col scroll q-pa-none">
         <div v-if="carregando" class="row justify-center q-pa-lg">
           <q-spinner color="primary" size="2em" />
         </div>

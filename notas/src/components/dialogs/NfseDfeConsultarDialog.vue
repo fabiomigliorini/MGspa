@@ -127,7 +127,7 @@ const close = () => emit('update:modelValue', false)
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card flat style="width: 500px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 500px; max-width: 95vw">
       <q-item-label header class="text-h6">Consultar ADN</q-item-label>
 
       <q-separator inset />
@@ -136,7 +136,7 @@ const close = () => emit('update:modelValue', false)
         >Selecione as filiais para buscar novas NFS-e e eventos no Sistema Nacional</q-card-section
       >
 
-      <q-card-section style="max-height: 60vh" class="scroll q-pa-none">
+      <q-card-section class="col scroll q-pa-none">
         <div v-if="carregando" class="row justify-center q-pa-lg">
           <q-spinner color="primary" size="2em" />
         </div>

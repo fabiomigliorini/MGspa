@@ -83,8 +83,8 @@ watch(model, (aberto) => {
 
 <template>
   <q-dialog v-model="model">
-    <q-card flat style="width: 400px; max-width: 90vw">
-      <q-form @submit.prevent="salvar">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 90vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar">
         <q-item-label header class="text-h6">Inutilizar Faixa</q-item-label>
 
         <q-separator inset />
@@ -93,7 +93,7 @@ watch(model, (aberto) => {
           >Queima uma faixa de numeração na SEFAZ</q-card-section
         >
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgSelectFilial

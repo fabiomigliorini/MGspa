@@ -68,7 +68,7 @@ const salvouGrupo = () => {
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 400px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
       <q-item-label header class="text-h6">
         Rodízio · {{ rod?.grupo?.grupo || nomeCurto(rod?.nome) || '' }}
       </q-item-label>
@@ -85,7 +85,7 @@ const salvouGrupo = () => {
         </div>
       </q-card-section>
 
-      <template v-else-if="rod">
+      <div v-else-if="rod" class="col scroll">
         <q-list>
           <q-item>
             <q-item-section avatar>
@@ -120,7 +120,7 @@ const salvouGrupo = () => {
             </q-item-section>
           </q-item>
         </q-list>
-      </template>
+      </div>
 
       <q-separator inset />
       <q-card-actions align="right" class="text-primary">

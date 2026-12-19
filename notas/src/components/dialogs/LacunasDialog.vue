@@ -87,10 +87,7 @@ watch(model, (aberto) => {
 
 <template>
   <q-dialog v-model="model">
-    <q-card
-      flat
-      style="width: 600px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column"
-    >
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">Inutilizar Lacunas</q-item-label>
 
       <q-separator inset />
@@ -108,7 +105,7 @@ watch(model, (aberto) => {
         />
       </q-card-section>
 
-      <q-card-section class="q-pt-none q-mt-none" style="overflow-y: auto; flex: 1; min-height: 0">
+      <q-card-section class="col scroll q-pt-none q-mt-none">
         <!-- Loading -->
         <template v-if="loading">
           <div class="text-center q-pa-lg">

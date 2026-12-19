@@ -248,9 +248,9 @@ const apropriar = () => {
 <template>
   <!-- Editar Pessoa -->
   <q-dialog v-model="dialogPessoa">
-    <q-card style="width: 500px; max-width: 80vw">
-      <q-form ref="formItem" @submit="salvarNatureza()">
-        <q-card-section>
+    <q-card class="column no-wrap" style="width: 500px; max-width: 80vw">
+      <q-form ref="formItem" class="col column no-wrap" @submit="salvarNatureza()">
+        <q-card-section class="col scroll">
           <div class="row q-gutter-md q-pr-md">
             <div class="col-12">
               <select-estoque-local

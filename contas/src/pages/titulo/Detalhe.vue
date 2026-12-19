@@ -977,13 +977,13 @@ watch(() => route.fullPath, carregar)
 
     <!-- Dialog de duplicar / editar -->
     <q-dialog v-model="dialogOpen">
-      <q-card bordered flat style="width: 700px; max-width: 95vw">
+      <q-card bordered flat class="column no-wrap" style="width: 700px; max-width: 95vw">
         <q-item-label header class="text-h6">
           {{ duplicando ? 'Duplicar título' : 'Editar título' }}
         </q-item-label>
-        <q-form @submit.prevent="salvar">
+        <q-form class="col column no-wrap" @submit.prevent="salvar">
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <!-- FILIAL -->
               <div class="col-7 col-sm-4">

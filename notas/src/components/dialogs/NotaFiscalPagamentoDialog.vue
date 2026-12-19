@@ -149,15 +149,15 @@ watch(
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card class="dialog-card">
+    <q-card class="dialog-card column no-wrap">
       <q-item-label header class="text-h6"
         >{{ isEditMode ? 'Editar' : 'Nova' }} Forma de Pagamento</q-item-label
       >
 
       <q-separator inset />
 
-      <q-form @submit.prevent="handleSave">
-        <q-card-section class="q-pt-md q-pb-md">
+      <q-form class="col column no-wrap" @submit.prevent="handleSave">
+        <q-card-section class="col scroll q-pt-md q-pb-md">
           <div class="row q-col-gutter-md">
             <!-- Tipo de Pagamento -->
             <div class="col-12 col-sm-6">

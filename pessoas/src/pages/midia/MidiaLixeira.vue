@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
 
         <!-- Janela da foto excluída -->
         <q-dialog :model-value="!!aberta" @update:model-value="fecharJanela">
-          <q-card v-if="aberta" flat style="width: 600px; max-width: 90vw">
+          <q-card v-if="aberta" flat class="column no-wrap" style="width: 600px; max-width: 90vw">
             <q-item-label header class="text-h6 row items-center no-wrap">
               Foto excluída
               <q-space />
@@ -155,111 +155,114 @@ onBeforeUnmount(() => {
             </q-item-label>
             <q-separator inset />
 
-            <q-card-section>
-              <q-img
-                :src="imagemAberta || thumbs[aberta.codmidia]"
-                fit="contain"
-                height="min(50vh, 500px)"
-                no-spinner
-                class="rounded-borders bg-grey-3"
-              />
-            </q-card-section>
+            <div class="col scroll">
+              <q-card-section>
+                <q-img
+                  :src="imagemAberta || thumbs[aberta.codmidia]"
+                  fit="contain"
+                  height="min(50vh, 500px)"
+                  no-spinner
+                  class="rounded-borders bg-grey-3"
+                />
+              </q-card-section>
 
-            <q-list class="row">
-              <q-item v-if="aberta.tipo !== 'grupoeconomico'" class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon
-                    :name="aberta.tipo === 'logotipo' ? 'business' : 'person'"
-                    color="grey-6"
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label v-if="aberta.codpessoa">
-                    <router-link
-                      :to="{ name: 'pessoaView', params: { id: aberta.codpessoa } }"
-                      class="text-primary"
-                      style="text-decoration: none"
-                    >
-                      {{ aberta.fantasia }}
-                    </router-link>
-                  </q-item-label>
-                  <q-item-label v-else class="text-grey-7">Pessoa excluída</q-item-label>
-                  <q-item-label caption>Pessoa</q-item-label>
-                </q-item-section>
-              </q-item>
+              <q-list class="row">
+                <q-item v-if="aberta.tipo !== 'grupoeconomico'" class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon
+                      :name="aberta.tipo === 'logotipo' ? 'business' : 'person'"
+                      color="grey-6"
+                    />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label v-if="aberta.codpessoa">
+                      <router-link
+                        :to="{ name: 'pessoaView', params: { id: aberta.codpessoa } }"
+                        class="text-primary"
+                        style="text-decoration: none"
+                      >
+                        {{ aberta.fantasia }}
+                      </router-link>
+                    </q-item-label>
+                    <q-item-label v-else class="text-grey-7">Pessoa excluída</q-item-label>
+                    <q-item-label caption>Pessoa</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon name="category" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ nomeTipo(aberta.tipo) }}</q-item-label>
-                  <q-item-label caption>Tipo</q-item-label>
-                </q-item-section>
-              </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="category" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ nomeTipo(aberta.tipo) }}</q-item-label>
+                    <q-item-label caption>Tipo</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon name="photo_size_select_large" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>
-                    {{ aberta.largura }} × {{ aberta.altura }} px · {{ formataBytes(aberta.bytes) }}
-                  </q-item-label>
-                  <q-item-label caption>Tamanho</q-item-label>
-                </q-item-section>
-              </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="photo_size_select_large" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>
+                      {{ aberta.largura }} × {{ aberta.altura }} px ·
+                      {{ formataBytes(aberta.bytes) }}
+                    </q-item-label>
+                    <q-item-label caption>Tamanho</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item v-if="aberta.criacao" class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon name="add_photo_alternate" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>
-                    {{ formataTimestamp(aberta.criacao) }}
-                    <template v-if="aberta.usuariocriacao"
-                      >por {{ aberta.usuariocriacao }}</template
-                    >
-                  </q-item-label>
-                  <q-item-label caption>Incluída em</q-item-label>
-                </q-item-section>
-              </q-item>
+                <q-item v-if="aberta.criacao" class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="add_photo_alternate" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>
+                      {{ formataTimestamp(aberta.criacao) }}
+                      <template v-if="aberta.usuariocriacao"
+                        >por {{ aberta.usuariocriacao }}</template
+                      >
+                    </q-item-label>
+                    <q-item-label caption>Incluída em</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon name="delete" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>
-                    {{ formataTimestamp(aberta.inativo) }}
-                    <template v-if="aberta.usuarioexclusao"
-                      >por {{ aberta.usuarioexclusao }}</template
-                    >
-                  </q-item-label>
-                  <q-item-label caption>Excluída em</q-item-label>
-                </q-item-section>
-              </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="delete" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>
+                      {{ formataTimestamp(aberta.inativo) }}
+                      <template v-if="aberta.usuarioexclusao"
+                        >por {{ aberta.usuarioexclusao }}</template
+                      >
+                    </q-item-label>
+                    <q-item-label caption>Excluída em</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item class="col-12 col-sm-6">
-                <q-item-section avatar>
-                  <q-icon name="event" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>{{ formataData(aberta.apagaem) }}</q-item-label>
-                  <q-item-label caption>Apagada de vez em</q-item-label>
-                </q-item-section>
-              </q-item>
+                <q-item class="col-12 col-sm-6">
+                  <q-item-section avatar>
+                    <q-icon name="event" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>{{ formataData(aberta.apagaem) }}</q-item-label>
+                    <q-item-label caption>Apagada de vez em</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-              <q-item v-if="aberta.motivo" class="col-12">
-                <q-item-section avatar>
-                  <q-icon name="block" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="text-orange-8">{{ aberta.motivo }}</q-item-label>
-                  <q-item-label caption>Não dá para restaurar</q-item-label>
-                </q-item-section>
-              </q-item>
-            </q-list>
+                <q-item v-if="aberta.motivo" class="col-12">
+                  <q-item-section avatar>
+                    <q-icon name="block" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-orange-8">{{ aberta.motivo }}</q-item-label>
+                    <q-item-label caption>Não dá para restaurar</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </div>
 
             <q-separator inset />
             <q-card-actions align="right">

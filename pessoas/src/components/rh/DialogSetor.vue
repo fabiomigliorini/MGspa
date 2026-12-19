@@ -141,7 +141,7 @@ const submit = async () => {
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6 row items-center no-wrap">
         <template v-if="isNovo">Novo Setor</template>
         <template v-else>Editar Setor</template>
@@ -149,108 +149,110 @@ const submit = async () => {
         <MgInfoCriacao v-if="!isNovo" :registro="cad" />
       </q-item-label>
 
-      <q-form @submit.prevent="submit()">
+      <q-form class="col column no-wrap" @submit.prevent="submit()">
         <q-separator inset />
 
-        <q-card-section>
-          <div class="row q-col-gutter-md">
-            <div class="col-12">
-              <MgInput
-                outlined
-                v-model="cad.setor"
-                label="Descrição"
-                autofocus
-                :rules="[(val) => (val && val.length > 0) || 'Obrigatório']"
-              />
-            </div>
-            <div class="col-12 col-sm-6">
-              <MgSelectUnidadeNegocio
-                v-model="cad.codunidadenegocio"
-                :rules="[(val) => !!val || 'Obrigatório']"
-              />
-            </div>
-            <div class="col-12 col-sm-6">
-              <MgSelectTipoSetor
-                v-model="cad.codtiposetor"
-                :rules="[(val) => !!val || 'Obrigatório']"
-              />
-            </div>
-            <div class="col-12">
-              <small class="text-grey">Indicadores gerados:</small>
-              <div class="row items-center">
-                <q-toggle v-model="cad.indicadorvendedor" label="Vendedor" />
-                <q-toggle v-model="cad.indicadorcaixa" label="Caixa" />
-                <q-toggle v-model="cad.indicadorcoletivo" label="Coletivo" />
+        <div class="col scroll">
+          <q-card-section>
+            <div class="row q-col-gutter-md">
+              <div class="col-12">
+                <MgInput
+                  outlined
+                  v-model="cad.setor"
+                  label="Descrição"
+                  autofocus
+                  :rules="[(val) => (val && val.length > 0) || 'Obrigatório']"
+                />
+              </div>
+              <div class="col-12 col-sm-6">
+                <MgSelectUnidadeNegocio
+                  v-model="cad.codunidadenegocio"
+                  :rules="[(val) => !!val || 'Obrigatório']"
+                />
+              </div>
+              <div class="col-12 col-sm-6">
+                <MgSelectTipoSetor
+                  v-model="cad.codtiposetor"
+                  :rules="[(val) => !!val || 'Obrigatório']"
+                />
+              </div>
+              <div class="col-12">
+                <small class="text-grey">Indicadores gerados:</small>
+                <div class="row items-center">
+                  <q-toggle v-model="cad.indicadorvendedor" label="Vendedor" />
+                  <q-toggle v-model="cad.indicadorcaixa" label="Caixa" />
+                  <q-toggle v-model="cad.indicadorcoletivo" label="Coletivo" />
+                </div>
               </div>
             </div>
-          </div>
-        </q-card-section>
-
-        <!-- COLABORADORES DO SETOR — a lixeira só MARCA; o DELETE sai no Salvar,
-             para o Cancelar poder desfazer. -->
-        <template v-if="!isNovo">
-          <q-separator inset />
-
-          <q-card-section>
-            <div class="row items-center q-mb-sm">
-              <small class="text-grey">Colaboradores do setor:</small>
-              <q-space />
-              <span class="text-caption text-grey-7">{{ colaboradores.length }}</span>
-            </div>
-
-            <q-list bordered separator v-if="colaboradores.length > 0">
-              <q-item v-for="c in colaboradores" :key="c.codperiodocolaborador">
-                <q-item-section>
-                  <q-item-label :class="marcado(c) ? 'text-strike text-grey-6' : ''">
-                    {{ c.nome }}
-                  </q-item-label>
-                  <q-item-label
-                    caption
-                    v-if="c.cargo"
-                    :class="marcado(c) ? 'text-strike text-grey-6' : ''"
-                  >
-                    {{ c.cargo }}
-                  </q-item-label>
-                </q-item-section>
-
-                <!-- O badge é quem explica por que a lixeira está travada: o
-                     Quasar suprime q-tooltip em botão desabilitado. -->
-                <q-item-section side v-if="c.status === 'E'">
-                  <q-badge
-                    :color="statusColaboradorColor(c.status)"
-                    :label="statusColaboradorLabel(c.status)"
-                  />
-                </q-item-section>
-
-                <q-item-section side>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    type="button"
-                    :icon="marcado(c) ? 'undo' : 'delete'"
-                    size="sm"
-                    :color="marcado(c) ? 'red-5' : 'grey-7'"
-                    :disable="c.status === 'E'"
-                    @click="toggleRemover(c)"
-                  >
-                    <q-tooltip>
-                      {{ marcado(c) ? 'Desfazer remoção' : 'Remover do período' }}
-                    </q-tooltip>
-                  </q-btn>
-                </q-item-section>
-              </q-item>
-            </q-list>
-
-            <div v-else class="q-pa-md text-center text-grey">Nenhum colaborador neste setor</div>
-
-            <div v-if="marcados.length > 0" class="text-caption text-red-7 q-mt-sm">
-              {{ marcados.length }} colaborador(es) será(ão) removido(s) do período ao salvar. Metas
-              e saldos de indicadores não são afetados; as rubricas configuradas para eles neste
-              período serão perdidas.
-            </div>
           </q-card-section>
-        </template>
+
+          <!-- COLABORADORES DO SETOR — a lixeira só MARCA; o DELETE sai no Salvar,
+             para o Cancelar poder desfazer. -->
+          <template v-if="!isNovo">
+            <q-separator inset />
+
+            <q-card-section>
+              <div class="row items-center q-mb-sm">
+                <small class="text-grey">Colaboradores do setor:</small>
+                <q-space />
+                <span class="text-caption text-grey-7">{{ colaboradores.length }}</span>
+              </div>
+
+              <q-list bordered separator v-if="colaboradores.length > 0">
+                <q-item v-for="c in colaboradores" :key="c.codperiodocolaborador">
+                  <q-item-section>
+                    <q-item-label :class="marcado(c) ? 'text-strike text-grey-6' : ''">
+                      {{ c.nome }}
+                    </q-item-label>
+                    <q-item-label
+                      caption
+                      v-if="c.cargo"
+                      :class="marcado(c) ? 'text-strike text-grey-6' : ''"
+                    >
+                      {{ c.cargo }}
+                    </q-item-label>
+                  </q-item-section>
+
+                  <!-- O badge é quem explica por que a lixeira está travada: o
+                     Quasar suprime q-tooltip em botão desabilitado. -->
+                  <q-item-section side v-if="c.status === 'E'">
+                    <q-badge
+                      :color="statusColaboradorColor(c.status)"
+                      :label="statusColaboradorLabel(c.status)"
+                    />
+                  </q-item-section>
+
+                  <q-item-section side>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      type="button"
+                      :icon="marcado(c) ? 'undo' : 'delete'"
+                      size="sm"
+                      :color="marcado(c) ? 'red-5' : 'grey-7'"
+                      :disable="c.status === 'E'"
+                      @click="toggleRemover(c)"
+                    >
+                      <q-tooltip>
+                        {{ marcado(c) ? 'Desfazer remoção' : 'Remover do período' }}
+                      </q-tooltip>
+                    </q-btn>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+
+              <div v-else class="q-pa-md text-center text-grey">Nenhum colaborador neste setor</div>
+
+              <div v-if="marcados.length > 0" class="text-caption text-red-7 q-mt-sm">
+                {{ marcados.length }} colaborador(es) será(ão) removido(s) do período ao salvar.
+                Metas e saldos de indicadores não são afetados; as rubricas configuradas para eles
+                neste período serão perdidas.
+              </div>
+            </q-card-section>
+          </template>
+        </div>
 
         <q-separator inset />
 

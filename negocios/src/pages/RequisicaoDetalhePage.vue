@@ -767,11 +767,11 @@ watch(
     </div>
 
     <q-dialog v-model="dialogRetirar">
-      <q-card flat style="width: 600px; max-width: 95vw">
-        <q-form @submit.prevent="retirar">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+        <q-form class="col column no-wrap" @submit.prevent="retirar">
           <q-item-label header class="text-h6">{{ saida?.label }}</q-item-label>
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <div class="text-caption text-grey-7">Partes</div>
@@ -821,13 +821,13 @@ watch(
     </q-dialog>
 
     <q-dialog v-model="dialogEntregar">
-      <q-card flat style="width: 600px; max-width: 95vw">
-        <q-form @submit.prevent="entregar">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+        <q-form class="col column no-wrap" @submit.prevent="entregar">
           <q-item-label header class="text-h6">
             {{ r?.comcodigo ? 'Entregar ao cliente' : 'Recebido' }}
           </q-item-label>
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <div class="text-caption text-grey-7">Partes</div>
@@ -971,13 +971,13 @@ watch(
     </q-dialog>
 
     <q-dialog v-model="dialogJustificar">
-      <q-card flat style="width: 600px; max-width: 95vw">
-        <q-form @submit.prevent="justificar">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+        <q-form class="col column no-wrap" @submit.prevent="justificar">
           <q-item-label header class="text-h6">
             {{ justificativa.item?.produto.descricao }}
           </q-item-label>
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <div class="text-caption text-grey-7">Motivo</div>

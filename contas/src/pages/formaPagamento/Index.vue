@@ -284,13 +284,13 @@ onMounted(() => store.fetchItems(true))
     </q-page-sticky>
 
     <q-dialog v-model="dialog">
-      <q-card bordered flat style="width: 560px; max-width: 90vw">
+      <q-card bordered flat class="column no-wrap" style="width: 560px; max-width: 90vw">
         <q-item-label header class="text-h6">
           {{ isNovo ? 'Nova forma de pagamento' : 'Editar forma de pagamento' }}
         </q-item-label>
-        <q-form @submit.prevent="submit">
+        <q-form class="col column no-wrap" @submit.prevent="submit">
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12">
                 <MgInput

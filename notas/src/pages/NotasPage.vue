@@ -478,7 +478,7 @@ onMounted(async () => {
 
     <!-- Dialog: Gerar NFC-e Faltantes -->
     <q-dialog v-model="showDialogNfce">
-      <q-card flat style="width: 600px; max-width: 90vw">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
         <q-item-label header class="text-h6">Gerar NFC-e Faltantes</q-item-label>
 
         <q-separator inset />
@@ -487,7 +487,7 @@ onMounted(async () => {
           >Negócios fechados sem NFC-e (últimos 30 dias)</q-card-section
         >
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <!-- Loading -->
           <div v-if="controleStore.loadingNegocios" class="text-center q-pa-lg">
             <q-spinner color="primary" size="2em" />

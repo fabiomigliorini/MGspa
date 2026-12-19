@@ -270,233 +270,235 @@ const salvarDetalhes = async () => {
 <template>
   <!-- DIALOG EDITAR DETALHES -->
   <q-dialog v-model="DialogDetalhes">
-    <q-card bordered flat style="width: 800px; max-width: 80vw">
-      <q-form @submit="salvarDetalhes()">
+    <q-card bordered flat class="column no-wrap" style="width: 800px; max-width: 80vw">
+      <q-form class="col column no-wrap" @submit="salvarDetalhes()">
         <q-item-label header class="text-h6"> Editar Detalhes </q-item-label>
 
         <q-separator inset />
 
-        <q-card-section class="row q-col-gutter-md">
-          <MgInput
-            class="col-md-3 col-sm-6 col-xs-12"
-            outlined
-            v-model="modelPessoa.cnpj"
-            :label="modelPessoa.fisica ? 'CPF' : 'CNPJ'"
-            :mask="modelPessoa.fisica ? '###.###.###-##' : 'XX.XXX.XXX/XXXX-##'"
-            unmasked-value
-            disable
-          />
-          <MgInput
-            class="col-md-3 col-sm-6 col-xs-12"
-            outlined
-            v-model="modelPessoa.rg"
-            v-if="modelPessoa.fisica == true"
-            label="RG"
-            unmasked-value
-          />
-          <input-ie
-            class="col-md-3 col-sm-6 col-xs-12"
-            v-model="modelPessoa.ie"
-            label="Inscrição Estadual"
-            disable
-          />
-          <MgInput
-            class="col-md-3 col-sm-6 col-xs-12"
-            outlined
-            v-model="modelPessoa.inscricaomunicipal"
-            label="Inscrição Municipal"
-            maxlength="15"
-          />
-          <!-- A nota de servico pre-seleciona a retencao ao escolher este tomador (TASK-282) -->
-          <MgSelect
-            :class="
-              modelPessoa.fisica ? 'col-md-6 col-sm-6 col-xs-12' : 'col-md-3 col-sm-6 col-xs-12'
-            "
-            v-model="modelPessoa.retemiss"
-            label="Retenção do ISS"
-            :options="[
-              { label: 'Não retém', value: false },
-              { label: 'Retém', value: true },
-            ]"
-            map-options
-            emit-value
-          />
-          <MgInputData
-            type="date"
-            :class="
-              modelPessoa.fisica ? 'col-md-6 col-sm-6 col-xs-12' : 'col-md-4 col-sm-6 col-xs-12'
-            "
-            v-model="modelPessoa.nascimento"
-            :label="modelPessoa.fisica ? 'Nascimento' : 'Fundação'"
-          />
+        <div class="col scroll">
+          <q-card-section class="row q-col-gutter-md">
+            <MgInput
+              class="col-md-3 col-sm-6 col-xs-12"
+              outlined
+              v-model="modelPessoa.cnpj"
+              :label="modelPessoa.fisica ? 'CPF' : 'CNPJ'"
+              :mask="modelPessoa.fisica ? '###.###.###-##' : 'XX.XXX.XXX/XXXX-##'"
+              unmasked-value
+              disable
+            />
+            <MgInput
+              class="col-md-3 col-sm-6 col-xs-12"
+              outlined
+              v-model="modelPessoa.rg"
+              v-if="modelPessoa.fisica == true"
+              label="RG"
+              unmasked-value
+            />
+            <input-ie
+              class="col-md-3 col-sm-6 col-xs-12"
+              v-model="modelPessoa.ie"
+              label="Inscrição Estadual"
+              disable
+            />
+            <MgInput
+              class="col-md-3 col-sm-6 col-xs-12"
+              outlined
+              v-model="modelPessoa.inscricaomunicipal"
+              label="Inscrição Municipal"
+              maxlength="15"
+            />
+            <!-- A nota de servico pre-seleciona a retencao ao escolher este tomador (TASK-282) -->
+            <MgSelect
+              :class="
+                modelPessoa.fisica ? 'col-md-6 col-sm-6 col-xs-12' : 'col-md-3 col-sm-6 col-xs-12'
+              "
+              v-model="modelPessoa.retemiss"
+              label="Retenção do ISS"
+              :options="[
+                { label: 'Não retém', value: false },
+                { label: 'Retém', value: true },
+              ]"
+              map-options
+              emit-value
+            />
+            <MgInputData
+              type="date"
+              :class="
+                modelPessoa.fisica ? 'col-md-6 col-sm-6 col-xs-12' : 'col-md-4 col-sm-6 col-xs-12'
+              "
+              v-model="modelPessoa.nascimento"
+              :label="modelPessoa.fisica ? 'Nascimento' : 'Fundação'"
+            />
 
-          <MgInputFormatado
-            outlined
-            v-model="modelPessoa.fantasia"
-            label="Fantasia"
-            :rules="[(val) => (val && val.length > 0) || 'Nome Fantasia é Obrigatório']"
-            autofocus
-            class="col-md-4 col-sm-6 col-xs-12"
-          />
-          <MgInputFormatado
-            outlined
-            v-model="modelPessoa.pessoa"
-            label="Razão Social"
-            :rules="[(val) => (val && val.length > 0) || 'Razão Social é Obrigatório']"
-            class="col-md-4 col-sm-6 col-xs-12"
-          />
-          <select-grupo-economico
-            class="col-md-4 col-sm-6 col-xs-12"
-            v-model="modelPessoa.codgrupoeconomico"
-            label="Grupo Econômico"
-            permite-adicionar
-            clearable
-            @adicionar="criarGrupoEconomico"
-          />
-
-          <template v-if="modelPessoa.fisica">
-            <select-cidade
+            <MgInputFormatado
+              outlined
+              v-model="modelPessoa.fantasia"
+              label="Fantasia"
+              :rules="[(val) => (val && val.length > 0) || 'Nome Fantasia é Obrigatório']"
+              autofocus
               class="col-md-4 col-sm-6 col-xs-12"
-              v-model="modelPessoa.codcidadenascimento"
-              label="Nascido em"
-              clearable
             />
             <MgInputFormatado
-              class="col-md-4 col-sm-6 col-xs-12"
               outlined
-              v-model="modelPessoa.pai"
-              label="Nome do Pai"
-            />
-            <MgInputFormatado
+              v-model="modelPessoa.pessoa"
+              label="Razão Social"
+              :rules="[(val) => (val && val.length > 0) || 'Razão Social é Obrigatório']"
               class="col-md-4 col-sm-6 col-xs-12"
-              outlined
-              v-model="modelPessoa.mae"
-              label="Nome da Mãe"
             />
-            <template v-if="sPessoa.item?.permissaoRH">
-              <MgInput
-                class="col-md-4 col-sm-6 col-xs-12"
-                outlined
-                v-model="modelPessoa.tituloeleitor"
-                mask="####.####.####"
-                label="Título de Eleitor"
-                unmasked-value
-              />
-              <MgInput
-                class="col-md-2 col-sm-3 col-xs-6"
-                outlined
-                v-model="modelPessoa.titulozona"
-                label="Zona"
-                mask="###"
-                unmasked-value
-              />
-              <MgInput
-                class="col-md-2 col-sm-3 col-xs-6"
-                outlined
-                v-model="modelPessoa.titulosecao"
-                label="Seção"
-                mask="####"
-                unmasked-value
-              />
-              <MgInput
-                class="col-md-4 col-sm-4 col-xs-12"
-                outlined
-                v-model="modelPessoa.pispasep"
-                label="PIS/PASEP"
-                mask="###.#####.##-#"
-                unmasked-value
-              />
-              <MgInput
-                class="col-md-4 col-sm-3 col-xs-12"
-                outlined
-                v-model="modelPessoa.ctps"
-                label="CTPS"
-                inputmode="numeric"
-                mask="#######"
-                unmasked-value
-              />
-              <MgInput
-                class="col-md-2 col-sm-2 col-xs-6"
-                outlined
-                v-model="modelPessoa.seriectps"
-                label="Série"
-                mask="####"
-                inputmode="numeric"
-                unmasked-value
-              />
-              <select-estado
-                class="col-md-2 col-sm-3 col-xs-6"
-                v-model="modelPessoa.codestadoctps"
-                label="UF"
-                clearable
-              />
-              <MgInputData
-                type="date"
-                class="col-md-4 col-sm-6 col-xs-12"
-                v-model="modelPessoa.emissaoctps"
-                label="Emissão CTPS"
-              />
-            </template>
-            <select-estado-civil
+            <select-grupo-economico
               class="col-md-4 col-sm-6 col-xs-12"
-              v-model="modelPessoa.codestadocivil"
+              v-model="modelPessoa.codgrupoeconomico"
+              label="Grupo Econômico"
+              permite-adicionar
               clearable
+              @adicionar="criarGrupoEconomico"
             />
-            <template v-if="sPessoa.item?.permissaoRH">
-              <select-etnia
-                class="col-md-4 col-sm-6 col-xs-12"
-                v-model="modelPessoa.codetnia"
-                clearable
-              />
-            </template>
-            <select-grau-instrucao
-              class="col-md-4 col-sm-6 col-xs-12"
-              v-model="modelPessoa.codgrauinstrucao"
-              clearable
-            />
-          </template>
 
-          <MgInput
-            v-if="sPessoa.item?.permissaoRH"
-            class="col-md-4 col-sm-6 col-xs-12"
-            outlined
-            v-model="modelPessoa.rntrc"
-            label="RNTRC"
-            mask="#########"
-            unmasked-value
-          />
-          <MgSelect
-            class="col-md-8 col-sm-12 col-xs-12"
-            outlined
-            v-model="modelPessoa.tipotransportador"
-            label="Tipo Transportador"
-            :options="[
-              { label: 'Nenhum', value: 0 },
-              { label: 'ETC - Empresa', value: 1 },
-              { label: 'TAC - Autônomo', value: 2 },
-              { label: 'CTC - Cooperativa', value: 3 },
-            ]"
-            map-options
-            emit-value
-            clearable
-          />
-          <MgInput
-            outlined
-            borderless
-            autogrow
-            v-model="modelPessoa.observacoes"
-            label="Observações"
-            type="textarea"
-            class="col-12"
-          />
-          <div class="col-12">
-            <q-toggle v-model="modelPessoa.cliente" label="Cliente" />
-            &nbsp;
-            <q-toggle v-model="modelPessoa.fornecedor" label="Fornecedor" />
-            &nbsp;
-            <q-toggle v-model="modelPessoa.vendedor" label="Vendedor" />
-          </div>
-        </q-card-section>
+            <template v-if="modelPessoa.fisica">
+              <select-cidade
+                class="col-md-4 col-sm-6 col-xs-12"
+                v-model="modelPessoa.codcidadenascimento"
+                label="Nascido em"
+                clearable
+              />
+              <MgInputFormatado
+                class="col-md-4 col-sm-6 col-xs-12"
+                outlined
+                v-model="modelPessoa.pai"
+                label="Nome do Pai"
+              />
+              <MgInputFormatado
+                class="col-md-4 col-sm-6 col-xs-12"
+                outlined
+                v-model="modelPessoa.mae"
+                label="Nome da Mãe"
+              />
+              <template v-if="sPessoa.item?.permissaoRH">
+                <MgInput
+                  class="col-md-4 col-sm-6 col-xs-12"
+                  outlined
+                  v-model="modelPessoa.tituloeleitor"
+                  mask="####.####.####"
+                  label="Título de Eleitor"
+                  unmasked-value
+                />
+                <MgInput
+                  class="col-md-2 col-sm-3 col-xs-6"
+                  outlined
+                  v-model="modelPessoa.titulozona"
+                  label="Zona"
+                  mask="###"
+                  unmasked-value
+                />
+                <MgInput
+                  class="col-md-2 col-sm-3 col-xs-6"
+                  outlined
+                  v-model="modelPessoa.titulosecao"
+                  label="Seção"
+                  mask="####"
+                  unmasked-value
+                />
+                <MgInput
+                  class="col-md-4 col-sm-4 col-xs-12"
+                  outlined
+                  v-model="modelPessoa.pispasep"
+                  label="PIS/PASEP"
+                  mask="###.#####.##-#"
+                  unmasked-value
+                />
+                <MgInput
+                  class="col-md-4 col-sm-3 col-xs-12"
+                  outlined
+                  v-model="modelPessoa.ctps"
+                  label="CTPS"
+                  inputmode="numeric"
+                  mask="#######"
+                  unmasked-value
+                />
+                <MgInput
+                  class="col-md-2 col-sm-2 col-xs-6"
+                  outlined
+                  v-model="modelPessoa.seriectps"
+                  label="Série"
+                  mask="####"
+                  inputmode="numeric"
+                  unmasked-value
+                />
+                <select-estado
+                  class="col-md-2 col-sm-3 col-xs-6"
+                  v-model="modelPessoa.codestadoctps"
+                  label="UF"
+                  clearable
+                />
+                <MgInputData
+                  type="date"
+                  class="col-md-4 col-sm-6 col-xs-12"
+                  v-model="modelPessoa.emissaoctps"
+                  label="Emissão CTPS"
+                />
+              </template>
+              <select-estado-civil
+                class="col-md-4 col-sm-6 col-xs-12"
+                v-model="modelPessoa.codestadocivil"
+                clearable
+              />
+              <template v-if="sPessoa.item?.permissaoRH">
+                <select-etnia
+                  class="col-md-4 col-sm-6 col-xs-12"
+                  v-model="modelPessoa.codetnia"
+                  clearable
+                />
+              </template>
+              <select-grau-instrucao
+                class="col-md-4 col-sm-6 col-xs-12"
+                v-model="modelPessoa.codgrauinstrucao"
+                clearable
+              />
+            </template>
+
+            <MgInput
+              v-if="sPessoa.item?.permissaoRH"
+              class="col-md-4 col-sm-6 col-xs-12"
+              outlined
+              v-model="modelPessoa.rntrc"
+              label="RNTRC"
+              mask="#########"
+              unmasked-value
+            />
+            <MgSelect
+              class="col-md-8 col-sm-12 col-xs-12"
+              outlined
+              v-model="modelPessoa.tipotransportador"
+              label="Tipo Transportador"
+              :options="[
+                { label: 'Nenhum', value: 0 },
+                { label: 'ETC - Empresa', value: 1 },
+                { label: 'TAC - Autônomo', value: 2 },
+                { label: 'CTC - Cooperativa', value: 3 },
+              ]"
+              map-options
+              emit-value
+              clearable
+            />
+            <MgInput
+              outlined
+              borderless
+              autogrow
+              v-model="modelPessoa.observacoes"
+              label="Observações"
+              type="textarea"
+              class="col-12"
+            />
+            <div class="col-12">
+              <q-toggle v-model="modelPessoa.cliente" label="Cliente" />
+              &nbsp;
+              <q-toggle v-model="modelPessoa.fornecedor" label="Fornecedor" />
+              &nbsp;
+              <q-toggle v-model="modelPessoa.vendedor" label="Vendedor" />
+            </div>
+          </q-card-section>
+        </div>
 
         <q-separator inset />
 

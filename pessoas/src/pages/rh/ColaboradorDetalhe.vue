@@ -588,8 +588,8 @@ watch(
 <template>
   <!-- DIALOG RUBRICA -->
   <q-dialog v-model="dialogRubrica">
-    <q-card flat style="width: 600px; max-width: 90vw">
-      <q-form @submit.prevent="submitRubrica()">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
+      <q-form class="col column no-wrap" @submit.prevent="submitRubrica()">
         <q-item-label header class="text-h6">
           <template v-if="isNovaRubrica">Nova Rubrica</template>
           <template v-else>Editar Rubrica</template>
@@ -597,7 +597,7 @@ watch(
 
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <!-- CATÁLOGO -->
             <div class="col-12">

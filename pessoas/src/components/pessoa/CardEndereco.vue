@@ -317,16 +317,16 @@ const baixo = async (codpessoa, codpessoaendereco) => {
 <template>
   <!-- DIALOG NOVO/EDITAR ENDEREÇO -->
   <q-dialog v-model="dialogEndereco">
-    <q-card bordered flat style="width: 600px; max-width: 90vw">
+    <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">
         <template v-if="enderecoNovo"> Novo Endereço </template>
         <template v-else> Editar Endereço </template>
       </q-item-label>
 
-      <q-form @submit="submit()">
+      <q-form class="col column no-wrap" @submit="submit()">
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-xs-12 col-sm-3">
               <MgInput

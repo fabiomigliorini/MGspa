@@ -206,13 +206,13 @@ const fecharRelatorio = () => {
 
   <!-- Dialog Editar Cliente / Crédito -->
   <q-dialog v-model="modelDialogCliente">
-    <q-card bordered flat>
-      <q-form @submit="salvarCliente()">
+    <q-card bordered flat class="column no-wrap">
+      <q-form class="col column no-wrap" @submit="salvarCliente()">
         <q-item-label header class="text-h6"> Editar Cliente e Crédito </q-item-label>
 
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <MgInput
             outlined
             autogrow

@@ -434,8 +434,8 @@ async function fecharCorte() {
 
   <!-- contagem inicial ou final -->
   <q-dialog v-model="dialogContagem">
-    <q-card flat style="width: 400px; max-width: 95vw">
-      <q-form @submit.prevent="salvarContagem">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvarContagem">
         <q-item-label header class="text-h6 row items-center no-wrap">
           Contagem {{ momento }} · {{ nomeDoBloco(bloco) }}
           <q-space />
@@ -460,7 +460,7 @@ async function fecharCorte() {
           {{ nomeDoBloco(bloco) }} na abertura {{ reais(aberturaDoBloco(bloco)) }}
         </q-card-section>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <ContagemCaixa
             ref="contagemCaixa"
             v-model="contagem"

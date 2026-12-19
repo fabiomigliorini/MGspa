@@ -210,12 +210,12 @@ const excluir = (item) => {
 
   <!-- Historico: todos os meses, com editar e excluir -->
   <q-dialog v-model="dialogHistorico">
-    <q-card flat style="width: 400px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 90vw">
       <q-item-label header class="text-h6">Histórico do Simples</q-item-label>
 
       <q-separator inset />
 
-      <q-list v-if="lista.length" separator>
+      <q-list v-if="lista.length" separator class="col scroll">
         <q-item v-for="item in lista" :key="item.codfilialsimples">
           <q-item-section avatar>
             <q-icon name="percent" color="grey-6" />

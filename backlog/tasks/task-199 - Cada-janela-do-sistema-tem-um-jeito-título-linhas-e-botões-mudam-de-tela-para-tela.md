@@ -3,10 +3,11 @@ id: TASK-199
 title: >-
   Cada janela do sistema tem um jeito: título, linhas e botões mudam de tela
   para tela
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@fabio'
 created_date: '2026-10-06 19:43'
-updated_date: '2026-11-21 23:55'
+updated_date: '2026-12-19 21:52'
 labels:
   - components
 dependencies: []
@@ -43,6 +44,9 @@ Dúvida para o Fábio antes de começar: o modelo de títulos usa q-card bordere
 - [x] #7 Diálogos do @components (componentes compartilhados) no modelo (título overline, linha abaixo do título e acima dos botões, explicação no corpo)
 - [x] #8 Usuários do caixa (cadeado do portador): lista longa rola só no corpo da janela; título, legenda e botões ficam fixos e os cantos arredondados não se perdem
 - [x] #9 Usuários do caixa: usuário inativo aparece com o selo laranja Inativo, não só riscado
+- [x] #10 Janela do dia da escala (pessoas): só o meio rola; título e botões ficam fixos e o canto arredondado não se perde
+- [x] #11 Regra da rolagem da janela escrita no doc-9 (Padrão visual das telas)
+- [x] #12 Demais janelas revisadas: a que passa da altura da tela rola só o meio, no padrão do doc-9
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -57,4 +61,8 @@ Revisão do backlog com o Fábio (10/10/2026, 2ª varredura): contagem nova (arq
 21/11/2026 — O Fábio mudou o modelo do título das janelas: sai o text-overline em maiúsculas e entra o mesmo título discreto dos cards (TASK-294), <q-item-label header>Novo E-mail</q-item-label>, em letra normal; com botões, class="row items-center no-wrap" + q-space. As linhas q-separator inset abaixo do título e acima dos botões continuam. Aplicado nas 21 janelas dos cards da tela da pessoa (pessoas/src/components/pessoa/Card*.vue).
 
 21/11/2026 — Modelo de janela mudou (doc-9, TASK-294): título <q-item-label header class="text-h6"> em letra normal (sai o text-overline maiúsculo), q-separator inset abaixo do título e acima dos botões, q-card flat, botões flat, Cancelar grey-8 tabindex -1, sem persistent. Aplicado nas janelas de todos os apps e de components/ na varredura da TASK-294. Exceções mantidas: janela de sincronização do PDV continua persistent (fechar no meio aborta a sincronização), pesquisa F1 (MgDialogPesquisaProduto/DialogPesquisaProduto) e assistente de pagamento do PDV sem título, editores do agro em tela cheia sobre o mapa.
+
+19/12/2026 — Janela do dia da escala (pessoas/src/components/escala/DialogDia.vue): quem rolava era o q-card inteiro (o Quasar põe overflow: auto e max-height calc(100vh - 48px) no filho direto do q-dialog), e a barra comia o canto arredondado da direita. Agora o q-card é column no-wrap; no modo ver, régua, contas e lista ficam numa div col scroll; nos formulários (alterar o dia, trocar folga, incluir batida, desconsiderar, atestado) o q-form é col column no-wrap e o q-card-section é col scroll. Título, legenda e botões ficam fixos. Receita medida no Chrome headless com o Quasar 2.19.3 do projeto (viewport 1280x720): card 672/672 sem rolar, corpo rola, botões visíveis; com q-form aninhado também (o .column > .col do Quasar já dá min-height: 0). Regra escrita no doc-9, seção Janela (q-dialog), e o exemplo do doc já vem com column no-wrap / col column no-wrap / col scroll.
+
+19/12/2026 — Revisão das outras 277 janelas (q-dialog) dos seis apps e do components/: 92 que podem passar da altura da tela (lista de registros, formulário de 6+ linhas, foto/QR, ou já rolando o card inteiro) passaram para a receita do doc-9, em 88 arquivos. Pessoas 28 (cards da pessoa, escala, ponto, RH, empresa, feriado, lixeira de mídia); contas 14 e estoque 3; notas 13 e agro 8; negocios 15 e components 11 (MgPagamentoForm vale para Receber/Pagar títulos e o Editar do pagamento do contas). Algumas só passam da tela no celular, quando os campos de duas colunas empilham. Seção com row/q-col-gutter ou q-gutter no próprio elemento: embrulhada numa div col scroll, porque a margem negativa do gutter subiria a área de rolagem por cima do título. Legenda (text-caption) logo abaixo do título ficou fixa, fora da rolagem. LacunasDialog e Consultar PIX do contas tinham flex/max-height à mão no card: passaram para a receita. Ficaram como estavam: as janelas curtas (cerca de 180); tela cheia/maximized, visualizadores de PDF/XML com iframe de 90vh, pesquisa F1, assistente de pagamento, sincronização do PDV, editores do agro; as que já seguiam a receita (algumas ainda com max-height 90vh no card, que não atrapalha: PortadorUsuariosDialog, CaixaItemFechamentosDialog, DialogCiente, MgTermoRosto); as que limitam uma seção com altura fixa e só passam da tela em tela muito baixa (conferência do estoque 65vh, item da nota 55vh com q-scroll-area, Gerar Transferências 50vh, CardDependentes 60vh, DialogCopiarHorario 50vh, DialogRecargaAvulsa 45vh, InputBarras 400px, MgHistorico 60vh, MaquinetaCaixaDialog 400px); e os assistentes com q-stepper (vale novo, WizardPessoa) e o AcertoModal (grade com q-scroll-area fixa). Prettier e eslint limpos nos arquivos mexidos.
 <!-- SECTION:NOTES:END -->

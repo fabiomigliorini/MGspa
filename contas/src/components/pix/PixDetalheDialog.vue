@@ -29,14 +29,14 @@ const origemQr = (item) => [item.usuariocobranca, item.pdv].filter(Boolean).join
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card v-if="item" flat style="width: 600px; max-width: 90vw">
+    <q-card v-if="item" flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">
         <template v-if="pendente">Cobrança PIX aguardando pagamento</template>
         <template v-else>PIX recebido</template>
       </q-item-label>
       <q-separator inset />
 
-      <q-list class="row">
+      <q-list class="row col scroll">
         <q-item class="col-12 col-sm-6">
           <q-item-section avatar>
             <q-icon name="payments" color="grey-6" />

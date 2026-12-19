@@ -116,15 +116,15 @@ watch(
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card flat style="width: 800px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 800px; max-width: 95vw">
       <q-item-label header class="text-h6"
         >{{ isEditMode ? 'Editar' : 'Adicionar' }} Tributo</q-item-label
       >
 
       <q-separator inset />
 
-      <q-form @submit.prevent="handleSave">
-        <q-card-section class="q-pt-md q-pb-md" style="max-height: 70vh; overflow-y: auto">
+      <q-form class="col column no-wrap" @submit.prevent="handleSave">
+        <q-card-section class="col scroll q-pt-md q-pb-md">
           <div class="row q-col-gutter-md">
             <!-- Tributo -->
             <div class="col-12">

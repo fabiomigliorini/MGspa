@@ -325,8 +325,8 @@ async function salvar() {
 
     <!-- Dialog Finalizar -->
     <q-dialog v-model="dialogFinalizar">
-      <q-card bordered flat style="width: 600px; max-width: 90vw">
-        <q-form @submit.prevent="salvar">
+      <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
+        <q-form class="col column no-wrap" @submit.prevent="salvar">
           <q-item-label header class="text-h6">Finalizar agrupamento</q-item-label>
           <q-separator inset />
           <q-card-section class="text-caption text-grey-7 q-pb-none">
@@ -339,7 +339,7 @@ async function salvar() {
             </span>
           </q-card-section>
 
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-xs-12">
                 <SelectPessoa

@@ -66,51 +66,53 @@ const submit = async () => {
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-    <q-card style="width: 500px; max-width: 95vw">
+    <q-card class="column no-wrap" style="width: 500px; max-width: 95vw">
       <q-item-label header class="text-h6"
         >{{ isNovo ? 'Novo' : 'Editar' }} Tipo de Veículo</q-item-label
       >
 
       <q-separator inset />
 
-      <q-form @submit.prevent="submit">
-        <q-card-section class="q-gutter-md">
-          <MgInput
-            v-model="form.veiculotipo"
-            label="Nome *"
-            outlined
-            autofocus
-            maxlength="50"
-            :rules="[(v) => !!v || 'Nome é obrigatório']"
-          />
-
-          <div class="row q-col-gutter-md">
-            <div class="col-6">
-              <q-toggle v-model="form.tracao" label="Tração" color="primary" />
-            </div>
-            <div class="col-6">
-              <q-toggle v-model="form.reboque" label="Reboque" color="primary" />
-            </div>
-          </div>
-
-          <div>
-            <div class="text-caption text-grey-7 q-mb-xs">Rodado</div>
-            <q-option-group
-              v-model="form.tiporodado"
-              :options="TIPO_RODADO_OPTIONS"
-              color="primary"
+      <q-form class="col column no-wrap" @submit.prevent="submit">
+        <div class="col scroll">
+          <q-card-section class="q-gutter-md">
+            <MgInput
+              v-model="form.veiculotipo"
+              label="Nome *"
+              outlined
+              autofocus
+              maxlength="50"
+              :rules="[(v) => !!v || 'Nome é obrigatório']"
             />
-          </div>
 
-          <div>
-            <div class="text-caption text-grey-7 q-mb-xs">Carroceria</div>
-            <q-option-group
-              v-model="form.tipocarroceria"
-              :options="TIPO_CARROCERIA_OPTIONS"
-              color="primary"
-            />
-          </div>
-        </q-card-section>
+            <div class="row q-col-gutter-md">
+              <div class="col-6">
+                <q-toggle v-model="form.tracao" label="Tração" color="primary" />
+              </div>
+              <div class="col-6">
+                <q-toggle v-model="form.reboque" label="Reboque" color="primary" />
+              </div>
+            </div>
+
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Rodado</div>
+              <q-option-group
+                v-model="form.tiporodado"
+                :options="TIPO_RODADO_OPTIONS"
+                color="primary"
+              />
+            </div>
+
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Carroceria</div>
+              <q-option-group
+                v-model="form.tipocarroceria"
+                :options="TIPO_CARROCERIA_OPTIONS"
+                color="primary"
+              />
+            </div>
+          </q-card-section>
+        </div>
 
         <q-separator inset />
 

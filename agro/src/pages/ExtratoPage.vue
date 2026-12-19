@@ -211,14 +211,14 @@ onMounted(async () => {
 
     <!-- Ajuste manual -->
     <q-dialog v-model="dialog">
-      <q-card flat style="width: 520px; max-width: 90vw">
-        <q-form @submit.prevent="store.salvarAjuste">
+      <q-card flat class="column no-wrap" style="width: 520px; max-width: 90vw">
+        <q-form class="col column no-wrap" @submit.prevent="store.salvarAjuste">
           <q-item-label header class="text-h6">Ajuste manual</q-item-label>
           <q-separator inset />
           <q-card-section class="text-caption text-grey-7 q-pb-none"
             >Lançamento complementar (não altera os automáticos)</q-card-section
           >
-          <q-card-section class="q-pt-md">
+          <q-card-section class="col scroll q-pt-md">
             <div class="row q-col-gutter-md">
               <div class="col-6">
                 <q-select

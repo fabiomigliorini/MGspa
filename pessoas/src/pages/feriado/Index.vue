@@ -275,8 +275,8 @@ onMounted(async () => {
 
   <!-- DIALOG GERAR ANO -->
   <q-dialog v-model="dialogGerarAno">
-    <q-card bordered flat style="width: 400px; max-width: 90vw">
-      <q-form @submit="submitGerarAno()">
+    <q-card bordered flat class="column no-wrap" style="width: 400px; max-width: 90vw">
+      <q-form class="col column no-wrap" @submit="submitGerarAno()">
         <q-item-label header class="text-h6">Gerar Feriados</q-item-label>
 
         <q-separator inset />
@@ -296,7 +296,7 @@ onMounted(async () => {
           />
         </q-card-section>
 
-        <q-card-section v-else>
+        <q-card-section v-else class="col scroll">
           <div class="text-body2 q-mb-sm">
             <q-icon name="done" color="green" class="q-mr-xs" />
             {{ resultadoGerar.duplicados }} feriados duplicados do ano anterior para

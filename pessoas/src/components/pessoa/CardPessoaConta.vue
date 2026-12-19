@@ -209,16 +209,16 @@ const submit = () => {
 <template>
   <!-- Dialog nova conta -->
   <q-dialog v-model="dialogNovaConta">
-    <q-card bordered flat style="width: 600px; max-width: 90vw">
+    <q-card bordered flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">
         <template v-if="editarConta === false">Nova Conta Bancária</template>
         <template v-else>Editar Conta Bancária</template>
       </q-item-label>
 
-      <q-form @submit="submit()">
+      <q-form class="col column no-wrap" @submit="submit()">
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="q-col-gutter-md">
             <q-radio
               v-model="modelContaBancaria.radio"

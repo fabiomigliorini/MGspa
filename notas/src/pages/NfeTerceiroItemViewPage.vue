@@ -852,114 +852,116 @@ watch(codnfeterceiroitem, () => carregarAnalise())
 
       <!-- Dialog: Informar Detalhes -->
       <q-dialog v-model="showDetalhes">
-        <q-card flat style="width: 900px; max-width: 95vw">
-          <q-form @submit.prevent="salvarDetalhes">
+        <q-card flat class="column no-wrap" style="width: 900px; max-width: 95vw">
+          <q-form class="col column no-wrap" @submit.prevent="salvarDetalhes">
             <q-item-label header class="text-h6">Informar Detalhes</q-item-label>
 
             <q-separator inset />
 
-            <q-card-section class="q-pb-none">
-              <MgSelectProdutoBarra
-                v-model="formDetalhes.codprodutobarra"
-                label="Produto"
-                clearable
-                :bottom-slots="false"
-              />
-              <div class="text-caption text-grey-7 q-mt-xs" v-if="item.xprod">
-                Descrição na NFe: {{ item.xprod }}
-              </div>
-            </q-card-section>
+            <div class="col scroll">
+              <q-card-section class="q-pb-none">
+                <MgSelectProdutoBarra
+                  v-model="formDetalhes.codprodutobarra"
+                  label="Produto"
+                  clearable
+                  :bottom-slots="false"
+                />
+                <div class="text-caption text-grey-7 q-mt-xs" v-if="item.xprod">
+                  Descrição na NFe: {{ item.xprod }}
+                </div>
+              </q-card-section>
 
-            <q-card-section class="q-py-none">
-              <div class="row q-col-gutter-sm">
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">EAN</div>
-                  <div class="text-body2">{{ item.cean || '-' }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Referência</div>
-                  <div class="text-body2">{{ item.cprod }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Total</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vprod) }}</div>
-                </div>
+              <q-card-section class="q-py-none">
+                <div class="row q-col-gutter-sm">
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">EAN</div>
+                    <div class="text-body2">{{ item.cean || '-' }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">Referência</div>
+                    <div class="text-body2">{{ item.cprod }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">Total</div>
+                    <div class="text-body2">R$ {{ formataNumero(item.vprod) }}</div>
+                  </div>
 
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">EAN Trib</div>
-                  <div class="text-body2">{{ item.ceantrib || '-' }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">NCM</div>
-                  <div class="text-body2">{{ item.ncm }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">IPI Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.ipivipi) }}</div>
-                </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">EAN Trib</div>
+                    <div class="text-body2">{{ item.ceantrib || '-' }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">NCM</div>
+                    <div class="text-body2">{{ item.ncm }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">IPI Valor</div>
+                    <div class="text-body2">R$ {{ formataNumero(item.ipivipi) }}</div>
+                  </div>
 
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Quantidade / UM</div>
-                  <div class="text-body2">{{ formataNumero(item.qcom, 2) }} {{ item.ucom }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">CEST</div>
-                  <div class="text-body2">{{ item.cest || '-' }}</div>
-                </div>
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">ICMS ST Valor</div>
-                  <div class="text-body2">R$ {{ formataNumero(item.vicmsst) }}</div>
-                </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">Quantidade / UM</div>
+                    <div class="text-body2">{{ formataNumero(item.qcom, 2) }} {{ item.ucom }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">CEST</div>
+                    <div class="text-body2">{{ item.cest || '-' }}</div>
+                  </div>
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">ICMS ST Valor</div>
+                    <div class="text-body2">R$ {{ formataNumero(item.vicmsst) }}</div>
+                  </div>
 
-                <div class="col-6 col-sm-4">
-                  <div class="text-caption text-grey-7">Preço</div>
-                  <div class="text-body2">{{ formataNumero(item.vuncom, 2) }}</div>
-                </div>
-              </div>
-            </q-card-section>
-
-            <q-separator class="q-my-md" />
-
-            <q-card-section class="q-py-none">
-              <div class="row q-col-gutter-md items-start">
-                <div class="col-4">
-                  <MgInputValor v-model="formDetalhes.margem" label="Margem %" dense />
-                </div>
-                <div class="col-4">
-                  <MgInputValor v-model="formDetalhes.complemento" label="Outros Custos" dense />
-                </div>
-                <div class="col-4">
-                  <div class="text-caption text-grey-7">Total Custo</div>
-                  <div class="text-subtitle1 text-weight-bold">
-                    R$
-                    {{
-                      analise?.vcusto !== null && analise?.vcusto !== undefined
-                        ? formataNumero(
-                            analise.vcusto -
-                              (Number(item.complemento) || 0) +
-                              (Number(formDetalhes.complemento) || 0),
-                          )
-                        : formataNumero(
-                            (item.vprod || 0) +
-                              (item.ipivipi || 0) +
-                              (item.vicmsst || 0) +
-                              (formDetalhes.complemento || 0),
-                          )
-                    }}
+                  <div class="col-6 col-sm-4">
+                    <div class="text-caption text-grey-7">Preço</div>
+                    <div class="text-body2">{{ formataNumero(item.vuncom, 2) }}</div>
                   </div>
                 </div>
-              </div>
-            </q-card-section>
+              </q-card-section>
 
-            <q-card-section class="q-pt-md">
-              <MgInput
-                v-model="formDetalhes.observacoes"
-                label="Observações"
-                outlined
-                dense
-                maxlength="500"
-              />
-            </q-card-section>
+              <q-separator class="q-my-md" />
+
+              <q-card-section class="q-py-none">
+                <div class="row q-col-gutter-md items-start">
+                  <div class="col-4">
+                    <MgInputValor v-model="formDetalhes.margem" label="Margem %" dense />
+                  </div>
+                  <div class="col-4">
+                    <MgInputValor v-model="formDetalhes.complemento" label="Outros Custos" dense />
+                  </div>
+                  <div class="col-4">
+                    <div class="text-caption text-grey-7">Total Custo</div>
+                    <div class="text-subtitle1 text-weight-bold">
+                      R$
+                      {{
+                        analise?.vcusto !== null && analise?.vcusto !== undefined
+                          ? formataNumero(
+                              analise.vcusto -
+                                (Number(item.complemento) || 0) +
+                                (Number(formDetalhes.complemento) || 0),
+                            )
+                          : formataNumero(
+                              (item.vprod || 0) +
+                                (item.ipivipi || 0) +
+                                (item.vicmsst || 0) +
+                                (formDetalhes.complemento || 0),
+                            )
+                      }}
+                    </div>
+                  </div>
+                </div>
+              </q-card-section>
+
+              <q-card-section class="q-pt-md">
+                <MgInput
+                  v-model="formDetalhes.observacoes"
+                  label="Observações"
+                  outlined
+                  dense
+                  maxlength="500"
+                />
+              </q-card-section>
+            </div>
 
             <q-separator inset />
 

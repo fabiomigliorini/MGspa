@@ -181,23 +181,23 @@ async function salvar() {
       ref="cardRef"
       flat
       tabindex="0"
-      class="no-outline"
+      class="no-outline column no-wrap"
       :style="{ width: form.sinal > 0 ? '600px' : '400px', maxWidth: '95vw' }"
       @keydown="tecla"
     >
-      <q-form @submit.prevent="avancar">
+      <q-form class="col column no-wrap" @submit.prevent="avancar">
         <q-item-label header class="text-h6">
           {{ titulo }}
         </q-item-label>
         <q-separator inset />
 
         <!-- PASSO 1: O ITEM -->
-        <q-card-section v-if="passo === 1">
+        <q-card-section v-if="passo === 1" class="col scroll">
           <ListaOpcoes ref="listaRef" :opcoes="opcoesItem" @escolher="escolherItem" />
         </q-card-section>
 
         <!-- PASSO 2: AS LINHAS -->
-        <q-card-section v-else-if="passo === 2">
+        <q-card-section v-else-if="passo === 2" class="col scroll">
           <ContagemCaixa
             v-if="form.sinal < 0"
             v-model="form.saida"
@@ -267,7 +267,7 @@ async function salvar() {
         </q-card-section>
 
         <!-- PASSO 3: DATA, TOTAL E OBSERVAÇÃO -->
-        <q-card-section v-else>
+        <q-card-section v-else class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgInputData

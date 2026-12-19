@@ -63,8 +63,8 @@ async function conferir() {
 
 <template>
   <q-dialog v-model="aberto">
-    <q-card flat style="width: 400px; max-width: 95vw">
-      <q-form @submit.prevent="conferir">
+    <q-card flat class="column no-wrap" style="width: 400px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="conferir">
         <q-item-label header class="text-h6">Conferir com o borderô</q-item-label>
         <q-separator inset />
 
@@ -73,7 +73,7 @@ async function conferir() {
           <q-card-section class="text-caption text-grey-7 q-pb-none">
             Fotografe o relatório da maquininha. A foto fica no período.
           </q-card-section>
-          <q-card-section class="relative-position">
+          <q-card-section class="col scroll relative-position">
             <MgSlim label="Toque para fotografar o borderô" @imagem="anexarFoto" />
             <q-inner-loading :showing="salvando" color="primary" />
           </q-card-section>
@@ -87,7 +87,7 @@ async function conferir() {
               O período termina agora: o próximo cartão já cai no seguinte.
             </template>
           </q-card-section>
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-5">
                 <MgInputValor

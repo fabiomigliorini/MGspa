@@ -145,10 +145,10 @@ async function gerar(selecao, imagem) {
     @show="montar"
     @hide="desmontar"
   >
-    <q-card flat style="width: 600px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
       <q-item-label header class="text-h6">{{ titulo }}</q-item-label>
       <q-separator inset />
-      <q-card-section>
+      <q-card-section class="col scroll">
         <div
           ref="area"
           class="relative-position bg-grey-10 overflow-hidden rounded-borders"

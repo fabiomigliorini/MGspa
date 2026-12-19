@@ -234,17 +234,24 @@ um `<q-card-section class="text-grey-7">` com o texto, ou `MgEmptyState`.
 - Botões `flat`; Cancelar `color="grey-8"` com `tabindex="-1"`; nunca `persistent`.
 - Form: `<q-form @submit.prevent="…">` com validação em `:rules`.
 - Sem `MgInfoCriacao` dentro da janela.
+- **Quem rola é o corpo, nunca o card.** O Quasar limita a janela à altura da tela (menos 48px)
+  e põe `overflow: auto` no card. Se o conteúdo passa da tela, é o card inteiro que rola: título
+  e botões somem na rolagem e a barra come o canto arredondado da direita. Por isso o `q-card` é
+  `column no-wrap` e o corpo é `col scroll` (o `q-card-section`, ou uma `div` quando o corpo já
+  traz o próprio espaçamento, como uma `q-list`). Título, linhas e botões ficam fora dele. Com
+  formulário, o `q-form` fica no meio com `col column no-wrap`. Não precisa de `max-height`. Toda
+  janela nova nasce assim, curta ou comprida: a janela curta fica igual (TASK-199, 19/12/2026).
 
 ```vue
 <q-dialog v-model="dialogEmail">
-  <q-card flat style="width: 600px; max-width: 90vw">
-    <q-form @submit.prevent="submit">
+  <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
+    <q-form class="col column no-wrap" @submit.prevent="submit">
       <q-item-label header class="text-h6">
         <template v-if="emailNovo">Novo E-mail</template>
         <template v-else>Editar E-mail</template>
       </q-item-label>
       <q-separator inset />
-      <q-card-section>…campos…</q-card-section>
+      <q-card-section class="col scroll">…campos…</q-card-section>
       <q-separator inset />
       <q-card-actions align="right">
         <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

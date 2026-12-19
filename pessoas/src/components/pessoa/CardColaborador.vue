@@ -725,8 +725,8 @@ watch(
 
   <!-- Dialog novo Colaborador -->
   <q-dialog v-model="dialogNovoColaborador">
-    <q-card bordered flat style="min-width: 350px">
-      <q-form @submit="submit()">
+    <q-card bordered flat class="column no-wrap" style="min-width: 350px">
+      <q-form class="col column no-wrap" @submit="submit()">
         <q-item-label header class="text-h6">
           <template v-if="editColaborador">Editar Colaborador</template>
           <template v-else>Novo Colaborador</template>
@@ -734,7 +734,7 @@ watch(
 
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <!-- FILIAL -->
             <div class="col-6">

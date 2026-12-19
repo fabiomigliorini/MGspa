@@ -2018,11 +2018,11 @@ onUnmounted(() => {
 
     <!-- Dialog Unificar Notas -->
     <q-dialog v-model="unificarDialog">
-      <q-card flat style="width: 600px; max-width: 90vw">
+      <q-card flat class="column no-wrap" style="width: 600px; max-width: 90vw">
         <q-item-label header class="text-h6">Unificar Notas</q-item-label>
         <q-separator inset />
 
-        <q-card-section class="q-pt-md">
+        <q-card-section class="col scroll q-pt-md">
           <div class="text-body2 q-mb-md">
             Selecione as notas que deseja unificar com a nota atual:
           </div>

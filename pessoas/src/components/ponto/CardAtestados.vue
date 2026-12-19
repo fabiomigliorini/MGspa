@@ -234,13 +234,13 @@ watch(() => props.codcolaborador, carregar)
   />
 
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 600px; max-width: 95vw">
-      <q-form @submit.prevent="salvar()">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6">
           {{ model.codatestado ? 'Alterar atestado' : 'Novo atestado' }}
         </q-item-label>
         <q-separator inset />
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <MgSelect

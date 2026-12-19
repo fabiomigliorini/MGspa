@@ -604,51 +604,53 @@ watch(() => route.fullPath, carregar)
 
     <!-- Dialog Email -->
     <q-dialog v-model="dialogEmail">
-      <q-card bordered flat style="width: 500px; max-width: 90vw">
+      <q-card bordered flat class="column no-wrap" style="width: 500px; max-width: 90vw">
         <q-item-label header class="text-h6">Enviar por e-mail</q-item-label>
-        <q-form @submit.prevent="enviarEmail">
+        <q-form class="col column no-wrap" @submit.prevent="enviarEmail">
           <q-separator inset />
-          <q-card-section v-if="ag?.pessoa_emails?.length">
-            <div class="text-caption text-grey-7 q-mb-xs">E-mails cadastrados</div>
-            <div v-for="e in ag.pessoa_emails" :key="e.codpessoaemail">
-              <q-checkbox
-                v-model="emailsSelecionados"
-                :val="e.email"
-                :label="e.apelido ? `${e.email} (${e.apelido})` : e.email"
+          <div class="col scroll">
+            <q-card-section v-if="ag?.pessoa_emails?.length">
+              <div class="text-caption text-grey-7 q-mb-xs">E-mails cadastrados</div>
+              <div v-for="e in ag.pessoa_emails" :key="e.codpessoaemail">
+                <q-checkbox
+                  v-model="emailsSelecionados"
+                  :val="e.email"
+                  :label="e.apelido ? `${e.email} (${e.apelido})` : e.email"
+                />
+              </div>
+            </q-card-section>
+            <q-separator inset v-if="ag?.pessoa_emails?.length" />
+            <q-card-section>
+              <div class="row items-center q-mb-xs">
+                <div class="text-caption text-grey-7">E-mails adicionais</div>
+                <q-space />
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="add"
+                  color="primary"
+                  @click="emailsExtras.push('')"
+                  tabindex="-1"
+                >
+                  <q-tooltip>Adicionar e-mail</q-tooltip>
+                </q-btn>
+              </div>
+              <MgInput
+                v-for="(_, i) in emailsExtras"
+                :key="i"
+                v-model="emailsExtras[i]"
+                outlined
+                type="email"
+                placeholder="E-mail adicional"
+                class="q-mb-sm"
+                lazy-rules
+                :rules="[(v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'E-mail inválido']"
+                :autofocus="i === 0 && !ag?.pessoa_emails?.length"
               />
-            </div>
-          </q-card-section>
-          <q-separator inset v-if="ag?.pessoa_emails?.length" />
-          <q-card-section>
-            <div class="row items-center q-mb-xs">
-              <div class="text-caption text-grey-7">E-mails adicionais</div>
-              <q-space />
-              <q-btn
-                flat
-                dense
-                round
-                size="sm"
-                icon="add"
-                color="primary"
-                @click="emailsExtras.push('')"
-                tabindex="-1"
-              >
-                <q-tooltip>Adicionar e-mail</q-tooltip>
-              </q-btn>
-            </div>
-            <MgInput
-              v-for="(_, i) in emailsExtras"
-              :key="i"
-              v-model="emailsExtras[i]"
-              outlined
-              type="email"
-              placeholder="E-mail adicional"
-              class="q-mb-sm"
-              lazy-rules
-              :rules="[(v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'E-mail inválido']"
-              :autofocus="i === 0 && !ag?.pessoa_emails?.length"
-            />
-          </q-card-section>
+            </q-card-section>
+          </div>
           <q-separator inset />
           <q-card-actions align="right">
             <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />

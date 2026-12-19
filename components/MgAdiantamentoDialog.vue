@@ -207,117 +207,119 @@ watch(
 
 <template>
   <q-dialog :model-value="modelValue" @update:model-value="(v) => emit('update:modelValue', v)">
-    <q-card flat style="width: 600px; max-width: 95vw">
-      <q-form @submit.prevent="cobrar">
+    <q-card flat class="column no-wrap" style="width: 600px; max-width: 95vw">
+      <q-form class="col column no-wrap" @submit.prevent="cobrar">
         <q-item-label header class="text-h6">Vale / Adiantamento</q-item-label>
         <q-separator inset />
 
-        <q-card-section>
-          <div class="row q-col-gutter-md">
-            <div class="col-12">
-              <q-option-group
-                :model-value="form.codtipotitulo"
-                :options="tipos"
-                :disable="lancou"
-                inline
-                @update:model-value="trocarTipo"
-              />
+        <div class="col scroll">
+          <q-card-section>
+            <div class="row q-col-gutter-md">
+              <div class="col-12">
+                <q-option-group
+                  :model-value="form.codtipotitulo"
+                  :options="tipos"
+                  :disable="lancou"
+                  inline
+                  @update:model-value="trocarTipo"
+                />
+              </div>
+              <div class="col-12 col-sm-5" v-if="comData && !pix">
+                <MgInputData
+                  v-model="form.transacao"
+                  type="timestamp"
+                  default-time="keep"
+                  :seconds="false"
+                  label="Data"
+                  :disable="lancou"
+                  :rules="[(v) => !!v]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-12 col-sm-7" v-if="comFilial">
+                <MgSelectFilial
+                  v-model="form.codfilial"
+                  label="Filial"
+                  :disable="lancou"
+                  :rules="[(v) => !!v]"
+                  lazy-rules
+                />
+              </div>
+              <div
+                v-if="comData && !pix && trocaMes"
+                class="col-12 text-caption text-orange-9 row no-wrap items-center"
+              >
+                <q-icon name="warning" size="xs" class="q-mr-xs" />
+                Data de outro mês: pode afetar a DIMP e relatórios já apurados.
+              </div>
+              <div class="col-12">
+                <MgSelectPessoa
+                  v-model="form.codpessoa"
+                  label="Pessoa"
+                  autofocus
+                  :disable="lancou"
+                  :rules="[(v) => !!v]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-12 col-sm-6">
+                <MgInputValor
+                  v-model="form.valor"
+                  label="Valor"
+                  prefix="R$"
+                  :min="0.01"
+                  :disable="lancou || !!pix"
+                  :rules="[(v) => v > 0]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-12 col-sm-6">
+                <MgInputData
+                  v-model="form.vencimento"
+                  label="Vencimento"
+                  :disable="lancou"
+                  :rules="[(v) => !!v]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-12">
+                <MgSelectContaContabil
+                  v-model="form.codcontacontabil"
+                  :disable="lancou"
+                  :rules="[(v) => !!v]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-12">
+                <MgInput
+                  v-model="form.referente"
+                  label="Referente a (sai no recibo)"
+                  maxlength="255"
+                  :disable="lancou"
+                />
+              </div>
+              <div class="col-12">
+                <MgInput
+                  v-model="form.observacao"
+                  label="Observação (interna)"
+                  maxlength="255"
+                  :disable="lancou"
+                />
+              </div>
             </div>
-            <div class="col-12 col-sm-5" v-if="comData && !pix">
-              <MgInputData
-                v-model="form.transacao"
-                type="timestamp"
-                default-time="keep"
-                :seconds="false"
-                label="Data"
-                :disable="lancou"
-                :rules="[(v) => !!v]"
-                lazy-rules
-              />
-            </div>
-            <div class="col-12 col-sm-7" v-if="comFilial">
-              <MgSelectFilial
-                v-model="form.codfilial"
-                label="Filial"
-                :disable="lancou"
-                :rules="[(v) => !!v]"
-                lazy-rules
-              />
-            </div>
-            <div
-              v-if="comData && !pix && trocaMes"
-              class="col-12 text-caption text-orange-9 row no-wrap items-center"
-            >
-              <q-icon name="warning" size="xs" class="q-mr-xs" />
-              Data de outro mês: pode afetar a DIMP e relatórios já apurados.
-            </div>
-            <div class="col-12">
-              <MgSelectPessoa
-                v-model="form.codpessoa"
-                label="Pessoa"
-                autofocus
-                :disable="lancou"
-                :rules="[(v) => !!v]"
-                lazy-rules
-              />
-            </div>
-            <div class="col-12 col-sm-6">
-              <MgInputValor
-                v-model="form.valor"
-                label="Valor"
-                prefix="R$"
-                :min="0.01"
-                :disable="lancou || !!pix"
-                :rules="[(v) => v > 0]"
-                lazy-rules
-              />
-            </div>
-            <div class="col-12 col-sm-6">
-              <MgInputData
-                v-model="form.vencimento"
-                label="Vencimento"
-                :disable="lancou"
-                :rules="[(v) => !!v]"
-                lazy-rules
-              />
-            </div>
-            <div class="col-12">
-              <MgSelectContaContabil
-                v-model="form.codcontacontabil"
-                :disable="lancou"
-                :rules="[(v) => !!v]"
-                lazy-rules
-              />
-            </div>
-            <div class="col-12">
-              <MgInput
-                v-model="form.referente"
-                label="Referente a (sai no recibo)"
-                maxlength="255"
-                :disable="lancou"
-              />
-            </div>
-            <div class="col-12">
-              <MgInput
-                v-model="form.observacao"
-                label="Observação (interna)"
-                maxlength="255"
-                :disable="lancou"
-              />
-            </div>
-          </div>
-        </q-card-section>
+          </q-card-section>
 
-        <q-card-section v-if="pix" class="text-caption text-grey-7">
-          Usando o {{ pix.descricao }}
-        </q-card-section>
+          <q-card-section v-if="pix" class="text-caption text-grey-7">
+            Usando o {{ pix.descricao }}
+          </q-card-section>
 
-        <q-list v-else-if="lancou" separator>
-          <q-item>
-            <q-item-section>{{ sBaixa.forma.descricao }}</q-item-section>
-            <q-item-section side>R$ {{ formataNumero(sBaixa.forma.total) }}</q-item-section>
-          </q-item>
-        </q-list>
+          <q-list v-else-if="lancou" separator>
+            <q-item>
+              <q-item-section>{{ sBaixa.forma.descricao }}</q-item-section>
+              <q-item-section side>R$ {{ formataNumero(sBaixa.forma.total) }}</q-item-section>
+            </q-item>
+          </q-list>
+        </div>
 
         <q-separator inset />
         <q-card-actions align="right">

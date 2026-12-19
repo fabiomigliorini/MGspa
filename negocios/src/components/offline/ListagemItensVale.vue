@@ -354,7 +354,7 @@ const linkProduto = (codproduto) => {
 
   <!-- Itens do kit -->
   <q-dialog v-model="mostrarItens">
-    <q-card flat style="width: 1086px; max-width: 95vw">
+    <q-card flat class="column no-wrap" style="width: 1086px; max-width: 95vw">
       <q-item-label header class="text-h6 row items-center no-wrap">
         <div class="col ellipsis">Vale {{ letra }} · {{ vale.modelo ?? 'Itens do kit' }}</div>
         <q-btn flat dense round icon="close" color="grey-7" v-close-popup />
@@ -364,7 +364,7 @@ const linkProduto = (codproduto) => {
         {{ vale.codpessoafavorecido == 1 ? 'Ao portador' : (vale.favorecido ?? 'Ao portador') }}
       </q-card-section>
 
-      <q-card-section class="q-pt-none">
+      <q-card-section class="col scroll q-pt-none">
         <div class="row q-col-gutter-md">
           <div
             class="col-xs-6 col-sm-4 col-md-4 col-lg-3 col-xl-2"

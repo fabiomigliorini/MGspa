@@ -266,7 +266,7 @@ const salvar = async () => {
 <template>
   <!-- so' o wizard vai em tela cheia no celular; a edicao e' um form curto -->
   <q-dialog v-model="sNegocio.dialog.vale" :maximized="mobile && isNovo" @before-show="preparar">
-    <q-card flat :style="estiloCard">
+    <q-card flat class="column no-wrap" :style="estiloCard">
       <!-- NOVO: wizard -->
       <q-stepper v-if="isNovo" v-model="passo" flat animated color="primary" alternative-labels>
         <!-- 1. FAVORECIDO -->
@@ -445,8 +445,8 @@ const salvar = async () => {
       </q-stepper>
 
       <!-- EDIÇÃO: escola e kit já estão lançados -->
-      <q-form v-else @submit.prevent="salvar()">
-        <q-card-section>
+      <q-form v-else class="col column no-wrap" @submit.prevent="salvar()">
+        <q-card-section class="col scroll">
           <!-- mesmo resumo do passo 3: escola, kit e valor, um por linha -->
           <div class="text-center q-mb-md">
             <div class="text-subtitle1">{{ form.favorecido ?? 'Ao portador' }}</div>

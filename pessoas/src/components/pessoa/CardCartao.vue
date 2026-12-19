@@ -148,16 +148,16 @@ const ativar = async (cod) => {
 <template>
   <!-- Dialog novo/editar cartão -->
   <q-dialog v-model="dialogCartao">
-    <q-card flat style="width: 460px; max-width: 90vw">
+    <q-card flat class="column no-wrap" style="width: 460px; max-width: 90vw">
       <q-item-label header class="text-h6">
         <template v-if="isNovo">Novo Cartão</template>
         <template v-else>Editar Cartão</template>
       </q-item-label>
 
-      <q-form @submit.prevent="submit">
+      <q-form class="col column no-wrap" @submit.prevent="submit">
         <q-separator inset />
 
-        <q-card-section>
+        <q-card-section class="col scroll">
           <div class="row q-col-gutter-md">
             <div class="col-12">
               <q-select

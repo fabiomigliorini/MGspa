@@ -181,11 +181,11 @@ watch(id, carregar)
     />
 
     <q-dialog v-model="dialogIncluir">
-      <q-card flat style="width: 500px; max-width: 95vw">
-        <q-form @submit.prevent="salvarIncluir">
+      <q-card flat class="column no-wrap" style="width: 500px; max-width: 95vw">
+        <q-form class="col column no-wrap" @submit.prevent="salvarIncluir">
           <q-item-label header class="text-h6">Incluir pagamento</q-item-label>
           <q-separator inset />
-          <q-card-section>
+          <q-card-section class="col scroll">
             <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-6">
                 <q-select

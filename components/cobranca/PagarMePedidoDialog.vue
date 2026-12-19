@@ -100,12 +100,12 @@ const cancelarPagamentoGerado = async () => {
 </script>
 <template>
   <q-dialog v-model="sPagarMe.dialog.detalhesPedido" @show="onShow" @hide="onHide">
-    <q-card flat style="width: 600px">
+    <q-card flat class="column no-wrap" style="width: 600px">
       <q-item-label header class="text-h6">
         Cobrança Stone/PagarMe de R$
         {{ formataNumero(sPagarMe.pedido.valor) }}
       </q-item-label>
-      <q-card-section class="q-pt-none">
+      <q-card-section class="col scroll q-pt-none">
         <div class="text-subtitle2 text-grey text-uppercase">
           {{ sPagarMe.pedido.statusdescricao }}
           <span v-if="pendente()" class="text-lowercase"> · consultando automaticamente</span>
