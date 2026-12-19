@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { formataTelefone } from '@components/formatters'
 import { api } from 'src/services/api'
 
 // Fila de senhas do xerox (TASK-323). O totem (só o dispositivo, o uuid vai no X-Pdv pelo
@@ -53,6 +54,27 @@ export const avatar = (s) => {
   if (s.pedido?.foradaloja) return { cor: 'grey-6', icone: 'smartphone' }
   const f = fila(s.fila)
   return { cor: f.cor, icone: f.icone }
+}
+
+// o cliente nas linhas da fila (TASK-333): "Maria · (65) 9-9988-7766", só o que tiver
+export const cliente = (nome, celular) =>
+  [nome, celular ? formataTelefone(celular) : null].filter(Boolean).join(' · ')
+
+// as páginas do pedido nas linhas da fila (TASK-333), página × cópias: "12 P&B · 3 coloridas ·
+// 2 em outros papéis" (A3, cartão, fotográfico); só os grupos que têm, vazio sem página
+export const paginas = (impressoes) => {
+  if (!impressoes) return ''
+  const partes = []
+  if (impressoes.pb) partes.push(`${impressoes.pb} P&B`)
+  if (impressoes.cor) {
+    partes.push(impressoes.cor === 1 ? '1 colorida' : `${impressoes.cor} coloridas`)
+  }
+  if (impressoes.outros) {
+    partes.push(
+      impressoes.outros === 1 ? '1 em outro papel' : `${impressoes.outros} em outros papéis`,
+    )
+  }
+  return partes.join(' · ')
 }
 
 export const atendimentoStore = defineStore('atendimento', {

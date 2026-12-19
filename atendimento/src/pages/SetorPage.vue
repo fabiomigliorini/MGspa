@@ -5,6 +5,7 @@ import { useQuasar } from 'quasar'
 import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
+import AvisoPrazo from 'components/AvisoPrazo.vue'
 import CardArquivo from 'components/CardArquivo.vue'
 import MarcarPaginas from 'components/MarcarPaginas.vue'
 import PreviaArquivo from 'components/PreviaArquivo.vue'
@@ -3043,6 +3044,8 @@ onBeforeUnmount(() => {
               </template>
               O atendente confere o valor no balcão.
             </div>
+            <!-- o prazo é a equipe que decide (TASK-333): o cliente lê antes de enviar e pagar -->
+            <AvisoPrazo v-if="!balcao" class="q-mt-sm" />
             <div v-if="subindo" class="text-caption text-grey-7 q-mt-sm">
               Aguarde, enviando os arquivos…
             </div>

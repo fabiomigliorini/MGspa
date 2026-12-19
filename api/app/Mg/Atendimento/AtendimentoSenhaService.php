@@ -862,7 +862,7 @@ class AtendimentoSenhaService
     {
         $senhas = DB::select('
             select
-                s.codatendimentosenha, s.fila, s.numero, p.codatendimentopedido, p.nome,
+                s.codatendimentosenha, s.fila, s.numero, p.codatendimentopedido, p.nome, p.celular,
                 p.indicadorwhatsapp, coalesce(s.cancelada, s.atendida) as fim,
                 s.cancelada is not null as cancelado
             from tblatendimentosenha s
@@ -875,7 +875,7 @@ class AtendimentoSenhaService
             limit 5
         ', ['codsetor' => $codsetor]);
         $pedidos = DB::select('
-            select p.codatendimentopedido, p.nome, p.indicadorwhatsapp, p.cancelado as fim
+            select p.codatendimentopedido, p.nome, p.celular, p.indicadorwhatsapp, p.cancelado as fim
             from tblatendimentopedido p
             where p.codsetor = :codsetor
             and p.cancelado is not null
@@ -883,6 +883,18 @@ class AtendimentoSenhaService
             order by p.cancelado desc, p.codatendimentopedido desc
             limit 5
         ', ['codsetor' => $codsetor]);
+
+        // as paginas de cada pedido, em P&B, coloridas e outros papeis (TASK-333)
+        $codigos = array_filter(array_merge(
+            array_column($senhas, 'codatendimentopedido'),
+            array_column($pedidos, 'codatendimentopedido')
+        ));
+        $arquivos = empty($codigos) ? collect() : AtendimentoPedidoArquivo::whereIn('codatendimentopedido', $codigos)
+            ->get()
+            ->groupBy('codatendimentopedido');
+        $impressoes = fn($codigo) => $codigo
+            ? AtendimentoPedidoService::impressoesPorTipo($arquivos->get($codigo, []))
+            : null;
 
         $data = fn($v) => Carbon::parse($v)->format('Y-m-d H:i:s');
         $ultimas = [];
@@ -894,6 +906,8 @@ class AtendimentoSenhaService
                 'senha' => static::rotulo($s->fila, (int) $s->numero),
                 'fila' => $s->fila,
                 'nome' => $s->nome,
+                'celular' => $s->celular,
+                'impressoes' => $impressoes($s->codatendimentopedido),
                 'whatsapp' => (bool) $s->indicadorwhatsapp,
                 'situacao' => $s->cancelado ? 'cancelado' : 'atendido',
                 'fim' => $data($s->fim),
@@ -907,6 +921,8 @@ class AtendimentoSenhaService
                 'senha' => null,
                 'fila' => null,
                 'nome' => $p->nome,
+                'celular' => $p->celular,
+                'impressoes' => $impressoes($p->codatendimentopedido),
                 'whatsapp' => (bool) $p->indicadorwhatsapp,
                 'situacao' => 'cancelado',
                 'fim' => $data($p->fim),
@@ -917,10 +933,77 @@ class AtendimentoSenhaService
     }
 
     /**
+     * Os números do dia na tela da fila (TASK-333). Os tempos são a mediana, em minutos (o pronto
+     * marcado em lote puxa a média): espera da emissão à chamada, de todas as senhas chamadas
+     * hoje, e quantas ficaram dentro da meta da fila; atendimento da chamada ao pronto (ou à
+     * entrega, sem pronto); retirada do pronto à entrega. A senha de retirada só entra na espera:
+     * as contagens, o atendimento e a retirada são do serviço (como o Entregues hoje). As páginas
+     * são as dos pedidos entregues hoje, página × cópias.
+     */
+    protected static function indicadores(int $codsetor): array
+    {
+        $metas = static::metas();
+        $minutos = fn($fim, $inicio) => "extract(epoch from ({$fim} - {$inicio})) / 60";
+        $r = DB::selectOne('
+            select
+                count(*) filter (where s.emissao >= :hoje1 and s.codatendimentosenhaorigem is null) as emitidas,
+                count(*) filter (where s.cancelada >= :hoje2 and s.codatendimentosenhaorigem is null) as canceladas,
+                count(*) filter (where s.chamada >= :hoje3) as chamadas,
+                count(*) filter (where s.chamada >= :hoje4 and ' . $minutos('s.chamada', 's.emissao') . ' <= case s.fila
+                    when \'preferencial\' then cast(:mp as integer) when \'rapido\' then cast(:mr as integer)
+                    when \'normal\' then cast(:mn as integer) else cast(:mt as integer) end
+                ) as dentrodameta,
+                percentile_cont(0.5) within group (order by ' . $minutos('s.chamada', 's.emissao') . ')
+                    filter (where s.chamada >= :hoje5) as espera,
+                percentile_cont(0.5) within group (order by ' . $minutos('coalesce(s.pronto, s.atendida)', 's.chamada') . ')
+                    filter (where coalesce(s.pronto, s.atendida) >= :hoje6 and s.cancelada is null
+                        and s.codatendimentosenhaorigem is null) as atendimento,
+                percentile_cont(0.5) within group (order by ' . $minutos('s.atendida', 's.pronto') . ')
+                    filter (where s.atendida >= :hoje7 and s.pronto is not null
+                        and s.codatendimentosenhaorigem is null) as retirada
+            from tblatendimentosenha s
+            where s.codsetor = :codsetor
+            and (s.emissao >= :hoje8 or s.chamada >= :hoje9 or s.pronto >= :hoje10
+                or coalesce(s.atendida, s.cancelada) >= :hoje11)
+        ', array_merge(
+            ['codsetor' => $codsetor],
+            array_fill_keys(array_map(fn($i) => "hoje{$i}", range(1, 11)), Carbon::today()),
+            [
+                'mp' => $metas[AtendimentoSenha::FILA_PREFERENCIAL],
+                'mr' => $metas[AtendimentoSenha::FILA_RAPIDO],
+                'mn' => $metas[AtendimentoSenha::FILA_NORMAL],
+                'mt' => $metas[AtendimentoSenha::FILA_RETIRADA],
+            ]
+        ));
+
+        $arquivos = DB::select('
+            select a.papel, a.cor, a.paginascor, a.paginas, a.copias
+            from tblatendimentosenha s
+            inner join tblatendimentopedido p on p.codatendimentosenha = s.codatendimentosenha
+            inner join tblatendimentopedidoarquivo a on a.codatendimentopedido = p.codatendimentopedido
+            where s.codsetor = :codsetor
+            and s.atendida >= :hoje
+            and s.codatendimentosenhaorigem is null
+        ', ['codsetor' => $codsetor, 'hoje' => Carbon::today()]);
+
+        $mediana = fn($v) => $v === null ? null : (int) round($v);
+        return [
+            'emitidas' => (int) $r->emitidas,
+            'canceladas' => (int) $r->canceladas,
+            'chamadas' => (int) $r->chamadas,
+            'dentrodameta' => (int) $r->dentrodameta,
+            'espera' => $mediana($r->espera),
+            'atendimento' => $mediana($r->atendimento),
+            'retirada' => $mediana($r->retirada),
+            'impressoes' => AtendimentoPedidoService::impressoesPorTipo($arquivos),
+        ];
+    }
+
+    /**
      * A tela da fila no PDV, em grupos: Eu atendo (as que o usuário chamou e não ficaram
-     * prontas), Outros atendem, a Fila (as que esperam, na ordem do peso, e depois os pedidos
-     * de quem ainda está fora da loja), os Prontos (esperando o cliente buscar, de qualquer dia)
-     * e as Últimas encerradas.
+     * prontas), Outros atendem, a Fila (as que esperam e os pedidos de quem ainda está fora da
+     * loja, juntos na ordem do peso), os Prontos (esperando o cliente buscar, de qualquer dia),
+     * as Últimas encerradas e os indicadores do dia.
      */
     public static function fila(Pdv $pdv, ?Usuario $usuario): array
     {
@@ -964,11 +1047,27 @@ class AtendimentoSenhaService
         usort($outros, fn($a, $b) => [$a->chamada, $a->codatendimentosenha] <=> [$b->chamada, $b->codatendimentosenha]);
         usort($prontos, fn($a, $b) => [$a->pronto, $a->codatendimentosenha] <=> [$b->pronto, $b->codatendimentosenha]);
 
-        // a fila: as senhas pelo peso e, no fim, os pedidos de quem ainda esta' fora da loja
-        $fila = array_map(fn($s) => static::linha($s), $esperando);
-        foreach (AtendimentoPedidoService::abertos($pdv->codsetor) as $pedido) {
-            $fila[] = ['tipo' => 'pedido', 'pedido' => $pedido];
+        // a fila numa lista so' (TASK-333): as senhas e os pedidos de quem ainda esta' fora da
+        // loja, pelo peso (espera ÷ meta). O pedido conta a espera do envio e a meta da fila que
+        // teria; quem decide a proxima e' a tela, que so' da' o selo a uma senha
+        $fila = [];
+        foreach ($esperando as $s) {
+            $fila[] = ['desde' => $s->desde ?? $s->emissao, 'linha' => static::linha($s)];
         }
+        foreach (AtendimentoPedidoService::abertos($pdv->codsetor) as $pedido) {
+            $espera = max(0, (int) floor(Carbon::parse($pedido['criacao'])->diffInSeconds($agora)));
+            $meta = $metas[$pedido['fila']];
+            $fila[] = ['desde' => $pedido['criacao'], 'linha' => [
+                'tipo' => 'pedido',
+                'fila' => $pedido['fila'],
+                'espera' => $espera,
+                'meta' => $meta,
+                'indice' => round($espera / ($meta * 60), 4),
+                'pedido' => $pedido,
+            ]];
+        }
+        usort($fila, fn($a, $b) => [$b['linha']['indice'], $a['desde']] <=> [$a['linha']['indice'], $b['desde']]);
+        $fila = array_column($fila, 'linha');
 
         // o numero do resumo da tela (nao corta a fila: so' conta o dia)
         $atendidas = (int) DB::selectOne('
@@ -984,6 +1083,7 @@ class AtendimentoSenhaService
             'setor' => $pdv->Setor?->setor,
             'agora' => $agora->format('Y-m-d H:i:s'),
             'atendidas' => $atendidas,
+            'indicadores' => static::indicadores($pdv->codsetor),
             'filas' => array_values($resumo),
             'eu' => array_map(fn($s) => static::linha($s), $eu),
             'outros' => array_map(fn($s) => static::linha($s), $outros),

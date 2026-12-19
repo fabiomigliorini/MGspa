@@ -14,6 +14,7 @@ use Mg\Pdv\Pdv;
 use Mg\Usuario\Usuario;
 use Smalot\PdfParser\Config as PdfConfig;
 use Smalot\PdfParser\Parser as PdfParser;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Pedido de cópias pelo celular (TASK-324). O cliente abre o link do setor (o QR do totem, o link
@@ -680,6 +681,61 @@ class AtendimentoPedidoService
             return AtendimentoSenha::FILA_NORMAL;
         }
         return AtendimentoSenha::FILA_RAPIDO;
+    }
+
+    /**
+     * A fila que o pedido teria (a mesma regra do envio e do Adiantar): a do pedido de quem ainda
+     * está fora da loja, para ele entrar na ordem da tela da fila (TASK-333).
+     */
+    public static function filaDoPedido(AtendimentoPedido $pedido): string
+    {
+        $impressoes = 0;
+        $comAcabamento = false;
+        foreach ($pedido->AtendimentoPedidoArquivoS as $a) {
+            $impressoes += (int) $a->paginas * max(1, (int) $a->copias);
+            $comAcabamento = $comAcabamento || $a->encadernacao || $a->plastificacao;
+        }
+        return static::fila((bool) $pedido->preferencial, $comAcabamento, $impressoes);
+    }
+
+    /**
+     * As páginas do pedido como no contador da impressora (página × cópias), em três grupos: P&B
+     * e coloridas do papel que tem as duas cores, e os outros papéis (A3, cartão, fotográfico),
+     * que têm um preço só (TASK-333).
+     *
+     * @param iterable $arquivos AtendimentoPedidoArquivo (ou linhas com papel, cor, paginascor,
+     *                           paginas e copias)
+     * @return array{pb: int, cor: int, outros: int}
+     */
+    public static function impressoesPorTipo(iterable $arquivos): array
+    {
+        $total = ['pb' => 0, 'cor' => 0, 'outros' => 0];
+        foreach ($arquivos as $a) {
+            if (!$a->papel) {
+                continue;
+            }
+            $paginas = (int) $a->paginas;
+            $copias = max(1, (int) $a->copias);
+            $papel = config("mg.atendimento.papeis.{$a->papel}");
+            if (!isset($papel['barras']['pb'])) {
+                $total['outros'] += $paginas * $copias;
+            } elseif (!$a->cor) {
+                $total['pb'] += $paginas * $copias;
+            } else {
+                // a fila consulta a cada poucos segundos: o texto que nao se le conta tudo colorido,
+                // em vez de derrubar a tela
+                try {
+                    $coloridas = $a->paginascor === null
+                        ? $paginas
+                        : count(static::lerPaginas($a->paginascor, $paginas));
+                } catch (HttpException $e) {
+                    $coloridas = $paginas;
+                }
+                $total['cor'] += $coloridas * $copias;
+                $total['pb'] += ($paginas - $coloridas) * $copias;
+            }
+        }
+        return $total;
     }
 
     /**
@@ -1649,6 +1705,8 @@ class AtendimentoPedidoService
             'observacoesatendimento' => $pedido->observacoesatendimento,
             'preferencial' => $pedido->preferencial,
             'paginas' => $pedido->paginas,
+            // as paginas x copias em P&B, coloridas e outros papeis, nas linhas da fila (TASK-333)
+            'impressoes' => static::impressoesPorTipo($pedido->AtendimentoPedidoArquivoS),
             'valor' => $pedido->valor,
             'criacao' => $pedido->criacao?->format('Y-m-d H:i:s'),
             'chegada' => $pedido->chegada?->format('Y-m-d H:i:s'),
@@ -1671,8 +1729,9 @@ class AtendimentoPedidoService
     }
 
     /**
-     * Os pedidos do setor de quem ainda está fora da loja (sem senha): o fim da Fila, na ordem
-     * em que foram mandados. O atendente adianta ou cancela.
+     * Os pedidos do setor de quem ainda está fora da loja (sem senha), na ordem em que foram
+     * mandados, cada um com a fila que teria: a tela da fila os mistura às senhas pela espera
+     * desde o envio (TASK-333). O atendente adianta ou cancela.
      */
     public static function abertos(int $codsetor): array
     {
@@ -1693,7 +1752,7 @@ class AtendimentoPedidoService
         $abertos = [];
         foreach ($pedidos as $pedido) {
             if (static::situacao($pedido) === static::SITUACAO_ABERTO) {
-                $abertos[] = static::paraAtendente($pedido);
+                $abertos[] = static::paraAtendente($pedido) + ['fila' => static::filaDoPedido($pedido)];
             }
         }
         return $abertos;

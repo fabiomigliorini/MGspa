@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { formataCodigo, formataReal, formataTimestamp, linkMaps } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
+import AvisoPrazo from 'components/AvisoPrazo.vue'
 import CardArquivo from 'components/CardArquivo.vue'
 import SenhaVez from 'components/SenhaVez.vue'
 import LinhaDoTempo from 'components/LinhaDoTempo.vue'
@@ -118,6 +119,9 @@ const baixarPrevias = async () => {
     }
   }
 }
+
+// o pedido que ainda vai ser feito: mostra o aviso de prazo (TASK-333)
+const aguardando = computed(() => ['aberto', 'fila', 'chamado'].includes(pedido.value?.situacao))
 
 // ---- cancelar ----
 const podeCancelar = computed(() => ['aberto', 'fila', 'chamado'].includes(pedido.value?.situacao))
@@ -284,6 +288,8 @@ onUnmounted(() => {
         <div v-if="pedido.arquivos.length" class="text-body2 text-grey-8 q-mb-md">
           O atendente confere o valor no balcão.
         </div>
+        <!-- o prazo é a equipe que decide (TASK-333); pronto, entregue ou cancelado, já não importa -->
+        <AvisoPrazo v-if="aguardando" class="q-mb-md" />
 
         <div v-if="podeCancelar" class="text-center">
           <q-btn

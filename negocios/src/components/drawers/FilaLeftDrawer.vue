@@ -3,10 +3,17 @@ import { computed } from 'vue'
 import { formataHora, formataTimestamp } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import { useAcoesFila } from 'src/composables/useAcoesFila'
-import { atendimentoStore, avatar, situacao as situacaoDe } from 'stores/atendimento'
+import {
+  atendimentoStore,
+  avatar,
+  cliente,
+  paginas,
+  situacao as situacaoDe,
+} from 'stores/atendimento'
 
 // O painel da esquerda da fila de cópias (TASK-323): o que já está nas mãos da loja. Eu atendo,
 // Outros atendem, os Prontos e as Últimas encerradas (quem espera fica no painel da direita).
+// A senha com pedido mostra o cliente (nome e celular) e as páginas (TASK-333).
 // O clique abre o atendimento no meio da tela (o endereço é o do detalhe); o clique duplo faz a
 // ação do grupo: Assumir atendimento ou Entregue. Nas Últimas, o Reabrir e o Desfazer
 // cancelamento ficam na linha do tempo e no cabeçalho do atendimento.
@@ -43,9 +50,12 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
         </q-item-section>
         <q-item-section>
           <q-item-label class="text-weight-medium">{{ s.senha }}</q-item-label>
-          <q-item-label caption>
-            <template v-if="s.pedido?.nome">{{ s.pedido.nome }} · </template>
-            chamada às {{ formataHora(s.chamada) }}
+          <q-item-label v-if="s.pedido?.nome" caption>
+            {{ cliente(s.pedido.nome, s.pedido.celular) }}
+          </q-item-label>
+          <q-item-label caption>chamada às {{ formataHora(s.chamada) }}</q-item-label>
+          <q-item-label v-if="paginas(s.pedido?.impressoes)" caption>
+            {{ paginas(s.pedido.impressoes) }}
           </q-item-label>
         </q-item-section>
       </q-item>
@@ -77,8 +87,14 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
           </q-item-section>
           <q-item-section>
             <q-item-label class="text-weight-medium">{{ s.senha }}</q-item-label>
+            <q-item-label v-if="s.pedido?.nome" caption>
+              {{ cliente(s.pedido.nome, s.pedido.celular) }}
+            </q-item-label>
             <q-item-label caption>
               {{ s.usuariochamada || 'sem atendente' }} · desde {{ formataHora(s.chamada) }}
+            </q-item-label>
+            <q-item-label v-if="paginas(s.pedido?.impressoes)" caption>
+              {{ paginas(s.pedido.impressoes) }}
             </q-item-label>
           </q-item-section>
         </q-item>
@@ -115,9 +131,12 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
                 align="middle"
               />
             </q-item-label>
-            <q-item-label caption>
-              <template v-if="s.pedido?.nome">{{ s.pedido.nome }} · </template>
-              pronto às {{ formataHora(s.pronto) }}
+            <q-item-label v-if="s.pedido?.nome" caption>
+              {{ cliente(s.pedido.nome, s.pedido.celular) }}
+            </q-item-label>
+            <q-item-label caption>pronto às {{ formataHora(s.pronto) }}</q-item-label>
+            <q-item-label v-if="paginas(s.pedido?.impressoes)" caption>
+              {{ paginas(s.pedido.impressoes) }}
             </q-item-label>
           </q-item-section>
         </q-item>
@@ -144,11 +163,16 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
         </q-item-section>
         <q-item-section>
           <q-item-label class="text-weight-medium">{{ u.senha || u.nome }}</q-item-label>
+          <q-item-label v-if="u.senha ? u.nome || u.celular : u.celular" caption>
+            {{ cliente(u.senha ? u.nome : null, u.celular) }}
+          </q-item-label>
           <q-item-label caption>
-            <template v-if="u.senha && u.nome">{{ u.nome }} · </template>
             <template v-if="u.tipo === 'pedido'">pedido cancelado</template>
             <template v-else>{{ u.situacao === 'cancelado' ? 'cancelada' : 'entregue' }}</template>
             {{ quando(u.fim) }}
+          </q-item-label>
+          <q-item-label v-if="paginas(u.impressoes)" caption>
+            {{ paginas(u.impressoes) }}
           </q-item-label>
         </q-item-section>
       </q-item>
