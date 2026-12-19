@@ -6,51 +6,74 @@ import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
 import BtnSincronizacao from 'components/offline/BtnSincronizacao.vue'
 import UsuarioConectado from 'components/UsuarioConectado.vue'
+import { sincronizacaoStore } from 'stores/sincronizacao'
 
 const route = useRoute()
+const sSinc = sincronizacaoStore()
 
-const menuGroups = [
+// Agrupado pelo setor que usa (TASK-338). O grupo Totem só mostra o que o Administrador
+// habilitou no cadastro do dispositivo; sem nenhum, o MgAppsMenu esconde o grupo
+const menuGroups = computed(() => [
   {
-    label: 'Ponto de Venda',
+    label: 'Caixa',
     items: [
       { label: 'PDV', icon: 'point_of_sale', color: 'secondary', to: '/' },
-      { label: 'Listagem de Negócios', icon: 'list', color: 'blue-8', to: '/listagem' },
       { label: 'Pagamentos', icon: 'payments', color: 'indigo', to: '/pagamento' },
-      { label: 'Caixa', icon: 'savings', color: 'green-8', to: '/caixa' },
-      { label: 'Consulta de Preços', icon: 'price_check', color: 'teal', to: '/quiosque' },
-      { label: 'Bater o Ponto', icon: 'how_to_reg', color: 'deep-purple', to: '/ponto' },
-      { label: 'Fila de Senhas', icon: 'campaign', color: 'orange-8', to: '/fila' },
-      { label: 'Atendimentos', icon: 'history', color: 'orange-8', to: '/atendimento' },
-      { label: 'Totem de Senhas', icon: 'confirmation_number', color: 'brown', to: '/totem' },
+      { label: 'Meu Caixa', icon: 'savings', color: 'green-8', to: '/caixa' },
+      { label: 'Listagem de Negócios', icon: 'list', color: 'blue-8', to: '/listagem' },
+      {
+        label: 'Comandas de Vendedores',
+        icon: 'mdi-barcode',
+        color: 'indigo',
+        to: '/comanda-vendedor',
+      },
     ],
   },
   {
-    label: 'Movimento',
+    label: 'Cópias',
+    items: [
+      { label: 'Fila de Senhas', icon: 'campaign', color: 'orange-8', to: '/fila' },
+      { label: 'Atendimentos', icon: 'history', color: 'orange-8', to: '/atendimento' },
+    ],
+  },
+  {
+    label: 'Cobrança',
+    items: [
+      { label: 'Escanear Confissão', icon: 'photo_camera', color: 'negative', to: '/confissao' },
+      { label: 'PagarMe', icon: 'mdi-printer-pos-outline', color: 'primary', to: '/pagar-me' },
+    ],
+  },
+  {
+    label: 'Depósito',
     items: [
       { label: 'Requisições', icon: 'move_down', color: 'brown', to: '/requisicao/painel' },
       { label: 'Entregas', icon: 'local_shipping', color: 'orange-8', to: '/entrega' },
-      { label: 'Escanear Confissão', icon: 'photo_camera', color: 'negative', to: '/confissao' },
-      {
-        label: 'Cobranças PagarMe',
-        icon: 'mdi-printer-pos-outline',
-        color: 'primary',
-        to: '/pagar-me',
-      },
-      { label: 'Imprimir Comandas', icon: 'mdi-barcode', color: 'indigo', to: '/comanda-vendedor' },
       // { label: 'WOO', icon: 'mdi-list-box-outline', color: 'purple', to: '/woo/painel' },
     ],
   },
   {
-    label: 'Configuração',
+    label: 'Totem',
     items: [
       {
-        label: 'Meu Dispositivo',
-        icon: 'phonelink_setup',
-        color: 'blue-grey',
-        to: '/dispositivo/meu',
+        label: 'Senhas',
+        icon: 'confirmation_number',
+        color: 'brown',
+        to: '/totem',
+        hide: !sSinc.pdv.totem,
       },
-      { label: 'Outros Dispositivos', icon: 'devices', color: 'blue-grey', to: '/dispositivo' },
-      { label: 'Impressoras', icon: 'print', color: 'blue-grey', to: '/impressora' },
+      {
+        label: 'Bater o Ponto',
+        icon: 'how_to_reg',
+        color: 'deep-purple',
+        to: '/ponto',
+        hide: !sSinc.pdv.ponto,
+      },
+      { label: 'Consulta de Preços', icon: 'price_check', color: 'teal', to: '/quiosque' },
+    ],
+  },
+  {
+    label: 'Configurações',
+    items: [
       {
         label: 'Prancheta',
         icon: 'mdi-clipboard-text-outline',
@@ -63,9 +86,17 @@ const menuGroups = [
         color: 'pink',
         to: '/vale-modelo',
       },
+      {
+        label: 'Meu Dispositivo',
+        icon: 'phonelink_setup',
+        color: 'blue-grey',
+        to: '/dispositivo/meu',
+      },
+      { label: 'Outros Dispositivos', icon: 'devices', color: 'blue-grey', to: '/dispositivo' },
+      { label: 'Impressoras', icon: 'print', color: 'blue-grey', to: '/impressora' },
     ],
   },
-]
+])
 
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)

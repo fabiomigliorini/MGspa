@@ -193,6 +193,9 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       codsetor: null,
       observacoes: null,
       setor: null,
+      // o que o Administrador habilitou: o grupo Totem do menu so' mostra estes (TASK-338)
+      ponto: null,
+      totem: null,
     },
     // a configuracao que ficava so' no navegador ja foi enviada ao backend (TASK-46)
     configuracaoMigrada: false,
@@ -326,6 +329,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       this.pdv.codsetor = pdv.codsetor
       this.pdv.observacoes = pdv.observacoes
       this.pdv.setor = pdv.setor
+      this.pdv.ponto = pdv.ponto
+      this.pdv.totem = pdv.totem
       if (this.configuracaoMigrada) {
         const sNegocio = await negocio()
         sNegocio.aplicarConfiguracao(pdv)
