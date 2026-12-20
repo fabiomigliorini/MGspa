@@ -286,10 +286,12 @@ assinatura no celular e o A1).
 | Fase | O que entrega |
 |---|---|
 | 1 | MVP enxuto (Fábio, 20/12): modelo com nome e texto (editor), campos de uma pessoa e da filial; emitir escolhendo filial, modelo e a pessoa; link e QR code, e copiar a mensagem para o WhatsApp; assinar no celular (desenho + selfie); a filial assina por último e sai o PDF com a página de evidências; cancelar com motivo; lista e detalhe do documento |
-| 2 | Autorizados a assinar por empresa de fora (card no cadastro da pessoa) |
+| 2 | Autorizados a assinar por empresa de fora (card no cadastro da pessoa): TASK-345 |
 | 3 | Acordo 5x2 como modelo (fonte de campos do RH: admissão, cargo) |
 | 4 | Acoplamentos: cientes da escala e do ponto, termo da LGPD, feriado trabalhado |
-| 5 | Confissão de dívida (ponto em aberto 9) |
+| 5 | Confissão de dívida (ponto em aberto 9): TASK-346 |
+
+A TASK-337 fica com o acoplamento com o RH (fases 3 e 4; os cientes estão na TASK-341 e o feriado trabalhado na TASK-334); o que não é do RH virou task à parte: a fase 2 (TASK-345) e a fase 5 (TASK-346). Os extras de "Depois, a pedido" ficam só aqui (Fábio, 20/12). O termo de adesão (anexo A) também fica na TASK-337 e entra antes da fase 3, porque o acordo 5x2 depende dele para valer (Fábio, 20/12).
 
 **Depois, a pedido** (fora do MVP, Fábio, 20/12): versões por filial; autorização antes de a empresa
 assinar; pessoas numeradas e signatário a mais; PDF próprio (subir PDF, modelo PDF fixo); recusar
@@ -325,7 +327,7 @@ melhorando (Fábio, 20/12).
    empresa assina o A1; o preâmbulo fica só com {empresa}, CNPJ ou CPF e endereço, e serve
    igual para a Migliorini, a FDF e o Vitorio pessoa física (anexo B).
 9. Confissão de dívida: o art. 784, III, do CPC pede 2 testemunhas para ser título executivo; o
-   STJ já aceitou contrato eletrônico sem elas. Decidir na fase 4.
+   STJ já aceitou contrato eletrônico sem elas. Decidir na fase 5 (TASK-346).
 10. ~~Assinatura sem usuário e senha: rever a "Validade jurídica" e o termo de adesão.~~
     Decidido: termo genérico aprovado em 20/12 (anexo A); a "Validade jurídica" diz o jeito novo.
 11. ~~Até quando vale o link mandado por e-mail.~~ Decidido: enquanto o documento existir

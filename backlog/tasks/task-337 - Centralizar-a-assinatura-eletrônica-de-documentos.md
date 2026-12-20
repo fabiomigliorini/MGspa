@@ -17,24 +17,22 @@ ordinal: 348000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Muita coisa vai ser assinada no sistema: o acordo de jornada 5x2 e banco de horas, os cientes da escala e do ponto, o termo da LGPD e, depois, a confissão de dívida de cliente. Em vez de uma assinatura por tela, um módulo só de Documentos: modelo com versão por filial, documento emitido com o texto congelado e o hash, assinatura no celular com senha e selfie, PDF com evidências e lacre A1 da filial. Validade: cada colaborador assina à mão, uma vez, o termo de adesão à assinatura eletrônica (MP 2.200-2/2001, art. 10, § 2º); daí em diante tudo digital. Plano, decisões, textos e pontos em aberto no doc-11 (Plano da assinatura eletrônica de documentos). Relacionadas: TASK-320 (selfie), TASK-334 (escolha do feriado trabalhado), TASK-336 (contas do ponto).
+Muita coisa vai ser assinada no sistema: o acordo de jornada 5x2 e banco de horas, os cientes da escala e do ponto, o termo da LGPD e, depois, a confissão de dívida de cliente. Em vez de uma assinatura por tela, um módulo só de Documentos: modelo, documento emitido com o texto congelado e o hash, assinatura no celular com desenho e selfie, PDF com evidências e lacre A1 da filial. Validade: cada colaborador assina à mão, uma vez, o termo de adesão à assinatura eletrônica (MP 2.200-2/2001, art. 10, § 2º); daí em diante tudo digital. Plano, decisões, textos e pontos em aberto no doc-11 (Plano da assinatura eletrônica de documentos). Esta task fica com o acoplamento com o RH; as fases que não são do RH estão à parte: autorizados de empresa de fora (fase 2) e confissão de dívida (fase 5) (Fábio, 20/12). Relacionadas: TASK-320 (selfie), TASK-334 (escolha do feriado trabalhado), TASK-336 (contas do ponto).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 RH cadastra modelos de documento com versão, vigência e filiais habilitadas, e o sistema emite o documento com o texto congelado, o hash e o PDF
-- [ ] #2 Sistema gera em PDF o termo de adesão à assinatura eletrônica para o colaborador assinar à mão, e o papel digitalizado fica guardado
-- [ ] #3 Colaborador vê e assina no celular os documentos pendentes, com senha e selfie, e baixa a cópia em PDF
-- [ ] #4 RH vê quem falta assinar a versão vigente de cada modelo e pede a assinatura a todos ou aos selecionados
-- [ ] #5 Acordo de jornada 5x2 e banco de horas vira modelo por filial, com o empregador do colaborador
-- [x] #6 PDF assinado leva a página de evidências e o lacre com o A1 da filial
-- [ ] #7 Cientes da escala e do ponto e o termo da LGPD passam a ser documentos do módulo
+- [x] #1 Fase 1 (MVP): modelo com texto e campos da pessoa e da filial, emitir com prévia, link e QR code, assinar no celular com desenho e selfie, cancelar com motivo, lista e detalhe no Pessoas
+- [x] #2 PDF assinado leva a página de evidências e o lacre com o A1 da filial
+- [ ] #3 Sistema gera em PDF o termo de adesão à assinatura eletrônica para o colaborador assinar à mão, e o papel digitalizado fica guardado
+- [ ] #4 Fase 3: acordo de jornada 5x2 e banco de horas vira modelo, com os campos do RH (admissão, cargo) e o empregador do colaborador
+- [ ] #5 Fase 4: cientes da escala e do ponto (TASK-341), o termo da LGPD e a escolha do feriado trabalhado (TASK-334) passam a ser documentos do módulo
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Fase 1, o MVP enxuto (20/12), codada e aguardando o teste do Fábio:
+Fase 1, o MVP enxuto (20/12), testada e commitada (892c9d761):
 - Banco: api/database/documento.sql (tbldocumentomodelo, tbldocumento, tbldocumentoassinatura; tblrostoconfirmacao sem usuário e com a foto), já rodado no dev.
 - API em api/app/Mg/Documento: modelos (v1/documento-modelo), documentos (v1/documento: lista, prévia, emitir, cancelar com motivo, PDF, concluir de novo) e a página de assinar sem login (v1/documento/publico/{token}: ver, selfie, assinar, PDF). Permissão: Recursos Humanos, Gerente e Financeiro.
 - A filial assina por último com o A1 dela (PontoAssinaturaService passou a receber a filial), logo depois da última pessoa; se o certificado der erro, a assinatura da pessoa fica gravada e o detalhe mostra o botão para a empresa assinar de novo.
