@@ -11,16 +11,16 @@ use Mg\MgModel;
  * estado guardado. Com as fotos, o colaborador reabre a montagem no balcão como estava. A foto
  * sai do disco junto com o arquivo da montagem; a que nunca virou pedido, no dia seguinte.
  */
-class AtendimentoPedidoFoto extends MgModel
+class AtendimentoFoto extends MgModel
 {
-    protected $table = 'tblatendimentopedidofoto';
-    protected $primaryKey = 'codatendimentopedidofoto';
+    protected $table = 'tblatendimentofoto';
+    protected $primaryKey = 'codatendimentofoto';
 
     protected $fillable = [
         'apagado',
         'arquivo',
         'chave',
-        'codatendimentopedidoarquivo',
+        'codatendimentoarquivo',
         'codsetor',
         'nome',
         'ordem',
@@ -33,8 +33,8 @@ class AtendimentoPedidoFoto extends MgModel
     protected $casts = [
         'alteracao' => 'datetime',
         'apagado' => 'datetime',
-        'codatendimentopedidoarquivo' => 'integer',
-        'codatendimentopedidofoto' => 'integer',
+        'codatendimentoarquivo' => 'integer',
+        'codatendimentofoto' => 'integer',
         'codsetor' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
@@ -44,9 +44,9 @@ class AtendimentoPedidoFoto extends MgModel
     ];
 
     // Chaves Estrangeiras
-    public function AtendimentoPedidoArquivo()
+    public function AtendimentoArquivo()
     {
-        return $this->belongsTo(AtendimentoPedidoArquivo::class, 'codatendimentopedidoarquivo', 'codatendimentopedidoarquivo');
+        return $this->belongsTo(AtendimentoArquivo::class, 'codatendimentoarquivo', 'codatendimentoarquivo');
     }
 
     public function Setor()

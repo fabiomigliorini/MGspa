@@ -63,9 +63,9 @@
     <div>{{ $senha->Setor?->setor }}</div>
     <div class="rotulo">Sua senha</div>
     <div class="senha">{{ $senha->senha }}</div>
-    <div class="fila">{{ \Mg\Atendimento\AtendimentoSenha::FILAS[$senha->fila] }}</div>
+    <div class="fila">{{ \Mg\Atendimento\Atendimento::FILAS[$senha->fila] }}</div>
     <div class="qr"><img src="{{ $qr }}" width="110" height="110"></div>
-    @if ($senha->fila === \Mg\Atendimento\AtendimentoSenha::FILA_RETIRADA)
+    @if ($senha->fila === \Mg\Atendimento\Atendimento::FILA_RETIRADA)
         <div class="legenda">Acompanhe sua vez pelo celular</div>
     @else
         <div class="convite">Leia o QR e mande seus arquivos enquanto espera</div>

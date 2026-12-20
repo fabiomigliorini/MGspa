@@ -35,9 +35,10 @@ import {
 // está na loja e se é preferencial: o Alterar refaz um arquivo e volta para o resumo, e o Enviar
 // já envia. O pedido em andamento fica no celular (o rascunho, por 24 horas): recarregar a página
 // continua de onde parou. Quem está na loja (diz no resumo, ou leu o QR do totem) entra na fila ao
-// enviar; com o QR, a espera conta da leitura. Quem veio pelo "Mandar os arquivos" da página da
-// senha do papel (?senha=token) põe o pedido naquela senha: o lugar e a fila continuam os do papel,
-// então não tem a pergunta do preferencial.
+// enviar; com o QR, a espera conta da leitura. Quem veio pelo "Adiantar meu pedido" da página da
+// senha do papel (?senha=token) põe o pedido naquela senha, com a espera do papel: a fila é a do
+// papel, então não tem a pergunta do preferencial, e a normal passa para a rápida quando o pedido
+// cabe nela.
 //
 // O balcão (TASK-330) abre o mesmo passo a passo pelo PDV, numa aba nova (/balcao/{senha}), com o
 // pedido da senha como está: a montagem volta como o cliente deixou e o Só algumas com as páginas
@@ -49,14 +50,12 @@ const route = useRoute()
 const router = useRouter()
 const sAtendimento = atendimentoStore()
 
-// ---- o balcão: a senha do PDV, com a chave que ele deu (TASK-330) ----
-const codsenhaBalcao = route.params.codatendimentosenha
-  ? parseInt(route.params.codatendimentosenha)
-  : null
+// ---- o balcão: o atendimento do PDV, com a chave que ele deu (TASK-330) ----
+const codsenhaBalcao = route.params.codatendimento ? parseInt(route.params.codatendimento) : null
 const balcao = !!codsenhaBalcao
 const chaveBalcao = ref(null)
 const erroBalcao = ref(null) // o que impede abrir: sem login, sem a chave, a senha não deixa
-const senhaBalcao = ref(null) // { codatendimentosenha, senha, fila, descricao, nome }
+const senhaBalcao = ref(null) // { codatendimento, senha, fila, descricao, nome }
 const versaoBalcao = ref(null) // os arquivos do pedido quando abriu: o servidor recusa se mudaram
 const salvoBalcao = ref(false)
 const abrindoBalcao = ref({ atual: 0, total: 0 })
@@ -83,7 +82,7 @@ const meusPedidos = computed(() =>
 
 // ---- a senha do papel: o pedido fica nela ----
 const senhaToken = typeof route.query.senha === 'string' ? route.query.senha : null
-const senhaPapel = ref(null) // { senha, fila, descricao, ... } da página pública da senha
+const senhaPapel = ref(null) // { senha, fila, descricao, ... } da página do atendimento
 
 // ---- o setor do link: longe dele, o cliente confirma que vai buscar lá ----
 const longe = ref(null) // metros, quando está fora do raio
@@ -1334,6 +1333,16 @@ const FILAS = {
   preferencial: 'fila preferencial',
 }
 
+// a senha normal do papel que ainda espera passa para a rápida quando o pedido cabe nela: quem
+// troca é o servidor, no envio, com a espera do papel
+const vaiParaRapida = computed(
+  () =>
+    !!senhaToken &&
+    senhaPapel.value?.fila === 'normal' &&
+    senhaPapel.value?.situacao === 'fila' &&
+    orcamento.value?.fila === 'rapido',
+)
+
 // ---- os dados ----
 // o celular que já fez pedido lembra os dados do último
 const dados = ref({
@@ -1409,7 +1418,7 @@ const enviar = async () => {
     })
     // o pedido foi: o rascunho sai do celular
     limparRascunho()
-    router.push(`/pedido/${token}`)
+    router.push(`/atendimento/${token}`)
   } catch (e) {
     avisarErro(e, 'Não consegui enviar o pedido. Tente de novo.')
   }
@@ -1767,9 +1776,9 @@ const abrirBalcao = async () => {
     return
   }
   sAtendimento.setor = dados.setor
-  senhaBalcao.value = dados.senha
+  senhaBalcao.value = dados.atendimento
   versaoBalcao.value = dados.versao
-  preferencial.value = dados.senha.fila === 'preferencial'
+  preferencial.value = dados.atendimento.fila === 'preferencial'
   if (dados.motivo) {
     erroBalcao.value = dados.motivo
     return
@@ -1857,7 +1866,7 @@ onMounted(async () => {
   if (codigo) router.replace({ query: senhaToken ? { senha: senhaToken } : {} })
   if (senhaToken) {
     try {
-      senhaPapel.value = await sAtendimento.carregarSenha(senhaToken)
+      senhaPapel.value = await sAtendimento.buscarAtendimento(senhaToken)
       preferencial.value = senhaPapel.value.fila === 'preferencial'
     } catch {
       // sem a senha, o servidor recusa no envio e diz o motivo
@@ -1944,7 +1953,8 @@ onBeforeUnmount(() => {
         <div v-else-if="senhaPapel || leituraQr" class="text-center q-mb-md">
           <div v-if="senhaPapel" class="text-caption text-positive">
             <q-icon name="check_circle" />
-            O pedido fica na sua senha {{ senhaPapel.senha }}: o seu lugar na fila não muda.
+            O pedido fica na sua senha {{ senhaPapel.senha }}, sem perder o tempo que você já
+            esperou.
           </div>
           <div v-else-if="leituraQr" class="text-caption text-positive">
             <q-icon name="check_circle" />
@@ -2012,15 +2022,15 @@ onBeforeUnmount(() => {
             <q-card v-if="meusPedidos.length && !lista.length" flat bordered class="q-mb-md">
               <q-item-label header>Seus pedidos em {{ setor.setor }}</q-item-label>
               <q-list separator>
-                <q-item v-for="p in meusPedidos" :key="p.token" :to="`/pedido/${p.token}`">
+                <q-item v-for="p in meusPedidos" :key="p.token" :to="`/atendimento/${p.token}`">
                   <q-item-section avatar>
                     <q-avatar icon="description" color="primary" text-color="white" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label>Pedido {{ formataCodigo(p.codatendimentopedido) }}</q-item-label>
-                    <q-item-label caption>
-                      Enviado em {{ formataTimestamp(p.criacao) }}
+                    <q-item-label>
+                      Atendimento {{ formataCodigo(p.codatendimento ?? p.codatendimentopedido) }}
                     </q-item-label>
+                    <q-item-label caption> Desde {{ formataTimestamp(p.criacao) }} </q-item-label>
                   </q-item-section>
                   <q-item-section side>
                     <q-icon name="chevron_right" />
@@ -3025,7 +3035,11 @@ onBeforeUnmount(() => {
               O pedido fica na senha {{ senhaBalcao.senha }}: o lugar na fila não muda.
             </div>
             <div v-else-if="orcamento && !calculando" class="text-body2 text-grey-8 q-mt-sm">
-              <template v-if="senhaToken">
+              <!-- a senha normal passa para a rápida quando o pedido cabe nela (o servidor troca) -->
+              <template v-if="vaiParaRapida">
+                Você passa para a {{ FILAS.rapido }}, sem perder o tempo que já esperou.
+              </template>
+              <template v-else-if="senhaToken">
                 O pedido fica na sua senha {{ senhaPapel?.senha }}: a sua vez continua a mesma.
               </template>
               <template v-else-if="naLoja === false">

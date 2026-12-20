@@ -4,8 +4,9 @@ import { api } from 'src/services/api'
 
 // Fila de senhas do xerox (TASK-323). O totem (só o dispositivo, o uuid vai no X-Pdv pelo
 // interceptor, sem ninguém logado) e a tela da fila do atendente, no PDV do xerox: a fila é a do
-// setor do dispositivo. O pedido pelo celular (TASK-324) chega na fila como senha, com o cliente,
-// as opções e os arquivos.
+// setor do dispositivo. O pedido pelo celular (TASK-324) chega na fila com o cliente, as opções e
+// os arquivos. A senha e o pedido são o mesmo atendimento (TASK-343): o de quem ainda está fora
+// da loja não tem senha.
 // As respostas da fila chegam fora de ordem: a consulta de 5 em 5 s que saiu antes do Entregue
 // pode voltar depois dele e redesenhar a senha entregue. Cada consulta leva um número, e só
 // vale a resposta de uma consulta mais nova que a última aplicada.
@@ -18,7 +19,7 @@ let consultaListagem = 0
 
 const filtrosVazios = () => ({
   codsetor: null,
-  codatendimentopedido: null,
+  codatendimento: null,
   senha: null,
   situacao: null,
   fila: null,
@@ -106,20 +107,16 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // onde o atendimento está na fila deste PDV: { grupo, item }, com o grupo eu, outros, fila,
-    // foradaloja ou prontos; null quando não está (entregue, cancelado, de outro setor). A senha
-    // se acha pelo código; o pedido, pelo dele (o adiantado já virou senha em Eu atendo).
+    // foradaloja ou prontos; null quando não está (entregue, cancelado, de outro setor). O de
+    // quem está fora da loja não tem senha (o adiantado já tem, em Eu atendo).
     naFila(state) {
-      return (codatendimentosenha, codatendimentopedido) => {
+      return (codatendimento) => {
         const f = state.fila
         if (!f) return null
         const grupos = { eu: f.eu, outros: f.outros, fila: f.fila, prontos: f.prontos }
         for (const [grupo, lista] of Object.entries(grupos)) {
-          const item = lista.find((i) =>
-            codatendimentosenha
-              ? i.codatendimentosenha === codatendimentosenha
-              : i.pedido?.codatendimentopedido === codatendimentopedido,
-          )
-          if (item) return { grupo: item.tipo === 'pedido' ? 'foradaloja' : grupo, item }
+          const item = lista.find((i) => i.codatendimento === codatendimento)
+          if (item) return { grupo: item.senha ? grupo : 'foradaloja', item }
         }
         return null
       }
@@ -129,8 +126,8 @@ export const atendimentoStore = defineStore('atendimento', {
     padrao(state) {
       const f = state.fila
       if (!f) return null
-      if (f.eu.length) return f.eu[0].codatendimentosenha
-      return f.fila.find((i) => i.tipo === 'senha')?.codatendimentosenha || null
+      if (f.eu.length) return f.eu[0].codatendimento
+      return f.fila.find((i) => i.senha)?.codatendimento || null
     },
   },
 
@@ -143,14 +140,15 @@ export const atendimentoStore = defineStore('atendimento', {
       return this.totem
     },
 
-    // { senha, fila, descricao, emissao, url, impressao, erroimpressao }. A retirada pode sair
-    // ligada ao serviço pronto que o cliente achou pelo final do celular (TASK-331)
-    async emitir(fila, codatendimentosenhaorigem = null) {
+    // { codatendimento, senha, fila, descricao, emissao, url, impressao, erroimpressao }. A
+    // retirada pode sair ligada ao serviço pronto que o cliente achou pelo final do celular
+    // (TASK-331)
+    async emitir(fila, codatendimentoorigem = null) {
       this.emitindo = true
       try {
         const { data } = await api.post('v1/atendimento/totem/senha', {
           fila,
-          codatendimentosenhaorigem,
+          codatendimentoorigem,
         })
         return data.data
       } finally {
@@ -159,7 +157,7 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // o "Vim buscar": os serviços prontos pelos 4 últimos números do celular.
-    // [{ codatendimentosenha, nome, valor }]
+    // [{ codatendimento, nome, valor }]
     async prontosPeloCelular(celular) {
       const { data } = await api.get('v1/atendimento/totem/prontos', { params: { celular } })
       return data.data
@@ -200,46 +198,47 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // o Atender da senha da Fila
-    chamar(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/chamada`)
+    chamar(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/chamada`)
     },
 
     // o "Devolver à fila": desfaz a chamada, no mesmo lugar da fila
-    desfazerChamada(codatendimentosenha) {
-      return this.acao('delete', `v1/atendimento/senha/${codatendimentosenha}/chamada`)
+    desfazerChamada(codatendimento) {
+      return this.acao('delete', `v1/atendimento/${codatendimento}/chamada`)
     },
 
     // o "Não veio": volta para a fila, com a espera contando de agora
-    devolver(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/retorno`)
+    devolver(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/retorno`)
     },
 
-    assumir(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/assumida`)
+    assumir(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/assumida`)
     },
 
-    aprontar(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/pronta`)
+    aprontar(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/pronta`)
     },
 
     // o Pronto clicado errado: volta para o Eu atendo de quem desfez
-    desfazerPronto(codatendimentosenha) {
-      return this.acao('delete', `v1/atendimento/senha/${codatendimentosenha}/pronta`)
+    desfazerPronto(codatendimento) {
+      return this.acao('delete', `v1/atendimento/${codatendimento}/pronta`)
     },
 
-    atender(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/atendida`)
+    atender(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/atendida`)
     },
 
-    cancelarSenha(codatendimentosenha) {
-      return this.acao('post', `v1/atendimento/senha/${codatendimentosenha}/cancelada`)
+    // a senha da fila, o atendido e o pedido de quem ainda está fora da loja
+    cancelar(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/cancelada`)
     },
 
-    // devolve o card do negócio: [{ codatendimentosenha, senha, codatendimentopedido, nome, ... }].
-    // O codnegocioorigem é o do Duplicar: a cópia de um negócio que já é da senha entra junto
-    async ligarNegocio(codatendimentosenha, codnegocio, codnegocioorigem = null) {
+    // devolve o card do negócio: [{ codatendimento, senha, fila, nome, ... }]. O
+    // codnegocioorigem é o do Duplicar: a cópia de um negócio que já é do atendimento entra junto
+    async ligarNegocio(codatendimento, codnegocio, codnegocioorigem = null) {
       const n = ++consultaFila
-      const { data } = await api.put(`v1/atendimento/senha/${codatendimentosenha}/negocio`, {
+      const { data } = await api.put(`v1/atendimento/${codatendimento}/negocio`, {
         codnegocio,
         codnegocioorigem,
       })
@@ -248,13 +247,30 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // o "Veio buscar" da senha de retirada: o serviço pronto que o cliente veio buscar (TASK-331)
-    ligarOrigem(codatendimentosenha, codatendimentosenhaorigem) {
-      return this.acao('put', `v1/atendimento/senha/${codatendimentosenha}/origem`, {
-        codatendimentosenhaorigem,
+    ligarOrigem(codatendimento, codatendimentoorigem) {
+      return this.acao('put', `v1/atendimento/${codatendimento}/origem`, {
+        codatendimentoorigem,
       })
     },
 
-    // a senha pelo WhatsApp: { senha, nome, celular, url }
+    // o contador de cada fila do setor (TASK-343): [{ fila, descricao, ultima, primeira }]
+    async carregarContadores() {
+      const { data } = await api.get('v1/atendimento/contador')
+      return data.data
+    },
+
+    // o "Zerar contador": a próxima senha da fila volta para 001. Devolve os contadores
+    async zerarContador(fila) {
+      this.salvando = true
+      try {
+        const { data } = await api.delete(`v1/atendimento/contador/${fila}`)
+        return data.data
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // a senha pelo WhatsApp: { codatendimento, senha, nome, celular, url }
     async whatsapp(dados) {
       this.salvando = true
       const n = ++consultaFila
@@ -270,7 +286,7 @@ export const atendimentoStore = defineStore('atendimento', {
     // ------------------------------------------------------------------ O pedido no balcão (TASK-330)
 
     // o "Atender sem senha": a senha normal já em atendimento, sem papel; o nome, o celular, o
-    // CPF/CNPJ e a observação são opcionais. { codatendimentosenha, senha }
+    // CPF/CNPJ e a observação são opcionais. { codatendimento, senha }
     async atenderSemSenha(dados) {
       this.salvando = true
       const n = ++consultaFila
@@ -284,11 +300,11 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // o card do cliente: o nome, o celular, o CPF/CNPJ e a observação do atendimento. Devolve o
-    // detalhe da senha
-    async alterarCliente(codatendimentosenha, dados) {
+    // detalhe do atendimento
+    async alterarCliente(codatendimento, dados) {
       this.salvando = true
       try {
-        const { data } = await api.put(`v1/atendimento/senha/${codatendimentosenha}/cliente`, dados)
+        const { data } = await api.put(`v1/atendimento/${codatendimento}/cliente`, dados)
         this.detalhe = data.data
         return this.detalhe
       } finally {
@@ -296,9 +312,10 @@ export const atendimentoStore = defineStore('atendimento', {
       }
     },
 
-    // o endereço da aba nova do Alterar pedido: o app Atendimento, com a chave da senha (4 horas)
-    async enderecoDoPedido(codatendimentosenha) {
-      const { data } = await api.post(`v1/atendimento/senha/${codatendimentosenha}/balcao`)
+    // o endereço da aba nova do Alterar pedido: o app Atendimento, com a chave do atendimento
+    // (4 horas)
+    async enderecoDoPedido(codatendimento) {
+      const { data } = await api.post(`v1/atendimento/${codatendimento}/balcao`)
       return data.data.url
     },
 
@@ -310,13 +327,9 @@ export const atendimentoStore = defineStore('atendimento', {
       return data.data.url
     },
 
-    cancelarPedido(codatendimentopedido) {
-      return this.acao('post', `v1/atendimento/pedido/${codatendimentopedido}/cancelamento`)
-    },
-
     // o atendente pega o pedido de quem ainda não chegou
-    adiantar(codatendimentopedido) {
-      return this.acao('post', `v1/atendimento/pedido/${codatendimentopedido}/adiantado`)
+    adiantar(codatendimento) {
+      return this.acao('post', `v1/atendimento/${codatendimento}/adiantado`)
     },
 
     // ------------------------------------------------------------------ Listagem e detalhe
@@ -341,11 +354,10 @@ export const atendimentoStore = defineStore('atendimento', {
       this.filtros = filtrosVazios()
     },
 
-    // tipo = 'senha' ou 'pedido' (o pedido que nunca ganhou senha)
-    async carregarDetalhe(tipo, codigo) {
+    async carregarDetalhe(codatendimento) {
       this.carregandoDetalhe = true
       try {
-        const { data } = await api.get(`v1/atendimento/${tipo}/${codigo}`)
+        const { data } = await api.get(`v1/atendimento/${codatendimento}`)
         this.detalhe = data.data
         return this.detalhe
       } finally {
@@ -365,24 +377,17 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // a entregue volta para "Eu atendo" de quem reabriu
-    reabrir(codatendimentosenha) {
-      return this.acaoDetalhe('delete', `v1/atendimento/senha/${codatendimentosenha}/atendida`)
+    reabrir(codatendimento) {
+      return this.acaoDetalhe('delete', `v1/atendimento/${codatendimento}/atendida`)
     },
 
-    descancelarSenha(codatendimentosenha) {
-      return this.acaoDetalhe('delete', `v1/atendimento/senha/${codatendimentosenha}/cancelada`)
-    },
-
-    descancelarPedido(codatendimentopedido) {
-      return this.acaoDetalhe(
-        'delete',
-        `v1/atendimento/pedido/${codatendimentopedido}/cancelamento`,
-      )
+    descancelar(codatendimento) {
+      return this.acaoDetalhe('delete', `v1/atendimento/${codatendimento}/cancelada`)
     },
 
     // o que vai no negócio: { itens: [{ barras, quantidade, ... }], codpessoa, cnpj, nome, erro }
-    async negocioDoPedido(codatendimentopedido) {
-      const { data } = await api.get(`v1/atendimento/pedido/${codatendimentopedido}/negocio`)
+    async negocioDoAtendimento(codatendimento) {
+      const { data } = await api.get(`v1/atendimento/${codatendimento}/negocio`)
       return data.data
     },
   },

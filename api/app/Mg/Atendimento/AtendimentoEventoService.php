@@ -11,9 +11,9 @@ use Mg\Negocio\NegocioStatus;
  * A história do atendimento (TASK-331): cada passo grava um evento na ordem em que aconteceu, e
  * a linha do tempo mostra os eventos um a um, do mais antigo ao mais novo, com o vai e volta (Na
  * fila → Em atendimento → Na fila → Em atendimento → Pago…). Embaixo, em cinza, as etapas que
- * ainda faltam. A situação de agora continua nas colunas da senha; o evento é só a história. O PDV
- * vê quem fez e o número do negócio; o cliente vê as mudanças de situação e só as alterações que
- * ele mesmo fez.
+ * ainda faltam. A situação de agora continua nas colunas do atendimento; o evento é só a
+ * história. O PDV vê quem fez e o número do negócio; o cliente vê as mudanças de situação e só as
+ * alterações que ele mesmo fez.
  */
 class AtendimentoEventoService
 {
@@ -37,8 +37,8 @@ class AtendimentoEventoService
 
     // a situação em que cada evento deixa o atendimento; o que não está aqui (arquivos, negócio
     // gerado ou cancelado, cliente chegou…) é um evento menor, que não muda a situação. O pedido
-    // sem senha e a devolvida que perdeu a senha (o adiantado que voltou) ficam fora da loja; o
-    // cancelamento desfeito volta para a situação de antes
+    // de quem ainda não chegou e a devolvida do adiantado (o cliente ainda não chegou) ficam fora
+    // da loja, pela ordem dos eventos; o cancelamento desfeito volta para a situação de antes
     const ETAPA_DO_EVENTO = [
         AtendimentoEvento::SENHA => self::ETAPA_FILA,
         AtendimentoEvento::NAO_VEIO => self::ETAPA_FILA,
@@ -83,25 +83,17 @@ class AtendimentoEventoService
     }
 
     /**
-     * Grava o evento. A senha leva junto o pedido dela, para a história ficar no pedido quando o
-     * Devolver do adiantado apaga a senha; a de retirada não tem pedido. Quem fez é o usuário
-     * logado (vazio: o cliente ou o totem); o PDV, o da requisição.
+     * Grava o evento. Quem fez é o usuário logado (vazio: o cliente ou o totem); o PDV, o da
+     * requisição.
      */
     public static function registrar(
         string $evento,
-        ?AtendimentoSenha $senha,
-        ?AtendimentoPedido $pedido = null,
+        Atendimento $atendimento,
         ?int $codnegocio = null,
         ?int $codpdv = null
     ): AtendimentoEvento {
-        $codpedido = $pedido?->codatendimentopedido;
-        if (!$codpedido && $senha) {
-            $codpedido = AtendimentoPedido::where('codatendimentosenha', $senha->codatendimentosenha)
-                ->value('codatendimentopedido');
-        }
         return AtendimentoEvento::create([
-            'codatendimentosenha' => $senha?->codatendimentosenha,
-            'codatendimentopedido' => $codpedido,
+            'codatendimento' => $atendimento->codatendimento,
             'evento' => $evento,
             'codnegocio' => $codnegocio,
             'codpdv' => $codpdv ?? static::pdvDaRequisicao(),
@@ -110,7 +102,8 @@ class AtendimentoEventoService
 
     /**
      * O negócio fechou, foi cancelado ou reaberto (de qualquer lugar: o PDV, o gerente, a
-     * importação): grava nas senhas ligadas a ele. Chamado pelo Negocio::booted, depois do save.
+     * importação): grava nos atendimentos ligados a ele. Chamado pelo Negocio::booted, depois do
+     * save.
      */
     public static function negocioMudou(Negocio $negocio): void
     {
@@ -126,12 +119,12 @@ class AtendimentoEventoService
         if (!$evento) {
             return;
         }
-        $senhas = AtendimentoSenha::whereIn(
-            'codatendimentosenha',
-            AtendimentoSenhaNegocio::where('codnegocio', $negocio->codnegocio)->select('codatendimentosenha')
+        $atendimentos = Atendimento::whereIn(
+            'codatendimento',
+            AtendimentoNegocio::where('codnegocio', $negocio->codnegocio)->select('codatendimento')
         )->get();
-        foreach ($senhas as $senha) {
-            static::registrar($evento, $senha, null, $negocio->codnegocio, static::pdvDaRequisicao() ?? $negocio->codpdv);
+        foreach ($atendimentos as $atendimento) {
+            static::registrar($evento, $atendimento, $negocio->codnegocio, static::pdvDaRequisicao() ?? $negocio->codpdv);
         }
     }
 
@@ -140,51 +133,30 @@ class AtendimentoEventoService
     // ------------------------------------------------------------------
 
     /**
-     * Os eventos do atendimento, do mais antigo ao mais novo: os da senha, os do pedido (o que
-     * aconteceu antes de ele ter senha) e, no serviço, a senha de retirada que veio buscar.
+     * Os eventos do atendimento, do mais antigo ao mais novo, e, no serviço, a senha de retirada
+     * que veio buscar. A fila e o número são os de agora: o do evento SENHA é a senha que ele tem.
      */
-    protected static function eventos(?AtendimentoSenha $senha, ?AtendimentoPedido $pedido): array
+    protected static function eventos(Atendimento $atendimento): array
     {
-        $campos = '
-            e.codatendimentoevento, e.codatendimentosenha, e.codatendimentopedido, e.evento,
-            e.codnegocio, e.criacao, e.codusuariocriacao, u.usuario, pdv.apelido as pdv,
-            s.fila, s.numero, o.fila as origemfila, o.numero as origemnumero
-        ';
-        $juncoes = '
+        return DB::select('
+            select
+                e.codatendimentoevento, e.codatendimento, e.evento, e.codnegocio, e.criacao,
+                e.codusuariocriacao, u.usuario, pdv.apelido as pdv,
+                a.fila, a.numero, o.fila as origemfila, o.numero as origemnumero
+            from tblatendimentoevento e
+            inner join tblatendimento a on a.codatendimento = e.codatendimento
+            left join tblatendimento o on o.codatendimento = a.codatendimentoorigem
             left join tblusuario u on u.codusuario = e.codusuariocriacao
             left join tblpdv pdv on pdv.codpdv = e.codpdv
-            left join tblatendimentosenha s on s.codatendimentosenha = e.codatendimentosenha
-            left join tblatendimentosenha o on o.codatendimentosenha = s.codatendimentosenhaorigem
-        ';
-        $partes = [];
-        $bind = [];
-        if ($senha) {
-            $partes[] = "select {$campos} from tblatendimentoevento e {$juncoes} where e.codatendimentosenha = :senha";
-            $bind['senha'] = $senha->codatendimentosenha;
-            // o cliente que pegou a senha de retirada para buscar este serviço
-            $partes[] = "select {$campos} from tblatendimentoevento e {$juncoes}
-                where s.codatendimentosenhaorigem = :origem and e.evento = :retirada";
-            $bind['origem'] = $senha->codatendimentosenha;
-            $bind['retirada'] = AtendimentoEvento::RETIRADA;
-        }
-        if ($pedido) {
-            $sql = "select {$campos} from tblatendimentoevento e {$juncoes}
-                where e.codatendimentopedido = :pedido";
-            $bind['pedido'] = $pedido->codatendimentopedido;
-            // com a senha, só os do pedido que não são dela: os dela já vieram acima
-            if ($senha) {
-                $sql .= ' and (e.codatendimentosenha is null or e.codatendimentosenha <> :senhapedido)';
-                $bind['senhapedido'] = $senha->codatendimentosenha;
-            }
-            $partes[] = $sql;
-        }
-        if (empty($partes)) {
-            return [];
-        }
-        return DB::select(
-            implode(' union all ', $partes) . ' order by criacao, codatendimentoevento',
-            $bind
-        );
+            where e.codatendimento = :codatendimento
+            -- o cliente que pegou a senha de retirada para buscar este serviço
+            or (a.codatendimentoorigem = :origem and e.evento = :retirada)
+            order by e.criacao, e.codatendimentoevento
+        ', [
+            'codatendimento' => $atendimento->codatendimento,
+            'origem' => $atendimento->codatendimento,
+            'retirada' => AtendimentoEvento::RETIRADA,
+        ]);
     }
 
     /** O negócio como o atendente fala: #00012345. */
@@ -196,17 +168,19 @@ class AtendimentoEventoService
     /**
      * O texto do evento. O do cliente fala com ele e não diz quem fez nem o número do negócio.
      * A senha é a da linha do tempo (a de retirada fala da senha do serviço, e o serviço, da
-     * retirada).
+     * retirada). Fora da loja: o cliente ainda não tinha chegado.
      */
-    protected static function descricao(object $e, ?AtendimentoSenha $senha, ?AtendimentoPedido $pedido, bool $cliente): string
+    protected static function descricao(object $e, Atendimento $atendimento, bool $cliente, bool $fora): string
     {
-        $rotulo = $e->fila ? AtendimentoSenhaService::rotulo($e->fila, (int) $e->numero) : null;
-        $origem = $e->origemfila ? AtendimentoSenhaService::rotulo($e->origemfila, (int) $e->origemnumero) : null;
+        $rotulo = $e->numero !== null ? AtendimentoSenhaService::rotulo($e->fila, (int) $e->numero) : null;
+        $origem = $e->origemnumero !== null
+            ? AtendimentoSenhaService::rotulo($e->origemfila, (int) $e->origemnumero)
+            : null;
         $negocio = static::numeroNegocio($e->codnegocio);
         $doCliente = $e->codusuariocriacao === null;
         return match ($e->evento) {
             AtendimentoEvento::PEDIDO => match (true) {
-                (bool) $pedido?->indicadorwhatsapp => 'Lugar guardado pelo WhatsApp',
+                $atendimento->indicadorwhatsapp => 'Lugar guardado pelo WhatsApp',
                 !$doCliente => 'Pedido aberto no balcão',
                 default => $cliente ? 'Pedido enviado' : 'Pedido enviado pelo celular',
             },
@@ -215,13 +189,13 @@ class AtendimentoEventoService
             AtendimentoEvento::CLIENTE => 'Dados do cliente alterados',
             AtendimentoEvento::CHEGADA => $cliente ? 'Você chegou na loja' : 'Cliente chegou na loja',
             AtendimentoEvento::SENHA => $rotulo ? "Senha {$rotulo}" : 'Senha',
-            AtendimentoEvento::RETIRADA => $senha && $e->codatendimentosenha == $senha->codatendimentosenha
+            AtendimentoEvento::RETIRADA => $e->codatendimento == $atendimento->codatendimento
                 ? ($origem ? "Veio buscar a senha {$origem}" : 'Veio buscar')
                 : ($cliente ? "Você pegou a senha {$rotulo} para buscar" : "Cliente pegou a senha {$rotulo} para buscar"),
             AtendimentoEvento::NAO_VEIO => $cliente
                 ? 'Não respondeu à chamada: voltou para a fila'
                 : 'Não veio: voltou para a fila',
-            AtendimentoEvento::DEVOLVIDA => $e->codatendimentosenha === null
+            AtendimentoEvento::DEVOLVIDA => $fora
                 ? 'Voltou para fora da loja'
                 : ($cliente ? 'Voltou para a fila' : 'Devolvida à fila, no mesmo lugar'),
             AtendimentoEvento::ADIANTADO => $cliente
@@ -263,37 +237,29 @@ class AtendimentoEventoService
      * aconteceu); o 'evento', o que aconteceu sem mudar a situação; o 'falta', a etapa do caminho
      * padrão que ainda não aconteceu. Entregue ou cancelado, não falta nada.
      */
-    public static function linha(?AtendimentoSenha $senha, ?AtendimentoPedido $pedido, bool $cliente): array
+    public static function linha(Atendimento $atendimento, bool $cliente): array
     {
-        $retirada = $senha?->fila === AtendimentoSenha::FILA_RETIRADA;
+        $retirada = $atendimento->fila === Atendimento::FILA_RETIRADA;
         $data = fn($v) => $v ? Carbon::parse($v)->format('Y-m-d H:i:s') : null;
-        $negocios = ($senha && !$retirada) ? AtendimentoSenhaService::negocios($senha->codatendimentosenha) : [];
+        $negocios = $retirada ? [] : AtendimentoSenhaService::negocios($atendimento->codatendimento);
         $situacaoNegocio = array_column($negocios, 'situacao', 'codnegocio');
 
-        // a situação de agora: a da senha; sem ela (ou com ela cancelada e o pedido valendo), o
-        // pedido está fora da loja
-        if ($senha && !$senha->cancelada) {
-            $agora = match (true) {
-                (bool) $senha->atendida => static::ETAPA_ENTREGUE,
-                (bool) $senha->pronto => static::ETAPA_PRONTO,
-                (bool) $senha->chamada => static::ETAPA_ATENDIMENTO,
-                default => static::ETAPA_FILA,
-            };
-        } elseif ($pedido && !$pedido->cancelado && !$retirada) {
-            $agora = static::ETAPA_FORA;
-        } else {
-            $agora = static::ETAPA_CANCELADO;
-        }
+        // a situação de agora: sem número, o pedido está fora da loja
+        $agora = match (true) {
+            (bool) $atendimento->cancelada => static::ETAPA_CANCELADO,
+            (bool) $atendimento->atendida => static::ETAPA_ENTREGUE,
+            (bool) $atendimento->pronto => static::ETAPA_PRONTO,
+            (bool) $atendimento->chamada => static::ETAPA_ATENDIMENTO,
+            $atendimento->numero !== null => static::ETAPA_FILA,
+            default => static::ETAPA_FORA,
+        };
 
         // entregue pela senha de retirada: a que foi entregue junto, na mesma hora. A T de uma
         // entrega que depois foi reaberta não conta
         $pela = (!$retirada && $agora === static::ETAPA_ENTREGUE)
-            ? AtendimentoSenha::where('codatendimentosenhaorigem', $senha->codatendimentosenha)
-                ->whereRaw(
-                    'atendida = (select x.atendida from tblatendimentosenha x where x.codatendimentosenha = ?)',
-                    [$senha->codatendimentosenha]
-                )
-                ->orderByDesc('codatendimentosenha')
+            ? Atendimento::where('codatendimentoorigem', $atendimento->codatendimento)
+                ->where('atendida', $atendimento->atendida)
+                ->orderByDesc('codatendimento')
                 ->first()
             : null;
 
@@ -305,14 +271,20 @@ class AtendimentoEventoService
         $situacao = null;
         $antesDoCancelamento = null;
         $ultimaEntrega = null;
-        foreach (static::eventos($senha, $pedido) as $e) {
+        // o cliente está na loja depois da senha (o totem, o "Já estou na loja") ou da chegada; até
+        // lá, o pedido enviado e a devolvida do adiantado ficam fora da loja
+        $naLoja = false;
+        foreach (static::eventos($atendimento) as $e) {
+            $doAtendimento = $e->codatendimento == $atendimento->codatendimento;
             // a situação em que o evento deixou o atendimento (null: não mudou)
             $etapa = static::ETAPA_DO_EVENTO[$e->evento] ?? null;
-            if ($e->evento === AtendimentoEvento::PEDIDO && $e->codatendimentosenha === null) {
+            $fora = $doAtendimento && !$naLoja
+                && in_array($e->evento, [AtendimentoEvento::PEDIDO, AtendimentoEvento::DEVOLVIDA], true);
+            if ($fora) {
                 $etapa = static::ETAPA_FORA;
             }
-            if ($e->evento === AtendimentoEvento::DEVOLVIDA && $e->codatendimentosenha === null) {
-                $etapa = static::ETAPA_FORA;
+            if ($doAtendimento && in_array($e->evento, [AtendimentoEvento::SENHA, AtendimentoEvento::CHEGADA], true)) {
+                $naLoja = true;
             }
             if ($e->evento === AtendimentoEvento::CANCELADA) {
                 $antesDoCancelamento = $situacao;
@@ -333,7 +305,7 @@ class AtendimentoEventoService
                 }
             }
 
-            $descricao = static::descricao($e, $senha, $pedido, $cliente);
+            $descricao = static::descricao($e, $atendimento, $cliente, $fora);
             $ponto = $etapa
                 ? ['tipo' => 'situacao', 'etapa' => $etapa, 'nome' => $nome($etapa), 'icone' => static::ETAPAS[$etapa]['icone']]
                 : ['tipo' => 'evento'];

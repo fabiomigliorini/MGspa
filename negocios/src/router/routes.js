@@ -68,7 +68,7 @@ const routes = [
         },
       },
       {
-        path: '/atendimento/:tipo(senha|pedido)/:codigo(\\d+)',
+        path: '/atendimento/:codigo(\\d+)',
         component: () => import('pages/AtendimentoPage.vue'),
         meta: {
           title: 'Atendimento',
@@ -76,6 +76,11 @@ const routes = [
           leftDrawer: drawer.fila,
           rightDrawer: drawer.filaResumo,
         },
+      },
+      // o endereço de antes da TASK-343: o código da senha é o do atendimento
+      {
+        path: '/atendimento/senha/:codigo(\\d+)',
+        redirect: (to) => `/atendimento/${to.params.codigo}`,
       },
       // a listagem de atendimentos: cada linha abre a tela do atendimento
       {

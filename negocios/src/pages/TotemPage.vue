@@ -56,11 +56,11 @@ const avisarErro = (e, padrao) => {
   $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
 }
 
-const emitir = async (fila, codatendimentosenhaorigem = null) => {
+const emitir = async (fila, codatendimentoorigem = null) => {
   if (emitindo.value || senha.value) return
   emitindo.value = true
   try {
-    const ret = await sAtendimento.emitir(fila, codatendimentosenhaorigem)
+    const ret = await sAtendimento.emitir(fila, codatendimentoorigem)
     fecharBusca()
     qr.value = await QRCode.toDataURL(ret.url, { margin: 1, width: 320 })
     senha.value = ret
@@ -408,21 +408,23 @@ onUnmounted(() => {
             Toque no seu serviço
           </div>
           <div class="row q-col-gutter-lg full-width justify-center" style="max-width: 1200px">
-            <div v-for="p in prontos" :key="p.codatendimentosenha" class="col-12 col-sm-4">
+            <div v-for="p in prontos" :key="p.codatendimento" class="col-12 col-sm-4">
               <q-card
                 flat
                 bordered
                 class="cursor-pointer full-height q-pa-lg text-center"
                 :class="{ 'no-pointer-events': emitindo }"
                 v-ripple
-                @click="emitir('retirada', p.codatendimentosenha)"
+                @click="emitir('retirada', p.codatendimento)"
               >
                 <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '48px' : '64px'" />
                 <div class="text-h4 text-weight-bold text-grey-10 q-mt-md">{{ p.nome }}</div>
                 <div v-if="p.valor !== null" class="text-h5 text-grey-8 q-mt-sm">
                   R$ {{ formataNumero(p.valor) }}
                 </div>
-                <div v-else class="text-h6 text-grey-7 q-mt-sm">Pedido pelo WhatsApp</div>
+                <div v-else-if="p.whatsapp" class="text-h6 text-grey-7 q-mt-sm">
+                  Pedido pelo WhatsApp
+                </div>
               </q-card>
             </div>
           </div>

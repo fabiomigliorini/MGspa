@@ -5,6 +5,7 @@ import { formataHora, formataTimestamp } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import DialogClienteBalcao from 'components/atendimento/DialogClienteBalcao.vue'
+import DialogContador from 'components/atendimento/DialogContador.vue'
 import DialogWhatsapp from 'components/atendimento/DialogWhatsapp.vue'
 import { useAcoesFila } from 'src/composables/useAcoesFila'
 import { atendimentoStore, cliente, fila as filaDe, paginas } from 'stores/atendimento'
@@ -23,9 +24,7 @@ const acoes = useAcoesFila()
 
 const fila = computed(() => sAtendimento.fila)
 const linhas = computed(() => fila.value?.fila || [])
-const primeira = computed(
-  () => linhas.value.find((l) => l.tipo === 'senha')?.codatendimentosenha || null,
-)
+const primeira = computed(() => linhas.value.find((l) => l.senha)?.codatendimento || null)
 const indicadores = computed(() => fila.value?.indicadores)
 
 const minutos = (segundos) => Math.floor((segundos || 0) / 60)
@@ -43,10 +42,12 @@ const origem = (pedido) => {
 
 const dialogWhatsapp = ref(false)
 
+// o contador de cada fila: o operador zera o de uma (TASK-343)
+const dialogContador = ref(false)
+
 // o cliente chegou ao balcão sem senha (TASK-330): ela nasce em atendimento comigo e abre no meio
 const dialogSemSenha = ref(false)
-const aoAtenderSemSenha = (criada) =>
-  router.push(`/atendimento/senha/${criada.codatendimentosenha}`)
+const aoAtenderSemSenha = (criada) => router.push(`/atendimento/${criada.codatendimento}`)
 
 const carregar = async () => {
   try {
@@ -89,6 +90,17 @@ const carregar = async () => {
         dense
         round
         size="sm"
+        color="grey-7"
+        icon="restart_alt"
+        @click="dialogContador = true"
+      >
+        <q-tooltip>Zerar contador</q-tooltip>
+      </q-btn>
+      <q-btn
+        flat
+        dense
+        round
+        size="sm"
         color="primary"
         icon="mdi-whatsapp"
         @click="dialogWhatsapp = true"
@@ -114,17 +126,12 @@ const carregar = async () => {
         Fila
         <q-badge rounded color="grey-6" :label="linhas.length" class="q-ml-xs" />
       </q-item-label>
-      <template
-        v-for="l in linhas"
-        :key="
-          l.tipo === 'senha' ? `s${l.codatendimentosenha}` : `p${l.pedido.codatendimentopedido}`
-        "
-      >
+      <template v-for="l in linhas" :key="l.codatendimento">
         <q-item
-          v-if="l.tipo === 'senha'"
+          v-if="l.senha"
           clickable
           v-ripple
-          :to="`/atendimento/senha/${l.codatendimentosenha}`"
+          :to="`/atendimento/${l.codatendimento}`"
           exact
           active-class="bg-blue-1"
           @dblclick="acoes.chamar(l)"
@@ -138,7 +145,7 @@ const carregar = async () => {
             <q-item-label class="text-weight-medium">
               {{ l.senha }}
               <q-badge
-                v-if="l.codatendimentosenha === primeira"
+                v-if="l.codatendimento === primeira"
                 color="green-6"
                 label="próxima"
                 class="q-ml-xs"
@@ -162,10 +169,10 @@ const carregar = async () => {
           v-else
           clickable
           v-ripple
-          :to="`/atendimento/pedido/${l.pedido.codatendimentopedido}`"
+          :to="`/atendimento/${l.codatendimento}`"
           exact
           active-class="bg-blue-1"
-          @dblclick="acoes.adiantar(l.pedido)"
+          @dblclick="acoes.adiantar(l)"
         >
           <q-item-section avatar>
             <q-avatar color="grey-6" text-color="white" icon="smartphone">
@@ -278,6 +285,7 @@ const carregar = async () => {
     </q-list>
 
     <DialogWhatsapp v-model="dialogWhatsapp" />
+    <DialogContador v-model="dialogContador" />
     <DialogClienteBalcao v-model="dialogSemSenha" @salvo="aoAtenderSemSenha" />
   </div>
 </template>

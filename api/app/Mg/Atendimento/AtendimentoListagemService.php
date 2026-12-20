@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * A listagem de atendimentos (TASK-323): cada linha é um atendimento, a senha do balcão, a do
- * pedido pelo celular ou o pedido que nunca chegou. A senha de retirada que veio buscar um
+ * A listagem de atendimentos (TASK-323): cada linha é um atendimento, com senha ou o pedido de
+ * quem ainda não chegou na loja (TASK-343). A senha de retirada que veio buscar um
  * serviço pronto é parte do atendimento dele e não vira linha. O detalhe traz a linha do tempo
  * (TASK-331), reabre a entregue e desfaz o cancelamento.
  */
@@ -25,40 +25,23 @@ class AtendimentoListagemService
         'aberto' => 'Fora da loja',
     ];
 
-    // as senhas (sem as retiradas de um pronto) e os pedidos que ainda nao tem senha
+    // os atendimentos, sem as retiradas que vieram buscar um pronto (TASK-343: uma tabela so')
     const SQL = '
         select
-            a.*,
+            a.codatendimento, a.codsetor, a.fila, a.numero, a.criacao as inicio, a.emissao, a.chamada,
+            a.pronto, a.atendida, a.cancelada, a.codusuariochamada, a.codusuariopronto,
+            a.codusuarioatendida, a.nome, a.celular, a.valor, a.paginas, a.indicadorwhatsapp, a.chegada,
+            a.observacoes, a.observacoesatendimento,
             case
                 when a.cancelada is not null then \'cancelado\'
+                when a.numero is null then \'aberto\'
                 when a.atendida is not null then \'atendido\'
                 when a.pronto is not null then \'pronto\'
                 when a.chamada is not null then \'chamado\'
-                when a.codatendimentosenha is not null then \'fila\'
-                else \'aberto\'
+                else \'fila\'
             end as situacao
-        from (
-            select
-                s.codatendimentosenha, p.codatendimentopedido, s.codsetor, s.fila, s.numero,
-                coalesce(p.criacao, s.emissao) as inicio, s.emissao, s.chamada, s.pronto, s.atendida,
-                coalesce(s.cancelada, p.cancelado) as cancelada,
-                s.codusuariochamada, s.codusuariopronto, s.codusuarioatendida,
-                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada,
-                p.observacoes, p.observacoesatendimento
-            from tblatendimentosenha s
-            left join tblatendimentopedido p on p.codatendimentosenha = s.codatendimentosenha
-            where s.codatendimentosenhaorigem is null
-            union all
-            select
-                null, p.codatendimentopedido, p.codsetor, null, null,
-                p.criacao, null, null, null, null,
-                p.cancelado,
-                null, null, null,
-                p.nome, p.celular, p.valor, p.paginas, p.indicadorwhatsapp, p.chegada,
-                p.observacoes, p.observacoesatendimento
-            from tblatendimentopedido p
-            where p.codatendimentosenha is null
-        ) a
+        from tblatendimento a
+        where a.codatendimentoorigem is null
     ';
 
     /** A listagem, da mais nova para a mais antiga, nos filtros que vierem. */
@@ -66,7 +49,7 @@ class AtendimentoListagemService
     {
         $where = ['true'];
         $bind = [];
-        foreach (['codsetor', 'codatendimentopedido', 'fila', 'situacao'] as $campo) {
+        foreach (['codsetor', 'codatendimento', 'fila', 'situacao'] as $campo) {
             if (!empty($filtros[$campo])) {
                 $where[] = "l.{$campo} = :{$campo}";
                 $bind[$campo] = $filtros[$campo];
@@ -79,7 +62,7 @@ class AtendimentoListagemService
                 $where[] = 'l.numero = :numero';
                 $bind['numero'] = (int) $m[2];
                 if ($m[1] !== '') {
-                    $fila = array_search($m[1], AtendimentoSenha::PREFIXOS, true);
+                    $fila = array_search($m[1], Atendimento::PREFIXOS, true);
                     $where[] = 'l.fila = :filasenha';
                     $bind['filasenha'] = $fila === false ? '-' : $fila;
                 }
@@ -114,7 +97,7 @@ class AtendimentoListagemService
             left join tblusuario uc on uc.codusuario = l.codusuariochamada
             left join tblusuario ua on ua.codusuario = l.codusuarioatendida
             where ' . implode("\n            and ", $where) . '
-            order by l.inicio desc, l.codatendimentosenha desc nulls last, l.codatendimentopedido desc
+            order by l.inicio desc, l.codatendimento desc
             limit ' . static::POR_PAGINA . ' offset ' . $offset, $bind);
         return array_map(fn($l) => static::linha($l), $linhas);
     }
@@ -123,11 +106,10 @@ class AtendimentoListagemService
     {
         $data = fn($v) => $v ? Carbon::parse($v)->format('Y-m-d H:i:s') : null;
         return [
-            'codatendimentosenha' => $l->codatendimentosenha ? (int) $l->codatendimentosenha : null,
-            'codatendimentopedido' => $l->codatendimentopedido ? (int) $l->codatendimentopedido : null,
-            'senha' => $l->codatendimentosenha ? AtendimentoSenhaService::rotulo($l->fila, (int) $l->numero) : null,
+            'codatendimento' => (int) $l->codatendimento,
+            'senha' => $l->numero !== null ? AtendimentoSenhaService::rotulo($l->fila, (int) $l->numero) : null,
             'fila' => $l->fila,
-            'filadescricao' => $l->fila ? AtendimentoSenha::FILAS[$l->fila] : null,
+            'filadescricao' => Atendimento::FILAS[$l->fila],
             'codsetor' => (int) $l->codsetor,
             'setor' => $l->setor,
             'situacao' => $l->situacao,
@@ -155,15 +137,15 @@ class AtendimentoListagemService
      * de agora (os mesmos do "Gerar negócio"). Produto fora do cadastro deixa a conta de fora e
      * o detalhe mostra o valor do envio.
      */
-    protected static function pedidoComConta(AtendimentoPedido $pedido): array
+    protected static function pedidoComConta(Atendimento $atendimento): array
     {
-        $ret = AtendimentoPedidoService::paraAtendente($pedido) + [
-            'usuariocancelado' => $pedido->UsuarioCancelado?->usuario,
+        $ret = AtendimentoPedidoService::paraAtendente($atendimento) + [
+            'usuariocancelada' => $atendimento->UsuarioCancelada?->usuario,
         ];
         $conta = null;
-        if ($pedido->AtendimentoPedidoArquivoS->isNotEmpty()) {
+        if ($atendimento->AtendimentoArquivoS->isNotEmpty()) {
             try {
-                $conta = AtendimentoPedidoService::orcamentoPedido($pedido);
+                $conta = AtendimentoPedidoService::orcamentoPedido($atendimento);
             } catch (HttpException $e) {
                 $conta = null;
             }
@@ -188,80 +170,66 @@ class AtendimentoListagemService
     }
 
     /**
-     * O detalhe de um atendimento: a senha (com o pedido dela) ou o pedido que nunca chegou, com
-     * a linha do tempo (TASK-331) e as retiradas que vieram buscar o pronto. A senha de retirada
-     * tem a linha do tempo dela e mostra o cliente e os trabalhos do serviço que veio buscar.
+     * O detalhe de um atendimento, com a linha do tempo (TASK-331) e as retiradas que vieram
+     * buscar o pronto. A senha só existe depois que o cliente chegou na loja (ou o atendente
+     * adiantou). A senha de retirada tem a linha do tempo dela e mostra o cliente e os trabalhos
+     * do serviço que veio buscar.
      */
-    public static function detalhe(?AtendimentoSenha $senha, ?AtendimentoPedido $pedido): array
+    public static function detalhe(Atendimento $atendimento): array
     {
-        $origem = null;
-        if ($senha && $senha->fila === AtendimentoSenha::FILA_RETIRADA) {
-            $origem = $senha->AtendimentoSenhaOrigem;
-            $pedido = $origem?->AtendimentoPedido;
-        } elseif ($senha) {
-            $pedido = $senha->AtendimentoPedido;
-        } elseif ($pedido) {
-            $senha = $pedido->AtendimentoSenha;
-        }
-        abort_unless($senha || $pedido, 404);
+        $origem = $atendimento->fila === Atendimento::FILA_RETIRADA ? $atendimento->AtendimentoOrigem : null;
+        $pedido = $atendimento->fila === Atendimento::FILA_RETIRADA ? $origem : $atendimento;
         $data = fn($v) => $v?->format('Y-m-d H:i:s');
-        $retiradas = $senha
-            ? AtendimentoSenha::where('codatendimentosenhaorigem', $senha->codatendimentosenha)
-                ->orderBy('codatendimentosenha')
-                ->get()
-                ->map(fn($r) => [
-                    'codatendimentosenha' => $r->codatendimentosenha,
-                    'senha' => $r->senha,
-                    'emissao' => $data($r->emissao),
-                    'chamada' => $data($r->chamada),
-                    'atendida' => $data($r->atendida),
-                    'cancelada' => $data($r->cancelada),
-                ])->all()
-            : [];
-        $situacao = $senha && !$senha->cancelada
-            ? match (AtendimentoSenhaService::situacao($senha)) {
-                'atendida' => 'atendido',
-                'pronta' => 'pronto',
-                'chamada' => 'chamado',
-                default => 'fila',
-            }
-            : ($pedido?->cancelado || $senha?->cancelada ? 'cancelado' : 'aberto');
+        $retiradas = Atendimento::where('codatendimentoorigem', $atendimento->codatendimento)
+            ->orderBy('codatendimento')
+            ->get()
+            ->map(fn($r) => [
+                'codatendimento' => $r->codatendimento,
+                'senha' => $r->senha,
+                'emissao' => $data($r->emissao),
+                'chamada' => $data($r->chamada),
+                'atendida' => $data($r->atendida),
+                'cancelada' => $data($r->cancelada),
+            ])->all();
+        $situacao = AtendimentoPedidoService::situacao($atendimento);
+        $a = $atendimento;
         return [
+            'codatendimento' => $a->codatendimento,
             'situacao' => $situacao,
             'situacaodescricao' => static::SITUACOES[$situacao],
-            'codsetor' => $senha?->codsetor ?? $pedido->codsetor,
-            'setor' => ($senha ?? $pedido)->Setor?->setor,
-            'senha' => $senha ? [
-                'codatendimentosenha' => $senha->codatendimentosenha,
-                'senha' => $senha->senha,
-                'fila' => $senha->fila,
-                'descricao' => AtendimentoSenha::FILAS[$senha->fila],
-                'emissao' => $data($senha->emissao),
-                'retorno' => $data($senha->retorno),
-                'chamada' => $data($senha->chamada),
-                'usuariochamada' => $senha->UsuarioChamada?->usuario,
-                'pdvchamada' => $senha->PdvChamada?->apelido,
-                'pronto' => $data($senha->pronto),
-                'usuariopronto' => $senha->UsuarioPronto?->usuario,
-                'atendida' => $data($senha->atendida),
-                'usuarioatendida' => $senha->UsuarioAtendida?->usuario,
-                'cancelada' => $data($senha->cancelada),
-                'usuariocancelada' => $senha->UsuarioCancelada?->usuario,
+            'codsetor' => $a->codsetor,
+            'setor' => $a->Setor?->setor,
+            // a senha: so' de quem ja' esta' na fila
+            'senha' => $a->numero !== null ? [
+                'codatendimento' => $a->codatendimento,
+                'senha' => $a->senha,
+                'fila' => $a->fila,
+                'descricao' => Atendimento::FILAS[$a->fila],
+                'emissao' => $data($a->emissao),
+                'retorno' => $data($a->retorno),
+                'chamada' => $data($a->chamada),
+                'usuariochamada' => $a->UsuarioChamada?->usuario,
+                'pdvchamada' => $a->PdvChamada?->apelido,
+                'pronto' => $data($a->pronto),
+                'usuariopronto' => $a->UsuarioPronto?->usuario,
+                'atendida' => $data($a->atendida),
+                'usuarioatendida' => $a->UsuarioAtendida?->usuario,
+                'cancelada' => $data($a->cancelada),
+                'usuariocancelada' => $a->UsuarioCancelada?->usuario,
                 // por que o balcao nao monta nem altera o pedido; null quando pode (TASK-330)
-                'motivopedido' => AtendimentoPedidoService::motivoBalcao($senha),
+                'motivopedido' => AtendimentoPedidoService::motivoBalcao($a),
             ] : null,
             'pedido' => $pedido ? static::pedidoComConta($pedido) : null,
             'retiradas' => $retiradas,
-            // a linha do tempo do PDV: a da senha (a retirada tem a dela) ou a do pedido que
-            // ainda nao tem senha
-            'linha' => AtendimentoEventoService::linha($senha, $origem ? null : $pedido, false),
+            // a linha do tempo do PDV: a do atendimento (a retirada tem a dela)
+            'linha' => AtendimentoEventoService::linha($a, false),
             // a senha de retirada: o servico pronto que ela veio buscar
             'origem' => $origem ? [
-                'codatendimentosenha' => $origem->codatendimentosenha,
+                'codatendimento' => $origem->codatendimento,
                 'senha' => $origem->senha,
                 'situacao' => AtendimentoSenhaService::situacao($origem),
                 'pronto' => $data($origem->pronto),
-                'negocios' => AtendimentoSenhaService::negocios($origem->codatendimentosenha),
+                'negocios' => AtendimentoSenhaService::negocios($origem->codatendimento),
             ] : null,
         ];
     }

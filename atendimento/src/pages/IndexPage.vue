@@ -5,7 +5,7 @@ import { atendimentoStore } from 'stores/atendimento'
 import { distancia, formataDistancia, pegarLocalizacao } from 'src/utils/localizacao'
 
 // A entrada do app: o QR da senha e o do totem levam direto à página certa. Aqui ficam os
-// pedidos pelo celular que este aparelho fez e ainda não acabaram, e os setores com fila para
+// atendimentos que este aparelho abriu e ainda não acabaram, e os setores com fila para
 // escolher onde fazer o pedido, do mais perto para o mais longe (TASK-324).
 const sAtendimento = atendimentoStore()
 
@@ -53,14 +53,16 @@ onMounted(async () => {
           <q-item
             v-for="p in sAtendimento.pedidosEmAberto"
             :key="p.token"
-            :to="`/pedido/${p.token}`"
+            :to="`/atendimento/${p.token}`"
           >
             <q-item-section avatar>
               <q-avatar icon="description" color="primary" text-color="white" />
             </q-item-section>
             <q-item-section>
-              <q-item-label>Pedido {{ formataCodigo(p.codatendimentopedido) }}</q-item-label>
-              <q-item-label caption>Enviado em {{ formataTimestamp(p.criacao) }}</q-item-label>
+              <q-item-label>
+                Atendimento {{ formataCodigo(p.codatendimento ?? p.codatendimentopedido) }}
+              </q-item-label>
+              <q-item-label caption>Desde {{ formataTimestamp(p.criacao) }}</q-item-label>
             </q-item-section>
             <q-item-section side>
               <q-icon name="chevron_right" />

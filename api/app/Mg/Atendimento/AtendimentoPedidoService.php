@@ -54,7 +54,18 @@ class AtendimentoPedidoService
     /** O setor do link, que precisa ter fila, com a unidade, a posição dela e o endereço da loja. */
     public static function exigirSetor(int $codsetor): object
     {
-        $setor = DB::selectOne('
+        $setor = static::setorComEndereco($codsetor, true);
+        abort_unless($setor, 404, 'Setor não encontrado. Confira o link ou leia de novo o QR do totem.');
+        return $setor;
+    }
+
+    /**
+     * O setor com a unidade e o endereço da loja. A página do atendimento abre mesmo depois que o
+     * setor deixou de ter fila: só o link novo exige a fila ($fila).
+     */
+    protected static function setorComEndereco(int $codsetor, bool $fila): ?object
+    {
+        return DB::selectOne('
             select s.codsetor, s.setor, u.codunidadenegocio, u.descricao as unidade, u.latitude, u.longitude,
                 p.endereco, p.numero, p.cep, c.cidade, e.sigla as uf
             from tblsetor s
@@ -64,12 +75,11 @@ class AtendimentoPedidoService
             left join tblcidade c on c.codcidade = p.codcidade
             left join tblestado e on e.codestado = c.codestado
             where s.codsetor = :codsetor
+        ' . ($fila ? '
             and s.indicadorfila
             and s.inativo is null
             and u.inativo is null
-        ', ['codsetor' => $codsetor]);
-        abort_unless($setor, 404, 'Setor não encontrado. Confira o link ou leia de novo o QR do totem.');
-        return $setor;
+        ' : ''), ['codsetor' => $codsetor]);
     }
 
     /**
@@ -234,17 +244,17 @@ class AtendimentoPedidoService
     // ------------------------------------------------------------------
 
     /** Sobe um arquivo (PDF ou foto) e conta as páginas. O pedido amarra depois, no envio. */
-    public static function subirArquivo(int $codsetor, UploadedFile $upload): AtendimentoPedidoArquivo
+    public static function subirArquivo(int $codsetor, UploadedFile $upload): AtendimentoArquivo
     {
         static::exigirSetor($codsetor);
         $extensao = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: '');
         $mime = (string) $upload->getMimeType();
         if ($mime === 'application/pdf') {
-            $tipo = AtendimentoPedidoArquivo::TIPO_PDF;
+            $tipo = AtendimentoArquivo::TIPO_PDF;
             $extensao = 'pdf';
             $paginas = static::paginasPdf($upload->getRealPath());
         } elseif (in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-            $tipo = AtendimentoPedidoArquivo::TIPO_IMAGEM;
+            $tipo = AtendimentoArquivo::TIPO_IMAGEM;
             $extensao = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime];
             $paginas = 1;
         } else {
@@ -256,7 +266,7 @@ class AtendimentoPedidoService
         $disco->putFileAs(dirname($caminho), $upload, basename($caminho));
         $nome = mb_substr(trim($upload->getClientOriginalName()) ?: "arquivo.{$extensao}", 0, 200);
         try {
-            return AtendimentoPedidoArquivo::create([
+            return AtendimentoArquivo::create([
                 'codsetor' => $codsetor,
                 'token' => $token,
                 'nome' => $nome,
@@ -310,7 +320,7 @@ class AtendimentoPedidoService
      * Sobe uma foto da montagem (TASK-330): o celular manda cada uma enquanto o cliente monta as
      * folhas, para o balcão poder reabrir a montagem. O envio do pedido amarra no arquivo dela.
      */
-    public static function subirFoto(int $codsetor, UploadedFile $upload): AtendimentoPedidoFoto
+    public static function subirFoto(int $codsetor, UploadedFile $upload): AtendimentoFoto
     {
         static::exigirSetor($codsetor);
         $mime = (string) $upload->getMimeType();
@@ -322,7 +332,7 @@ class AtendimentoPedidoService
         $disco->putFileAs(dirname($caminho), $upload, basename($caminho));
         $nome = mb_substr(trim($upload->getClientOriginalName()) ?: "foto.{$extensoes[$mime]}", 0, 200);
         try {
-            return AtendimentoPedidoFoto::create([
+            return AtendimentoFoto::create([
                 'codsetor' => $codsetor,
                 'token' => $token,
                 'nome' => $nome,
@@ -339,20 +349,20 @@ class AtendimentoPedidoService
      * O arquivo que subiu neste setor e ainda não é de pedido nenhum; no balcão, também o que já
      * é do pedido que o colaborador altera (TASK-330).
      */
-    protected static function arquivosLivres(int $codsetor, array $tokens, ?int $codatendimentopedido = null): array
+    protected static function arquivosLivres(int $codsetor, array $tokens, ?int $codatendimento = null): array
     {
         $tokens = array_values(array_unique(array_filter($tokens, fn($t) => Str::isUuid($t))));
         abort_if(empty($tokens), 422, 'Mande pelo menos um arquivo.');
-        $arquivos = AtendimentoPedidoArquivo::whereIn('token', $tokens)
+        $arquivos = AtendimentoArquivo::whereIn('token', $tokens)
             ->where('codsetor', $codsetor)
-            ->where(function ($q) use ($codatendimentopedido) {
-                $q->whereNull('codatendimentopedido');
-                if ($codatendimentopedido) {
-                    $q->orWhere('codatendimentopedido', $codatendimentopedido);
+            ->where(function ($q) use ($codatendimento) {
+                $q->whereNull('codatendimento');
+                if ($codatendimento) {
+                    $q->orWhere('codatendimento', $codatendimento);
                 }
             })
             ->whereNull('apagado')
-            ->orderBy('codatendimentopedidoarquivo')
+            ->orderBy('codatendimentoarquivo')
             ->get();
         abort_if(
             $arquivos->count() !== count($tokens),
@@ -663,7 +673,7 @@ class AtendimentoPedidoService
             'itens' => array_values($somados),
             'valor' => round($valor, 2),
             'fila' => $fila,
-            'filadescricao' => AtendimentoSenha::FILAS[$fila],
+            'filadescricao' => Atendimento::FILAS[$fila],
             'erro' => $erro,
         ];
     }
@@ -675,27 +685,12 @@ class AtendimentoPedidoService
     public static function fila(bool $preferencial, bool $comAcabamento, int $impressoes): string
     {
         if ($preferencial) {
-            return AtendimentoSenha::FILA_PREFERENCIAL;
+            return Atendimento::FILA_PREFERENCIAL;
         }
         if ($comAcabamento || $impressoes > (int) config('mg.atendimento.rapido_paginas')) {
-            return AtendimentoSenha::FILA_NORMAL;
+            return Atendimento::FILA_NORMAL;
         }
-        return AtendimentoSenha::FILA_RAPIDO;
-    }
-
-    /**
-     * A fila que o pedido teria (a mesma regra do envio e do Adiantar): a do pedido de quem ainda
-     * está fora da loja, para ele entrar na ordem da tela da fila (TASK-333).
-     */
-    public static function filaDoPedido(AtendimentoPedido $pedido): string
-    {
-        $impressoes = 0;
-        $comAcabamento = false;
-        foreach ($pedido->AtendimentoPedidoArquivoS as $a) {
-            $impressoes += (int) $a->paginas * max(1, (int) $a->copias);
-            $comAcabamento = $comAcabamento || $a->encadernacao || $a->plastificacao;
-        }
-        return static::fila((bool) $pedido->preferencial, $comAcabamento, $impressoes);
+        return Atendimento::FILA_RAPIDO;
     }
 
     /**
@@ -703,7 +698,7 @@ class AtendimentoPedidoService
      * e coloridas do papel que tem as duas cores, e os outros papéis (A3, cartão, fotográfico),
      * que têm um preço só (TASK-333).
      *
-     * @param iterable $arquivos AtendimentoPedidoArquivo (ou linhas com papel, cor, paginascor,
+     * @param iterable $arquivos AtendimentoArquivo (ou linhas com papel, cor, paginascor,
      *                           paginas e copias)
      * @return array{pb: int, cor: int, outros: int}
      */
@@ -743,14 +738,14 @@ class AtendimentoPedidoService
      * um e as opções que ele escolheu.
      *
      * @param array $arquivos cada um com o token e as opções
-     * @return array [AtendimentoPedidoArquivo[], array para o orcamento]
+     * @return array [AtendimentoArquivo[], array para o orcamento]
      */
-    protected static function arquivosDoPassoAPasso(int $codsetor, array $arquivos, ?int $codatendimentopedido = null): array
+    protected static function arquivosDoPassoAPasso(int $codsetor, array $arquivos, ?int $codatendimento = null): array
     {
         $tokens = array_map(fn($a) => (string) ($a['token'] ?? ''), $arquivos);
         abort_if(count($tokens) !== count(array_unique($tokens)), 422, 'O mesmo arquivo está duas vezes no pedido.');
         $livres = [];
-        foreach (static::arquivosLivres($codsetor, $tokens, $codatendimentopedido) as $livre) {
+        foreach (static::arquivosLivres($codsetor, $tokens, $codatendimento) as $livre) {
             $livres[$livre->token] = $livre;
         }
         $modelos = [];
@@ -780,10 +775,10 @@ class AtendimentoPedidoService
      * as fotos. A fonte tem que ter subido neste setor e estar livre, ou ser do pedido que o
      * balcão altera. O que não confere fica de fora sem recusar o pedido: só não reabre.
      *
-     * @return array por arquivo: original (AtendimentoPedidoArquivo), selecao, montagem
-     *   ({ versao, folha, estado }) e fotos ([AtendimentoPedidoFoto, chave, ordem])
+     * @return array por arquivo: original (AtendimentoArquivo), selecao, montagem
+     *   ({ versao, folha, estado }) e fotos ([AtendimentoFoto, chave, ordem])
      */
-    protected static function fontes(int $codsetor, array $enviados, array $modelos, ?int $codatendimentopedido): array
+    protected static function fontes(int $codsetor, array $enviados, array $modelos, ?int $codatendimento): array
     {
         $fontes = [];
         foreach (array_values($enviados) as $i => $enviado) {
@@ -792,29 +787,29 @@ class AtendimentoPedidoService
 
             // o So' algumas: o PDF inteiro e as paginas dele que viraram este arquivo. O inteiro
             // fica sem pedido (o balcao nao imprime ele), e nao pode ser de outro pedido
-            if (!empty($enviado['original']) && !empty($enviado['selecao']) && $modelo->tipo === AtendimentoPedidoArquivo::TIPO_PDF) {
-                $original = AtendimentoPedidoArquivo::where('token', $enviado['original'])
+            if (!empty($enviado['original']) && !empty($enviado['selecao']) && $modelo->tipo === AtendimentoArquivo::TIPO_PDF) {
+                $original = AtendimentoArquivo::where('token', $enviado['original'])
                     ->where('codsetor', $codsetor)
-                    ->where('tipo', AtendimentoPedidoArquivo::TIPO_PDF)
-                    ->whereNull('codatendimentopedido')
+                    ->where('tipo', AtendimentoArquivo::TIPO_PDF)
+                    ->whereNull('codatendimento')
                     ->whereNull('apagado')
-                    ->whereNotExists(function ($q) use ($codatendimentopedido) {
+                    ->whereNotExists(function ($q) use ($codatendimento) {
                         $q->select(DB::raw(1))
-                            ->from('tblatendimentopedidoarquivo as u')
-                            ->whereColumn('u.codatendimentopedidoarquivooriginal', 'tblatendimentopedidoarquivo.codatendimentopedidoarquivo')
-                            ->whereNotNull('u.codatendimentopedido');
-                        if ($codatendimentopedido) {
-                            $q->where('u.codatendimentopedido', '!=', $codatendimentopedido);
+                            ->from('tblatendimentoarquivo as u')
+                            ->whereColumn('u.codatendimentoarquivooriginal', 'tblatendimentoarquivo.codatendimentoarquivo')
+                            ->whereNotNull('u.codatendimento');
+                        if ($codatendimento) {
+                            $q->where('u.codatendimento', '!=', $codatendimento);
                         }
                     })
                     ->first();
                 $paginas = $original ? static::paginasDaSelecao((string) $enviado['selecao'], $original->paginas) : null;
                 if ($paginas !== null && count($paginas) === $modelo->paginas
-                    && $original->codatendimentopedidoarquivo !== $modelo->codatendimentopedidoarquivo) {
+                    && $original->codatendimentoarquivo !== $modelo->codatendimentoarquivo) {
                     $fonte['original'] = $original;
                     $fonte['selecao'] = static::escreverPaginas($paginas);
                 } else {
-                    Log::info('Atendimento: o PDF inteiro do Só algumas não conferiu', ['arquivo' => $modelo->codatendimentopedidoarquivo]);
+                    Log::info('Atendimento: o PDF inteiro do Só algumas não conferiu', ['arquivo' => $modelo->codatendimentoarquivo]);
                 }
             }
 
@@ -824,16 +819,16 @@ class AtendimentoPedidoService
                 $fotos = array_values(is_array($montagem['fotos'] ?? null) ? $montagem['fotos'] : []);
                 $tokens = array_map(fn($f) => is_array($f) ? (string) ($f['token'] ?? '') : '', $fotos);
                 $validos = array_filter($tokens, fn($t) => Str::isUuid($t));
-                $encontradas = empty($validos) ? collect() : AtendimentoPedidoFoto::whereIn('token', $validos)
+                $encontradas = empty($validos) ? collect() : AtendimentoFoto::whereIn('token', $validos)
                     ->where('codsetor', $codsetor)
                     ->whereNull('apagado')
-                    ->where(function ($q) use ($codatendimentopedido) {
-                        $q->whereNull('codatendimentopedidoarquivo');
-                        if ($codatendimentopedido) {
-                            $q->orWhereIn('codatendimentopedidoarquivo', function ($s) use ($codatendimentopedido) {
-                                $s->select('codatendimentopedidoarquivo')
-                                    ->from('tblatendimentopedidoarquivo')
-                                    ->where('codatendimentopedido', $codatendimentopedido);
+                    ->where(function ($q) use ($codatendimento) {
+                        $q->whereNull('codatendimentoarquivo');
+                        if ($codatendimento) {
+                            $q->orWhereIn('codatendimentoarquivo', function ($s) use ($codatendimento) {
+                                $s->select('codatendimentoarquivo')
+                                    ->from('tblatendimentoarquivo')
+                                    ->where('codatendimento', $codatendimento);
                             });
                         }
                     })
@@ -858,7 +853,7 @@ class AtendimentoPedidoService
                         $fonte['fotos'][] = [$encontradas[$f['token']], mb_substr((string) ($f['chave'] ?? ''), 0, 40), $ordem + 1];
                     }
                 } else {
-                    Log::info('Atendimento: a montagem foi sem as fotos', ['arquivo' => $modelo->codatendimentopedidoarquivo]);
+                    Log::info('Atendimento: a montagem foi sem as fotos', ['arquivo' => $modelo->codatendimentoarquivo]);
                 }
             }
             $fontes[] = $fonte;
@@ -871,14 +866,14 @@ class AtendimentoPedidoService
      * PDF inteiro do Só algumas e as fotos da montagem). A foto que saiu da montagem fica livre:
      * a rotina apaga no dia seguinte.
      */
-    protected static function gravarArquivos(AtendimentoPedido $pedido, array $modelos, array $orcamento, array $enviados, array $fontes): void
+    protected static function gravarArquivos(Atendimento $pedido, array $modelos, array $orcamento, array $enviados, array $fontes): void
     {
         $enviados = array_values($enviados);
         foreach ($modelos as $i => $modelo) {
             $arquivo = $orcamento['arquivos'][$i];
             $fonte = $fontes[$i];
             $modelo->update([
-                'codatendimentopedido' => $pedido->codatendimentopedido,
+                'codatendimento' => $pedido->codatendimento,
                 'ordem' => $i + 1,
                 'papel' => $arquivo['papel'],
                 'cor' => $arquivo['cor'],
@@ -890,22 +885,22 @@ class AtendimentoPedidoService
                 'plastificacao' => $arquivo['plastificacao'],
                 'fotos' => $enviados[$i]['fotos'] ?? null,
                 'valor' => $arquivo['valor'],
-                'codatendimentopedidoarquivooriginal' => $fonte['original']?->codatendimentopedidoarquivo,
+                'codatendimentoarquivooriginal' => $fonte['original']?->codatendimentoarquivo,
                 'selecao' => $fonte['selecao'],
                 'montagem' => $fonte['montagem'],
             ]);
             $ficam = [];
             foreach ($fonte['fotos'] as [$foto, $chave, $ordem]) {
                 $foto->update([
-                    'codatendimentopedidoarquivo' => $modelo->codatendimentopedidoarquivo,
+                    'codatendimentoarquivo' => $modelo->codatendimentoarquivo,
                     'chave' => $chave !== '' ? $chave : null,
                     'ordem' => $ordem,
                 ]);
-                $ficam[] = $foto->codatendimentopedidofoto;
+                $ficam[] = $foto->codatendimentofoto;
             }
-            AtendimentoPedidoFoto::where('codatendimentopedidoarquivo', $modelo->codatendimentopedidoarquivo)
-                ->whereNotIn('codatendimentopedidofoto', $ficam ?: [0])
-                ->update(['codatendimentopedidoarquivo' => null]);
+            AtendimentoFoto::where('codatendimentoarquivo', $modelo->codatendimentoarquivo)
+                ->whereNotIn('codatendimentofoto', $ficam ?: [0])
+                ->update(['codatendimentoarquivo' => null]);
         }
     }
 
@@ -941,10 +936,10 @@ class AtendimentoPedidoService
         return static::orcamento($conta, $preferencial);
     }
 
-    /** A conta de um pedido já enviado, com os preços de agora (o "Gerar negócio"). */
-    public static function orcamentoPedido(AtendimentoPedido $pedido): array
+    /** A conta de um pedido já enviado, com os preços de agora (o "Gerar negócio"), na fila dele. */
+    public static function orcamentoPedido(Atendimento $pedido): array
     {
-        $arquivos = $pedido->AtendimentoPedidoArquivoS->map(fn($a) => [
+        $arquivos = $pedido->AtendimentoArquivoS->map(fn($a) => [
             'paginas' => $a->paginas,
             'papel' => $a->papel,
             'cor' => $a->cor,
@@ -955,7 +950,7 @@ class AtendimentoPedidoService
             'encadernacaoanterior' => $a->encadernacaoanterior,
             'plastificacao' => $a->plastificacao,
         ])->all();
-        return static::orcamento($arquivos, (bool) $pedido->preferencial);
+        return static::orcamento($arquivos, $pedido->fila === Atendimento::FILA_PREFERENCIAL);
     }
 
     // ------------------------------------------------------------------
@@ -963,35 +958,33 @@ class AtendimentoPedidoService
     // ------------------------------------------------------------------
 
     /**
-     * Envia o pedido: amarra os arquivos, cada um com as suas opções e o seu valor. Quem leu o QR
-     * do totem já está na loja: o pedido entra direto na fila, com a espera contada da leitura.
-     * Quem disse que está na loja (naloja) também entra, com a espera contada do envio, como no
-     * "Já estou na loja" da página do pedido.
+     * Envia o pedido: amarra os arquivos, cada um com as suas opções e o seu valor, e grava a
+     * fila (TASK-343). Quem leu o QR do totem já está na loja: o pedido entra direto na fila, com
+     * a espera contada da leitura. Quem disse que está na loja (naloja) também entra, com a espera
+     * contada do envio, como no "Já estou na loja" da página do atendimento. O pedido feito pela
+     * página da senha do papel (senha = o token dela) fica naquele atendimento, com a espera do
+     * papel: a senha normal passa para a fila rápida quando o pedido cabe nela.
      */
-    public static function criar(int $codsetor, array $dados): AtendimentoPedido
+    public static function criar(int $codsetor, array $dados): Atendimento
     {
         static::exigirSetor($codsetor);
-        // o pedido feito pela pagina da senha do papel fica naquela senha: o lugar e a fila
-        // continuam os do papel (preferencial e' o que o papel diz)
-        $senha = null;
-        $vazio = null;
+        $papel = null;
         if (!empty($dados['senha'])) {
             AtendimentoSenhaService::travar($codsetor);
-            $senha = AtendimentoSenha::where('token', $dados['senha'])->first();
-            abort_unless($senha && $senha->codsetor == $codsetor, 422, 'Senha não encontrada neste setor.');
-            // o pedido vazio que o balcao abriu (so' o nome, o celular, a observacao) recebe os
-            // arquivos; o que ja' tem arquivo nao (TASK-330)
-            if ($senha->AtendimentoPedido) {
-                $vazio = static::pedidoVazio($senha->AtendimentoPedido) ? $senha->AtendimentoPedido : null;
-                abort_unless($vazio, 422, "A senha {$senha->senha} já tem pedido.");
-            }
+            $papel = Str::isUuid((string) $dados['senha'])
+                ? Atendimento::where('token', $dados['senha'])->first()
+                : null;
+            abort_unless($papel && $papel->codsetor == $codsetor, 422, 'Senha não encontrada neste setor.');
             abort_if(
-                $senha->cancelada || $senha->atendida || $senha->pronto,
+                $papel->cancelada || $papel->atendida || $papel->pronto,
                 422,
-                "A senha {$senha->senha} já saiu da fila: pegue outra no totem."
+                "A senha {$papel->senha} já saiu da fila: pegue outra no totem."
             );
-            abort_if($senha->fila === AtendimentoSenha::FILA_RETIRADA, 422, 'A senha de retirada não recebe pedido.');
-            $dados['preferencial'] = $senha->fila === AtendimentoSenha::FILA_PREFERENCIAL;
+            abort_if($papel->fila === Atendimento::FILA_RETIRADA, 422, 'A senha de retirada não recebe pedido.');
+            // o atendimento que o balcao abriu (so' o nome, o celular, a observacao) recebe os
+            // arquivos; o que ja' tem arquivo nao (TASK-330)
+            abort_if($papel->AtendimentoArquivoS()->exists(), 422, "A senha {$papel->senha} já tem pedido.");
+            $dados['preferencial'] = $papel->fila === Atendimento::FILA_PREFERENCIAL;
         }
         $preferencial = !empty($dados['preferencial']);
         $enviados = array_values($dados['arquivos'] ?? []);
@@ -1004,51 +997,54 @@ class AtendimentoPedidoService
         $celular = numeroLimpo((string) ($dados['celular'] ?? ''));
         $observacoes = static::texto($dados['observacoes'] ?? null, 500);
 
-        if ($vazio) {
+        if ($papel) {
             // o que o balcao ja' anotou fica: o cliente so' preenche o que estava em branco
-            $vazio->update([
-                'nome' => $vazio->nome ?: $nome,
-                'celular' => $vazio->celular ?: $celular,
-                'cnpj' => $vazio->cnpj ?: $documento,
-                'fisica' => $vazio->cnpj ? $vazio->fisica : $fisica,
+            $papel->update([
+                'nome' => $papel->nome ?: $nome,
+                'celular' => $papel->celular ?: $celular,
+                'cnpj' => $papel->cnpj ?: $documento,
+                'fisica' => $papel->cnpj ? $papel->fisica : $fisica,
                 'observacoes' => $observacoes,
-                'preferencial' => $preferencial,
                 'paginas' => $orcamento['paginas'],
                 'valor' => $orcamento['valor'],
             ]);
-            static::gravarArquivos($vazio, $modelos, $orcamento, $enviados, $fontes);
-            AtendimentoEventoService::registrar(AtendimentoEvento::ARQUIVOS, $senha, $vazio);
-            return $vazio->refresh();
+            // quem adianta pela senha normal vai para a fila rapida quando o pedido cabe nela: a
+            // senha N vira uma R, com a emissao do papel (nao perde o que ja' esperou). A ja'
+            // chamada esta' sendo atendida e fica como esta'. A do papel fica guardada para o
+            // cliente saber que ela mudou.
+            if (
+                $papel->fila === Atendimento::FILA_NORMAL
+                && $orcamento['fila'] === Atendimento::FILA_RAPIDO
+                && !$papel->chamada
+            ) {
+                $papel->senhapapel = $papel->senha;
+                $papel->fila = Atendimento::FILA_RAPIDO;
+                AtendimentoSenhaService::numerar($papel, $papel->emissao);
+            }
+            static::gravarArquivos($papel, $modelos, $orcamento, $enviados, $fontes);
+            AtendimentoEventoService::registrar(AtendimentoEvento::ARQUIVOS, $papel);
+            return $papel->refresh();
         }
 
-        $pedido = AtendimentoPedido::create([
+        $pedido = Atendimento::create([
             'codsetor' => $codsetor,
+            'fila' => $orcamento['fila'],
             'token' => (string) Str::uuid(),
             'nome' => $nome,
             'celular' => $celular,
             'cnpj' => $documento,
             'fisica' => $fisica,
             'observacoes' => $observacoes,
-            'preferencial' => $preferencial,
             'paginas' => $orcamento['paginas'],
             'valor' => $orcamento['valor'],
         ]);
         static::gravarArquivos($pedido, $modelos, $orcamento, $enviados, $fontes);
-
-        if ($senha) {
-            $pedido->update([
-                'codatendimentosenha' => $senha->codatendimentosenha,
-                'chegada' => $senha->emissao,
-            ]);
-            AtendimentoEventoService::registrar(AtendimentoEvento::ARQUIVOS, $senha, $pedido);
-            return $pedido->refresh();
-        }
-        AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, null, $pedido);
+        AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, $pedido);
         $leitura = static::presencaLida($codsetor, $dados['presenca'] ?? null);
         if ($leitura) {
-            static::porNaFila($pedido, $orcamento['fila'], $leitura);
+            static::porNaFila($pedido, $leitura);
         } elseif (!empty($dados['naloja'])) {
-            static::porNaFila($pedido, $orcamento['fila'], Carbon::now());
+            static::porNaFila($pedido, Carbon::now());
         }
         return $pedido->refresh();
     }
@@ -1056,100 +1052,86 @@ class AtendimentoPedidoService
     /**
      * A senha pelo WhatsApp: o atendente guarda o lugar na fila (normal) de quem pediu pelo
      * WhatsApp, só com o nome e o celular. Os arquivos ficam no WhatsApp; a espera conta de
-     * agora. O cliente acompanha pela página do pedido, que o atendente manda de volta.
+     * agora. O cliente acompanha pela página do atendimento, que o atendente manda de volta.
      */
-    public static function whatsapp(int $codsetor, string $nome, string $celular): AtendimentoPedido
+    public static function whatsapp(int $codsetor, string $nome, string $celular): Atendimento
     {
         static::exigirSetor($codsetor);
-        $pedido = AtendimentoPedido::create([
+        $atendimento = Atendimento::create([
             'codsetor' => $codsetor,
+            'fila' => Atendimento::FILA_NORMAL,
             'token' => (string) Str::uuid(),
             'nome' => mb_substr(trim($nome), 0, 100),
             'celular' => numeroLimpo($celular),
-            'preferencial' => false,
             'indicadorwhatsapp' => true,
-            'paginas' => 0,
-            'valor' => 0,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, null, $pedido);
-        $senha = AtendimentoSenhaService::criar($codsetor, AtendimentoSenha::FILA_NORMAL, null);
-        $pedido->update(['codatendimentosenha' => $senha->codatendimentosenha]);
-        return $pedido->refresh();
-    }
-
-    /** O endereço do pedido no app Atendimento (a mensagem do WhatsApp). */
-    public static function urlPublica(AtendimentoPedido $pedido): string
-    {
-        return rtrim((string) config('mg.apps.atendimento'), '/') . '/pedido/' . $pedido->token;
+        AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, $atendimento);
+        AtendimentoSenhaService::numerar($atendimento, Carbon::now());
+        AtendimentoEventoService::registrar(AtendimentoEvento::SENHA, $atendimento);
+        return $atendimento->refresh();
     }
 
     // ------------------------------------------------------------------
-    // O balcão monta e altera o pedido da senha (TASK-330)
+    // O balcão monta e altera o pedido do atendimento (TASK-330)
     // ------------------------------------------------------------------
 
     // a chave que o PDV da' ao app Atendimento vale o turno
     const HORAS_CHAVE_BALCAO = 4;
 
-    /** O pedido sem arquivo nenhum: o do WhatsApp e o que o balcão abriu só com o cliente. */
-    public static function pedidoVazio(?AtendimentoPedido $pedido): bool
-    {
-        return $pedido && !$pedido->cancelado && !$pedido->AtendimentoPedidoArquivoS()->exists();
-    }
-
     /**
-     * A chave que o PDV dá ao app Atendimento para abrir o pedido desta senha. O app manda junto
-     * o login de quem usa o PDV: a chave diz qual senha, o login diz quem.
+     * A chave que o PDV dá ao app Atendimento para abrir o pedido deste atendimento. O app manda
+     * junto o login de quem usa o PDV: a chave diz qual atendimento, o login diz quem.
      */
-    public static function chaveBalcao(AtendimentoSenha $senha): string
+    public static function chaveBalcao(Atendimento $atendimento): string
     {
-        $cod = $senha->codatendimentosenha;
+        $cod = $atendimento->codatendimento;
         $expira = Carbon::now()->addHours(static::HORAS_CHAVE_BALCAO)->timestamp;
         return "{$cod}.{$expira}." . static::assinar("atendimento-balcao|{$cod}|{$expira}");
     }
 
-    public static function conferirChave(AtendimentoSenha $senha, ?string $chave): void
+    public static function conferirChave(Atendimento $atendimento, ?string $chave): void
     {
         $partes = explode('.', (string) $chave);
         $confere = count($partes) === 3
-            && $partes[0] === (string) $senha->codatendimentosenha
+            && $partes[0] === (string) $atendimento->codatendimento
             && ctype_digit($partes[1])
             && (int) $partes[1] >= Carbon::now()->timestamp
             && hash_equals(static::assinar("atendimento-balcao|{$partes[0]}|{$partes[1]}"), $partes[2]);
-        abort_unless($confere, 403, 'Abra o pedido pelo PDV de cópias: este link venceu ou é de outra senha.');
+        abort_unless($confere, 403, 'Abra o pedido pelo PDV de cópias: este link venceu ou é de outro atendimento.');
     }
 
     /** O endereço que o PDV abre na aba nova; a chave vai depois do #, que não sai do navegador. */
-    public static function urlBalcao(AtendimentoSenha $senha, string $chave): string
+    public static function urlBalcao(Atendimento $atendimento, string $chave): string
     {
         return rtrim((string) config('mg.apps.atendimento'), '/')
-            . "/balcao/{$senha->codatendimentosenha}#chave={$chave}";
+            . "/balcao/{$atendimento->codatendimento}#chave={$chave}";
     }
 
-    /** Por que o balcão não monta nem altera o pedido desta senha; null quando pode. */
-    public static function motivoBalcao(AtendimentoSenha $senha): ?string
+    /** Por que o balcão não monta nem altera o pedido deste atendimento; null quando pode. */
+    public static function motivoBalcao(Atendimento $atendimento): ?string
     {
-        if ($senha->fila === AtendimentoSenha::FILA_RETIRADA) {
+        if ($atendimento->fila === Atendimento::FILA_RETIRADA) {
             return 'A senha de retirada não tem pedido: altere o da senha do serviço.';
         }
-        if ($senha->cancelada) {
-            return "A senha {$senha->senha} foi cancelada.";
+        if ($atendimento->cancelada) {
+            return AtendimentoSenhaService::nome($atendimento) . ' foi '
+                . AtendimentoSenhaService::concorda($atendimento, 'cancelado') . '.';
         }
-        if ($senha->atendida) {
-            return "A senha {$senha->senha} já foi entregue.";
+        if ($atendimento->atendida) {
+            return "A senha {$atendimento->senha} já foi entregue.";
         }
-        if ($senha->pronto) {
-            return "A senha {$senha->senha} já está pronta: desfaça o pronto para alterar o pedido.";
+        if ($atendimento->pronto) {
+            return "A senha {$atendimento->senha} já está pronta: desfaça o pronto para alterar o pedido.";
         }
-        $ativo = AtendimentoSenhaService::negocioAtivo($senha->codatendimentosenha);
+        if ($atendimento->numero === null) {
+            return 'O cliente ainda não chegou na loja: adiante o pedido para alterar.';
+        }
+        $ativo = AtendimentoSenhaService::negocioAtivo($atendimento->codatendimento);
         if ($ativo) {
             return 'Já gerou o negócio ' . AtendimentoSenhaService::numeroNegocio($ativo)
                 . ': cancele o negócio para alterar o pedido.';
         }
-        $pedido = $senha->AtendimentoPedido;
-        if ($pedido?->cancelado) {
-            return 'O pedido desta senha foi cancelado.';
-        }
-        if ($pedido && $pedido->AtendimentoPedidoArquivoS()->whereNotNull('apagado')->exists()) {
+        if ($atendimento->AtendimentoArquivoS()->whereNotNull('apagado')->exists()) {
             return 'Os arquivos deste pedido já foram apagados.';
         }
         return null;
@@ -1160,29 +1142,26 @@ class AtendimentoPedidoService
      * cliente mandou os arquivos, outro colaborador salvou). O nome e as observações não entram:
      * mudam pelo card do cliente, sem mexer na montagem.
      */
-    public static function versaoBalcao(?AtendimentoPedido $pedido): string
+    public static function versaoBalcao(Atendimento $atendimento): string
     {
-        if (!$pedido) {
-            return '';
-        }
         $linhas = DB::select('
-            select codatendimentopedidoarquivo, alteracao
-            from tblatendimentopedidoarquivo
-            where codatendimentopedido = :codatendimentopedido
-            order by codatendimentopedidoarquivo
-        ', ['codatendimentopedido' => $pedido->codatendimentopedido]);
+            select codatendimentoarquivo, alteracao
+            from tblatendimentoarquivo
+            where codatendimento = :codatendimento
+            order by codatendimentoarquivo
+        ', ['codatendimento' => $atendimento->codatendimento]);
         if (empty($linhas)) {
             return '';
         }
-        return md5(implode('|', array_map(fn($l) => "{$l->codatendimentopedidoarquivo}@{$l->alteracao}", $linhas)));
+        return md5(implode('|', array_map(fn($l) => "{$l->codatendimentoarquivo}@{$l->alteracao}", $linhas)));
     }
 
-    protected static function urlArquivo(AtendimentoPedidoArquivo $arquivo): string
+    protected static function urlArquivo(AtendimentoArquivo $arquivo): string
     {
         return URL::temporarySignedRoute(
             'atendimento.pedido.arquivo',
             now()->addHours(static::HORAS_CHAVE_BALCAO),
-            ['codatendimentopedidoarquivo' => $arquivo->codatendimentopedidoarquivo]
+            ['codatendimentoarquivo' => $arquivo->codatendimentoarquivo]
         );
     }
 
@@ -1191,10 +1170,10 @@ class AtendimentoPedidoService
      * com as fotos. A montagem que perdeu uma foto (ou é de antes) volta sem o estado: o balcão
      * mexe só nas opções.
      */
-    protected static function arquivoBalcao(AtendimentoPedidoArquivo $arquivo): array
+    protected static function arquivoBalcao(AtendimentoArquivo $arquivo): array
     {
         $original = $arquivo->Original && !$arquivo->Original->apagado ? $arquivo->Original : null;
-        $fotos = $arquivo->AtendimentoPedidoFotoS;
+        $fotos = $arquivo->AtendimentoFotoS;
         $montagem = $arquivo->montagem
             && $fotos->isNotEmpty()
             && $fotos->every(fn($f) => !$f->apagado);
@@ -1236,311 +1215,233 @@ class AtendimentoPedidoService
                     'url' => URL::temporarySignedRoute(
                         'atendimento.pedido.foto',
                         now()->addHours(static::HORAS_CHAVE_BALCAO),
-                        ['codatendimentopedidofoto' => $f->codatendimentopedidofoto]
+                        ['codatendimentofoto' => $f->codatendimentofoto]
                     ),
                 ])->values()->all(),
             ] : null,
         ];
     }
 
-    /** O pedido da senha como o passo a passo do balcão abre. */
-    public static function balcao(AtendimentoSenha $senha): array
+    /** O pedido do atendimento como o passo a passo do balcão abre. */
+    public static function balcao(Atendimento $atendimento): array
     {
-        $pedido = $senha->AtendimentoPedido;
-        $pedido?->load(['AtendimentoPedidoArquivoS.Original', 'AtendimentoPedidoArquivoS.AtendimentoPedidoFotoS']);
+        $atendimento->load(['AtendimentoArquivoS.Original', 'AtendimentoArquivoS.AtendimentoFotoS']);
         return [
-            'setor' => static::setor($senha->codsetor, null),
-            'senha' => [
-                'codatendimentosenha' => $senha->codatendimentosenha,
-                'senha' => $senha->senha,
-                'fila' => $senha->fila,
-                'descricao' => AtendimentoSenha::FILAS[$senha->fila],
-                'nome' => $pedido?->nome,
+            'setor' => static::setor($atendimento->codsetor, null),
+            'atendimento' => [
+                'codatendimento' => $atendimento->codatendimento,
+                'senha' => $atendimento->senha,
+                'fila' => $atendimento->fila,
+                'descricao' => Atendimento::FILAS[$atendimento->fila],
+                'nome' => $atendimento->nome,
             ],
-            'motivo' => static::motivoBalcao($senha),
-            'versao' => static::versaoBalcao($pedido),
-            'arquivos' => $pedido && !$pedido->cancelado
-                ? $pedido->AtendimentoPedidoArquivoS->map(fn($a) => static::arquivoBalcao($a))->all()
-                : [],
+            'motivo' => static::motivoBalcao($atendimento),
+            'versao' => static::versaoBalcao($atendimento),
+            'arquivos' => $atendimento->cancelada
+                ? []
+                : $atendimento->AtendimentoArquivoS->map(fn($a) => static::arquivoBalcao($a))->all(),
         ];
     }
 
-    /** A conta do passo a passo do balcão: com os arquivos do pedido da senha, na fila dela. */
-    public static function orcamentoBalcao(AtendimentoSenha $senha, array $arquivos): array
+    /** A conta do passo a passo do balcão: com os arquivos do atendimento, na fila dele. */
+    public static function orcamentoBalcao(Atendimento $atendimento, array $arquivos): array
     {
-        $codpedido = $senha->AtendimentoPedido?->codatendimentopedido;
-        [, $conta] = static::arquivosDoPassoAPasso($senha->codsetor, $arquivos, $codpedido);
-        return static::orcamento($conta, $senha->fila === AtendimentoSenha::FILA_PREFERENCIAL);
+        [, $conta] = static::arquivosDoPassoAPasso($atendimento->codsetor, $arquivos, $atendimento->codatendimento);
+        return static::orcamento($conta, $atendimento->fila === Atendimento::FILA_PREFERENCIAL);
     }
 
     /**
      * Salva o pedido que o balcão montou ou alterou: o mesmo passo a passo do cliente, nos
-     * arquivos da senha. O pedido novo nasce na senha (a espera é a do papel); o arquivo que o
-     * balcão tirou fica sem pedido e a rotina apaga no dia seguinte. A fila é a da senha.
+     * arquivos do atendimento. O arquivo que o balcão tirou fica sem atendimento e a rotina apaga
+     * no dia seguinte. A fila é a da senha.
      */
-    public static function salvarBalcao(AtendimentoSenha $senha, array $dados): AtendimentoPedido
+    public static function salvarBalcao(Atendimento $atendimento, array $dados): Atendimento
     {
-        AtendimentoSenhaService::travar($senha->codsetor);
-        $senha->refresh();
-        $motivo = static::motivoBalcao($senha);
+        AtendimentoSenhaService::travar($atendimento->codsetor);
+        $atendimento->refresh();
+        $motivo = static::motivoBalcao($atendimento);
         abort_if($motivo !== null, 422, (string) $motivo);
-        $pedido = $senha->AtendimentoPedido;
         abort_if(
-            (string) ($dados['versao'] ?? '') !== static::versaoBalcao($pedido),
+            (string) ($dados['versao'] ?? '') !== static::versaoBalcao($atendimento),
             409,
             'O pedido mudou depois que você abriu (o cliente mandou os arquivos ou alguém salvou antes). '
                 . 'Feche esta aba e abra de novo pelo PDV.'
         );
-        $codpedido = $pedido?->codatendimentopedido;
+        $cod = $atendimento->codatendimento;
         $enviados = array_values($dados['arquivos'] ?? []);
-        [$modelos, $conta] = static::arquivosDoPassoAPasso($senha->codsetor, $enviados, $codpedido);
-        $preferencial = $senha->fila === AtendimentoSenha::FILA_PREFERENCIAL;
-        $orcamento = static::orcamento($conta, $preferencial);
+        [$modelos, $conta] = static::arquivosDoPassoAPasso($atendimento->codsetor, $enviados, $cod);
+        $orcamento = static::orcamento($conta, $atendimento->fila === Atendimento::FILA_PREFERENCIAL);
         abort_if($orcamento['erro'], 422, (string) $orcamento['erro']);
-        $fontes = static::fontes($senha->codsetor, $enviados, $modelos, $codpedido);
+        $fontes = static::fontes($atendimento->codsetor, $enviados, $modelos, $cod);
 
-        if ($pedido) {
-            $pedido->update([
-                'preferencial' => $preferencial,
-                'paginas' => $orcamento['paginas'],
-                'valor' => $orcamento['valor'],
-            ]);
-            AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO_ALTERADO, $senha, $pedido);
-            $ficam = array_map(fn($m) => $m->codatendimentopedidoarquivo, $modelos);
-            AtendimentoPedidoArquivo::where('codatendimentopedido', $pedido->codatendimentopedido)
-                ->whereNotIn('codatendimentopedidoarquivo', $ficam)
-                ->get()
-                ->each(fn($a) => $a->update(['codatendimentopedido' => null, 'ordem' => null]));
-        } else {
-            $pedido = AtendimentoPedido::create([
-                'codsetor' => $senha->codsetor,
-                'token' => (string) Str::uuid(),
-                'codatendimentosenha' => $senha->codatendimentosenha,
-                'chegada' => $senha->emissao,
-                'preferencial' => $preferencial,
-                'paginas' => $orcamento['paginas'],
-                'valor' => $orcamento['valor'],
-            ]);
-            AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, $senha, $pedido);
-        }
-        static::gravarArquivos($pedido, $modelos, $orcamento, $enviados, $fontes);
+        $tinha = $atendimento->AtendimentoArquivoS()->exists();
+        $atendimento->update([
+            'paginas' => $orcamento['paginas'],
+            'valor' => $orcamento['valor'],
+        ]);
+        AtendimentoEventoService::registrar(
+            $tinha ? AtendimentoEvento::PEDIDO_ALTERADO : AtendimentoEvento::PEDIDO,
+            $atendimento
+        );
+        $ficam = array_map(fn($m) => $m->codatendimentoarquivo, $modelos);
+        AtendimentoArquivo::where('codatendimento', $cod)
+            ->whereNotIn('codatendimentoarquivo', $ficam)
+            ->get()
+            ->each(fn($a) => $a->update(['codatendimento' => null, 'ordem' => null]));
+        static::gravarArquivos($atendimento, $modelos, $orcamento, $enviados, $fontes);
         // a fila do PDV ve' a alteracao do pedido e recarrega o card, mesmo sem mudar o valor
-        $pedido->touch();
-        return $pedido->refresh();
+        $atendimento->touch();
+        return $atendimento->refresh();
     }
 
     /**
      * O nome, o celular, o CPF/CNPJ e a observação do atendimento, pelo card do cliente no PDV.
-     * Vale enquanto a senha não foi cancelada, mesmo depois do negócio: não mexe nele. A senha
-     * sem pedido ganha o pedido vazio, que o "Mandar os arquivos" do cliente enche.
+     * Vale enquanto o atendimento não foi cancelado, mesmo depois do negócio: não mexe nele.
      */
-    public static function alterarCliente(AtendimentoSenha $senha, array $dados): ?AtendimentoPedido
+    public static function alterarCliente(Atendimento $atendimento, array $dados): Atendimento
     {
-        AtendimentoSenhaService::travar($senha->codsetor);
-        $senha->refresh();
-        abort_if($senha->cancelada, 422, "A senha {$senha->senha} foi cancelada.");
+        AtendimentoSenhaService::travar($atendimento->codsetor);
+        $atendimento->refresh();
         abort_if(
-            $senha->fila === AtendimentoSenha::FILA_RETIRADA,
+            $atendimento->cancelada,
+            422,
+            AtendimentoSenhaService::nome($atendimento) . ' foi '
+                . AtendimentoSenhaService::concorda($atendimento, 'cancelado') . '.'
+        );
+        abort_if(
+            $atendimento->fila === Atendimento::FILA_RETIRADA,
             422,
             'A senha de retirada não tem pedido: altere na senha do serviço.'
         );
         [$documento, $fisica] = static::documento($dados['cnpj'] ?? null);
-        $valores = [
+        $atendimento->fill([
             'nome' => static::texto($dados['nome'] ?? null, 100),
             'celular' => static::texto(numeroLimpo((string) ($dados['celular'] ?? '')), 20),
             'cnpj' => $documento,
             'fisica' => $fisica,
             'observacoesatendimento' => static::texto($dados['observacoesatendimento'] ?? null, 500),
-        ];
-        $pedido = $senha->AtendimentoPedido;
-        if ($pedido) {
-            abort_if($pedido->cancelado, 422, 'O pedido desta senha foi cancelado.');
-            $pedido->fill($valores);
-            // so' o que mudou entra na historia
-            if ($pedido->isDirty()) {
-                $pedido->save();
-                AtendimentoEventoService::registrar(AtendimentoEvento::CLIENTE, $senha, $pedido);
-            }
-            return $pedido->refresh();
-        }
-        if (empty(array_filter($valores, fn($v) => $v !== null))) {
-            return null;
-        }
-        $pedido = AtendimentoPedido::create($valores + [
-            'codsetor' => $senha->codsetor,
-            'token' => (string) Str::uuid(),
-            'codatendimentosenha' => $senha->codatendimentosenha,
-            'chegada' => $senha->emissao,
-            'preferencial' => $senha->fila === AtendimentoSenha::FILA_PREFERENCIAL,
-            'paginas' => 0,
-            'valor' => 0,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::PEDIDO, $senha, $pedido);
-        return $pedido;
+        // so' o que mudou entra na historia
+        if ($atendimento->isDirty()) {
+            $atendimento->save();
+            AtendimentoEventoService::registrar(AtendimentoEvento::CLIENTE, $atendimento);
+        }
+        return $atendimento->refresh();
     }
 
     /**
      * O "Atender sem senha": o cliente chegou ao balcão sem papel. Nasce a senha normal já em
-     * atendimento com quem tocou, sem imprimir; com o nome ou o celular, já com o pedido vazio.
+     * atendimento com quem tocou, sem imprimir, com o nome e o celular que o atendente digitou.
      */
-    public static function semSenha(Pdv $pdv, ?Usuario $usuario, array $dados): AtendimentoSenha
+    public static function semSenha(Pdv $pdv, ?Usuario $usuario, array $dados): Atendimento
     {
         abort_unless($pdv->codsetor, 422, 'Este PDV não atende fila de setor.');
         static::exigirSetor($pdv->codsetor);
         AtendimentoSenhaService::travar($pdv->codsetor);
-        $senha = AtendimentoSenhaService::criar($pdv->codsetor, AtendimentoSenha::FILA_NORMAL, null);
-        $senha->update([
+        $atendimento = AtendimentoSenhaService::criar($pdv->codsetor, Atendimento::FILA_NORMAL, null);
+        $atendimento->update([
             'chamada' => Carbon::now(),
             'codusuariochamada' => $usuario?->codusuario,
             'codpdvchamada' => $pdv->codpdv,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $senha, null, null, $pdv->codpdv);
-        static::alterarCliente($senha, $dados);
-        return $senha->refresh();
+        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $atendimento, null, $pdv->codpdv);
+        static::alterarCliente($atendimento, $dados);
+        return $atendimento->refresh();
     }
 
     /**
-     * Adiantar: o atendente pega o pedido de quem ainda não chegou. O pedido ganha a senha
-     * (a fila que ele teria) já chamada por quem tocou; a chegada fica para o cliente.
+     * Adiantar: o atendente pega o pedido de quem ainda não chegou. O atendimento ganha o número
+     * (na fila gravada no envio) já chamado por quem tocou; a chegada fica para o cliente.
      */
-    public static function adiantar(AtendimentoPedido $pedido, Pdv $pdv, ?Usuario $usuario): AtendimentoPedido
+    public static function adiantar(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
     {
-        AtendimentoSenhaService::travar($pedido->codsetor);
-        $pedido->refresh();
-        abort_unless($pedido->codsetor == $pdv->codsetor, 403, 'Este pedido é de outro setor.');
-        $situacao = static::situacao($pedido);
-        abort_if($situacao === static::SITUACAO_CANCELADO, 422, 'Este pedido foi cancelado.');
-        abort_unless($situacao === static::SITUACAO_ABERTO, 422, 'Este pedido já está na fila.');
-        $orcamento = static::orcamentoPedido($pedido);
-        $senha = AtendimentoSenhaService::criar($pedido->codsetor, $orcamento['fila'], null, null, false);
-        $senha->update([
-            'chamada' => Carbon::now(),
+        AtendimentoSenhaService::travar($atendimento->codsetor);
+        $atendimento->refresh();
+        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este pedido é de outro setor.');
+        abort_if($atendimento->cancelada, 422, 'Este pedido foi cancelado.');
+        abort_unless($atendimento->numero === null, 422, 'Este pedido já está na fila.');
+        $agora = Carbon::now();
+        AtendimentoSenhaService::numerar($atendimento, $agora);
+        $atendimento->update([
+            'chamada' => $agora,
             'codusuariochamada' => $usuario?->codusuario,
             'codpdvchamada' => $pdv->codpdv,
         ]);
-        $pedido->update(['codatendimentosenha' => $senha->codatendimentosenha]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::ADIANTADO, $senha, $pedido, null, $pdv->codpdv);
-        return $pedido->refresh();
+        AtendimentoEventoService::registrar(AtendimentoEvento::ADIANTADO, $atendimento, null, $pdv->codpdv);
+        return $atendimento->refresh();
     }
 
     /**
-     * Dá a senha ao pedido. A espera conta da leitura do QR (o cliente estava na loja enquanto
-     * escolhia).
+     * Põe o pedido na fila: o número, na fila gravada no envio. A espera conta da leitura do QR
+     * (o cliente estava na loja enquanto escolhia).
      */
-    protected static function porNaFila(AtendimentoPedido $pedido, string $fila, Carbon $emissao): void
+    protected static function porNaFila(Atendimento $atendimento, Carbon $emissao): void
     {
         $emissao = $emissao->copy()->min(Carbon::now());
-        $senha = AtendimentoSenhaService::criar($pedido->codsetor, $fila, null, $emissao);
-        $pedido->update([
-            'codatendimentosenha' => $senha->codatendimentosenha,
-            'chegada' => $emissao,
-        ]);
+        AtendimentoSenhaService::numerar($atendimento, $emissao);
+        $atendimento->update(['chegada' => $emissao]);
+        AtendimentoEventoService::registrar(AtendimentoEvento::SENHA, $atendimento);
     }
 
-    public static function situacao(AtendimentoPedido $pedido): string
+    /** Onde o atendimento está, como a página do cliente e a listagem mostram. */
+    public static function situacao(Atendimento $atendimento): string
     {
-        if ($pedido->cancelado) {
+        if ($atendimento->cancelada) {
             return static::SITUACAO_CANCELADO;
         }
-        $senha = $pedido->AtendimentoSenha;
-        if (!$senha || $senha->cancelada) {
+        if ($atendimento->numero === null) {
             return static::SITUACAO_ABERTO;
         }
-        if ($senha->atendida) {
+        if ($atendimento->atendida) {
             return static::SITUACAO_ATENDIDO;
         }
-        if ($senha->pronto) {
+        if ($atendimento->pronto) {
             return static::SITUACAO_PRONTO;
         }
-        return $senha->chamada ? static::SITUACAO_CHAMADO : static::SITUACAO_FILA;
+        return $atendimento->chamada ? static::SITUACAO_CHAMADO : static::SITUACAO_FILA;
     }
 
     /** A senha de retirada que o cliente tirou para buscar o pedido pronto (a que ainda vale). */
-    public static function retirada(AtendimentoPedido $pedido): ?AtendimentoSenha
+    public static function retirada(Atendimento $atendimento): ?Atendimento
     {
-        if (!$pedido->codatendimentosenha) {
-            return null;
-        }
-        return AtendimentoSenha::where('codatendimentosenhaorigem', $pedido->codatendimentosenha)
+        return Atendimento::where('codatendimentoorigem', $atendimento->codatendimento)
             ->whereNull('cancelada')
-            ->orderByDesc('codatendimentosenha')
+            ->orderByDesc('codatendimento')
             ->first();
     }
 
     /**
-     * O "Já estou na loja", sem conferir onde o cliente está. Sem senha, o pedido entra na fila.
-     * Pronto (adiantado, WhatsApp), o cliente ganha a senha de retirada, que qualquer atendente
-     * chama. Na fila ou em atendimento, só marca que ele chegou. Tocar de novo não faz nada.
+     * O "Já estou na loja", sem conferir onde o cliente está. Fora da loja, o pedido entra na
+     * fila. Pronto (adiantado, WhatsApp), o cliente ganha a senha de retirada, que qualquer
+     * atendente chama. Na fila ou em atendimento, só marca que ele chegou. Tocar de novo não faz
+     * nada.
      */
-    public static function chegar(AtendimentoPedido $pedido): AtendimentoPedido
+    public static function chegar(Atendimento $atendimento): Atendimento
     {
-        AtendimentoSenhaService::travar($pedido->codsetor);
-        $pedido->refresh();
-        $situacao = static::situacao($pedido);
+        AtendimentoSenhaService::travar($atendimento->codsetor);
+        $atendimento->refresh();
+        $situacao = static::situacao($atendimento);
         abort_if($situacao === static::SITUACAO_CANCELADO, 422, 'Este pedido foi cancelado.');
         abort_if($situacao === static::SITUACAO_ATENDIDO, 422, 'Este pedido já foi entregue.');
         $agora = Carbon::now();
         if ($situacao === static::SITUACAO_ABERTO) {
-            $orcamento = static::orcamentoPedido($pedido);
-            static::porNaFila($pedido, $orcamento['fila'], $agora);
-            return $pedido->refresh();
+            static::porNaFila($atendimento, $agora);
+            return $atendimento->refresh();
         }
-        $novaRetirada = $situacao === static::SITUACAO_PRONTO && !static::retirada($pedido);
+        $novaRetirada = $situacao === static::SITUACAO_PRONTO && !static::retirada($atendimento);
         // tocar de novo nao grava outra chegada
-        if (!$pedido->chegada || $novaRetirada) {
-            AtendimentoEventoService::registrar(AtendimentoEvento::CHEGADA, $pedido->AtendimentoSenha, $pedido);
+        if (!$atendimento->chegada || $novaRetirada) {
+            AtendimentoEventoService::registrar(AtendimentoEvento::CHEGADA, $atendimento);
         }
         if ($novaRetirada) {
-            $retirada = AtendimentoSenhaService::criar($pedido->codsetor, AtendimentoSenha::FILA_RETIRADA, null);
-            $retirada->update(['codatendimentosenhaorigem' => $pedido->codatendimentosenha]);
+            $retirada = AtendimentoSenhaService::criar($atendimento->codsetor, Atendimento::FILA_RETIRADA, null);
+            $retirada->update(['codatendimentoorigem' => $atendimento->codatendimento]);
             AtendimentoEventoService::registrar(AtendimentoEvento::RETIRADA, $retirada);
         }
-        if (!$pedido->chegada) {
-            $pedido->update(['chegada' => $agora]);
+        if (!$atendimento->chegada) {
+            $atendimento->update(['chegada' => $agora]);
         }
-        return $pedido->refresh();
-    }
-
-    /**
-     * Cancela o pedido: o cliente (sem usuário) ou o atendente. A senha que ele tiver sai da fila.
-     * O atendido não cancela.
-     */
-    public static function cancelar(AtendimentoPedido $pedido, ?Usuario $usuario): AtendimentoPedido
-    {
-        AtendimentoSenhaService::travar($pedido->codsetor);
-        $pedido->refresh();
-        abort_if($pedido->cancelado, 422, 'Este pedido já foi cancelado.');
-        $senha = $pedido->AtendimentoSenha;
-        abort_if($senha?->atendida, 422, 'Este pedido já foi entregue.');
-        $agora = Carbon::now();
-        $pedido->update([
-            'cancelado' => $agora,
-            'codusuariocancelado' => $usuario?->codusuario,
-        ]);
-        // a senha que ja' estava cancelada (o pedido voltou para fora da loja) nao entra no evento
-        $cancelouSenha = $senha && !$senha->cancelada;
-        if ($cancelouSenha) {
-            $senha->update(['cancelada' => $agora, 'codusuariocancelada' => $usuario?->codusuario]);
-        }
-        AtendimentoEventoService::registrar(AtendimentoEvento::CANCELADA, $cancelouSenha ? $senha : null, $pedido);
-        return $pedido->refresh();
-    }
-
-    /** O "Desfazer cancelamento" do pedido que ainda não tinha senha (não chegou). */
-    public static function descancelar(AtendimentoPedido $pedido, Pdv $pdv): AtendimentoPedido
-    {
-        AtendimentoSenhaService::travar($pedido->codsetor);
-        $pedido->refresh();
-        abort_unless($pedido->codsetor == $pdv->codsetor, 403, 'Este pedido é de outro setor.');
-        abort_unless($pedido->cancelado, 422, 'Este pedido não está cancelado.');
-        $senha = $pedido->AtendimentoSenha;
-        if ($senha?->cancelada) {
-            AtendimentoSenhaService::descancelar($senha, $pdv);
-            return $pedido->refresh();
-        }
-        $pedido->update(['cancelado' => null, 'codusuariocancelado' => null]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::DESCANCELADA, null, $pedido, null, $pdv->codpdv);
-        return $pedido->refresh();
+        return $atendimento->refresh();
     }
 
     // ------------------------------------------------------------------
@@ -1589,7 +1490,7 @@ class AtendimentoPedidoService
     }
 
     /** O arquivo do pedido com as suas opções. */
-    protected static function arquivoComOpcoes(AtendimentoPedidoArquivo $arquivo): array
+    protected static function arquivoComOpcoes(AtendimentoArquivo $arquivo): array
     {
         return [
             'nome' => $arquivo->nome,
@@ -1610,46 +1511,61 @@ class AtendimentoPedidoService
         ];
     }
 
-    /** A página do pedido no celular do cliente. */
-    public static function publico(AtendimentoPedido $pedido): array
+    /**
+     * A página do atendimento no celular do cliente (TASK-343): a do papel do totem, a do pedido
+     * do celular e a do WhatsApp são a mesma. A vez que ele acompanha é a da senha; a da
+     * retirada, quando ele já veio buscar o pronto.
+     */
+    public static function publico(Atendimento $atendimento): array
     {
-        $pedido->loadMissing(['AtendimentoPedidoArquivoS', 'AtendimentoSenha']);
-        $situacao = static::situacao($pedido);
-        $setor = static::exigirSetor($pedido->codsetor);
-        // a vez que o cliente acompanha: a da retirada, quando ele ja' veio buscar o pronto
-        $retirada = $situacao === static::SITUACAO_PRONTO ? static::retirada($pedido) : null;
-        $senha = null;
+        $atendimento->loadMissing(['AtendimentoArquivoS', 'AtendimentoOrigem']);
+        $situacao = static::situacao($atendimento);
+        $setor = static::setorComEndereco($atendimento->codsetor, false);
+        $retirada = $situacao === static::SITUACAO_PRONTO ? static::retirada($atendimento) : null;
+        $vez = null;
         if ($retirada) {
-            $senha = AtendimentoSenhaService::publico($retirada->token);
-        } elseif ($situacao !== static::SITUACAO_ABERTO && $situacao !== static::SITUACAO_CANCELADO) {
-            $senha = AtendimentoSenhaService::publico($pedido->AtendimentoSenha->token);
+            $vez = AtendimentoSenhaService::vez($retirada);
+        } elseif ($atendimento->numero !== null && $situacao !== static::SITUACAO_CANCELADO) {
+            $vez = AtendimentoSenhaService::vez($atendimento);
         }
+        $arquivos = $atendimento->AtendimentoArquivoS;
         return [
-            'codatendimentopedido' => $pedido->codatendimentopedido,
-            'codsetor' => $pedido->codsetor,
+            'codatendimento' => $atendimento->codatendimento,
+            'codsetor' => $atendimento->codsetor,
             'setor' => $setor->setor,
             'unidade' => $setor->unidade,
             'situacao' => $situacao,
-            'nome' => $pedido->nome,
-            'preferencial' => $pedido->preferencial,
-            'paginas' => $pedido->paginas,
-            'valor' => $pedido->valor,
-            'criacao' => $pedido->criacao?->format('Y-m-d H:i:s'),
-            'chegada' => $pedido->chegada?->format('Y-m-d H:i:s'),
-            'cancelado' => $pedido->cancelado?->format('Y-m-d H:i:s'),
-            'whatsapp' => $pedido->indicadorwhatsapp,
+            'senha' => $atendimento->senha,
+            // a senha do papel, quando ela mudou depois (a normal que passou para a fila rapida)
+            'senhapapel' => $atendimento->senhapapel,
+            'fila' => $atendimento->fila,
+            'descricao' => Atendimento::FILAS[$atendimento->fila],
+            'nome' => $atendimento->nome,
+            'paginas' => $atendimento->paginas,
+            'valor' => $atendimento->valor,
+            'criacao' => $atendimento->criacao?->format('Y-m-d H:i:s'),
+            'chegada' => $atendimento->chegada?->format('Y-m-d H:i:s'),
+            'cancelada' => $atendimento->cancelada?->format('Y-m-d H:i:s'),
+            'whatsapp' => $atendimento->indicadorwhatsapp,
             // o que ele escreveu no Confira o pedido; a anotacao do atendimento nunca vem aqui
-            'observacoes' => $pedido->observacoes,
-            // o codigo abre a previa (publico/pedido/{token}/arquivo/{codigo}) enquanto nao foi apagado
-            'arquivos' => $pedido->AtendimentoPedidoArquivoS->map(fn($a) => static::arquivoComOpcoes($a) + [
-                'codatendimentopedidoarquivo' => $a->codatendimentopedidoarquivo,
+            'observacoes' => $atendimento->observacoes,
+            // o codigo abre a previa (publico/atendimento/{token}/arquivo/{codigo}) enquanto nao foi apagado
+            'arquivos' => $arquivos->map(fn($a) => static::arquivoComOpcoes($a) + [
+                'codatendimentoarquivo' => $a->codatendimentoarquivo,
                 'apagado' => (bool) $a->apagado,
             ])->all(),
-            'senha' => $senha,
-            // a linha do tempo do pedido, so' para ler: a do servico, mesmo quando a vez que ele
-            // acompanha e' a da retirada (TASK-331)
-            'linha' => AtendimentoEventoService::linha($pedido->AtendimentoSenha, $pedido, true),
+            'vez' => $vez,
             'retirada' => (bool) $retirada,
+            // a retirada: a senha do servico que ela veio buscar
+            'origem' => $atendimento->AtendimentoOrigem?->senha,
+            // o "Adiantar meu pedido": a senha do papel sem arquivo, que ainda nao saiu da fila
+            'mandararquivos' => $atendimento->numero !== null
+                && $atendimento->fila !== Atendimento::FILA_RETIRADA
+                && !$atendimento->indicadorwhatsapp
+                && $arquivos->isEmpty()
+                && in_array($situacao, [static::SITUACAO_FILA, static::SITUACAO_CHAMADO], true),
+            // a linha do tempo, so' para ler: sem quem fez e sem o numero do negocio (TASK-331)
+            'linha' => AtendimentoEventoService::linha($atendimento, true),
             // o endereco da loja, para quem ainda vai buscar
             'endereco' => $setor->endereco,
             'numero' => $setor->numero,
@@ -1663,7 +1579,7 @@ class AtendimentoPedidoService
      * O que fazer com o arquivo, uma opção por campo: o card do atendente mostra cada uma em
      * destaque (o que foge do comum, em cor).
      */
-    protected static function instrucoes(AtendimentoPedidoArquivo $arquivo): array
+    protected static function instrucoes(AtendimentoArquivo $arquivo): array
     {
         $papel = config("mg.atendimento.papeis.{$arquivo->papel}");
         return [
@@ -1683,93 +1599,89 @@ class AtendimentoPedidoService
         ];
     }
 
-    /** O pedido na tela da fila do PDV: o cliente, as opções, o valor e os arquivos para baixar. */
-    public static function paraAtendente(AtendimentoPedido $pedido): array
+    /**
+     * Dos atendimentos, os que o cliente montou pelo celular (TASK-343): o pedido ou os arquivos
+     * chegaram sem usuário. O resto nasceu no balcão.
+     *
+     * @return int[]
+     */
+    public static function pelocelular(array $codigos): array
     {
-        $pedido->loadMissing('AtendimentoPedidoArquivoS');
+        $codigos = array_values(array_unique(array_map('intval', $codigos)));
+        if (empty($codigos)) {
+            return [];
+        }
+        $marcas = implode(',', array_fill(0, count($codigos), '?'));
+        $linhas = DB::select("
+            select distinct e.codatendimento
+            from tblatendimentoevento e
+            where e.codatendimento in ({$marcas})
+            and e.evento in (?, ?)
+            and e.codusuariocriacao is null
+        ", array_merge($codigos, [AtendimentoEvento::PEDIDO, AtendimentoEvento::ARQUIVOS]));
+        return array_map(fn($l) => (int) $l->codatendimento, $linhas);
+    }
+
+    /**
+     * O atendimento na tela do PDV: o cliente, as opções, o valor e os arquivos para baixar. Se
+     * o pedido veio pelo celular ($pelocelular) a tela pergunta antes a pelocelular().
+     */
+    public static function paraAtendente(Atendimento $atendimento, ?bool $pelocelular = null): array
+    {
+        $atendimento->loadMissing('AtendimentoArquivoS');
+        $pelocelular ??= in_array($atendimento->codatendimento, static::pelocelular([$atendimento->codatendimento]), true);
         return [
-            'codatendimentopedido' => $pedido->codatendimentopedido,
-            'codatendimentosenha' => $pedido->codatendimentosenha,
-            'whatsapp' => $pedido->indicadorwhatsapp,
-            // o que o balcao abriu pelo PDV (TASK-330): o do celular nasce sem usuario
-            'balcao' => !$pedido->indicadorwhatsapp && $pedido->codusuariocriacao !== null,
+            'codatendimento' => $atendimento->codatendimento,
+            'whatsapp' => $atendimento->indicadorwhatsapp,
+            // o que o balcao montou pelo PDV (TASK-330): o do celular chega sem usuario
+            'balcao' => !$atendimento->indicadorwhatsapp && !$pelocelular,
             // o pedido de quem ainda nao chegou (adiantado, WhatsApp): o card avisa
-            'foradaloja' => !$pedido->chegada,
-            'url' => static::urlPublica($pedido),
-            'cancelado' => $pedido->cancelado?->format('Y-m-d H:i:s'),
-            'nome' => $pedido->nome,
-            'celular' => $pedido->celular,
-            'cnpj' => $pedido->cnpj,
-            'fisica' => $pedido->fisica,
-            'observacoes' => $pedido->observacoes,
-            'observacoesatendimento' => $pedido->observacoesatendimento,
-            'preferencial' => $pedido->preferencial,
-            'paginas' => $pedido->paginas,
+            'foradaloja' => !$atendimento->chegada,
+            'url' => AtendimentoSenhaService::urlPublica($atendimento),
+            'cancelada' => $atendimento->cancelada?->format('Y-m-d H:i:s'),
+            'nome' => $atendimento->nome,
+            'celular' => $atendimento->celular,
+            'cnpj' => $atendimento->cnpj,
+            'fisica' => $atendimento->fisica,
+            'observacoes' => $atendimento->observacoes,
+            'observacoesatendimento' => $atendimento->observacoesatendimento,
+            'preferencial' => $atendimento->fila === Atendimento::FILA_PREFERENCIAL,
+            'paginas' => $atendimento->paginas,
             // as paginas x copias em P&B, coloridas e outros papeis, nas linhas da fila (TASK-333)
-            'impressoes' => static::impressoesPorTipo($pedido->AtendimentoPedidoArquivoS),
-            'valor' => $pedido->valor,
-            'criacao' => $pedido->criacao?->format('Y-m-d H:i:s'),
-            'chegada' => $pedido->chegada?->format('Y-m-d H:i:s'),
-            // a fila do PDV recarrega o detalhe quando o pedido muda (o balcao salvou na aba)
-            'alteracao' => $pedido->alteracao?->format('Y-m-d H:i:s'),
-            'situacao' => static::situacao($pedido),
-            'arquivos' => $pedido->AtendimentoPedidoArquivoS->map(fn($a) => static::arquivoComOpcoes($a) + [
+            'impressoes' => static::impressoesPorTipo($atendimento->AtendimentoArquivoS),
+            'valor' => $atendimento->valor,
+            'criacao' => $atendimento->criacao?->format('Y-m-d H:i:s'),
+            'chegada' => $atendimento->chegada?->format('Y-m-d H:i:s'),
+            // a fila do PDV recarrega o detalhe quando o atendimento muda (o balcao salvou na aba)
+            'alteracao' => $atendimento->alteracao?->format('Y-m-d H:i:s'),
+            'situacao' => static::situacao($atendimento),
+            'arquivos' => $atendimento->AtendimentoArquivoS->map(fn($a) => static::arquivoComOpcoes($a) + [
                 'instrucoes' => static::instrucoes($a),
-                'codatendimentopedidoarquivo' => $a->codatendimentopedidoarquivo,
+                'codatendimentoarquivo' => $a->codatendimentoarquivo,
                 'tipo' => $a->tipo,
                 'apagado' => $a->apagado?->format('Y-m-d H:i:s'),
                 // o navegador do PDV abre sem login: a rota e' assinada e vale o turno
                 'url' => $a->apagado ? null : URL::temporarySignedRoute(
                     'atendimento.pedido.arquivo',
                     now()->addHours(4),
-                    ['codatendimentopedidoarquivo' => $a->codatendimentopedidoarquivo]
+                    ['codatendimentoarquivo' => $a->codatendimentoarquivo]
                 ),
             ])->all(),
         ];
     }
 
     /**
-     * Os pedidos do setor de quem ainda está fora da loja (sem senha), na ordem em que foram
-     * mandados, cada um com a fila que teria: a tela da fila os mistura às senhas pela espera
-     * desde o envio (TASK-333). O atendente adianta ou cancela.
-     */
-    public static function abertos(int $codsetor): array
-    {
-        // o banco ja' separa os em aberto: a fila pergunta a cada poucos segundos
-        $pedidos = AtendimentoPedido::where('codsetor', $codsetor)
-            ->whereNull('cancelado')
-            ->whereRaw('(
-                codatendimentosenha is null
-                or exists (
-                    select 1 from tblatendimentosenha s
-                    where s.codatendimentosenha = tblatendimentopedido.codatendimentosenha
-                    and s.cancelada is not null
-                )
-            )')
-            ->with(['AtendimentoSenha', 'AtendimentoPedidoArquivoS'])
-            ->orderBy('criacao')
-            ->get();
-        $abertos = [];
-        foreach ($pedidos as $pedido) {
-            if (static::situacao($pedido) === static::SITUACAO_ABERTO) {
-                $abertos[] = static::paraAtendente($pedido) + ['fila' => static::filaDoPedido($pedido)];
-            }
-        }
-        return $abertos;
-    }
-
-    /**
      * O que o "Gerar negócio" põe no negócio do PDV: os produtos com a quantidade (preço do
-     * catálogo do PDV) e o cliente achado pelo CPF/CNPJ do pedido.
+     * catálogo do PDV) e o cliente achado pelo CPF/CNPJ do atendimento.
      */
-    public static function negocio(AtendimentoPedido $pedido): array
+    public static function negocio(Atendimento $atendimento): array
     {
-        // o pedido do WhatsApp nao tem arquivo: o negocio abre vazio, so' com o cliente
-        $orcamento = $pedido->AtendimentoPedidoArquivoS->isEmpty()
+        // o atendimento sem arquivo (WhatsApp, o papel sem pedido): o negocio abre vazio, so' com o cliente
+        $orcamento = $atendimento->AtendimentoArquivoS->isEmpty()
             ? ['itens' => [], 'erro' => null]
-            : static::orcamentoPedido($pedido);
+            : static::orcamentoPedido($atendimento);
         $pessoa = null;
-        if ($pedido->cnpj) {
+        if ($atendimento->cnpj) {
             $pessoa = DB::selectOne('
                 select p.codpessoa, p.pessoa, p.fantasia
                 from tblpessoa p
@@ -1778,7 +1690,7 @@ class AtendimentoPedidoService
                 and p.inativo is null
                 order by p.codpessoa
                 limit 1
-            ', ['cnpj' => $pedido->cnpj, 'fisica' => $pedido->fisica ? 'true' : 'false']);
+            ', ['cnpj' => $atendimento->cnpj, 'fisica' => $atendimento->fisica ? 'true' : 'false']);
         }
         return [
             'itens' => array_map(fn($i) => [
@@ -1791,9 +1703,9 @@ class AtendimentoPedidoService
             'erro' => $orcamento['erro'],
             'codpessoa' => $pessoa?->codpessoa,
             'pessoa' => $pessoa ? ($pessoa->fantasia ?: $pessoa->pessoa) : null,
-            'cnpj' => $pedido->cnpj,
-            'fisica' => $pedido->fisica,
-            'nome' => $pedido->nome,
+            'cnpj' => $atendimento->cnpj,
+            'fisica' => $atendimento->fisica,
+            'nome' => $atendimento->nome,
         ];
     }
 
@@ -1802,10 +1714,10 @@ class AtendimentoPedidoService
     // ------------------------------------------------------------------
 
     /**
-     * Apaga do disco os arquivos dos pedidos atendidos ou cancelados há mais de N dias e os que
-     * subiram e não viraram pedido. O pedido em aberto mantém o arquivo; o registro fica. O PDF
-     * inteiro do Só algumas fica enquanto o arquivo que saiu dele está no disco; a foto da
-     * montagem, enquanto a montagem está (TASK-330).
+     * Apaga do disco os arquivos dos atendimentos entregues ou cancelados há mais de N dias e os
+     * que subiram e não viraram pedido. O atendimento em aberto mantém o arquivo; o registro
+     * fica. O PDF inteiro do Só algumas fica enquanto o arquivo que saiu dele está no disco; a
+     * foto da montagem, enquanto a montagem está (TASK-330).
      */
     public static function apagarArquivos(?Carbon $agora = null): int
     {
@@ -1813,46 +1725,45 @@ class AtendimentoPedidoService
         $limite = $agora->copy()->subDays((int) config('mg.atendimento.dias_arquivo'));
         $semPedido = $agora->copy()->subHours(static::HORAS_ARQUIVO_SEM_PEDIDO);
         $lista = DB::select('
-            select a.codatendimentopedidoarquivo
-            from tblatendimentopedidoarquivo a
-            left join tblatendimentopedido p on p.codatendimentopedido = a.codatendimentopedido
-            left join tblatendimentosenha s on s.codatendimentosenha = p.codatendimentosenha
-            where a.apagado is null
+            select x.codatendimentoarquivo
+            from tblatendimentoarquivo x
+            left join tblatendimento a on a.codatendimento = x.codatendimento
+            where x.apagado is null
             and (
                 (
-                    a.codatendimentopedido is null
-                    and a.criacao < :sempedido
+                    x.codatendimento is null
+                    and x.criacao < :sempedido
                     and not exists (
                         select 1
-                        from tblatendimentopedidoarquivo u
-                        where u.codatendimentopedidoarquivooriginal = a.codatendimentopedidoarquivo
-                        and u.codatendimentopedido is not null
+                        from tblatendimentoarquivo u
+                        where u.codatendimentoarquivooriginal = x.codatendimentoarquivo
+                        and u.codatendimento is not null
                         and u.apagado is null
                     )
                 )
-                or p.cancelado < :limite1
-                or s.atendida < :limite2
+                or a.cancelada < :limite1
+                or a.atendida < :limite2
             )
         ', ['sempedido' => $semPedido, 'limite1' => $limite, 'limite2' => $limite]);
         $disco = Storage::disk(static::DISK);
         foreach ($lista as $l) {
-            $arquivo = AtendimentoPedidoArquivo::find($l->codatendimentopedidoarquivo);
+            $arquivo = AtendimentoArquivo::find($l->codatendimentoarquivo);
             $disco->delete($arquivo->arquivo);
             $arquivo->update(['apagado' => $agora]);
         }
         // a foto que nao entrou em montagem nenhuma e a da montagem que ja' foi apagada
         $fotos = DB::select('
-            select f.codatendimentopedidofoto
-            from tblatendimentopedidofoto f
-            left join tblatendimentopedidoarquivo a on a.codatendimentopedidoarquivo = f.codatendimentopedidoarquivo
+            select f.codatendimentofoto
+            from tblatendimentofoto f
+            left join tblatendimentoarquivo x on x.codatendimentoarquivo = f.codatendimentoarquivo
             where f.apagado is null
             and (
-                (f.codatendimentopedidoarquivo is null and f.criacao < :sempedido)
-                or a.apagado is not null
+                (f.codatendimentoarquivo is null and f.criacao < :sempedido)
+                or x.apagado is not null
             )
         ', ['sempedido' => $semPedido]);
         foreach ($fotos as $l) {
-            $foto = AtendimentoPedidoFoto::find($l->codatendimentopedidofoto);
+            $foto = AtendimentoFoto::find($l->codatendimentofoto);
             $disco->delete($foto->arquivo);
             $foto->update(['apagado' => $agora]);
         }

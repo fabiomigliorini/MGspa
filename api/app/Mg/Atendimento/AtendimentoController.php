@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Fila de senhas do xerox (TASK-323): o totem (só o dispositivo, sem ninguém logado), a tela
- * da fila no PDV, o papel da senha para o MGprint e a página pública da senha (o QR). A
- * transação fica aqui; a regra, no AtendimentoSenhaService.
+ * da fila no PDV, a listagem e o papel da senha para o MGprint. A transação fica aqui; a regra,
+ * no AtendimentoSenhaService.
  */
 class AtendimentoController extends Controller
 {
@@ -26,15 +26,15 @@ class AtendimentoController extends Controller
     public function emitir(Request $request)
     {
         $dados = $request->validate([
-            'fila' => 'required|string|in:' . implode(',', AtendimentoSenha::FILAS_TOTEM),
+            'fila' => 'required|string|in:' . implode(',', Atendimento::FILAS_TOTEM),
             // o "Vim buscar" que achou o servico pelo final do celular (TASK-331)
-            'codatendimentosenhaorigem' => 'nullable|integer',
+            'codatendimentoorigem' => 'nullable|integer',
         ]);
         $pdv = $request->attributes->get('pdv');
         $senha = DB::transaction(fn() => AtendimentoSenhaService::emitir(
             $pdv,
             $dados['fila'],
-            isset($dados['codatendimentosenhaorigem']) ? (int) $dados['codatendimentosenhaorigem'] : null
+            isset($dados['codatendimentoorigem']) ? (int) $dados['codatendimentoorigem'] : null
         ));
         // depois do commit: o MGprint baixa o papel pela rota assinada
         $erro = AtendimentoSenhaService::imprimir($senha, $pdv);
@@ -64,68 +64,83 @@ class AtendimentoController extends Controller
         return ['data' => AtendimentoSenhaService::fila($request->attributes->get('pdv'), static::usuario())];
     }
 
+    /** Os contadores das filas do setor, para o "Zerar contador" (TASK-343). */
+    public function contadores(Request $request)
+    {
+        return ['data' => AtendimentoSenhaService::contadores($request->attributes->get('pdv'))];
+    }
+
+    /** O "Zerar contador" de uma fila do setor: a próxima senha dela volta para 001. */
+    public function zerarContador(Request $request, $fila)
+    {
+        $pdv = $request->attributes->get('pdv');
+        DB::transaction(fn() => AtendimentoSenhaService::zerar($pdv, $fila));
+        return ['data' => AtendimentoSenhaService::contadores($pdv)];
+    }
+
     /**
-     * Um botão do atendente na senha: a regra no service, dentro da transação, e a tela da
-     * fila de volta (a mesma resposta do GET fila).
+     * Um botão do atendente no atendimento do setor: a regra no service, dentro da transação, e
+     * a tela da fila de volta (a mesma resposta do GET fila).
      */
-    protected static function acao(Request $request, $codatendimentosenha, callable $fazer)
+    protected static function acao(Request $request, $codatendimento, callable $fazer)
     {
         $pdv = $request->attributes->get('pdv');
         $usuario = static::usuario();
-        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
-        DB::transaction(fn() => $fazer($senha, $pdv, $usuario));
+        $atendimento = Atendimento::findOrFail($codatendimento);
+        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este atendimento é de outro setor.');
+        DB::transaction(fn() => $fazer($atendimento, $pdv, $usuario));
         return ['data' => AtendimentoSenhaService::fila($pdv, $usuario)];
     }
 
     /** O atendente tocou na senha da Fila. */
-    public function chamar(Request $request, $codatendimentosenha)
+    public function chamar(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::chamar($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::chamar($a, $p, $u));
     }
 
     /** O "Não veio". */
-    public function devolver(Request $request, $codatendimentosenha)
+    public function devolver(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p) => AtendimentoSenhaService::devolver($s, $p));
+        return static::acao($request, $codatendimento, fn($a, $p) => AtendimentoSenhaService::devolver($a, $p));
     }
 
     /** O "Devolver à fila": desfaz a chamada, no mesmo lugar da fila. */
-    public function desfazerChamada(Request $request, $codatendimentosenha)
+    public function desfazerChamada(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p) => AtendimentoSenhaService::desfazerChamada($s, $p));
+        return static::acao($request, $codatendimento, fn($a, $p) => AtendimentoSenhaService::desfazerChamada($a, $p));
     }
 
-    public function assumir(Request $request, $codatendimentosenha)
+    public function assumir(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::assumir($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::assumir($a, $p, $u));
     }
 
     /** O "Desfazer pronto": volta para o Eu atendo de quem desfez. */
-    public function desfazerPronto(Request $request, $codatendimentosenha)
+    public function desfazerPronto(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::desfazerPronto($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::desfazerPronto($a, $p, $u));
     }
 
-    public function aprontar(Request $request, $codatendimentosenha)
+    public function aprontar(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::aprontar($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::aprontar($a, $p, $u));
     }
 
-    public function atender(Request $request, $codatendimentosenha)
+    public function atender(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::atender($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::atender($a, $p, $u));
     }
 
-    public function cancelar(Request $request, $codatendimentosenha)
+    public function cancelar(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimentosenha, fn($s, $p, $u) => AtendimentoSenhaService::cancelar($s, $p, $u));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::cancelar($a, $u, $p->codpdv));
     }
 
     /**
-     * O "Gerar negócio". Com o codnegocioorigem, é a cópia do Duplicar de um negócio que já é da
-     * senha: entra junto (TASK-331).
+     * O "Gerar negócio". Com o codnegocioorigem, é a cópia do Duplicar de um negócio que já é do
+     * atendimento: entra junto (TASK-331).
      */
-    public function ligarNegocio(Request $request, $codatendimentosenha)
+    public function ligarNegocio(Request $request, $codatendimento)
     {
         $dados = $request->validate([
             'codnegocio' => 'required|integer',
@@ -133,29 +148,29 @@ class AtendimentoController extends Controller
         ]);
         $ret = static::acao(
             $request,
-            $codatendimentosenha,
-            fn($s, $p) => AtendimentoSenhaService::ligarNegocio(
-                $s,
+            $codatendimento,
+            fn($a, $p) => AtendimentoSenhaService::ligarNegocio(
+                $a,
                 $p,
                 (int) $dados['codnegocio'],
                 isset($dados['codnegocioorigem']) ? (int) $dados['codnegocioorigem'] : null
             )
         );
-        // o card do negocio no PDV ja' abre com a senha, sem esperar o negocio voltar do servidor
+        // o card do negocio no PDV ja' abre com o atendimento, sem esperar o negocio voltar do servidor
         $ret['negocio'] = AtendimentoSenhaService::doNegocio((int) $dados['codnegocio']);
         return $ret;
     }
 
     /** O "Veio buscar" da senha de retirada: o serviço pronto que o cliente veio buscar. */
-    public function ligarOrigem(Request $request, $codatendimentosenha)
+    public function ligarOrigem(Request $request, $codatendimento)
     {
         $dados = $request->validate([
-            'codatendimentosenhaorigem' => 'required|integer',
+            'codatendimentoorigem' => 'required|integer',
         ]);
         return static::acao(
             $request,
-            $codatendimentosenha,
-            fn($s, $p) => AtendimentoSenhaService::ligarOrigem($s, $p, (int) $dados['codatendimentosenhaorigem'])
+            $codatendimento,
+            fn($a, $p) => AtendimentoSenhaService::ligarOrigem($a, $p, (int) $dados['codatendimentoorigem'])
         );
     }
 
@@ -167,9 +182,9 @@ class AtendimentoController extends Controller
     {
         $filtros = $request->validate([
             'codsetor' => 'nullable|integer',
-            'codatendimentopedido' => 'nullable|integer',
+            'codatendimento' => 'nullable|integer',
             'senha' => 'nullable|string|max:10',
-            'fila' => 'nullable|in:' . implode(',', array_keys(AtendimentoSenha::FILAS)),
+            'fila' => 'nullable|in:' . implode(',', array_keys(Atendimento::FILAS)),
             'situacao' => 'nullable|in:' . implode(',', array_keys(AtendimentoListagemService::SITUACOES)),
             'codusuario' => 'nullable|integer',
             'cliente' => 'nullable|string|max:100',
@@ -180,28 +195,27 @@ class AtendimentoController extends Controller
         return response()->json(AtendimentoListagemService::pesquisar($filtros, (int) ($filtros['page'] ?? 1)));
     }
 
-    public function detalhe(Request $request, $codatendimentosenha)
+    public function detalhe(Request $request, $codatendimento)
     {
-        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
-        return ['data' => AtendimentoListagemService::detalhe($senha, null)];
+        return ['data' => AtendimentoListagemService::detalhe(Atendimento::findOrFail($codatendimento))];
     }
 
     /** O "Reabrir": a entregue volta para "Eu atendo" de quem reabriu. */
-    public function reabrir(Request $request, $codatendimentosenha)
+    public function reabrir(Request $request, $codatendimento)
     {
         $pdv = $request->attributes->get('pdv');
-        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
-        DB::transaction(fn() => AtendimentoSenhaService::reabrir($senha, $pdv, static::usuario()));
-        return ['data' => AtendimentoListagemService::detalhe($senha->refresh(), null)];
+        $atendimento = Atendimento::findOrFail($codatendimento);
+        DB::transaction(fn() => AtendimentoSenhaService::reabrir($atendimento, $pdv, static::usuario()));
+        return ['data' => AtendimentoListagemService::detalhe($atendimento->refresh())];
     }
 
     /** O "Desfazer cancelamento". */
-    public function descancelar(Request $request, $codatendimentosenha)
+    public function descancelar(Request $request, $codatendimento)
     {
         $pdv = $request->attributes->get('pdv');
-        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
-        DB::transaction(fn() => AtendimentoSenhaService::descancelar($senha, $pdv));
-        return ['data' => AtendimentoListagemService::detalhe($senha->refresh(), null)];
+        $atendimento = Atendimento::findOrFail($codatendimento);
+        DB::transaction(fn() => AtendimentoSenhaService::descancelar($atendimento, $pdv));
+        return ['data' => AtendimentoListagemService::detalhe($atendimento->refresh())];
     }
 
     // ------------------------------------------------------------------
@@ -209,17 +223,11 @@ class AtendimentoController extends Controller
     // ------------------------------------------------------------------
 
     // rota assinada: o MGprint baixa sem login
-    public function termica(Request $request, $codatendimentosenha)
+    public function termica(Request $request, $codatendimento)
     {
-        $senha = AtendimentoSenha::findOrFail($codatendimentosenha);
+        $senha = Atendimento::findOrFail($codatendimento);
         return response(AtendimentoSenhaService::pdf($senha))
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="senha-' . $senha->senha . '.pdf"');
-    }
-
-    // o QR da senha: sem login nem dispositivo, so' com o token
-    public function publico(Request $request, $token)
-    {
-        return ['data' => AtendimentoSenhaService::publico($token)];
     }
 }

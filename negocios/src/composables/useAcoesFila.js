@@ -1,5 +1,4 @@
 import { useQuasar } from 'quasar'
-import { useRouter } from 'vue-router'
 import { extrairErro } from '@components/extrairErro'
 import { atendimentoStore } from 'stores/atendimento'
 
@@ -11,7 +10,6 @@ import { atendimentoStore } from 'stores/atendimento'
 // Pronto pelo Desfazer pronto, Entregue pelo Reabrir e Cancelar pelo Desfazer cancelamento.
 export function useAcoesFila() {
   const $q = useQuasar()
-  const router = useRouter()
   const sAtendimento = atendimentoStore()
 
   const avisarErro = (e, padrao) => {
@@ -33,7 +31,7 @@ export function useAcoesFila() {
   const chamar = async (s) => {
     if (sAtendimento.salvando) return false
     try {
-      await sAtendimento.chamar(s.codatendimentosenha)
+      await sAtendimento.chamar(s.codatendimento)
       $q.notify({
         color: 'green-5',
         icon: 'campaign',
@@ -49,88 +47,70 @@ export function useAcoesFila() {
 
   const devolver = (s) =>
     executar(
-      () => sAtendimento.devolver(s.codatendimentosenha),
+      () => sAtendimento.devolver(s.codatendimento),
       `Senha ${s.senha} voltou para a fila.`,
       'Não consegui devolver a senha para a fila.',
     )
 
   // no pedido adiantado (o cliente ainda fora da loja), desfaz o Adiantar: a senha deixa de
-  // existir e a tela passa para o endereço do pedido
-  const desfazerChamada = async (s) => {
+  // existir e o atendimento volta para fora da loja, na mesma tela
+  const desfazerChamada = (s) => {
     const adiantado = s.pedido?.foradaloja && !s.pedido.whatsapp
-    const ok = await executar(
-      () => sAtendimento.desfazerChamada(s.codatendimentosenha),
+    return executar(
+      () => sAtendimento.desfazerChamada(s.codatendimento),
       adiantado
-        ? `Pedido de ${s.pedido.nome} voltou para fora da loja.`
+        ? `Pedido${s.pedido.nome ? ` de ${s.pedido.nome}` : ''} voltou para fora da loja.`
         : `Senha ${s.senha} voltou para a fila, no mesmo lugar.`,
       'Não consegui devolver a senha para a fila.',
     )
-    if (ok && adiantado) router.replace(`/atendimento/pedido/${s.pedido.codatendimentopedido}`)
-    return ok
   }
 
   const desfazerPronto = (s) =>
     executar(
-      () => sAtendimento.desfazerPronto(s.codatendimentosenha),
+      () => sAtendimento.desfazerPronto(s.codatendimento),
       `Senha ${s.senha} voltou para o seu Eu atendo.`,
       'Não consegui desfazer o pronto.',
     )
 
   const assumir = (s) =>
     executar(
-      () => sAtendimento.assumir(s.codatendimentosenha),
+      () => sAtendimento.assumir(s.codatendimento),
       `Senha ${s.senha} agora é sua.`,
       'Não consegui assumir a senha.',
     )
 
   const aprontar = (s) =>
     executar(
-      () => sAtendimento.aprontar(s.codatendimentosenha),
+      () => sAtendimento.aprontar(s.codatendimento),
       `Senha ${s.senha} pronta: espera o cliente buscar.`,
       'Não consegui marcar a senha como pronta.',
     )
 
   const atender = (s) =>
     executar(
-      () => sAtendimento.atender(s.codatendimentosenha),
+      () => sAtendimento.atender(s.codatendimento),
       `Senha ${s.senha} entregue.`,
       'Não consegui dar a senha por entregue.',
     )
 
-  // a senha com pedido cancela o pedido junto (o servidor faz)
-  const cancelarSenha = (s) =>
+  // a senha da fila e o pedido de quem ainda está fora da loja (sem senha): o mesmo atendimento
+  const cancelar = (s) =>
     new Promise((resolve) => {
-      const quem = s.pedido ? ` e o pedido de ${s.pedido.nome}` : ''
-      $q.dialog({
-        title: 'Cancelar senha',
-        message: `Cancelar a senha ${s.senha}${quem}? Ela sai da fila.`,
-        cancel: true,
-      })
+      const nome = s.pedido?.nome
+      const titulo = s.senha ? 'Cancelar senha' : 'Cancelar pedido'
+      const pergunta = s.senha
+        ? `Cancelar a senha ${s.senha}${nome ? ` de ${nome}` : ''}? Ela sai da fila.`
+        : `Cancelar o pedido${nome ? ` de ${nome}` : ''}?`
+      const feito = s.senha
+        ? `Senha ${s.senha} cancelada.`
+        : `Pedido${nome ? ` de ${nome}` : ''} cancelado.`
+      $q.dialog({ title: titulo, message: pergunta, cancel: true })
         .onOk(async () =>
           resolve(
             await executar(
-              () => sAtendimento.cancelarSenha(s.codatendimentosenha),
-              `Senha ${s.senha} cancelada.`,
-              'Não consegui cancelar a senha.',
-            ),
-          ),
-        )
-        .onCancel(() => resolve(false))
-    })
-
-  const cancelarPedido = (pedido) =>
-    new Promise((resolve) => {
-      $q.dialog({
-        title: 'Cancelar pedido',
-        message: `Cancelar o pedido de ${pedido.nome}?`,
-        cancel: true,
-      })
-        .onOk(async () =>
-          resolve(
-            await executar(
-              () => sAtendimento.cancelarPedido(pedido.codatendimentopedido),
-              `Pedido de ${pedido.nome} cancelado.`,
-              'Não consegui cancelar o pedido.',
+              () => sAtendimento.cancelar(s.codatendimento),
+              feito,
+              'Não consegui cancelar.',
             ),
           ),
         )
@@ -138,19 +118,14 @@ export function useAcoesFila() {
     })
 
   // o pedido de quem ainda não chegou: o atendente adianta o serviço e ele vai para Eu atendo,
-  // já como senha: a tela passa para o endereço dela. Sem confirmação: o botão fica no pedido, e
-  // o clique duplo é a escolha de quem clicou.
-  const adiantar = async (pedido) => {
-    const ok = await executar(
-      () => sAtendimento.adiantar(pedido.codatendimentopedido),
-      `Pedido de ${pedido.nome} adiantado: está em Eu atendo.`,
+  // já com senha, na mesma tela. Sem confirmação: o botão fica no pedido, e o clique duplo é a
+  // escolha de quem clicou.
+  const adiantar = (s) =>
+    executar(
+      () => sAtendimento.adiantar(s.codatendimento),
+      `Pedido${s.pedido?.nome ? ` de ${s.pedido.nome}` : ''} adiantado: está em Eu atendo.`,
       'Não consegui adiantar o pedido.',
     )
-    const senha = ok && sAtendimento.naFila(null, pedido.codatendimentopedido)?.item
-    if (senha?.codatendimentosenha)
-      router.replace(`/atendimento/senha/${senha.codatendimentosenha}`)
-    return ok
-  }
 
   return {
     avisarErro,
@@ -162,8 +137,7 @@ export function useAcoesFila() {
     assumir,
     aprontar,
     atender,
-    cancelarSenha,
-    cancelarPedido,
+    cancelar,
     adiantar,
   }
 }

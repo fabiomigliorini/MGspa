@@ -2,10 +2,12 @@
 import { watch } from 'vue'
 import { formataData, formataHora } from '@components/formatters'
 
-// A senha e a vez dela (TASK-323): a página da senha e a do pedido pelo celular (TASK-324)
-// mostram igual. Quando a senha é chamada, o celular vibra para o cliente olhar a tela.
+// A senha e a vez dela (TASK-323), na página do atendimento (TASK-343). Quando a senha é chamada,
+// o celular vibra para o cliente olhar a tela. O papel é a senha impressa, quando ela mudou depois
+// (a normal que passou para a fila rápida): o cliente fica sabendo que a do papel não vale mais.
 const props = defineProps({
   senha: { type: Object, required: true },
+  papel: { type: String, default: null },
 })
 
 const CORES = {
@@ -32,6 +34,10 @@ watch(
     <div class="text-h6" :class="`text-${CORES[senha.fila]}`">{{ senha.descricao }}</div>
     <div class="text-caption text-grey-7 q-mt-sm">
       Emitida em {{ formataData(senha.emissao) }} às {{ formataHora(senha.emissao) }}
+    </div>
+    <div v-if="papel" class="text-body2 text-orange-9 q-mt-md">
+      <q-icon name="info" size="20px" />
+      Sua senha mudou: era {{ papel }} no papel, agora é {{ senha.senha }}, na fila rápida.
     </div>
   </q-card>
 

@@ -124,9 +124,12 @@ const duplicar = async () => {
     ok: { label: 'OK', color: 'primary', flat: true },
   }).onOk(async () => {
     try {
-      // a senha do atendimento ligada ao original passa a ter a cópia também (TASK-331)
+      // o atendimento ligado ao original passa a ter a cópia também (TASK-331); o card guardado
+      // antes da TASK-343 tem o código da senha, que é o mesmo do atendimento
       const original = sNegocio.negocio.codnegocio
-      const senhas = (sNegocio.negocio.AtendimentoS || []).map((a) => a.codatendimentosenha)
+      const senhas = (sNegocio.negocio.AtendimentoS || []).map(
+        (a) => a.codatendimento ?? a.codatendimentosenha,
+      )
       await sNegocio.duplicar()
       router.push('/offline/' + sNegocio.negocio.uuid)
       let audio = new Audio('/novo.mp3')
@@ -154,8 +157,8 @@ const ligarSenhasDaCopia = async (original, senhas) => {
         : (await db.negocio.get(uuid))?.codnegocio
     if (!codnegocio) throw new Error('Sem conexão com o servidor.')
     let cards = []
-    for (const codatendimentosenha of senhas) {
-      cards = await sAtendimento.ligarNegocio(codatendimentosenha, codnegocio, original)
+    for (const codatendimento of senhas) {
+      cards = await sAtendimento.ligarNegocio(codatendimento, codnegocio, original)
     }
     await aplicar(cards)
   } catch (e) {

@@ -7,12 +7,12 @@ import MgInput from '@components/MgInput.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
 // O cliente do balcão (TASK-330), tudo opcional: o nome, o celular, o CPF/CNPJ e a observação do
-// atendimento, que só a loja vê. A mesma janela altera o card do cliente da senha e cria o
+// atendimento, que só a loja vê. A mesma janela altera o card do cliente do atendimento e cria o
 // "Atender sem senha" (sem a senha): ela nasce normal, já em atendimento com quem tocou.
 const model = defineModel({ type: Boolean, default: false })
 const props = defineProps({
-  // a senha do card; sem ela, a janela é o Atender sem senha
-  codatendimentosenha: { type: Number, default: null },
+  // o atendimento do card; sem ele, a janela é o Atender sem senha
+  codatendimento: { type: Number, default: null },
   // o que já tem: { nome, celular, cnpj, fisica, observacoesatendimento }
   cliente: { type: Object, default: null },
 })
@@ -50,15 +50,13 @@ const salvar = async () => {
     observacoesatendimento: form.value.observacoesatendimento?.trim() || null,
   }
   try {
-    const ret = props.codatendimentosenha
-      ? await sAtendimento.alterarCliente(props.codatendimentosenha, dados)
+    const ret = props.codatendimento
+      ? await sAtendimento.alterarCliente(props.codatendimento, dados)
       : await sAtendimento.atenderSemSenha(dados)
     model.value = false
     $q.notify({
       color: 'green-5',
-      message: props.codatendimentosenha
-        ? 'Cliente alterado.'
-        : `Senha ${ret.senha} em atendimento.`,
+      message: props.codatendimento ? 'Cliente alterado.' : `Senha ${ret.senha} em atendimento.`,
     })
     emit('salvo', ret)
   } catch (e) {
@@ -76,10 +74,10 @@ const salvar = async () => {
     <q-card flat style="width: 400px; max-width: 90vw">
       <q-form @submit.prevent="salvar">
         <q-item-label header class="text-h6">
-          {{ codatendimentosenha ? 'Cliente' : 'Atender sem senha' }}
+          {{ codatendimento ? 'Cliente' : 'Atender sem senha' }}
         </q-item-label>
         <q-separator inset />
-        <q-card-section v-if="!codatendimentosenha" class="text-caption text-grey-7 q-pb-none">
+        <q-card-section v-if="!codatendimento" class="text-caption text-grey-7 q-pb-none">
           Para quem chegou ao balcão sem senha: ela nasce em atendimento com você, sem imprimir.
           Tudo aqui é opcional.
         </q-card-section>
@@ -123,7 +121,7 @@ const salvar = async () => {
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn
             flat
-            :label="codatendimentosenha ? 'Salvar' : 'Atender'"
+            :label="codatendimento ? 'Salvar' : 'Atender'"
             color="primary"
             type="submit"
             :loading="sAtendimento.salvando"

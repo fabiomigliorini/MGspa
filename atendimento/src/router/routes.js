@@ -4,28 +4,27 @@ const routes = [
     component: () => import('layouts/MainLayout.vue'),
     children: [
       { path: '', component: () => import('pages/IndexPage.vue') },
-      // a vez da senha: o QR do papel e da tela do totem (TASK-323)
+      // a página do atendimento (TASK-343): a vez da senha, o pedido e a linha do tempo. O QR
+      // do papel do totem, o link do pedido pelo celular e o do WhatsApp abrem a mesma
       {
-        path: 'senha/:token',
-        component: () => import('pages/SenhaPage.vue'),
-        meta: { title: 'Sua senha' },
+        path: 'atendimento/:token',
+        component: () => import('pages/AtendimentoPage.vue'),
+        meta: { title: 'Seu atendimento' },
       },
-      // o pedido pelo celular (TASK-324): o link do setor (o QR do totem) e a página do pedido
+      // os endereços de antes: o papel do totem (/senha) e o pedido (/pedido)
+      { path: 'senha/:token', redirect: (to) => `/atendimento/${to.params.token}` },
+      { path: 'pedido/:token', redirect: (to) => `/atendimento/${to.params.token}` },
+      // o pedido pelo celular (TASK-324): o link do setor (o QR do totem)
       {
         path: 'setor/:codsetor(\\d+)',
         component: () => import('pages/SetorPage.vue'),
         meta: { title: 'Imprimir pelo celular' },
       },
-      // o pedido da senha no balcão (TASK-330): o mesmo passo a passo, aberto pelo PDV
+      // o pedido do atendimento no balcão (TASK-330): o mesmo passo a passo, aberto pelo PDV
       {
-        path: 'balcao/:codatendimentosenha(\\d+)',
+        path: 'balcao/:codatendimento(\\d+)',
         component: () => import('pages/SetorPage.vue'),
-        meta: { title: 'Pedido da senha' },
-      },
-      {
-        path: 'pedido/:token',
-        component: () => import('pages/PedidoPage.vue'),
-        meta: { title: 'Seu pedido' },
+        meta: { title: 'Pedido do atendimento' },
       },
       // assinar documento pelo celular (TASK-337): o link e o QR code que a empresa manda
       {

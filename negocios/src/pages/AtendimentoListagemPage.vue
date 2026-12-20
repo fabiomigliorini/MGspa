@@ -7,8 +7,8 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataCodigo, formataReal, formataTimestamp } from '@components/formatters'
 import { atendimentoStore, fila as filaDe, situacao as situacaoDe } from 'stores/atendimento'
 
-// Listagem de atendimentos de cópias (TASK-323): cada linha é um atendimento (a senha do balcão,
-// a do pedido pelo celular ou o pedido que nunca chegou), do mais novo para o mais antigo, nos
+// Listagem de atendimentos de cópias (TASK-323): cada linha é um atendimento (com senha, ou o
+// pedido de quem ainda não chegou na loja), do mais novo para o mais antigo, nos
 // filtros do painel lateral (nenhum por padrão). A linha só navega; reabrir e desfazer o
 // cancelamento ficam no detalhe.
 const $q = useQuasar()
@@ -24,11 +24,6 @@ const carregarMais = async (pagina, done) => {
     done(true)
   }
 }
-
-const endereco = (a) =>
-  a.codatendimentosenha
-    ? `/atendimento/senha/${a.codatendimentosenha}`
-    : `/atendimento/pedido/${a.codatendimentopedido}`
 
 // Filtro mudou: volta o scroll para a página 1. Uma espera só para o filtro inteiro, porque o
 // campo de número emite a cada tecla.
@@ -61,9 +56,9 @@ onUnmounted(() => clearTimeout(timer))
           <q-list separator>
             <q-item
               v-for="a in atendimentos"
-              :key="(a.codatendimentosenha || 0) + '-' + (a.codatendimentopedido || 0)"
+              :key="a.codatendimento"
               clickable
-              :to="endereco(a)"
+              :to="`/atendimento/${a.codatendimento}`"
               class="q-py-xs"
             >
               <q-item-section avatar>
@@ -82,10 +77,7 @@ onUnmounted(() => clearTimeout(timer))
                       {{ a.senha || 'Sem senha' }}
                     </div>
                     <div class="text-caption text-grey-7 ellipsis">
-                      <template v-if="a.codatendimentopedido">
-                        Pedido {{ formataCodigo(a.codatendimentopedido) }}
-                      </template>
-                      <template v-else>{{ a.setor }}</template>
+                      Atendimento {{ formataCodigo(a.codatendimento) }}
                     </div>
                   </div>
                   <div class="col-8 col-sm-4 q-pr-sm">
@@ -97,7 +89,7 @@ onUnmounted(() => clearTimeout(timer))
                       <template v-else-if="a.usuariochamada">
                         Chamada por {{ a.usuariochamada }}
                       </template>
-                      <template v-else>{{ a.filadescricao || 'Fora da loja' }}</template>
+                      <template v-else>{{ a.filadescricao }}</template>
                     </div>
                   </div>
                   <div

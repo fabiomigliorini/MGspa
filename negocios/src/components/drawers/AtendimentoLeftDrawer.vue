@@ -21,6 +21,16 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
   <FilterDrawerShell :active-count="sAtendimento.filtrosAtivos" @clear="sAtendimento.limparFiltros">
     <FilterGroup title="Atendimento" first>
       <div class="row q-col-gutter-md">
+        <div class="col-12">
+          <MgInput
+            v-model="sAtendimento.filtros.cliente"
+            label="Cliente (nome ou celular)"
+            clearable
+            :bottom-slots="false"
+          >
+            <template #prepend><q-icon name="search" /></template>
+          </MgInput>
+        </div>
         <div class="col-6">
           <MgInput
             v-model="sAtendimento.filtros.senha"
@@ -32,11 +42,11 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
         </div>
         <div class="col-6">
           <MgInputValor
-            v-model="sAtendimento.filtros.codatendimentopedido"
+            v-model="sAtendimento.filtros.codatendimento"
             :decimals="0"
             :grouping="false"
             align="left"
-            label="Nº do pedido"
+            label="Nº do atendimento"
             clearable
             :bottom-slots="false"
           />
@@ -82,16 +92,6 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
         </div>
         <div class="col-12">
           <MgSelectUsuario v-model="sAtendimento.filtros.codusuario" label="Atendente" clearable />
-        </div>
-        <div class="col-12">
-          <MgInput
-            v-model="sAtendimento.filtros.cliente"
-            label="Cliente (nome ou celular)"
-            clearable
-            :bottom-slots="false"
-          >
-            <template #prepend><q-icon name="search" /></template>
-          </MgInput>
         </div>
       </div>
     </FilterGroup>

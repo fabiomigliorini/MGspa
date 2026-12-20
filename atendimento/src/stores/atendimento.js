@@ -14,10 +14,11 @@ const cabecalhosBalcao = (chave) => ({
   'X-Atendimento-Chave': chave,
 })
 
-// O app público de cópias, sem login: a vez da senha (TASK-323) e o pedido pelo celular
-// (TASK-324). O celular guarda só os pedidos que fez (o token é o endereço da página do pedido)
-// e a prova de presença que o QR do totem deu: com ela o pedido entra na fila ao enviar, com a
-// espera contada da leitura. Usada, a prova sai: o próximo pedido lê o QR de novo.
+// O app público de cópias, sem login: a página do atendimento, com a vez da senha (TASK-323) e o
+// pedido pelo celular (TASK-324), numa só (TASK-343). O celular guarda só os atendimentos que
+// abriu (o token é o endereço da página) e a prova de presença que o QR do totem deu: com ela o
+// pedido entra na fila ao enviar, com a espera contada da leitura. Usada, a prova sai: o próximo
+// pedido lê o QR de novo.
 // O pedido em andamento também fica no celular, por setor (rascunhos): as opções, a ordem e a
 // montagem aqui; os arquivos no IndexedDB (src/utils/rascunho.js). Vale 24 horas.
 export const atendimentoStore = defineStore('atendimento', {
@@ -26,15 +27,16 @@ export const atendimentoStore = defineStore('atendimento', {
   },
 
   state: () => ({
-    senha: null,
+    // a página do atendimento
+    atendimento: null,
     carregando: false,
 
     // o passo a passo
     setor: null,
-    pedido: null,
     salvando: false,
 
-    // [{ token, codsetor, codatendimentopedido, criacao, situacao }]
+    // [{ token, codsetor, codatendimento, criacao, situacao }]; o guardado antes da TASK-343 tem o
+    // codatendimentopedido no lugar do codatendimento
     pedidos: [],
     // { codsetor: '1734300000.abc…' } — vale uma hora (o número antes do ponto)
     presencas: {},
@@ -50,20 +52,6 @@ export const atendimentoStore = defineStore('atendimento', {
   },
 
   actions: {
-    // ------------------------------------------------------------------ A senha
-
-    // { senha, fila, descricao, setor, unidade, situacao, frente, emissao, chamada, atendida }
-    async carregarSenha(token) {
-      this.carregando = true
-      try {
-        const { data } = await api.get(`v1/atendimento/publico/senha/${token}`)
-        this.senha = data.data
-        return this.senha
-      } finally {
-        this.carregando = false
-      }
-    },
-
     // ------------------------------------------------------------------ O setor
 
     // os setores com fila, para o cliente escolher na página inicial
@@ -139,7 +127,7 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // com a prova do QR o pedido já volta na fila, e a prova sai. O pedido da senha do papel
-    // (dados.senha) fica naquela senha e não gasta a prova.
+    // (dados.senha, o token do atendimento) fica naquele atendimento e não gasta a prova.
     async enviarPedido(codsetor, dados) {
       this.salvando = true
       try {
@@ -149,8 +137,8 @@ export const atendimentoStore = defineStore('atendimento', {
           ...dados,
           presenca,
         })
-        this.pedido = data.data.pedido
-        this.guardarPedido(data.data.token, this.pedido)
+        this.atendimento = data.data.atendimento
+        this.guardarPedido(data.data.token, this.atendimento)
         // o preferencial também fica lembrado; o da senha do papel é do papel, não do cliente
         this.cliente = {
           nome: dados.nome,
@@ -158,7 +146,7 @@ export const atendimentoStore = defineStore('atendimento', {
           cnpj: dados.cnpj,
           preferencial: dados.senha ? !!this.cliente?.preferencial : !!dados.preferencial,
         }
-        if (presenca && this.pedido.situacao !== 'aberto') {
+        if (presenca && this.atendimento.situacao !== 'aberto') {
           delete this.presencas[codsetor]
         }
         return data.data.token
@@ -168,35 +156,35 @@ export const atendimentoStore = defineStore('atendimento', {
     },
 
     // ------------------------------------------------------------------ O balcão (TASK-330)
-    // O colaborador abre pelo PDV o pedido da senha numa aba nova: a chave (do PDV, vale 4 horas)
-    // diz qual senha, o login diz quem
+    // O colaborador abre pelo PDV o pedido do atendimento numa aba nova: a chave (do PDV, vale 4
+    // horas) diz qual atendimento, o login diz quem
 
     temLogin() {
       return !!tokenDoLogin()
     },
 
-    // { setor, senha, motivo, versao, arquivos }
-    async carregarBalcao(codatendimentosenha, chave) {
-      const { data } = await api.get(`v1/atendimento/balcao/${codatendimentosenha}`, {
+    // { setor, atendimento, motivo, versao, arquivos }
+    async carregarBalcao(codatendimento, chave) {
+      const { data } = await api.get(`v1/atendimento/balcao/${codatendimento}`, {
         headers: cabecalhosBalcao(chave),
       })
       return data.data
     },
 
-    // a conta do passo a passo com os arquivos que já são do pedido da senha
-    async orcamentoBalcao(codatendimentosenha, chave, arquivos) {
+    // a conta do passo a passo com os arquivos que já são do pedido do atendimento
+    async orcamentoBalcao(codatendimento, chave, arquivos) {
       const { data } = await api.post(
-        `v1/atendimento/balcao/${codatendimentosenha}/orcamento`,
+        `v1/atendimento/balcao/${codatendimento}/orcamento`,
         { arquivos },
         { headers: cabecalhosBalcao(chave) },
       )
       return data.data
     },
 
-    async salvarBalcao(codatendimentosenha, chave, dados) {
+    async salvarBalcao(codatendimento, chave, dados) {
       this.salvando = true
       try {
-        const { data } = await api.put(`v1/atendimento/balcao/${codatendimentosenha}`, dados, {
+        const { data } = await api.put(`v1/atendimento/balcao/${codatendimento}`, dados, {
           headers: cabecalhosBalcao(chave),
         })
         return data.data
@@ -232,13 +220,13 @@ export const atendimentoStore = defineStore('atendimento', {
       delete this.rascunhos[codsetor]
     },
 
-    guardarPedido(token, pedido) {
+    guardarPedido(token, atendimento) {
       const guardado = {
         token,
-        codsetor: pedido.codsetor,
-        codatendimentopedido: pedido.codatendimentopedido,
-        criacao: pedido.criacao,
-        situacao: pedido.situacao,
+        codsetor: atendimento.codsetor,
+        codatendimento: atendimento.codatendimento,
+        criacao: atendimento.criacao,
+        situacao: atendimento.situacao,
       }
       const i = this.pedidos.findIndex((p) => p.token === token)
       if (i >= 0) {
@@ -250,21 +238,35 @@ export const atendimentoStore = defineStore('atendimento', {
       this.pedidos = this.pedidos.slice(0, 20)
     },
 
+    // o token que não existe mais (o pedido do papel de antes da TASK-343) sai da lista
+    esquecerPedido(token) {
+      this.pedidos = this.pedidos.filter((p) => p.token !== token)
+    },
+
+    // ------------------------------------------------------------------ O atendimento
+
     // o arquivo do pedido, para a prévia na página do cliente (o PDF grande demora a baixar)
-    async arquivoDoPedido(token, codatendimentopedidoarquivo) {
+    async arquivoDoAtendimento(token, codatendimentoarquivo) {
       const { data } = await api.get(
-        `v1/atendimento/publico/pedido/${token}/arquivo/${codatendimentopedidoarquivo}`,
+        `v1/atendimento/publico/atendimento/${token}/arquivo/${codatendimentoarquivo}`,
         { responseType: 'blob', timeout: 120000 },
       )
       return data
     },
-    async carregarPedido(token) {
+
+    // a página do atendimento, sem guardar: o passo a passo lê a senha do papel
+    async buscarAtendimento(token) {
+      const { data } = await api.get(`v1/atendimento/publico/atendimento/${token}`)
+      return data.data
+    },
+
+    // { codatendimento, setor, situacao, senha, fila, vez, arquivos, linha, mandararquivos, ... }
+    async carregarAtendimento(token) {
       this.carregando = true
       try {
-        const { data } = await api.get(`v1/atendimento/publico/pedido/${token}`)
-        this.pedido = data.data
-        this.guardarPedido(token, this.pedido)
-        return this.pedido
+        this.atendimento = await this.buscarAtendimento(token)
+        this.guardarPedido(token, this.atendimento)
+        return this.atendimento
       } finally {
         this.carregando = false
       }
@@ -274,22 +276,22 @@ export const atendimentoStore = defineStore('atendimento', {
     async chegar(token) {
       this.salvando = true
       try {
-        const { data } = await api.post(`v1/atendimento/publico/pedido/${token}/chegada`)
-        this.pedido = data.data
-        this.guardarPedido(token, this.pedido)
-        return this.pedido
+        const { data } = await api.post(`v1/atendimento/publico/atendimento/${token}/chegada`)
+        this.atendimento = data.data
+        this.guardarPedido(token, this.atendimento)
+        return this.atendimento
       } finally {
         this.salvando = false
       }
     },
 
-    async cancelarPedido(token) {
+    async cancelar(token) {
       this.salvando = true
       try {
-        const { data } = await api.post(`v1/atendimento/publico/pedido/${token}/cancelamento`)
-        this.pedido = data.data
-        this.guardarPedido(token, this.pedido)
-        return this.pedido
+        const { data } = await api.post(`v1/atendimento/publico/atendimento/${token}/cancelamento`)
+        this.atendimento = data.data
+        this.guardarPedido(token, this.atendimento)
+        return this.atendimento
       } finally {
         this.salvando = false
       }

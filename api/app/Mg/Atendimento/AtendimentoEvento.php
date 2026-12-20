@@ -10,7 +10,8 @@ use Mg\Usuario\Usuario;
 /**
  * Um passo da história do atendimento (TASK-331), na ordem em que aconteceu: a mudança de
  * situação, o negócio e as alterações. A hora é a criação e quem fez é o codusuariocriacao, como
- * na auditoria; vazio é o cliente (ou o totem). A situação de agora continua nas colunas da senha.
+ * na auditoria; vazio é o cliente (ou o totem). A situação de agora continua nas colunas do
+ * atendimento.
  */
 class AtendimentoEvento extends MgModel
 {
@@ -55,8 +56,7 @@ class AtendimentoEvento extends MgModel
     protected $primaryKey = 'codatendimentoevento';
 
     protected $fillable = [
-        'codatendimentopedido',
-        'codatendimentosenha',
+        'codatendimento',
         'codnegocio',
         'codpdv',
         'evento',
@@ -65,8 +65,7 @@ class AtendimentoEvento extends MgModel
     protected $casts = [
         'alteracao' => 'datetime',
         'codatendimentoevento' => 'integer',
-        'codatendimentopedido' => 'integer',
-        'codatendimentosenha' => 'integer',
+        'codatendimento' => 'integer',
         'codnegocio' => 'integer',
         'codpdv' => 'integer',
         'codusuarioalteracao' => 'integer',
@@ -75,14 +74,9 @@ class AtendimentoEvento extends MgModel
     ];
 
     // Chaves Estrangeiras
-    public function AtendimentoSenha()
+    public function Atendimento()
     {
-        return $this->belongsTo(AtendimentoSenha::class, 'codatendimentosenha', 'codatendimentosenha');
-    }
-
-    public function AtendimentoPedido()
-    {
-        return $this->belongsTo(AtendimentoPedido::class, 'codatendimentopedido', 'codatendimentopedido');
+        return $this->belongsTo(Atendimento::class, 'codatendimento', 'codatendimento');
     }
 
     public function Negocio()

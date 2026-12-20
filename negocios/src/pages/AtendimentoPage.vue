@@ -23,10 +23,10 @@ import { produtoStore } from 'stores/produto'
 
 // O atendimento de cópias (TASK-323/324): a fila e o detalhe são a mesma tela. Os painéis são os
 // da fila do setor do PDV (à esquerda o que está nas mãos da loja e as Últimas encerradas; à
-// direita quem espera e os números do dia); no meio, um atendimento por vez: a senha (com o
-// pedido dela) ou o pedido que ainda não chegou, com o resumo, a linha do tempo, o cliente e um
-// card por trabalho (a prévia, o que fazer e a conta do preço). O endereço é o do atendimento
-// (/atendimento/senha/…); a /fila abre o meu mais antigo ou a próxima da Fila.
+// direita quem espera e os números do dia); no meio, um atendimento por vez (com senha, ou o
+// pedido de quem ainda não chegou), com o resumo, a linha do tempo, o cliente e um card por
+// trabalho (a prévia, o que fazer e a conta do preço). O endereço é o do atendimento
+// (/atendimento/…, TASK-343); a /fila abre o meu mais antigo ou a próxima da Fila.
 // A linha do tempo (TASK-331), numa coluna estreita à esquerda, junta a situação, o histórico e os
 // botões: os eventos um a um, do mais antigo ao mais novo, com o vai e volta, e embaixo as etapas
 // que faltam. A etapa que falta avança (Chamar ou Adiantar, Gerar ou Abrir negócio, Marcar pronto,
@@ -50,16 +50,10 @@ const acoes = useAcoesFila()
 const INTERVALO = 5000 // a fila se atualiza sozinha enquanto a tela está aberta
 
 // ---- o que está no meio ----
-const tipo = computed(() => route.params.tipo || null)
 const codigo = computed(() => (route.params.codigo ? parseInt(route.params.codigo) : null))
 
 // o atendimento na fila do PDV, para a barra: { grupo, item } ou null
-const naFila = computed(() => {
-  if (!codigo.value) return null
-  return tipo.value === 'pedido'
-    ? sAtendimento.naFila(null, codigo.value)
-    : sAtendimento.naFila(codigo.value, null)
-})
+const naFila = computed(() => (codigo.value ? sAtendimento.naFila(codigo.value) : null))
 const grupo = computed(() => naFila.value?.grupo || null)
 const item = computed(() => naFila.value?.item || null)
 
@@ -200,14 +194,14 @@ const motivoPedido = computed(() => {
 })
 
 // a aba abre já no clique (o navegador bloqueia a que abre depois de esperar o servidor) e recebe
-// o endereço quando a chave da senha chega
+// o endereço quando a chave do atendimento chega
 const abrindoPedido = ref(false)
 const abrirPedido = async () => {
   if (motivoPedido.value || abrindoPedido.value) return
   const aba = window.open('', '_blank')
   abrindoPedido.value = true
   try {
-    const url = await sAtendimento.enderecoDoPedido(senha.value.codatendimentosenha)
+    const url = await sAtendimento.enderecoDoPedido(detalhe.value.codatendimento)
     if (aba) {
       aba.opener = null
       aba.location.href = url
@@ -343,12 +337,12 @@ const voltar = async () => {
 
 // o pedido de quem ainda não chegou: o Adiantar pede confirmação
 const adiantar = () => {
-  const p = item.value.pedido
+  const s = item.value
   $q.dialog({
     title: 'Adiantar',
-    message: `Adiantar o pedido de ${p.nome || 'cliente sem nome'}? O cliente ainda não chegou: a senha nasce em atendimento com você.`,
+    message: `Adiantar o pedido de ${s.pedido?.nome || 'cliente sem nome'}? O cliente ainda não chegou: a senha nasce em atendimento com você.`,
     cancel: true,
-  }).onOk(() => acoes.adiantar(p))
+  }).onOk(() => acoes.adiantar(s))
 }
 
 const desfazerPronto = () => {
@@ -377,15 +371,15 @@ const motivoOrigem = computed(() => {
 const dialogOrigem = ref(false)
 const escolhida = ref(null)
 const abrirOrigem = () => {
-  escolhida.value = origem.value?.codatendimentosenha || null
+  escolhida.value = origem.value?.codatendimento || null
   dialogOrigem.value = true
 }
 const ligarOrigem = async () => {
-  const p = prontosParaBuscar.value.find((x) => x.codatendimentosenha === escolhida.value)
+  const p = prontosParaBuscar.value.find((x) => x.codatendimento === escolhida.value)
   if (!p) return
   dialogOrigem.value = false
   const ok = await acoes.executar(
-    () => sAtendimento.ligarOrigem(senha.value.codatendimentosenha, p.codatendimentosenha),
+    () => sAtendimento.ligarOrigem(detalhe.value.codatendimento, p.codatendimento),
     `A senha ${senha.value.senha} veio buscar a ${p.senha}.`,
     'Não consegui ligar a retirada ao serviço.',
   )
@@ -396,7 +390,7 @@ const ligarOrigem = async () => {
 const carregarDetalhe = async () => {
   if (!codigo.value) return
   try {
-    await sAtendimento.carregarDetalhe(tipo.value, codigo.value)
+    await sAtendimento.carregarDetalhe(codigo.value)
   } catch (e) {
     $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui carregar o atendimento.') })
   }
@@ -448,7 +442,7 @@ watch(
       item.value.codnegocio,
       item.value.codnegocioaberto,
       item.value.negociofechado,
-      item.value.codatendimentosenhaorigem,
+      item.value.codatendimentoorigem,
       item.value.negociofechadoorigem,
       item.value.retirada,
     ].join('|'),
@@ -466,7 +460,7 @@ const aoVoltar = () => {
 watch(
   () => sAtendimento.padrao,
   (padrao) => {
-    if (!codigo.value && padrao) router.replace(`/atendimento/senha/${padrao}`)
+    if (!codigo.value && padrao) router.replace(`/atendimento/${padrao}`)
   },
   { immediate: true },
 )
@@ -490,7 +484,7 @@ const reabrir = () => {
     cancel: true,
   }).onOk(() =>
     executar(
-      () => sAtendimento.reabrir(senha.value.codatendimentosenha),
+      () => sAtendimento.reabrir(detalhe.value.codatendimento),
       `Senha ${senha.value.senha} reaberta.`,
       'Não consegui reabrir a senha.',
     ),
@@ -498,17 +492,16 @@ const reabrir = () => {
 }
 
 const descancelar = () => {
-  const nome = senha.value ? `da senha ${senha.value.senha}` : `do pedido de ${pedido.value.nome}`
+  const nome = senha.value
+    ? `da senha ${senha.value.senha}`
+    : `do pedido${pedido.value?.nome ? ` de ${pedido.value.nome}` : ''}`
   $q.dialog({
     title: 'Desfazer cancelamento',
     message: `Desfazer o cancelamento ${nome}? Volta para onde estava.`,
     cancel: true,
   }).onOk(() =>
     executar(
-      () =>
-        senha.value
-          ? sAtendimento.descancelarSenha(senha.value.codatendimentosenha)
-          : sAtendimento.descancelarPedido(pedido.value.codatendimentopedido),
+      () => sAtendimento.descancelar(detalhe.value.codatendimento),
       'Cancelamento desfeito.',
       'Não consegui desfazer o cancelamento.',
     ),
@@ -557,27 +550,22 @@ const preencherNegocio = async (dados, uuid) => {
   }
 }
 
-// abre no PDV o negócio vazio (ou um novo) e amarra à senha: o negócio precisa ir ao servidor
-// antes, para ter o código. O card do negócio (painel da direita) já sai com a senha.
+// abre no PDV o negócio vazio (ou um novo) e amarra ao atendimento: o negócio precisa ir ao
+// servidor antes, para ter o código. O card do negócio (painel da direita) já sai com a senha.
 const gerando = ref(null)
 const gerarNegocio = async (s) => {
   if (gerando.value) return
-  gerando.value = s.codatendimentosenha
+  gerando.value = s.codatendimento
   try {
     // o pedido com acabamento que não cabe (ex.: encadernação acima do kit) recusa antes
-    let dados = null
-    if (s.pedido) {
-      dados = await sAtendimento.negocioDoPedido(s.pedido.codatendimentopedido)
-      if (dados.erro) {
-        acoes.avisarErro(null, dados.erro)
-        return
-      }
+    const dados = await sAtendimento.negocioDoAtendimento(s.codatendimento)
+    if (dados.erro) {
+      acoes.avisarErro(null, dados.erro)
+      return
     }
     const neg = await sNegocio.carregarPrimeiroVazioOuCriar(false)
     if (!neg) return
-    if (dados) {
-      await preencherNegocio(dados, neg.uuid)
-    }
+    await preencherNegocio(dados, neg.uuid)
     if (!sNegocio.negocio.codnegocio) {
       await sNegocio.sincronizar(neg.uuid)
     }
@@ -586,7 +574,7 @@ const gerarNegocio = async (s) => {
       acoes.avisarErro(null, 'Sem conexão com o servidor: o negócio não ficou ligado à senha.')
       return
     }
-    const cards = await sAtendimento.ligarNegocio(s.codatendimentosenha, codnegocio)
+    const cards = await sAtendimento.ligarNegocio(s.codatendimento, codnegocio)
     if (sNegocio.negocio?.uuid === neg.uuid) sNegocio.negocio.AtendimentoS = cards
     await db.negocio.update(neg.uuid, { AtendimentoS: cards })
     router.push('/offline/' + neg.uuid)
@@ -620,11 +608,14 @@ onUnmounted(() => {
           <div class="col q-ml-md overflow-hidden">
             <div v-if="senha" class="text-h5 ellipsis">Senha {{ senha.senha }}</div>
             <div v-else class="text-h5 ellipsis">
-              Pedido {{ formataCodigo(pedido.codatendimentopedido) }}
+              Atendimento {{ formataCodigo(detalhe.codatendimento) }}
             </div>
             <div class="text-caption text-grey-7 ellipsis">
               <q-badge :color="situacao.cor" :label="detalhe.situacaodescricao" />
               <template v-if="quemAtende"> · {{ quemAtende }}</template>
+              <template v-if="senha">
+                · Atendimento {{ formataCodigo(detalhe.codatendimento) }}</template
+              >
               · {{ detalhe.setor }}
               <template v-if="pedido?.nome"> · {{ pedido.nome }}</template>
             </div>
@@ -654,16 +645,10 @@ onUnmounted(() => {
               color="grey-7"
               icon="block"
               :disable="!!motivoCancelar || sAtendimento.salvando"
-              @click="
-                grupo === 'foradaloja'
-                  ? acoes.cancelarPedido(item.pedido)
-                  : acoes.cancelarSenha(item)
-              "
+              @click="acoes.cancelar(item)"
             />
             <q-tooltip>
-              {{
-                motivoCancelar || (grupo === 'foradaloja' ? 'Cancelar pedido' : 'Cancelar senha')
-              }}
+              {{ motivoCancelar || (senha ? 'Cancelar senha' : 'Cancelar pedido') }}
             </q-tooltip>
           </div>
         </div>
@@ -694,7 +679,7 @@ onUnmounted(() => {
           <q-card bordered flat class="q-py-sm text-center full-height">
             <div class="text-caption text-grey-7">Valor estimado</div>
             <div class="text-h6 text-primary text-weight-bold">
-              {{ pedido ? formataReal(pedido.valor) : '—' }}
+              {{ pedido?.valor != null ? formataReal(pedido.valor) : '—' }}
             </div>
             <div class="text-caption text-grey-7">
               {{ pedido && !pedido.balcao ? 'pelo celular' : 'no balcão' }}
@@ -704,9 +689,9 @@ onUnmounted(() => {
         <div class="col-xs-6 col-sm-3">
           <q-card bordered flat class="q-py-sm text-center full-height">
             <div class="text-caption text-grey-7">Páginas</div>
-            <div class="text-h6">{{ pedido ? pedido.paginas : '—' }}</div>
+            <div class="text-h6">{{ pedido?.paginas ?? '—' }}</div>
             <div class="text-caption text-grey-7">
-              <template v-if="pedido">
+              <template v-if="pedido?.arquivos.length">
                 {{ pedido.arquivos.length }}
                 {{ pedido.arquivos.length == 1 ? 'arquivo' : 'arquivos' }}
               </template>
@@ -753,7 +738,7 @@ onUnmounted(() => {
               </q-item-section>
               <q-item-section v-if="origem">
                 <q-item-label>
-                  <router-link :to="`/atendimento/senha/${origem.codatendimentosenha}`">
+                  <router-link :to="`/atendimento/${origem.codatendimento}`">
                     Senha {{ origem.senha }}
                   </router-link>
                 </q-item-label>
@@ -935,7 +920,7 @@ onUnmounted(() => {
           <div v-if="pedido?.arquivos.length" class="row q-col-gutter-md q-mb-md">
             <div
               v-for="(a, i) in pedido.arquivos"
-              :key="a.codatendimentopedidoarquivo"
+              :key="a.codatendimentoarquivo"
               class="col-12 col-sm-6"
             >
               <AtendimentoTrabalho
@@ -972,7 +957,7 @@ onUnmounted(() => {
 
       <DialogClienteBalcao
         v-model="dialogCliente"
-        :codatendimentosenha="senha?.codatendimentosenha ?? null"
+        :codatendimento="senha?.codatendimento ?? null"
         :cliente="pedido"
       />
     </div>
@@ -1016,7 +1001,7 @@ onUnmounted(() => {
               <q-radio v-model="volta" val="devolver" />
             </q-item-section>
             <q-item-section v-if="adiantado">
-              <q-item-label>Voltar para fora da loja</q-item-label>
+              <q-item-label>Não está na loja</q-item-label>
               <q-item-label caption>
                 O cliente ainda não chegou: o pedido volta para fora da loja e a senha do Adiantar
                 deixa de existir.
@@ -1044,9 +1029,9 @@ onUnmounted(() => {
           O que a senha {{ senha?.senha }} veio buscar?
         </q-item-label>
         <q-list class="col scroll">
-          <q-item v-for="p in prontosParaBuscar" :key="p.codatendimentosenha" tag="label" v-ripple>
+          <q-item v-for="p in prontosParaBuscar" :key="p.codatendimento" tag="label" v-ripple>
             <q-item-section avatar>
-              <q-radio v-model="escolhida" :val="p.codatendimentosenha" />
+              <q-radio v-model="escolhida" :val="p.codatendimento" />
             </q-item-section>
             <q-item-section>
               <q-item-label>
@@ -1059,7 +1044,7 @@ onUnmounted(() => {
                 >
               </q-item-label>
             </q-item-section>
-            <q-item-section v-if="p.pedido && !p.pedido.whatsapp" side>
+            <q-item-section v-if="p.pedido?.valor != null && !p.pedido.whatsapp" side>
               {{ formataReal(p.pedido.valor) }}
             </q-item-section>
           </q-item>

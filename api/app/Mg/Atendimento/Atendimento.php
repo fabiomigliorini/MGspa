@@ -8,16 +8,22 @@ use Mg\Pdv\Pdv;
 use Mg\Usuario\Usuario;
 
 /**
- * Senha da fila de atendimento de cópias (TASK-323). O totem emite; o atendente toca na que
- * quer e chama, gera o negócio, marca pronta (o cliente vem buscar depois) e entrega (a coluna
- * atendida). A história fica na tblatendimentoevento e os negócios, na tblatendimentosenhanegocio
- * (TASK-331).
- * O "Não veio" devolve a chamada para a fila, com a espera contando de novo (retorno). Não
- * vence: fica até ser atendida ou cancelada. O número é contínuo por setor e fila. A senha do
- * pedido pelo celular (TASK-324) nasce no "Já estou na loja", no adiantamento ou no WhatsApp;
- * a de retirada aponta para a do serviço pronto que ela vem buscar.
+ * O atendimento de cópias numa linha (TASK-343): a vez na fila e o que o cliente pediu.
+ *
+ * A vez (TASK-323): o totem emite a senha; o atendente toca na que quer e chama, gera o negócio,
+ * marca pronto (o cliente vem buscar depois) e entrega (a coluna atendida). O "Não veio" devolve
+ * a chamada para a fila, com a espera contando de novo (retorno). Não vence: fica até ser
+ * entregue ou cancelada. O número é contínuo por setor e fila.
+ *
+ * O pedido (TASK-324): o cliente manda os arquivos pelo celular, cada um com as suas opções, de
+ * qualquer lugar. Quem ainda está fora da loja fica sem número, com a fila gravada no envio; o
+ * número sai quando ele entra na fila ("Já estou na loja", o QR do totem, o Adiantar do
+ * atendente). O valor é a estimativa do envio: o atendente confere no balcão.
+ *
+ * A senha de retirada é outra linha, que aponta para o atendimento pronto que ela vem buscar. A
+ * história fica na tblatendimentoevento e os negócios, na tblatendimentonegocio (TASK-331).
  */
-class AtendimentoSenha extends MgModel
+class Atendimento extends MgModel
 {
     const FILA_PREFERENCIAL = 'preferencial';
     const FILA_RAPIDO = 'rapido';
@@ -46,14 +52,17 @@ class AtendimentoSenha extends MgModel
         self::FILA_RETIRADA,
     ];
 
-    protected $table = 'tblatendimentosenha';
-    protected $primaryKey = 'codatendimentosenha';
+    protected $table = 'tblatendimento';
+    protected $primaryKey = 'codatendimento';
 
     protected $fillable = [
         'atendida',
         'cancelada',
+        'celular',
         'chamada',
-        'codatendimentosenhaorigem',
+        'chegada',
+        'cnpj',
+        'codatendimentoorigem',
         'codpdv',
         'codpdvchamada',
         'codsetor',
@@ -63,13 +72,22 @@ class AtendimentoSenha extends MgModel
         'codusuariopronto',
         'emissao',
         'fila',
+        'fisica',
+        'indicadorwhatsapp',
+        'nome',
         'numero',
+        'observacoes',
+        'observacoesatendimento',
+        'paginas',
         'pronto',
         'retorno',
+        'senhapapel',
         'token',
+        'valor',
     ];
 
-    // o token e' o endereco publico da senha: so' sai para quem emitiu (o totem) e no QR
+    // o token e' o endereco publico do atendimento: so' sai para quem emitiu (o QR do totem) e
+    // para o cliente que mandou o pedido
     protected $hidden = ['token'];
 
     protected $casts = [
@@ -77,8 +95,9 @@ class AtendimentoSenha extends MgModel
         'atendida' => 'datetime',
         'cancelada' => 'datetime',
         'chamada' => 'datetime',
-        'codatendimentosenha' => 'integer',
-        'codatendimentosenhaorigem' => 'integer',
+        'chegada' => 'datetime',
+        'codatendimento' => 'integer',
+        'codatendimentoorigem' => 'integer',
         'codpdv' => 'integer',
         'codpdvchamada' => 'integer',
         'codsetor' => 'integer',
@@ -90,14 +109,24 @@ class AtendimentoSenha extends MgModel
         'codusuariopronto' => 'integer',
         'criacao' => 'datetime',
         'emissao' => 'datetime',
+        'fisica' => 'boolean',
+        'indicadorwhatsapp' => 'boolean',
         'numero' => 'integer',
+        'paginas' => 'integer',
         'pronto' => 'datetime',
         'retorno' => 'datetime',
+        'valor' => 'float',
     ];
 
-    /** A senha como sai no papel e o atendente fala: a letra da fila e o número (N0123). */
-    public function getSenhaAttribute(): string
+    /**
+     * A senha como sai no papel e o atendente fala: a letra da fila e o número (N0123). O pedido
+     * de quem ainda está fora da loja não tem.
+     */
+    public function getSenhaAttribute(): ?string
     {
+        if ($this->numero === null) {
+            return null;
+        }
         return (self::PREFIXOS[$this->fila] ?? '?') . str_pad((string) $this->numero, 3, '0', STR_PAD_LEFT);
     }
 
@@ -137,28 +166,30 @@ class AtendimentoSenha extends MgModel
         return $this->belongsTo(Usuario::class, 'codusuariocancelada', 'codusuario');
     }
 
-    /** A senha de retirada: a do serviço pronto que o cliente veio buscar. */
-    public function AtendimentoSenhaOrigem()
+    /** A senha de retirada: o atendimento pronto que o cliente veio buscar. */
+    public function AtendimentoOrigem()
     {
-        return $this->belongsTo(AtendimentoSenha::class, 'codatendimentosenhaorigem', 'codatendimentosenha');
+        return $this->belongsTo(Atendimento::class, 'codatendimentoorigem', 'codatendimento');
     }
 
     // Tabelas Filhas
-    /** O pedido do celular desta senha (TASK-324). */
-    public function AtendimentoPedido()
+    public function AtendimentoArquivoS()
     {
-        return $this->hasOne(AtendimentoPedido::class, 'codatendimentosenha', 'codatendimentosenha');
+        // os pedidos de antes da TASK-330 nao tem ordem: seguem a do envio
+        return $this->hasMany(AtendimentoArquivo::class, 'codatendimento', 'codatendimento')
+            ->orderByRaw('ordem nulls first')
+            ->orderBy('codatendimentoarquivo');
     }
 
-    /** Os negócios da senha (TASK-331): o cancelado e o que nasceu no lugar dele, o duplicado. */
-    public function AtendimentoSenhaNegocioS()
+    /** Os negócios do atendimento (TASK-331): o cancelado e o que nasceu no lugar dele, o duplicado. */
+    public function AtendimentoNegocioS()
     {
-        return $this->hasMany(AtendimentoSenhaNegocio::class, 'codatendimentosenha', 'codatendimentosenha');
+        return $this->hasMany(AtendimentoNegocio::class, 'codatendimento', 'codatendimento');
     }
 
-    /** As senhas de retirada que vieram buscar este serviço pronto. */
-    public function AtendimentoSenhaRetiradaS()
+    /** As senhas de retirada que vieram buscar este atendimento pronto. */
+    public function AtendimentoRetiradaS()
     {
-        return $this->hasMany(AtendimentoSenha::class, 'codatendimentosenhaorigem', 'codatendimentosenha');
+        return $this->hasMany(Atendimento::class, 'codatendimentoorigem', 'codatendimento');
     }
 }

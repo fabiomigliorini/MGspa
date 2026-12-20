@@ -22,7 +22,7 @@ const acoes = useAcoesFila()
 
 const fila = computed(() => sAtendimento.fila)
 
-const urlSenha = (s) => `/atendimento/senha/${s.codatendimentosenha}`
+const urlSenha = (s) => `/atendimento/${s.codatendimento}`
 
 // a hora de hoje; a de outro dia leva a data
 const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : formataTimestamp(v, 2))
@@ -38,7 +38,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
       </q-item-label>
       <q-item
         v-for="s in fila.eu"
-        :key="s.codatendimentosenha"
+        :key="s.codatendimento"
         clickable
         v-ripple
         :to="urlSenha(s)"
@@ -74,7 +74,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
         </q-item-label>
         <q-item
           v-for="s in fila.outros"
-          :key="s.codatendimentosenha"
+          :key="s.codatendimento"
           clickable
           v-ripple
           :to="urlSenha(s)"
@@ -109,7 +109,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
         </q-item-label>
         <q-item
           v-for="s in fila.prontos"
-          :key="s.codatendimentosenha"
+          :key="s.codatendimento"
           clickable
           v-ripple
           :to="urlSenha(s)"
@@ -147,10 +147,10 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
       <q-item-label header>Últimas</q-item-label>
       <q-item
         v-for="u in fila.ultimas"
-        :key="u.tipo + (u.codatendimentosenha || u.codatendimentopedido)"
+        :key="u.codatendimento"
         clickable
         v-ripple
-        :to="u.tipo === 'senha' ? urlSenha(u) : `/atendimento/pedido/${u.codatendimentopedido}`"
+        :to="urlSenha(u)"
         exact
         active-class="bg-blue-1"
       >
@@ -167,7 +167,7 @@ const quando = (v) => (v.slice(0, 10) === hoje() ? `às ${formataHora(v)}` : for
             {{ cliente(u.senha ? u.nome : null, u.celular) }}
           </q-item-label>
           <q-item-label caption>
-            <template v-if="u.tipo === 'pedido'">pedido cancelado</template>
+            <template v-if="!u.senha">pedido cancelado</template>
             <template v-else>{{ u.situacao === 'cancelado' ? 'cancelada' : 'entregue' }}</template>
             {{ quando(u.fim) }}
           </q-item-label>

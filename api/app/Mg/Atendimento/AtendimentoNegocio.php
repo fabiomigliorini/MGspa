@@ -6,23 +6,23 @@ use Mg\MgModel;
 use Mg\Negocio\Negocio;
 
 /**
- * Um negócio da senha (TASK-331). A senha pode ter mais de um: o cancelado e o que nasceu no
+ * Um negócio do atendimento (TASK-331). O atendimento pode ter mais de um: o cancelado e o que nasceu no
  * lugar dele, o duplicado.
  */
-class AtendimentoSenhaNegocio extends MgModel
+class AtendimentoNegocio extends MgModel
 {
-    protected $table = 'tblatendimentosenhanegocio';
-    protected $primaryKey = 'codatendimentosenhanegocio';
+    protected $table = 'tblatendimentonegocio';
+    protected $primaryKey = 'codatendimentonegocio';
 
     protected $fillable = [
-        'codatendimentosenha',
+        'codatendimento',
         'codnegocio',
     ];
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codatendimentosenha' => 'integer',
-        'codatendimentosenhanegocio' => 'integer',
+        'codatendimento' => 'integer',
+        'codatendimentonegocio' => 'integer',
         'codnegocio' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
@@ -30,9 +30,9 @@ class AtendimentoSenhaNegocio extends MgModel
     ];
 
     // Chaves Estrangeiras
-    public function AtendimentoSenha()
+    public function Atendimento()
     {
-        return $this->belongsTo(AtendimentoSenha::class, 'codatendimentosenha', 'codatendimentosenha');
+        return $this->belongsTo(Atendimento::class, 'codatendimento', 'codatendimento');
     }
 
     public function Negocio()
