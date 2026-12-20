@@ -77,12 +77,42 @@ class DocumentoController extends Controller
         return new DocumentoResource(static::carregar($coddocumento));
     }
 
+    // O RH anexa o papel assinado à mão e digitalizado: conclui o documento
+    public function anexarPapel(int $coddocumento, Request $request)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        $request->validate(
+            ['arquivo' => 'required|file|mimetypes:application/pdf,image/jpeg,image/png|max:20480'],
+            [
+                'arquivo.required' => 'Anexe o papel assinado.',
+                'arquivo.file' => 'Anexe o papel assinado.',
+                'arquivo.uploaded' => 'O arquivo não chegou inteiro. Tente de novo.',
+                'arquivo.mimetypes' => 'Anexe uma foto (JPG ou PNG) ou um PDF.',
+                'arquivo.max' => 'O arquivo tem no máximo 20 MB.',
+            ]
+        );
+        DB::transaction(fn () => DocumentoService::anexarPapel(
+            Documento::findOrFail($coddocumento),
+            $request->file('arquivo')
+        ));
+        return new DocumentoResource(static::carregar($coddocumento));
+    }
+
+    // A tela da pessoa emite o termo de adesão, com o modelo das integrações
+    public function termoAdesao(Request $request)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        $request->validate(['codpessoa' => 'required|integer'], ['codpessoa.required' => 'Informe a pessoa.']);
+        $documento = DB::transaction(fn () => DocumentoIntegracaoService::emitirTermo((int) $request->codpessoa));
+        return new DocumentoResource(static::carregar($documento->coddocumento));
+    }
+
     public function pdf(int $coddocumento)
     {
         Autorizador::autoriza(static::GRUPOS);
         $documento = Documento::findOrFail($coddocumento);
         return response(DocumentoService::pdf($documento), 200, [
-            'Content-Type' => 'application/pdf',
+            'Content-Type' => DocumentoService::mime($documento),
             'Content-Disposition' => 'inline; filename="' . DocumentoService::nomeArquivo($documento) . '"',
         ]);
     }
@@ -96,6 +126,7 @@ class DocumentoController extends Controller
             'DocumentoAssinaturaS.Pessoa',
             'DocumentoAssinaturaS.Filial.Pessoa',
             'DocumentoAssinaturaS.RostoConfirmacao',
+            'DocumentoAssinaturaS.UsuarioPapel',
         ])->findOrFail($coddocumento);
     }
 }

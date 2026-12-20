@@ -10,7 +10,8 @@ use Mpdf\Mpdf;
 /**
  * O PDF do documento (TASK-337, doc-11): o texto como foi emitido e a página de evidências,
  * com cada assinatura (quem, quando, de onde, o desenho e a selfie) e o hash do texto. O PDF
- * final sai daqui e a filial assina com o certificado (DocumentoService::concluir).
+ * final sai daqui e a filial assina com o certificado (DocumentoService::concluir). À mão,
+ * só o texto, para imprimir e a pessoa assinar no papel.
  */
 class DocumentoPdfService
 {
@@ -41,6 +42,7 @@ class DocumentoPdfService
             'assinaturas' => static::assinaturas($documento, $conclusao),
             'conclusao' => $conclusao,
             'cancelado' => (bool) $documento->cancelado,
+            'papel' => DocumentoService::papel($documento),
         ])->render());
         return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }

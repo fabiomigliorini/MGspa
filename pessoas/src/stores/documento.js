@@ -51,6 +51,7 @@ export const documentoStore = defineStore('documento', {
     modelos: [],
     modelo: null,
     campos: [],
+    integracoes: [],
     carregando: false,
     salvando: false,
   }),
@@ -139,16 +140,97 @@ export const documentoStore = defineStore('documento', {
       }
     },
 
+    // O PDF; à mão e concluído, o papel assinado como foi anexado (foto ou PDF)
     async abrirPdf(coddocumento) {
       try {
         const ret = await api.get('v1/documento/' + coddocumento + '/pdf', {
           responseType: 'blob',
           timeout: 60000,
         })
-        const url = URL.createObjectURL(new Blob([ret.data], { type: 'application/pdf' }))
+        const tipo = ret.headers['content-type'] || 'application/pdf'
+        const url = URL.createObjectURL(new Blob([ret.data], { type: tipo }))
         window.open(url)
       } catch (error) {
         notificaErro(await lerErroBlob(error), 'Erro ao abrir o PDF')
+      }
+    },
+
+    // À mão: o RH anexa o papel assinado e digitalizado, e o documento conclui
+    async anexarPapel(coddocumento, arquivo) {
+      if (this.salvando) return false
+      this.salvando = true
+      try {
+        const dados = new FormData()
+        dados.append('arquivo', arquivo)
+        const ret = await api.post('v1/documento/' + coddocumento + '/papel', dados, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        })
+        this.documento = ret.data.data
+        notificaOk('Papel assinado anexado')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao anexar o papel assinado')
+        return false
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // --- NA TELA DA PESSOA ---
+
+    // Os documentos que a pessoa assina, de qualquer situação
+    async documentosDaPessoa(codpessoa) {
+      try {
+        const ret = await api.get('v1/documento', { params: { codpessoa } })
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar os documentos')
+        return null
+      }
+    },
+
+    // O termo de adesão, com o modelo das integrações
+    async emitirTermo(codpessoa) {
+      if (this.salvando) return null
+      this.salvando = true
+      try {
+        const ret = await api.post('v1/documento/termo-adesao', { codpessoa })
+        this.documento = ret.data.data
+        notificaOk('Termo de adesão emitido')
+        return this.documento
+      } catch (error) {
+        notificaErro(error, 'Erro ao emitir o termo de adesão')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // --- INTEGRAÇÕES ---
+
+    async carregarIntegracoes() {
+      try {
+        const ret = await api.get('v1/documento-integracao')
+        this.integracoes = ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar as integrações')
+      }
+    },
+
+    async salvarIntegracao(integracao, coddocumentomodelo) {
+      if (this.salvando) return false
+      this.salvando = true
+      try {
+        const ret = await api.put('v1/documento-integracao/' + integracao, { coddocumentomodelo })
+        this.integracoes = ret.data.data
+        notificaOk('Integração salva')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao salvar a integração')
+        return false
+      } finally {
+        this.salvando = false
       }
     },
 

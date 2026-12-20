@@ -5,9 +5,9 @@ namespace Mg\Documento;
 use Carbon\Carbon;
 
 /**
- * O cadastro dos modelos de documento (TASK-337, doc-11). No MVP, o modelo é o nome e o
- * texto; o documento emitido guarda o texto congelado, então mudar o modelo não mexe no que
- * já foi emitido.
+ * O cadastro dos modelos de documento (TASK-337, doc-11). No MVP, o modelo é o nome, o
+ * texto e como a pessoa assina (no celular ou à mão, no papel); o documento emitido guarda o
+ * texto congelado, então mudar o modelo não mexe no que já foi emitido.
  */
 class DocumentoModeloService
 {
@@ -25,14 +25,22 @@ class DocumentoModeloService
         return DocumentoModelo::create([
             'documentomodelo' => trim($dados['documentomodelo']),
             'texto' => DocumentoCampoService::limpar((string) ($dados['texto'] ?? '')),
+            'papel' => (bool) $dados['papel'],
         ]);
     }
 
     public static function alterar(DocumentoModelo $modelo, array $dados): DocumentoModelo
     {
+        $exigem = DocumentoIntegracaoService::exigemPapel($modelo->coddocumentomodelo);
+        abort_if(
+            !$dados['papel'] && $exigem,
+            422,
+            'O ' . implode(' e o ', $exigem) . ' usa este modelo e é assinado à mão: escolha outro modelo em Integrações dos documentos antes.'
+        );
         $modelo->update([
             'documentomodelo' => trim($dados['documentomodelo']),
             'texto' => DocumentoCampoService::limpar((string) ($dados['texto'] ?? '')),
+            'papel' => (bool) $dados['papel'],
         ]);
         return $modelo;
     }

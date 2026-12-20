@@ -9,7 +9,8 @@ import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import { documentoStore } from 'src/stores/documento'
 
 // Emitir documento (TASK-337, MVP): a filial, o modelo e a pessoa. Os campos do texto vêm do
-// cadastro; faltando algum, o Emitir fica parado e a prévia diz o que falta.
+// cadastro; faltando algum, o Emitir fica parado e a prévia diz o que falta. No celular, sem o
+// termo de adesão, avisa em vermelho e emite.
 
 const router = useRouter()
 const sDocumento = documentoStore()
@@ -18,6 +19,11 @@ const { modelos, salvando } = storeToRefs(sDocumento)
 const form = ref({ codfilial: null, coddocumentomodelo: null, codpessoa: null })
 const previa = ref(null)
 const carregandoPrevia = ref(false)
+
+// à mão, no papel, ou no celular: o modelo diz
+const papel = computed(
+  () => !!modelos.value.find((m) => m.coddocumentomodelo === form.value.coddocumentomodelo)?.papel,
+)
 
 const completo = computed(
   () => !!(form.value.codfilial && form.value.coddocumentomodelo && form.value.codpessoa),
@@ -117,11 +123,29 @@ onMounted(() => sDocumento.carregarModelos())
                 <div class="col-12">
                   <MgSelectPessoa v-model="form.codpessoa" label="Pessoa" />
                 </div>
-                <div class="col-12 text-caption text-grey-7">
+                <div v-if="papel" class="col-12 text-caption text-grey-7">
+                  Assina à mão, no papel: imprima, colha a assinatura e anexe o papel digitalizado.
+                </div>
+                <div v-else class="col-12 text-caption text-grey-7">
                   Assina no celular, pelo link ou pelo QR code. A empresa assina por último, depois
                   de todos.
                 </div>
               </div>
+            </q-card-section>
+            <q-card-section v-if="previa && previa.semtermo && !carregandoPrevia" class="q-pt-none">
+              <q-item class="bg-red-1 rounded-borders">
+                <q-item-section avatar>
+                  <q-icon name="error_outline" color="red-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-red-8">
+                    {{ previa.pessoa }} não assinou o termo de adesão
+                  </q-item-label>
+                  <q-item-label caption>
+                    O documento sai, mas a assinatura no celular vale menos sem o termo.
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
             </q-card-section>
           </q-card>
 

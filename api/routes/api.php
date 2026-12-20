@@ -1144,16 +1144,24 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('{coddocumentomodelo}/inativo', "{$c}@inativar")->whereNumber('coddocumentomodelo');
         Route::delete('{coddocumentomodelo}/inativo', "{$c}@ativar")->whereNumber('coddocumentomodelo');
     });
+    // o modelo que cada integração usa (o termo de adesão, na tela da pessoa)
+    Route::prefix('documento-integracao')->group(function () {
+        $c = '\\Mg\\Documento\\DocumentoIntegracaoController';
+        Route::get('/', "{$c}@index");
+        Route::put('{integracao}', "{$c}@update")->where('integracao', '[a-z0-9-]+');
+    });
     Route::prefix('documento')->group(function () {
         $c = '\\Mg\\Documento\\DocumentoController';
         Route::get('/', "{$c}@index");
         Route::post('/', "{$c}@store");
         Route::get('campos', "{$c}@campos");
         Route::get('previa', "{$c}@previa");
+        Route::post('termo-adesao', "{$c}@termoAdesao");
         Route::prefix('{coddocumento}')->whereNumber('coddocumento')->group(function () use ($c) {
             Route::get('/', "{$c}@show");
             Route::post('cancelamento', "{$c}@cancelar");
             Route::post('conclusao', "{$c}@concluir");
+            Route::post('papel', "{$c}@anexarPapel");
             Route::get('pdf', "{$c}@pdf");
         });
         $p = '\\Mg\\Documento\\DocumentoPublicoController';

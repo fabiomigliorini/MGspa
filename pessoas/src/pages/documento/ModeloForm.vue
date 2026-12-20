@@ -6,9 +6,9 @@ import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
 import { documentoStore } from 'src/stores/documento'
 
-// Modelo de documento (TASK-337, MVP): o nome e o texto. O botão Campo põe no texto um campo
-// do cadastro (da pessoa, da filial ou a data), que a emissão preenche. O mesmo formulário
-// cria e altera.
+// Modelo de documento (TASK-337, MVP): o nome, como a pessoa assina e o texto. O botão Campo
+// põe no texto um campo do cadastro (da pessoa, da filial ou a data), que a emissão preenche.
+// O mesmo formulário cria e altera.
 
 const route = useRoute()
 const router = useRouter()
@@ -20,7 +20,12 @@ const coddocumentomodelo = computed(() =>
 )
 const editando = computed(() => !!coddocumentomodelo.value)
 
-const form = ref({ documentomodelo: null, texto: '' })
+const form = ref({ documentomodelo: null, papel: false, texto: '' })
+
+const COMO_ASSINA = [
+  { value: false, label: 'No celular, com desenho e selfie' },
+  { value: true, label: 'À mão, no papel' },
+]
 const carregando = ref(false)
 const editorRef = ref(null)
 const campoRef = ref(null)
@@ -97,7 +102,7 @@ onMounted(async () => {
   try {
     await sDocumento.carregarModelo(coddocumentomodelo.value)
     const m = sDocumento.modelo
-    if (m) form.value = { documentomodelo: m.documentomodelo, texto: m.texto || '' }
+    if (m) form.value = { documentomodelo: m.documentomodelo, papel: m.papel, texto: m.texto || '' }
   } finally {
     carregando.value = false
   }
@@ -134,6 +139,14 @@ onMounted(async () => {
                       autofocus
                       :rules="[(v) => !!(v && v.trim()) || 'Informe o nome']"
                     />
+                  </div>
+                  <div class="col-12">
+                    <div class="text-caption text-grey-7">Como a pessoa assina</div>
+                    <q-option-group v-model="form.papel" :options="COMO_ASSINA" />
+                    <div class="text-caption text-grey-7 q-mt-xs">
+                      À mão: o RH imprime, a pessoa assina no papel e o RH anexa o papel
+                      digitalizado. Só a pessoa assina; a empresa não lacra com o A1.
+                    </div>
                   </div>
                 </div>
               </q-card-section>

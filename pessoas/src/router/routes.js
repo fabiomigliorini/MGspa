@@ -334,6 +334,11 @@ const routes = [
         name: 'documentoModeloEditar',
         component: () => import('pages/documento/ModeloForm.vue'),
       },
+      {
+        path: '/documento-integracao',
+        name: 'documentoIntegracoes',
+        component: () => import('pages/documento/DocumentoIntegracoes.vue'),
+      },
 
       // RH — Metas & Variáveis (admin)
       {

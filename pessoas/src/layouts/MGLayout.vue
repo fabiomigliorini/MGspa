@@ -217,6 +217,13 @@ const menuGroups = computed(() => {
           to: { name: 'documentoModeloLista' },
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
         },
+        {
+          label: 'Integrações',
+          icon: 'hub',
+          color: 'blue-grey-7',
+          to: { name: 'documentoIntegracoes' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
+        },
       ],
     },
     {

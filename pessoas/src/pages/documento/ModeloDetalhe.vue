@@ -7,8 +7,8 @@ import MGLayout from 'layouts/MGLayout.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { documentoStore } from 'src/stores/documento'
 
-// O modelo de documento (TASK-337): o nome e o texto. Mudar o texto não mexe nos documentos
-// já emitidos: cada um guarda o texto como foi assinado.
+// O modelo de documento (TASK-337): o nome, como a pessoa assina e o texto. Mudar o texto não
+// mexe nos documentos já emitidos: cada um guarda o texto como foi assinado.
 
 const $q = useQuasar()
 const route = useRoute()
@@ -133,6 +133,22 @@ onMounted(carregar)
               </q-card>
             </div>
           </div>
+
+          <!-- COMO ASSINA -->
+          <q-card flat bordered class="q-mb-md">
+            <q-item-label header>Assinatura</q-item-label>
+            <q-item>
+              <q-item-section avatar>
+                <q-icon :name="modelo.papel ? 'draw' : 'smartphone'" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>
+                  {{ modelo.papel ? 'À mão, no papel' : 'No celular, com desenho e selfie' }}
+                </q-item-label>
+                <q-item-label caption>Como a pessoa assina</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-card>
 
           <!-- TEXTO -->
           <q-card flat bordered class="q-mb-md">

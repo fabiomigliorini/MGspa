@@ -293,6 +293,16 @@ assinatura no celular e o A1).
 
 A TASK-337 fica com o acoplamento com o RH (fases 3 e 4; os cientes estão na TASK-341 e o feriado trabalhado na TASK-334); o que não é do RH virou task à parte: a fase 2 (TASK-345) e a fase 5 (TASK-346). Os extras de "Depois, a pedido" ficam só aqui (Fábio, 20/12). O termo de adesão (anexo A) também fica na TASK-337 e entra antes da fase 3, porque o acordo 5x2 depende dele para valer (Fábio, 20/12).
 
+**Termo de adesão na estrutura nova** (Fábio, 20/12): o termo é um modelo do módulo e cada termo emitido é um documento, vinculado ao cadastro da pessoa, como os outros documentos que ela assina. A tela da pessoa ganha a automação de emitir o termo, do mesmo jeito que outras telas vão emitir os documentos delas (escala, acordo 5x2): o sistema usa a própria estrutura de documentos para o documento que autoriza usá-la.
+
+**Tipo de assinatura: no celular ou à mão** (Fábio, 20/12). O modelo diz como a pessoa assina: no celular (desenho e selfie) ou à mão, no papel (a assinatura tradicional, exigida em alguns documentos, como o termo de adesão). À mão: o RH imprime pelo sistema, a pessoa assina, o RH digitaliza e anexa o papel (foto ou PDF); subiu o arquivo, aquela assinatura está concluída. O sistema confia em quem conferiu e anexou e não confere a letra: grava quem anexou e quando, guarda o hash do arquivo e não deixa trocar o arquivo depois (errou, cancela com motivo e emite outro). O papel original fica guardado pelo RH: se a pessoa contestar a assinatura, a perícia de letra pede o original, não o scan.
+
+**Sem o termo: avisa e emite** (Fábio, 20/12). Documento para assinar no celular, para quem ainda não tem o termo de adesão concluído: a prévia avisa em vermelho que a pessoa não assinou o termo, mas o documento sai; a assinatura vale menos sem o termo, e o RH decide. Modelo assinado à mão nunca pede o termo.
+
+**Tela de configuração das integrações** (Fábio, 20/12). Cada acoplamento acha o modelo dele por uma tela de configuração, onde se marca o modelo usado por cada integração: o termo de adesão (a tela da pessoa) agora; a escala, o acordo 5x2 e as outras quando chegarem. Um modelo por integração; o RH troca o modelo ou o texto sem mexer em código. A automação da tela da pessoa emite o termo com a filial desenvolvedora (FDF, a fornecedora do anexo A).
+
+**Prévias do termo aprovadas** (Fábio, 20/12): no modelo, o campo "Como a pessoa assina" (no celular, com desenho e selfie; ou à mão, no papel); a tela "Integrações dos documentos" no menu Documentos, um card por integração com o modelo usado (agora só o termo de adesão); no Emitir, o aviso em vermelho de quem não assinou o termo; no detalhe do documento à mão, "Imprimir" e "Anexar o papel assinado" no lugar do link e do QR code, e depois quem anexou, quando, o papel e o hash dele; na tela da pessoa, o card "Documentos" com os documentos que ela assina, o aviso de quem não assinou o termo e o botão de emitir o termo. No documento à mão só a pessoa assina: a FDF não lacra o papel com o A1.
+
 **Depois, a pedido** (fora do MVP, Fábio, 20/12): versões por filial; autorização antes de a empresa
 assinar; pessoas numeradas e signatário a mais; PDF próprio (subir PDF, modelo PDF fixo); recusar
 com motivo; e-mail (link e PDF final); autorizados a assinar pela PJ; gravar cada abertura do link.

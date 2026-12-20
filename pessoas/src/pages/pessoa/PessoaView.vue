@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
+import { useAuthStore } from 'src/stores'
 import CardDetalhesPessoa from 'components/pessoa/CardDetalhesPessoa.vue'
 import CardCliente from 'components/pessoa/CardCliente.vue'
 import CardHistoricoCobranca from 'components/pessoa/CardHistoricoCobranca.vue'
@@ -15,6 +16,7 @@ import CardDependentes from 'components/pessoa/CardDependentes.vue'
 import CardArquivos from 'components/pessoa/CardArquivos.vue'
 import CardRegistroSpc from 'components/pessoa/CardRegistroSpc.vue'
 import CardCertidoes from 'components/pessoa/CardCertidoes.vue'
+import CardDocumentos from 'components/pessoa/CardDocumentos.vue'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import MgGaleriaPessoa from '@components/midia/MgGaleriaPessoa.vue'
@@ -23,6 +25,7 @@ import { verificaPassadoFuturo } from '@components/utils/datas'
 
 const route = useRoute()
 const sPessoa = pessoaStore()
+const user = useAuthStore()
 
 // o avatar do cabeçalho abre a principal na janela da galeria (sem foto, escolhe uma)
 const galeria = ref(null)
@@ -215,6 +218,14 @@ watch(
                 <!-- ENDERECO -->
                 <div class="col-12">
                   <card-endereco />
+                </div>
+
+                <!-- DOCUMENTOS (assinatura eletrônica, TASK-337) -->
+                <div
+                  class="col-12"
+                  v-if="user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro'])"
+                >
+                  <card-documentos :codpessoa="sPessoa.item.codpessoa" />
                 </div>
 
                 <!-- CONTA -->

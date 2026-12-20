@@ -4,9 +4,11 @@ namespace Mg\Documento;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mg\Filial\Filial;
+use Mg\Pessoa\Pessoa;
 use Mg\Ponto\PontoAssinaturaService;
 use Mg\Rosto\RostoConfirmacao;
 use Mg\Rosto\RostoConfirmacaoService;
@@ -20,7 +22,9 @@ use SimpleSoftwareIO\QrCode\Generator;
  *    desenho e a selfie; e a filial, por último, com o certificado A1 dela;
  *  - concluído: quando a última pessoa assina, a filial assina o PDF (PAdES) e ele fica
  *    guardado; o link passa a baixar o PDF final;
- *  - cancelar, com motivo, em qualquer situação: o link para de assinar.
+ *  - cancelar, com motivo, em qualquer situação: o link para de assinar;
+ *  - à mão (o modelo diz): só a pessoa assina, no papel; o RH imprime e anexa o papel
+ *    digitalizado, e o anexo conclui o documento, sem a filial e sem o A1.
  */
 class DocumentoService
 {
@@ -79,7 +83,9 @@ class DocumentoService
             $params['ate'] = Carbon::parse($filtro['ate'])->endOfDay();
         }
         $sql = '
-            SELECT d.coddocumento, d.titulo, d.criacao, d.cancelado, d.concluido, f.filial,
+            SELECT d.coddocumento, d.titulo, d.criacao, d.cancelado, d.concluido, d.integracao, f.filial,
+                EXISTS (SELECT 1 FROM tbldocumentoassinatura a
+                         WHERE a.coddocumento = d.coddocumento AND a.papel) AS papel,
                 (SELECT string_agg(p.pessoa, \', \' ORDER BY a.ordem)
                    FROM tbldocumentoassinatura a JOIN tblpessoa p ON p.codpessoa = a.codpessoa
                   WHERE a.coddocumento = d.coddocumento) AS pessoas,
@@ -103,9 +109,10 @@ class DocumentoService
 
     /**
      * O texto do modelo preenchido com o cadastro, antes de emitir: a tela mostra e, se
-     * faltar campo no cadastro, o Emitir fica desabilitado com o que falta.
+     * faltar campo no cadastro, o Emitir fica desabilitado com o que falta. No celular, sem o
+     * termo de adesão concluído, a tela avisa e o documento sai (semtermo).
      *
-     * @return array{titulo: string, texto: string, faltando: string[]}
+     * @return array{titulo: string, pessoa: string, papel: bool, semtermo: bool, texto: string, faltando: string[]}
      */
     public static function previa(int $codfilial, int $coddocumentomodelo, int $codpessoa): array
     {
@@ -113,7 +120,12 @@ class DocumentoService
         abort_if((bool) $modelo->inativo, 422, 'O modelo está inativo.');
         $valores = DocumentoCampoService::valores($codpessoa, $codfilial, Carbon::today());
         $preenchido = DocumentoCampoService::preencher($modelo->texto, $valores);
-        return ['titulo' => $modelo->documentomodelo] + $preenchido;
+        return [
+            'titulo' => $modelo->documentomodelo,
+            'pessoa' => Pessoa::findOrFail($codpessoa)->pessoa,
+            'papel' => $modelo->papel,
+            'semtermo' => !$modelo->papel && !DocumentoIntegracaoService::temTermo($codpessoa),
+        ] + $preenchido;
     }
 
     public static function emitir(int $codfilial, int $coddocumentomodelo, int $codpessoa): Documento
@@ -126,26 +138,93 @@ class DocumentoService
         );
         abort_if(trim(strip_tags($previa['texto'])) === '', 422, 'O modelo não tem texto.');
 
+        // o termo de adesão é um só por pessoa: o pendente ou o assinado
+        $integracao = DocumentoIntegracaoService::doModelo($coddocumentomodelo);
+        if ($integracao === DocumentoIntegracaoService::TERMO_ADESAO) {
+            DocumentoIntegracaoService::recusaSegundoTermo($codpessoa);
+        }
+
         $documento = Documento::create([
             'coddocumentomodelo' => $coddocumentomodelo,
             'codfilial' => $codfilial,
             'titulo' => $previa['titulo'],
             'texto' => $previa['texto'],
             'hash' => hash('sha256', $previa['texto']),
+            'integracao' => $integracao,
         ]);
+        // à mão: só a pessoa, sem link; no celular: a pessoa pelo link e a filial por último
         DocumentoAssinatura::create([
             'coddocumento' => $documento->coddocumento,
             'ordem' => 1,
             'codpessoa' => $codpessoa,
-            'token' => (string) Str::uuid(),
+            'papel' => $previa['papel'],
+            'token' => $previa['papel'] ? null : (string) Str::uuid(),
         ]);
-        DocumentoAssinatura::create([
-            'coddocumento' => $documento->coddocumento,
-            'ordem' => 2,
-            'codfilial' => $codfilial,
+        if (!$previa['papel']) {
+            DocumentoAssinatura::create([
+                'coddocumento' => $documento->coddocumento,
+                'ordem' => 2,
+                'codfilial' => $codfilial,
+            ]);
+        }
+        return $documento;
+    }
+
+    /** O documento é assinado à mão, no papel. */
+    public static function papel(Documento $documento): bool
+    {
+        return DocumentoAssinatura::where('coddocumento', $documento->coddocumento)->where('papel', true)->exists();
+    }
+
+    /**
+     * O RH anexa o papel assinado e digitalizado (foto ou PDF): a assinatura à mão está feita
+     * e o documento conclui. O sistema confia em quem anexou e não confere a letra; grava quem
+     * anexou e quando e o hash do arquivo. O arquivo não se troca: errou, cancela e emite outro.
+     */
+    public static function anexarPapel(Documento $documento, UploadedFile $arquivo): Documento
+    {
+        $documento = Documento::lockForUpdate()->findOrFail($documento->coddocumento);
+        $situacao = static::situacao($documento);
+        abort_if($situacao === static::SITUACAO_CANCELADO, 422, 'O documento foi cancelado.');
+        abort_if(
+            $situacao === static::SITUACAO_CONCLUIDO,
+            409,
+            'O papel assinado já foi anexado e não se troca. Se está errado, cancele e emita outro.'
+        );
+        $assinaturas = DocumentoAssinatura::where('coddocumento', $documento->coddocumento)
+            ->where('papel', true)
+            ->whereNull('assinado')
+            ->get();
+        abort_if($assinaturas->isEmpty(), 422, 'Este documento é assinado no celular, não no papel.');
+
+        $extensao = static::EXTENSOES[$arquivo->getMimeType()] ?? null;
+        abort_unless($extensao, 422, 'Anexe uma foto (JPG ou PNG) ou um PDF.');
+        $conteudo = file_get_contents($arquivo->getRealPath());
+        $caminho = "documento/{$documento->coddocumento}.{$extensao}";
+        $dir = storage_path('app/documento');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents(storage_path("app/{$caminho}"), $conteudo);
+
+        $agora = Carbon::now();
+        foreach ($assinaturas as $a) {
+            $a->update(['assinado' => $agora, 'codusuariopapel' => Auth::user()->codusuario ?? null]);
+        }
+        $documento->update([
+            'concluido' => $agora,
+            'arquivo' => $caminho,
+            'hasharquivo' => hash('sha256', $conteudo),
         ]);
         return $documento;
     }
+
+    // o papel assinado: o tipo do arquivo e a extensão com que fica guardado
+    const EXTENSOES = [
+        'application/pdf' => 'pdf',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+    ];
 
     public static function cancelar(Documento $documento, string $motivo): Documento
     {
@@ -314,18 +393,35 @@ class DocumentoService
 
     /**
      * O PDF: o final, assinado, quando concluído; antes disso, a prévia, sem a assinatura da
-     * filial, com o que falta na página de evidências.
+     * filial, com o que falta na página de evidências. À mão: antes, o texto para imprimir;
+     * concluído, o papel assinado como foi anexado (foto ou PDF).
      */
     public static function pdf(Documento $documento): string
     {
-        if ($documento->concluido && $documento->arquivo && is_file(storage_path("app/{$documento->arquivo}"))) {
+        if (static::guardado($documento)) {
             return file_get_contents(storage_path("app/{$documento->arquivo}"));
         }
         return DocumentoPdfService::gerar($documento, null);
     }
 
+    /** O tipo do arquivo que o pdf() devolve. */
+    public static function mime(Documento $documento): string
+    {
+        if (static::guardado($documento)) {
+            $extensao = pathinfo($documento->arquivo, PATHINFO_EXTENSION);
+            return array_search($extensao, static::EXTENSOES, true) ?: 'application/pdf';
+        }
+        return 'application/pdf';
+    }
+
     public static function nomeArquivo(Documento $documento): string
     {
-        return Str::slug($documento->titulo) . '-' . $documento->coddocumento . '.pdf';
+        $extensao = static::guardado($documento) ? pathinfo($documento->arquivo, PATHINFO_EXTENSION) : 'pdf';
+        return Str::slug($documento->titulo) . '-' . $documento->coddocumento . '.' . $extensao;
+    }
+
+    private static function guardado(Documento $documento): bool
+    {
+        return $documento->concluido && $documento->arquivo && is_file(storage_path("app/{$documento->arquivo}"));
     }
 }

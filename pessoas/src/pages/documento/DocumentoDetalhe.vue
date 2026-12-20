@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { copyToClipboard, Notify } from 'quasar'
+import { copyToClipboard, Notify, useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
@@ -10,8 +10,9 @@ import { formataData, formataHora, formataTimestamp, formataCodigo } from '@comp
 import { documentoStore, COR_SITUACAO, ICONE_SITUACAO, ROTULO_SITUACAO } from 'src/stores/documento'
 
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
-// congelado na emissão, o PDF e o cancelar.
+// congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado.
 
+const $q = useQuasar()
 const route = useRoute()
 const sDocumento = documentoStore()
 const { documento, salvando } = storeToRefs(sDocumento)
@@ -54,6 +55,31 @@ const copiarMensagem = (a) => {
 }
 
 const qr = ref(null)
+
+// --- À MÃO: O PAPEL ASSINADO ---
+
+const seletor = ref(null)
+const arquivoPapel = ref(null)
+
+const escolherPapel = () => seletor.value.pickFiles()
+
+const anexarPapel = (f) => {
+  arquivoPapel.value = null
+  if (!f) return
+  $q.dialog({
+    title: 'Anexar o papel assinado',
+    message:
+      f.name +
+      '. Confira o papel antes: anexado, o documento conclui e o arquivo não se troca. ' +
+      'Se estiver errado, cancele e emita outro.',
+    cancel: true,
+  }).onOk(() => sDocumento.anexarPapel(coddocumento.value, f))
+}
+
+const copiarHashPapel = () =>
+  copyToClipboard(documento.value.hasharquivo).then(() =>
+    Notify.create({ type: 'positive', color: 'green-5', message: 'Hash copiado' }),
+  )
 
 // --- CANCELAR ---
 
@@ -139,7 +165,14 @@ onMounted(carregar)
                 icon="picture_as_pdf"
                 @click="sDocumento.abrirPdf(documento.coddocumento)"
               >
-                <q-tooltip>
+                <q-tooltip v-if="documento.papel">
+                  {{
+                    documento.situacao === 'concluido'
+                      ? 'Ver o papel assinado'
+                      : 'Ver o PDF para imprimir'
+                  }}
+                </q-tooltip>
+                <q-tooltip v-else>
                   {{
                     documento.situacao === 'concluido'
                       ? 'Ver o PDF assinado'
@@ -191,7 +224,8 @@ onMounted(carregar)
                 <div class="text-caption text-grey-7">Assinaturas</div>
                 <div class="text-h6">{{ assinaram }} de {{ pessoas.length }}</div>
                 <div class="text-caption text-grey-7">
-                  <template v-if="empresa?.assinado">a empresa assinou por último</template>
+                  <template v-if="documento.papel">à mão, no papel</template>
+                  <template v-else-if="empresa?.assinado">a empresa assinou por último</template>
                   <template v-else>a empresa assina por último</template>
                 </div>
               </q-card>
@@ -226,20 +260,71 @@ onMounted(carregar)
                         </router-link>
                       </q-item-label>
                       <q-item-label v-else>{{ a.nome }}</q-item-label>
-                      <q-item-label v-if="a.assinado" caption>
+                      <q-item-label v-if="a.assinado && a.papel" caption>
+                        Assinou à mão em {{ formataTimestamp(a.assinado) }}
+                      </q-item-label>
+                      <q-item-label v-else-if="a.assinado" caption>
                         Assinou em {{ formataTimestamp(a.assinado) }}
                       </q-item-label>
                       <q-item-label v-else-if="documento.cancelado" caption
                         >Não assinou</q-item-label
                       >
+                      <q-item-label v-else-if="a.papel" caption
+                        >Assina à mão, no papel</q-item-label
+                      >
                       <q-item-label v-else-if="a.codpessoa" caption>Falta assinar</q-item-label>
                       <q-item-label v-else caption>Assina por último, depois de todos</q-item-label>
-                      <q-item-label v-if="a.assinado && a.codpessoa" caption>
+                      <q-item-label v-if="a.assinado && a.papel" caption>
+                        Papel anexado
+                        <template v-if="a.usuariopapel">por {{ a.usuariopapel }}</template>
+                        em {{ formataTimestamp(a.assinado) }}
+                      </q-item-label>
+                      <q-item-label v-else-if="a.assinado && a.codpessoa" caption>
                         <template v-if="a.semelhanca !== null">
                           Selfie conferida com o rosto do cadastro
                         </template>
                         <template v-else>Selfie guardada no PDF (sem rosto no cadastro)</template>
                       </q-item-label>
+                    </q-item-section>
+                    <q-item-section v-if="a.papel && documento.situacao === 'pendente'" side>
+                      <div class="row items-center no-wrap">
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="grey-7"
+                          icon="print"
+                          @click="sDocumento.abrirPdf(documento.coddocumento)"
+                        >
+                          <q-tooltip>Imprimir para assinar</q-tooltip>
+                        </q-btn>
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="grey-7"
+                          icon="upload_file"
+                          :loading="salvando"
+                          @click="escolherPapel()"
+                        >
+                          <q-tooltip>Anexar o papel assinado</q-tooltip>
+                        </q-btn>
+                      </div>
+                    </q-item-section>
+                    <q-item-section v-else-if="a.papel && a.assinado" side>
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="visibility"
+                        @click="sDocumento.abrirPdf(documento.coddocumento)"
+                      >
+                        <q-tooltip>Ver o papel assinado</q-tooltip>
+                      </q-btn>
                     </q-item-section>
                     <q-item-section v-if="a.link" side>
                       <div class="row items-center no-wrap">
@@ -319,6 +404,30 @@ onMounted(carregar)
                       </q-btn>
                     </q-item-section>
                   </q-item>
+                  <q-item v-if="documento.hasharquivo">
+                    <q-item-section avatar>
+                      <q-icon name="fingerprint" color="grey-6" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label style="font-family: monospace" class="ellipsis">
+                        {{ documento.hasharquivo }}
+                      </q-item-label>
+                      <q-item-label caption>Hash SHA-256 do papel assinado</q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="grey-7"
+                        icon="content_copy"
+                        @click="copiarHashPapel()"
+                      >
+                        <q-tooltip>Copiar o hash</q-tooltip>
+                      </q-btn>
+                    </q-item-section>
+                  </q-item>
                   <q-item v-if="documento.motivocancelamento">
                     <q-item-section avatar>
                       <q-icon name="block" color="grey-6" />
@@ -353,6 +462,15 @@ onMounted(carregar)
     </template>
   </MGLayout>
 
+  <!-- À MÃO: O ARQUIVO DO PAPEL ASSINADO -->
+  <q-file
+    ref="seletor"
+    v-model="arquivoPapel"
+    accept=".pdf,.jpg,.jpeg,.png"
+    class="hidden"
+    @update:model-value="anexarPapel"
+  />
+
   <!-- QR CODE -->
   <q-dialog :model-value="!!qr" @hide="qr = null">
     <q-card v-if="qr" flat class="column no-wrap" style="width: 400px; max-width: 90vw">
@@ -382,7 +500,13 @@ onMounted(carregar)
         <q-separator inset />
         <q-card-section class="col scroll">
           <div class="text-caption text-grey-7 q-mb-md">
-            Ninguém mais assina pelo link. O documento fica na lista, como cancelado, com o motivo.
+            <template v-if="documento?.papel">
+              O papel não é mais anexado. O documento fica na lista, como cancelado, com o motivo.
+            </template>
+            <template v-else>
+              Ninguém mais assina pelo link. O documento fica na lista, como cancelado, com o
+              motivo.
+            </template>
           </div>
           <MgInput
             v-model="motivo"

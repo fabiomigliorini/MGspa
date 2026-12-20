@@ -10,6 +10,8 @@ use Mg\Usuario\Usuario;
  * O documento emitido (TASK-337, doc-11): o texto preenchido e congelado na emissão, com o
  * hash, a filial e quem assina. Concluído quando todos assinaram e a filial assinou por último
  * com o certificado; o PDF final fica guardado (arquivo). Cancelado guarda o motivo.
+ * À mão: o arquivo é o papel assinado e digitalizado, com o hash (hasharquivo). Integração: a
+ * que o documento atende (o termo de adesão), congelada na emissão.
  */
 class Documento extends MgModel
 {
@@ -27,6 +29,8 @@ class Documento extends MgModel
         'motivocancelamento',
         'concluido',
         'arquivo',
+        'hasharquivo',
+        'integracao',
     ];
 
     // o caminho do PDF no servidor não sai em resposta nenhuma

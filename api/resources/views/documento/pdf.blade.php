@@ -1,4 +1,4 @@
-{{-- Documento assinado (TASK-337): o texto como foi emitido e a página de evidências --}}
+{{-- Documento assinado (TASK-337): o texto como foi emitido e a página de evidências; à mão, só o texto --}}
 <html>
 <head>
 <style>
@@ -25,6 +25,7 @@
 
   {!! $documento->texto !!}
 
+  @unless ($papel)
   <pagebreak />
 
   <div class="evidencias">
@@ -82,5 +83,6 @@
       Assinatura eletrônica nos termos do art. 10, § 2º, da MP nº 2.200-2/2001.
     </p>
   </div>
+  @endunless
 </body>
 </html>
