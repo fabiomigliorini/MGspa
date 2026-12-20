@@ -68,7 +68,8 @@
     @if ($senha->fila === \Mg\Atendimento\Atendimento::FILA_RETIRADA)
         <div class="legenda">Acompanhe sua vez pelo celular</div>
     @else
-        <div class="convite">Leia o QR e mande seus arquivos enquanto espera</div>
+        <div class="convite">Ganhe tempo e desconto</div>
+        <div class="legenda">Leia o QR e adiante seu pedido</div>
         <div class="legenda">e acompanhe sua vez pelo celular</div>
     @endif
     <div class="legenda">{{ $senha->emissao->format('d/m/Y H:i') }}</div>

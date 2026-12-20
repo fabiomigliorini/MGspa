@@ -293,8 +293,8 @@ onUnmounted(() => {
           Leia o QR com a câmera do celular para acompanhar a sua vez
         </div>
         <div v-else class="text-subtitle1 text-grey-8 q-mt-sm">
-          Leia o QR com a câmera do celular e mande os seus arquivos enquanto espera: quando
-          chamarem a sua vez, o atendente já sabe o que fazer
+          Ganhe tempo e desconto: leia o QR com a câmera do celular e adiante seu pedido enquanto
+          espera.
         </div>
         <div class="text-body1 text-grey-7 q-mt-md">
           Pegue o papel da senha logo abaixo. Se ele não saiu, anote o número ou tire uma foto desta

@@ -284,4 +284,16 @@ Decisão (20/12): a senha do papel que passa para a fila rápida avisa o cliente
 Decisão (20/12): o campo "Cliente (nome ou celular)" do painel de filtros da listagem de atendimentos do PDV sobe para o topo e entra nesta task.
 
 Decisão (20/12): na janela do PDV que desfaz o Adiantar, a opção "Voltar para fora da loja" passa a se chamar "Não está na loja", como o "Não veio" ao lado.
+
+Decisão (20/12, depois do commit): a tela do totem e o papel da senha usam o mesmo gancho do card da página do cliente. No totem: "Ganhe tempo e desconto: leia o QR com a câmera do celular e adiante seu pedido enquanto espera." No papel: "Ganhe tempo e desconto / Leia o QR e adiante seu pedido / e acompanhe sua vez pelo celular". Saem os "mande seus arquivos".
+
+**Testes de ponta a ponta (20/12, depois do commit)**, gravando no dev e apagando no fim. Passaram sem bug:
+- listagem com cada filtro;
+- Atender sem senha → Montar pedido na aba nova → Salvar pedido;
+- Gerar negócio → Marcar pronto → Já estou na loja (retirada T) → Veio buscar;
+- totem emitindo, com o QR na página nova;
+- papel térmico pela rota assinada;
+- endereços antigos redirecionando;
+- fotos pela senha do papel;
+- Alterar pedido com as fotos pela rota assinada.
 <!-- SECTION:NOTES:END -->
