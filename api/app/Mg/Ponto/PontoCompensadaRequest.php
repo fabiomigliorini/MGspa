@@ -15,7 +15,7 @@ class PontoCompensadaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'codescaladiacompensada' => 'present|nullable|integer',
+            'codpontodiacompensada' => 'present|nullable|integer',
         ];
     }
 }

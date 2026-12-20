@@ -82,10 +82,11 @@ class PontoOcorrenciaService
                 o.codfilial, f.filial, o.codpdv, pdv.apelido as aparelho, u.usuario,
                 uc.usuario as usuarioconferencia,
                 b.codbatida, b.batida, b.nsr, b.codmidia, b.latitude, b.longitude, b.precisao,
-                b.codcolaborador, p.codpessoa, p.pessoa, p.fantasia, pm.codmidia as codmidiacadastro
+                d.codcolaborador, p.codpessoa, p.pessoa, p.fantasia, pm.codmidia as codmidiacadastro
             from tblocorrencia o
             join tblbatida b on (b.codbatida = o.codigo)
-            join tblcolaborador c on (c.codcolaborador = b.codcolaborador)
+            join tblpontodia d on (d.codpontodia = b.codpontodia)
+            join tblcolaborador c on (c.codcolaborador = d.codcolaborador)
             join tblpessoa p on (p.codpessoa = c.codpessoa)
             join tblfilial f on (f.codfilial = o.codfilial)
             left join tblpessoamidia pm on (pm.codpessoamidia = p.codpessoamidia)

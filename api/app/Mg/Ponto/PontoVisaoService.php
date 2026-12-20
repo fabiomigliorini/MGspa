@@ -57,20 +57,20 @@ class PontoVisaoService
 
         // a escala do período: a próxima folga e as folgas
         $proxima = DB::selectOne("
-            SELECT d.data FROM tblescaladia d
-            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
-            WHERE d.codcolaborador = :col AND d.tipo = 'F' AND d.data >= :hoje AND s.status = 'P'
+            SELECT d.data FROM tblpontodia d
+            LEFT JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            WHERE d.codcolaborador = :col AND d.tipo = 'F' AND d.data >= :hoje
+              AND (d.codescalasemana IS NULL OR s.status = 'P')
             ORDER BY d.data LIMIT 1
         ", ['col' => $codcolaborador, 'hoje' => $hoje]);
         // a semana publicada que mudou depois: a data da última alteração, pela segunda
         $mudou = [];
         foreach (DB::select("
-            SELECT d.data, max(a.criacao) AS ultima
-            FROM tblescaladia d
+            SELECT d.data, d.alteracao AS ultima
+            FROM tblpontodia d
             JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
-            JOIN tblescalaalteracao a ON a.codescaladia = d.codescaladia
             WHERE d.codcolaborador = :col AND d.data BETWEEN :ini AND :fim AND s.status = 'P'
-            GROUP BY d.data
+              AND s.publicacao IS NOT NULL AND d.alteracao > s.publicacao
         ", ['col' => $codcolaborador, 'ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]) as $m) {
             $seg = E::segunda($m->data)->toDateString();
             $dia = substr($m->ultima, 0, 10);

@@ -31,14 +31,19 @@ export const paraMinutos = (hhmm) => {
   return h * 60 + m
 }
 
-// Os totalizadores do dia (TASK-336): banco, hora extra por percentual, falta e atraso
-// somam o saldo das batidas; adicional noturno e intervalo não feito ficam à parte
+// Os totalizadores do dia (TASK-336, TASK-339): banco, hora extra por percentual,
+// falta, atraso, abono e desconsiderado somam o trabalhado menos a carga; adicional
+// noturno, intervalo não feito, interjornada e DSR ficam à parte
 const NOMES_TOTALIZADOR = {
   banco: 'Banco de horas',
   falta: 'Falta',
   atraso: 'Atraso',
+  abono: 'Abono',
+  desconsiderado: 'Desconsiderado',
   noturno: 'Adicional noturno',
   intervalo: 'Intervalo não feito',
+  interjornada: 'Interjornada',
+  dsr: 'DSR descontado',
 }
 
 export const nomeTotalizador = (t) =>
@@ -46,10 +51,14 @@ export const nomeTotalizador = (t) =>
     ? `Hora extra ${t.percentual}%`
     : NOMES_TOTALIZADOR[t.totalizador] || t.totalizador
 
-// quanto mexe no saldo: o banco com o sinal, a extra soma, a falta e o atraso tiram
+// os que levam sinal (o mesmo PontoApuracaoService::TOTALIZADORES_SINAL)
+export const comSinal = (totalizador) => ['banco', 'desconsiderado'].includes(totalizador)
+
+// quanto entra na conta do dia: o banco e o desconsiderado com o sinal, a extra soma,
+// a falta, o atraso e o abono tiram
 export const efeitoSaldo = (t) => {
-  if (t.totalizador === 'banco' || t.totalizador === 'extra') return t.minutos
-  if (t.totalizador === 'falta' || t.totalizador === 'atraso') return -t.minutos
+  if (['banco', 'extra', 'desconsiderado'].includes(t.totalizador)) return t.minutos
+  if (['falta', 'atraso', 'abono'].includes(t.totalizador)) return -t.minutos
   return 0
 }
 

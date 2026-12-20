@@ -23,11 +23,12 @@ class PontoComprovanteService
     public static function dados(int $codbatida): object
     {
         $b = DB::selectOne("
-            SELECT b.codbatida, b.batida, b.nsr, b.codfilial, b.codcolaborador, b.semelhanca,
+            SELECT b.codbatida, b.batida, b.nsr, b.codfilial, d.codcolaborador, b.semelhanca,
                 c.codpessoa, p.pessoa, pdv.apelido AS aparelho,
                 substr(r.linha, 35, 12) AS cpf, substr(r.linha, 74, 64) AS hash
             FROM tblbatida b
-            JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
+            JOIN tblpontodia d ON d.codpontodia = b.codpontodia
+            JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
             JOIN tblpontoregistro r ON r.codfilial = b.codfilial AND r.nsr = b.nsr AND r.tipo = 7
             LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
@@ -85,7 +86,8 @@ class PontoComprovanteService
         $regs = DB::select('
             SELECT b.codbatida, b.batida, b.nsr, pdv.apelido AS aparelho, b.semelhanca
             FROM tblbatida b
-            JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
+            JOIN tblpontodia d ON d.codpontodia = b.codpontodia
+            JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
             LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             WHERE b.origem = \'P\' AND c.codpessoa = :p AND b.batida >= :desde
             ORDER BY b.batida DESC, b.codbatida DESC

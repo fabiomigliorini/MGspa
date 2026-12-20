@@ -81,27 +81,6 @@ class EscalaCienteService
     {
         $semana = $ciente->EscalaSemana;
         $col = $ciente->Colaborador()->with('Pessoa:codpessoa,pessoa')->first();
-        $alteracoes = DB::select("
-            SELECT a.criacao, a.motivo, a.antes, a.depois, d.data, u.usuario, pt.pessoa AS troca
-            FROM tblescalaalteracao a
-            JOIN tblescaladia d ON d.codescaladia = a.codescaladia
-            LEFT JOIN tblusuario u ON u.codusuario = a.codusuariocriacao
-            LEFT JOIN tblcolaborador ct ON ct.codcolaborador = a.codcolaboradortroca
-            LEFT JOIN tblpessoa pt ON pt.codpessoa = ct.codpessoa
-            WHERE d.codescalasemana = :semana AND d.codcolaborador = :col
-              AND a.criacao >= :desde
-            ORDER BY d.data, a.criacao
-        ", [
-            'semana' => $ciente->codescalasemana,
-            'col' => $ciente->codcolaborador,
-            'desde' => $semana->publicacao ? $semana->publicacao->format('Y-m-d H:i:s') : '1900-01-01',
-        ]);
-        foreach ($alteracoes as $a) {
-            $a->antes = $a->antes ? json_decode($a->antes, true) : null;
-            $a->depois = $a->depois ? json_decode($a->depois, true) : null;
-            $a->texto = EscalaPublicacaoService::descreve($a->data, null, $a->depois ?? []);
-            $a->antestexto = $a->antes ? EscalaPublicacaoService::situacao($a->antes) : null;
-        }
         return [
             'codescalaciente' => (int) $ciente->codescalaciente,
             'codcolaborador' => (int) $ciente->codcolaborador,
@@ -119,7 +98,8 @@ class EscalaCienteService
             // só o próprio colaborador assina, no login dele
             'podeassinar' => !$ciente->assinado && static::proprio($ciente),
             'dias' => static::dias($ciente),
-            'alteracoes' => $alteracoes,
+            // a escala não guarda mais o histórico das alterações (TASK-339)
+            'alteracoes' => [],
         ];
     }
 

@@ -113,9 +113,7 @@ class EscalaVisaoService
                         }
                         $temLinha = true;
                         if ($dia->tipo === 'F' && !$mot) {
-                            if ($dia->confirmada !== false) {
-                                $linha['tiradas']++;
-                            }
+                            $linha['tiradas']++;
                             if ($d < 6) {
                                 $folgaUtil++;
                             }
@@ -123,7 +121,6 @@ class EscalaVisaoService
                             $cel['folgas'][] = [
                                 'data' => $data,
                                 'texto' => E::textoDia($data),
-                                'confirmada' => $dia->confirmada,
                                 'passou' => $data < $hoje,
                                 'feriado' => isset($feriados[$data]),
                             ];
@@ -224,12 +221,17 @@ class EscalaVisaoService
         foreach ($cols as $c) {
             foreach ($datas as $i => $data) {
                 $dia = $dias[$c->codcolaborador][$data] ?? null;
-                if (!$dia || $dia->tipo !== 'T' || !$dia->codunidadenegocio
-                    || $dia->codunidadenegocio == $c->codunidadenegocio
-                    || E::afastamentoNoDia($afast[$c->codcolaborador] ?? [], $data)) {
+                if (!$dia || $dia->tipo !== 'T' || E::afastamentoNoDia($afast[$c->codcolaborador] ?? [], $data)) {
                     continue;
                 }
-                $cu = (int) $dia->codunidadenegocio;
+                // cada turno no seu setor (TASK-339): os turnos de fora, por unidade
+                $porUnidade = [];
+                foreach ($dia->turnos as $t) {
+                    if ($t['codunidadenegocio'] != $c->codunidadenegocio) {
+                        $porUnidade[$t['codunidadenegocio']][] = $t;
+                    }
+                }
+                foreach ($porUnidade as $cu => $turnos) {
                 if (!isset($visitas[$cu][$c->codcolaborador])) {
                     $visitas[$cu][$c->codcolaborador] = [
                         'codcolaborador' => $c->codcolaborador,
@@ -241,12 +243,14 @@ class EscalaVisaoService
                         'minutos' => 0,
                     ];
                 }
+                $horario = array_map(fn($t) => [$t['entrada'], $t['saida']], $turnos);
                 $visitas[$cu][$c->codcolaborador]['dias'][$i] = [
                     'data' => $data,
-                    'horario' => $dia->horario,
-                    'setor' => $dia->setor,
+                    'horario' => $horario,
+                    'setor' => implode(' / ', array_unique(array_map(fn($t) => $t['setor'], $turnos))),
                 ];
-                $visitas[$cu][$c->codcolaborador]['minutos'] += E::minutos($dia->horario);
+                $visitas[$cu][$c->codcolaborador]['minutos'] += E::minutos($horario);
+                }
             }
         }
 
@@ -289,14 +293,13 @@ class EscalaVisaoService
                     $dia = $dias[$c->codcolaborador][$data] ?? null;
                     $cel = [
                         'data' => $data,
-                        'codescaladia' => $dia ? (int) $dia->codescaladia : null,
+                        'codpontodia' => $dia ? $dia->codpontodia : null,
                         'tipo' => $dia->tipo ?? null,
                         'horario' => $dia->horario ?? null,
                         'afastamento' => $mot,
-                        'confirmada' => $dia->confirmada ?? null,
                         'passou' => $data < $hoje,
                         'onde' => null,
-                        'alterado' => $dia && $dia->alteracoes > 0,
+                        'alterado' => $dia && $dia->alterada,
                         'antecedencia' => $dia && $dia->antecedencia !== null && $dia->antecedencia < E::DIAS_ANTECEDENCIA
                             ? (int) $dia->antecedencia : null,
                         'avisos' => [],
@@ -309,12 +312,14 @@ class EscalaVisaoService
                     }
                     if ($dia && $dia->tipo === 'T') {
                         $minutos += E::minutos($dia->horario);
-                        // em outra unidade: conta no Trabalham de lá
-                        $fora = $dia->codunidadenegocio && $dia->codunidadenegocio != $c->codunidadenegocio;
-                        if ($fora) {
-                            $cel['onde'] = 'no ' . $dia->unidade;
-                        } elseif ($dia->codsetor && $dia->codsetor != $c->codsetor) {
-                            $cel['onde'] = $dia->setor;
+                        // em outra unidade: conta no Trabalham de lá; com turno nas duas, nas duas
+                        $turnosFora = array_filter($dia->turnos, fn($t) => $t['codunidadenegocio'] != $c->codunidadenegocio);
+                        $outroSetor = array_filter($dia->turnos, fn($t) => $t['codsetor'] != $c->codsetor);
+                        $fora = $dia->turnos && count($turnosFora) === count($dia->turnos);
+                        if ($turnosFora) {
+                            $cel['onde'] = 'no ' . implode(' e ', array_unique(array_map(fn($t) => $t['unidade'], $turnosFora)));
+                        } elseif ($outroSetor) {
+                            $cel['onde'] = implode(' e ', array_unique(array_map(fn($t) => $t['setor'], $outroSetor)));
                         }
                         $cel['avisos'] = E::avisosDia($dia->horario);
                         if ($a = E::avisoInterjornada($horarioOntem, $dia->horario)) {
@@ -341,7 +346,7 @@ class EscalaVisaoService
                     $celulas[] = $cel;
                 }
                 $carga = (int) round($c->cargasemanal * 60);
-                $montada = count(array_filter($celulas, fn($x) => $x['codescaladia'])) > 0;
+                $montada = count(array_filter($celulas, fn($x) => $x['codpontodia'])) > 0;
                 $integral = E::folgasDevidas($c, $af, $ini) === 2;
                 $abaixo = $montada && $integral && $minutos < $carga;
                 if ($abaixo) {
@@ -526,32 +531,53 @@ class EscalaVisaoService
                 ];
                 continue;
             }
-            $ondeU = $dia->codunidadenegocio ?: $c->codunidadenegocio;
-            $ondeS = $dia->codsetor ?: $c->codsetor;
-            if ($ondeU != $c->codunidadenegocio) {
-                $fora[$c->codunidadenegocio][] = ['nome' => $c->pessoa, 'unidade' => $nomeUnidade[$ondeU] ?? ''];
+            // cada turno na régua do seu setor (TASK-339); sem turno, no setor do cadastro
+            $grupos = [];
+            foreach ($dia->turnos ?: [null] as $t) {
+                $u = $t['codunidadenegocio'] ?? $c->codunidadenegocio;
+                $st = $t['codsetor'] ?? $c->codsetor;
+                $grupos["{$u}|{$st}"] ??= [
+                    'u' => $u,
+                    's' => $st,
+                    'setor' => $st == $c->codsetor ? $c->setor : ($t['setor'] ?? $c->setor),
+                    'trechos' => [],
+                ];
+                if ($t) {
+                    $grupos["{$u}|{$st}"]['trechos'][] = [$t['entrada'], $t['saida']];
+                }
             }
-            $porUnidade[$ondeU][$ondeS]['setor'] = $ondeS == $c->codsetor ? $c->setor : ($dia->setor ?? $c->setor);
-            $porUnidade[$ondeU][$ondeS]['cor'] = E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6';
-            $porUnidade[$ondeU][$ondeS]['pessoas'][] = [
-                'codcolaborador' => $c->codcolaborador,
-                'codpessoa' => (int) $c->codpessoa,
-                'codescaladia' => (int) $dia->codescaladia,
-                'nome' => $c->pessoa,
-                'cargo' => $c->cargo,
-                'trechos' => $dia->horario ?? [],
-                'total' => E::formataMinutos(E::minutos($dia->horario)),
-                'ausencia' => null,
-                'afastamento' => null,
-                'diaria' => false,
-                'origem' => $ondeU != $c->codunidadenegocio ? ($nomeUnidade[$c->codunidadenegocio] ?? null) : null,
-                'alterada' => ($dia->alteracoes ?? 0) > 0,
-                'batidas' => $b['horas'] ?? [],
-                'batidaimpar' => $passou && count($b['horas'] ?? []) % 2 === 1,
-                'batidafolga' => false,
-                'ponto' => $ponto[$c->codcolaborador] ?? null,
-            ];
-            $contagem[$ondeU]['trabalham'] = ($contagem[$ondeU]['trabalham'] ?? 0) + 1;
+            $unidadesDoDia = array_values(array_unique(array_map(fn($g) => $g['u'], $grupos)));
+            if (!in_array($c->codunidadenegocio, $unidadesDoDia)) {
+                $fora[$c->codunidadenegocio][] = [
+                    'nome' => $c->pessoa,
+                    'unidade' => implode(' e ', array_map(fn($u) => $nomeUnidade[$u] ?? '', $unidadesDoDia)),
+                ];
+            }
+            foreach ($grupos as $g) {
+                $porUnidade[$g['u']][$g['s']]['setor'] = $g['setor'];
+                $porUnidade[$g['u']][$g['s']]['cor'] = E::CORES_TIPO_SETOR[$c->codtiposetor] ?? 'grey-6';
+                $porUnidade[$g['u']][$g['s']]['pessoas'][] = [
+                    'codcolaborador' => $c->codcolaborador,
+                    'codpessoa' => (int) $c->codpessoa,
+                    'codpontodia' => $dia->codpontodia,
+                    'nome' => $c->pessoa,
+                    'cargo' => $c->cargo,
+                    'trechos' => $g['trechos'],
+                    'total' => E::formataMinutos(E::minutos($g['trechos'])),
+                    'ausencia' => null,
+                    'afastamento' => null,
+                    'diaria' => false,
+                    'origem' => $g['u'] != $c->codunidadenegocio ? ($nomeUnidade[$c->codunidadenegocio] ?? null) : null,
+                    'alterada' => $dia->alterada,
+                    'batidas' => $b['horas'] ?? [],
+                    'batidaimpar' => $passou && count($b['horas'] ?? []) % 2 === 1,
+                    'batidafolga' => false,
+                    'ponto' => $ponto[$c->codcolaborador] ?? null,
+                ];
+            }
+            foreach ($unidadesDoDia as $u) {
+                $contagem[$u]['trabalham'] = ($contagem[$u]['trabalham'] ?? 0) + 1;
+            }
         }
         foreach ($diarias as $d) {
             $s = $d->codsetor ?: 0;

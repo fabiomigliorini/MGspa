@@ -320,11 +320,10 @@ class PeriodoService
     {
         $ponto = DB::selectOne('
             SELECT p.pontofechado,
-                EXISTS (SELECT 1 FROM tblpontodia d WHERE d.codperiodo = p.codperiodo) AS dias,
                 EXISTS (SELECT 1 FROM tblpontociente c WHERE c.codperiodo = p.codperiodo) AS cientes
             FROM tblperiodo p WHERE p.codperiodo = :cod
         ', ['cod' => $periodo->codperiodo]);
-        if ($ponto && ($ponto->pontofechado || $ponto->dias || $ponto->cientes)) {
+        if ($ponto && ($ponto->pontofechado || $ponto->cientes)) {
             throw new \Exception("O ponto deste período já foi fechado: não dá para {$acao}.");
         }
     }

@@ -166,21 +166,6 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
-    confirmar(codescaladia, confirmada) {
-      return this.pedir(
-        () => api.post(`v1/escala/dia/${codescaladia}/confirmacao`, { confirmada }),
-        'Erro ao confirmar a folga',
-        confirmada ? 'Folga confirmada' : 'Marcado: não tirou a folga',
-      )
-    },
-
-    desconfirmar(codescaladia) {
-      return this.pedir(
-        () => api.delete(`v1/escala/dia/${codescaladia}/confirmacao`),
-        'Erro ao desfazer a confirmação',
-      )
-    },
-
     // --- rodízio ---
 
     rodizio(codcolaborador) {

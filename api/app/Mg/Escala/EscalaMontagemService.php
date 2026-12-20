@@ -5,6 +5,8 @@ namespace Mg\Escala;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
+use Mg\Ponto\PontoDia;
+use Mg\Ponto\PontoDiaService;
 
 /**
  * "Montar rascunho" (doc-10): só segue a fila de cada grupo de rodízio.
@@ -39,11 +41,11 @@ class EscalaMontagemService
         if ($semana->exists && $semana->status === 'P') {
             throw new \Exception('A semana já foi publicada: altere os dias um a um, com o motivo.');
         }
-        if ($semana->exists && $semana->EscalaDiaS()->exists()) {
+        if ($semana->exists && $semana->PontoDiaS()->exists()) {
             if (!$refazer) {
                 throw new \Exception('A semana já tem escala. Confirme para montar de novo do zero.');
             }
-            $semana->EscalaDiaS()->delete();
+            static::apagarDias($semana->codescalasemana);
         }
         if (!$semana->exists) {
             $semana->status = 'R';
@@ -59,15 +61,10 @@ class EscalaMontagemService
         // quem mudou para esta unidade no RH depois de a escala da unidade antiga ser montada:
         // o rascunho de lá solta a pessoa, e ela é montada aqui
         if ($cods) {
-            EscalaDia::whereIn('codcolaborador', $cods)
-                ->whereBetween('data', [$ini->toDateString(), $fim->toDateString()])
-                ->whereHas('EscalaSemana', fn($q) => $q
-                    ->where('status', 'R')
-                    ->where('codunidadenegocio', '<>', $codunidadenegocio))
-                ->delete();
+            static::apagarDias(null, $cods, $ini->toDateString(), $fim->toDateString(), $codunidadenegocio);
         }
         // quem já está escalado nesta semana numa semana publicada de outra unidade fica de fora
-        // (lá se altera dia a dia)
+        // (lá se altera dia a dia); o dia que ficou (com batida ou corrigido pelo RH) também fica
         $jaGravados = E::diasGravados($cods, $ini, $fim);
         $sabado = $ini->copy()->addDays(5)->toDateString();
         $abreSabado = E::abre($unidade, $sabado, $aberturas);
@@ -79,7 +76,11 @@ class EscalaMontagemService
         $folgaDoRodizio = $abreSabado ? static::rodizio($colsGrupos, $ini, $afastGrupos) : [];
 
         foreach ($cols as $c) {
-            if (!empty($jaGravados[$c->codcolaborador])) {
+            $outraSemana = array_filter(
+                $jaGravados[$c->codcolaborador] ?? [],
+                fn($d) => $d->codescalasemana !== null && $d->codescalasemana !== (int) $semana->codescalasemana
+            );
+            if ($outraSemana) {
                 continue;
             }
             $af = $afast[$c->codcolaborador] ?? [];
@@ -102,16 +103,21 @@ class EscalaMontagemService
                     $tipo = 'T';
                     $horario = $c->horario[$dow] ?? [];
                 }
-                $dia = new EscalaDia([
+                if (isset($jaGravados[$c->codcolaborador][$data])) {
+                    continue;
+                }
+                $dia = new PontoDia([
                     'codescalasemana' => $semana->codescalasemana,
                     'codcolaborador' => $c->codcolaborador,
                     'data' => $data,
                     'tipo' => $tipo,
-                    'codunidadenegocio' => $codunidadenegocio,
-                    'codsetor' => $c->codsetor,
-                    'horario' => $horario ?: null,
+                    'carga' => $tipo === 'T' ? (int) round($c->cargasemanal * 60 / 5) : 0,
                 ]);
                 $dia->save();
+                if ($horario) {
+                    PontoDiaService::salvarTurnos($dia->codpontodia, $data, $horario, $c->codsetor);
+                }
+                PontoDiaService::ligarBatidas($data, $data, [$c->codcolaborador]);
             }
         }
 
@@ -158,8 +164,40 @@ class EscalaMontagemService
         if ($semana->status === 'P') {
             throw new \Exception('A semana já foi publicada: altere os dias um a um, com o motivo.');
         }
-        $semana->EscalaDiaS()->delete();
+        static::apagarDias($semana->codescalasemana);
+        // o dia que ficou (com batida ou corrigido) sai da semana
+        DB::update('UPDATE tblpontodia SET codescalasemana = NULL WHERE codescalasemana = :sem',
+            ['sem' => $semana->codescalasemana]);
         $semana->delete();
+    }
+
+    /**
+     * Apaga os dias do rascunho: os da semana, ou os dos colaboradores no rascunho
+     * de outra unidade. O dia com batida ou corrigido pelo RH fica.
+     */
+    private static function apagarDias(?int $codescalasemana, array $cods = [], ?string $ini = null,
+        ?string $fim = null, ?int $codunidadeFora = null): void
+    {
+        if ($codescalasemana) {
+            $onde = 'd.codescalasemana = :sem';
+            $params = ['sem' => $codescalasemana];
+        } else {
+            $onde = 'd.codcolaborador IN (' . implode(',', array_map('intval', $cods)) . ')
+                AND d.data BETWEEN :ini AND :fim
+                AND s.status = \'R\' AND s.codunidadenegocio <> :uni';
+            $params = ['ini' => $ini, 'fim' => $fim, 'uni' => $codunidadeFora];
+        }
+        $dias = DB::select("
+            SELECT d.codpontodia, d.correcao IS NOT NULL
+                OR EXISTS (SELECT 1 FROM tblbatida b WHERE b.codpontodia = d.codpontodia) AS fica
+            FROM tblpontodia d
+            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            WHERE {$onde}
+        ", $params);
+        $apaga = array_map(fn($d) => (int) $d->codpontodia, array_filter($dias, fn($d) => !$d->fica));
+        if ($apaga) {
+            DB::delete('DELETE FROM tblpontodia WHERE codpontodia IN (' . implode(',', $apaga) . ')');
+        }
     }
 
     /**
@@ -431,7 +469,7 @@ class EscalaMontagemService
         // a última folga de cada um em cada dia do grupo, num ano
         $linhas = DB::select("
             SELECT codcolaborador, data, date_trunc('week', data)::date AS semana
-            FROM tblescaladia
+            FROM tblpontodia
             WHERE codcolaborador IN (" . implode(',', array_map('intval', $cods)) . ")
               AND tipo = 'F'
               AND data BETWEEN :ini AND :fim

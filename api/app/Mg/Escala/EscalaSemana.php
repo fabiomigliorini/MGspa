@@ -37,9 +37,9 @@ class EscalaSemana extends MgModel
         return $this->belongsTo(\Mg\Filial\UnidadeNegocio::class, 'codunidadenegocio', 'codunidadenegocio');
     }
 
-    public function EscalaDiaS()
+    public function PontoDiaS()
     {
-        return $this->hasMany(EscalaDia::class, 'codescalasemana', 'codescalasemana');
+        return $this->hasMany(\Mg\Ponto\PontoDia::class, 'codescalasemana', 'codescalasemana');
     }
 
     public function EscalaCienteS()

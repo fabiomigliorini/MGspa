@@ -134,7 +134,7 @@ const publicarUnidade = (u) => {
 
 const classeCelula = (cel) => {
   if (cel.afastamento) return 'bg-purple-1 text-purple-8'
-  if (!cel.codescaladia) return 'text-grey-5'
+  if (!cel.codpontodia) return 'text-grey-5'
   // o domingo é folga como as outras: 5x2 são duas
   if (cel.tipo === 'F') return 'bg-green-1 text-green-8 text-weight-medium'
   if (cel.tipo === 'H') return 'bg-blue-grey-1 text-blue-grey-8'
@@ -399,33 +399,15 @@ onMounted(() => {
                         </div>
                       </td>
                       <td
-                        v-for="(cel, i) in c.dias"
+                        v-for="cel in c.dias"
                         :key="cel.data"
                         class="text-center cursor-pointer"
                         :class="classeCelula(cel)"
                         @click="abrirDia(c.codcolaborador, cel.data)"
                       >
                         <template v-if="cel.afastamento">{{ cel.afastamento }}</template>
-                        <template v-else-if="!cel.codescaladia">—</template>
-                        <template v-else-if="cel.tipo === 'F'">
-                          <span>Folga</span>
-                          <template v-if="cel.passou && i < 6">
-                            <q-icon
-                              v-if="cel.confirmada === true"
-                              name="check"
-                              size="14px"
-                              class="q-ml-xs"
-                            >
-                              <q-tooltip>Tirou a folga</q-tooltip>
-                            </q-icon>
-                            <div
-                              v-else-if="cel.confirmada === false"
-                              class="text-caption text-red-6"
-                            >
-                              não tirou
-                            </div>
-                          </template>
-                        </template>
+                        <template v-else-if="!cel.codpontodia">—</template>
+                        <template v-else-if="cel.tipo === 'F'">Folga</template>
                         <template v-else-if="cel.tipo === 'H'">Feriado</template>
                         <template v-else>
                           <span class="text-no-wrap">{{ textoHorarioCurto(cel.horario) }}</span>

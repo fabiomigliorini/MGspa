@@ -93,8 +93,8 @@ class PontoAejService
 
         foreach ($cods as $cod) {
             $ctx = $ap[$cod]['ctx'] ?? null;
-            // sem PIS fica fora da apuração e do AEJ (TASK-316)
-            if (!$ctx || !$ctx['colaborador']->bateponto || !$ctx['colaborador']->pispasep) {
+            // o AEJ identifica pelo CPF; o PIS só acha o dono da batida do relógio
+            if (!$ctx || !$ctx['colaborador']->bateponto) {
                 continue;
             }
             $col = $ctx['colaborador'];
@@ -176,7 +176,7 @@ class PontoAejService
                 // a falta sem justificativa e o banco do dia
                 $descanso = in_array($d['situacao'], ['folga', 'domingo'], true) && !$validas;
                 if ($descanso) {
-                    $comp = isset($compensatorias[$d['escala']['codescaladia'] ?? 0]);
+                    $comp = isset($compensatorias[$d['escala']['codpontodia'] ?? 0]);
                     $r07[] = ['07', $cod, $comp ? 4 : 1, $d['data'], '', ''];
                 }
                 if ($d['falta']) {
@@ -318,7 +318,7 @@ class PontoAejService
         return $horarios[$chave]['codigo'];
     }
 
-    /** As folgas que compensam domingo ou feriado trabalhado: [codescaladia => true]. */
+    /** As folgas que compensam domingo ou feriado trabalhado: [codpontodia => true]. */
     private static function folgasCompensatorias(array $cods, Carbon $ini, Carbon $fim): array
     {
         if (!$cods) {
@@ -327,11 +327,11 @@ class PontoAejService
         $in = implode(',', $cods);
         $ret = [];
         foreach (DB::select("
-            SELECT codescaladia FROM tblescaladia
+            SELECT codpontodia FROM tblpontodia
             WHERE codcolaborador IN ({$in}) AND data BETWEEN :ini AND :fim
-              AND codescaladiacompensada IS NOT NULL
+              AND codpontodiacompensada IS NOT NULL
         ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
-            $ret[(int) $l->codescaladia] = true;
+            $ret[(int) $l->codpontodia] = true;
         }
         return $ret;
     }

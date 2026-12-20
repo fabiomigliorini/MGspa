@@ -8,10 +8,18 @@ use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
 
 /**
- * As decisões do gerente ou do RH que o ponto pede (TASK-312): Paga ou Folga no
- * domingo e no feriado trabalhados, a folga a mais que compensa, a diária de CLT
- * com batida e o DSR da semana com falta ou atraso. Cada uma grava uma coisa só.
- * E a correção das contas do dia pelo RH (TASK-336).
+ * As decisões do gerente ou do RH que o ponto pede (TASK-312), cada uma gravando
+ * uma coisa só no dia do ponto (TASK-339, doc-12):
+ *
+ * - Paga ou Folga no domingo e no feriado trabalhados: a conta do dia com a carga
+ *   zero (pago) ou a carga do cargo (folga a mais), como correção.
+ * - A folga a mais que compensa: tblpontodia.codpontodiacompensada.
+ * - A diária de CLT com batida: as horas com a diária (desconsiderado) ou no ponto.
+ * - O DSR da semana: o totalizador dsr no domingo.
+ * - A correção das contas do dia pelo RH (TASK-336): carga e totalizadores.
+ *
+ * A decisão vira a correção do dia: a conta do ponto não a sobrescreve; desfazer
+ * volta à sugestão.
  */
 class PontoDecisaoService
 {
@@ -21,10 +29,10 @@ class PontoDecisaoService
         return (int) PontoService::convencaoNoDia($convencoes ?? PontoService::convencoes(), $data)->prazofolga;
     }
 
-    private static function escalaDia(int $codescaladia): object
+    private static function pontoDia(int $codpontodia): object
     {
-        $d = DB::selectOne('SELECT * FROM tblescaladia WHERE codescaladia = :cod', ['cod' => $codescaladia]);
-        abort_unless($d, 404, 'Dia da escala não encontrado.');
+        $d = DB::selectOne('SELECT * FROM tblpontodia WHERE codpontodia = :cod', ['cod' => $codpontodia]);
+        abort_unless($d, 404, 'Dia do ponto não encontrado.');
         return $d;
     }
 
@@ -37,107 +45,168 @@ class PontoDecisaoService
         return Carbon::parse($data)->dayOfWeekIso === 7 ? 'o domingo' : null;
     }
 
+    /** O dia apurado, com a conta pedida ($opcoes, ver PontoApuracaoService::apurar). */
+    private static function apurado(int $codcolaborador, string $data, array $opcoes = []): array
+    {
+        $c = Carbon::parse($data);
+        $ap = PontoService::apuracoes([$codcolaborador], $c, $c, [$codcolaborador => [$data => $opcoes]]);
+        $dia = $ap[$codcolaborador]['apuracao']['dias'][0] ?? null;
+        abort_unless($dia, 404, 'Colaborador não encontrado.');
+        return $dia;
+    }
+
+    /**
+     * Grava como correção a conta do ponto pedida pelas $opcoes. O DSR do domingo
+     * fica como estava. Sem autorização: quem chama autoriza.
+     */
+    public static function corrigirComOpcoes(object $pd, array $opcoes): void
+    {
+        $dia = static::apurado((int) $pd->codcolaborador, $pd->data, $opcoes);
+        abort_if($dia['impar'], 422, 'O dia tem batida ímpar: acerte as batidas antes.');
+        abort_unless($dia['correcao'], 422, 'Este dia não tem conta para decidir.');
+        $lista = array_values(array_filter($dia['sugestao'], fn($t) => $t['totalizador'] !== 'dsr'));
+        $dsr = array_filter($dia['gravado'] ? $dia['totalizadores'] : $dia['sugestao'], fn($t) => $t['totalizador'] === 'dsr');
+        PontoDiaService::gravarCorrecao((int) $pd->codpontodia, (int) $dia['cargasugerida'], array_merge($lista, array_values($dsr)));
+    }
+
+    /** Desfaz a decisão: o dia volta à conta do ponto. */
+    private static function voltarSugestao(object $pd): void
+    {
+        PontoDiaService::desfazerCorrecao((int) $pd->codpontodia);
+        PontoDiaService::regravar([(int) $pd->codcolaborador], $pd->data, $pd->data);
+    }
+
     // ------------------------------------------------------------------
     // Domingo e feriado trabalhados
     // ------------------------------------------------------------------
 
-    /** P paga (percentual do domingo ou do feriado), F folga a mais no prazo da convenção, null desfaz. */
-    public static function compensacao(int $codescaladia, ?string $compensacao): object
+    /**
+     * P paga (carga zero: tudo hora extra no percentual do domingo ou do feriado),
+     * F folga a mais (a carga do cargo, compensada por uma folga no prazo da
+     * convenção), null volta à conta do ponto.
+     */
+    public static function compensacao(int $codpontodia, ?string $compensacao): object
     {
-        $d = static::escalaDia($codescaladia);
+        $d = static::pontoDia($codpontodia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
         PontoService::recusaDiaFechado($d->data);
         abort_unless(static::descanso($d->data), 422, 'Paga ou Folga é só no domingo e no feriado.');
         if ($compensacao !== 'F') {
             $folga = DB::selectOne('
-                SELECT data FROM tblescaladia WHERE codescaladiacompensada = :cod LIMIT 1
-            ', ['cod' => $codescaladia]);
+                SELECT data FROM tblpontodia WHERE codpontodiacompensada = :cod LIMIT 1
+            ', ['cod' => $codpontodia]);
             if ($folga) {
                 abort(422, 'A folga de ' . Carbon::parse($folga->data)->format('d/m')
                     . ' compensa este dia: desfaça lá primeiro.');
             }
         }
-        DB::update('UPDATE tblescaladia SET compensacao = :c, alteracao = now(), codusuarioalteracao = :u
-            WHERE codescaladia = :cod', ['c' => $compensacao, 'u' => Auth::id(), 'cod' => $codescaladia]);
-        return static::escalaDia($codescaladia);
+        if ($compensacao === null) {
+            static::voltarSugestao($d);
+        } else {
+            $carga = $compensacao === 'P' ? 0 : PontoDiaService::cargaDoCargo((int) $d->codcolaborador, $d->data);
+            static::corrigirComOpcoes($d, ['carga' => $carga]);
+        }
+        return static::pontoDia($codpontodia);
     }
 
-    /** Na folga a mais, o domingo ou feriado marcado como Folga que ela compensa. */
-    public static function compensada(int $codescaladia, ?int $codcompensada): object
+    /** Na folga a mais, o domingo ou feriado trabalhado que ela compensa. */
+    public static function compensada(int $codpontodia, ?int $codcompensada): object
     {
-        $d = static::escalaDia($codescaladia);
+        $d = static::pontoDia($codpontodia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
         PontoService::recusaDiaFechado($d->data);
         abort_unless($d->tipo === 'F', 422, 'Só a folga compensa o domingo ou o feriado.');
         if ($codcompensada) {
-            $ok = collect(static::compensaveis((int) $d->codcolaborador, $d->data, $codescaladia))
-                ->contains(fn($c) => $c['codescaladia'] === $codcompensada);
+            $ok = collect(static::compensaveis((int) $d->codcolaborador, $d->data, $codpontodia))
+                ->contains(fn($c) => $c['codpontodia'] === $codcompensada);
             abort_unless($ok, 422, 'Esta folga não compensa esse dia: tem que ser um domingo ou feriado '
-                . 'marcado como Folga, no prazo da convenção, que nenhuma outra folga compensa.');
+                . 'trabalhado, no prazo da convenção, que nenhuma outra folga compensa e que não foi pago.');
         }
-        DB::update('UPDATE tblescaladia SET codescaladiacompensada = :c, alteracao = now(), codusuarioalteracao = :u
-            WHERE codescaladia = :cod', ['c' => $codcompensada, 'u' => Auth::id(), 'cod' => $codescaladia]);
-        return static::escalaDia($codescaladia);
+        DB::update('UPDATE tblpontodia SET codpontodiacompensada = :c, alteracao = now(), codusuarioalteracao = :u
+            WHERE codpontodia = :cod', ['c' => $codcompensada, 'u' => Auth::id(), 'cod' => $codpontodia]);
+
+        // a carga do domingo ou do feriado muda com a folga que o compensa
+        foreach (array_unique(array_filter([$d->codpontodiacompensada, $codcompensada])) as $cod) {
+            $c = static::pontoDia((int) $cod);
+            PontoDiaService::regravar([(int) $c->codcolaborador], $c->data, $c->data);
+        }
+        return static::pontoDia($codpontodia);
     }
 
-    /** Os domingos e feriados marcados como Folga, no prazo da convenção antes da folga, ainda sem folga. */
-    public static function compensaveis(int $codcolaborador, string $data, ?int $codescaladia): array
+    /**
+     * Os domingos e feriados trabalhados no prazo da convenção antes da folga, que
+     * nenhuma outra folga compensa e que não foram pagos (corrigidos com carga zero).
+     */
+    public static function compensaveis(int $codcolaborador, string $data, ?int $codpontodia): array
     {
         $linhas = DB::select('
-            SELECT d.codescaladia, d.data
-            FROM tblescaladia d
+            SELECT d.codpontodia, d.data
+            FROM tblpontodia d
             WHERE d.codcolaborador = :col
-              AND d.compensacao = \'F\'
               AND d.data < :data AND d.data >= :desde
+              AND (
+                  (d.correcao IS NOT NULL AND d.carga > 0)
+                  OR (d.correcao IS NULL AND EXISTS (
+                      SELECT 1 FROM tblbatida b WHERE b.codpontodia = d.codpontodia AND b.desconsiderada IS NOT TRUE
+                  ))
+              )
               AND NOT EXISTS (
-                  SELECT 1 FROM tblescaladia o
-                  WHERE o.codescaladiacompensada = d.codescaladia
-                    AND o.codescaladia <> :cod
+                  SELECT 1 FROM tblpontodia o
+                  WHERE o.codpontodiacompensada = d.codpontodia
+                    AND o.codpontodia <> :cod
               )
             ORDER BY d.data
         ', [
             'col' => $codcolaborador,
             'data' => $data,
             'desde' => Carbon::parse($data)->subDays(static::prazoFolga(null, $data))->toDateString(),
-            'cod' => $codescaladia ?? 0,
+            'cod' => $codpontodia ?? 0,
         ]);
-        return array_map(fn($l) => [
-            'codescaladia' => (int) $l->codescaladia,
-            'data' => $l->data,
-            'descanso' => static::descanso($l->data),
-        ], $linhas);
+        $ret = [];
+        foreach ($linhas as $l) {
+            if ($descanso = static::descanso($l->data)) {
+                $ret[] = ['codpontodia' => (int) $l->codpontodia, 'data' => $l->data, 'descanso' => $descanso];
+            }
+        }
+        return $ret;
     }
 
-    /** O que a janela do dia da escala mostra de Paga ou Folga. */
+    /**
+     * O que a janela do dia da escala mostra de Paga ou Folga. compensacao: F com a
+     * folga que compensa ou corrigido com carga; P corrigido com carga zero.
+     */
     public static function noDetalheDaEscala(int $codcolaborador, string $data, ?object $dia): array
     {
         $ret = [
             'descanso' => static::descanso($data),
-            'compensacao' => $dia->compensacao ?? null,
+            'compensacao' => null,
             'compensadapor' => null,
             'compensa' => null,
             'opcoes' => [],
             'prazo' => Carbon::parse($data)->addDays(static::prazoFolga(null, $data))->toDateString(),
         ];
-        if (!$dia) {
+        if (!$dia || empty($dia->codpontodia)) {
             return $ret;
         }
-        if (($dia->compensacao ?? null) === 'F') {
-            $ret['compensadapor'] = DB::selectOne('
-                SELECT data FROM tblescaladia WHERE codescaladiacompensada = :cod LIMIT 1
-            ', ['cod' => $dia->codescaladia])->data ?? null;
+        $ret['compensadapor'] = DB::selectOne('
+            SELECT data FROM tblpontodia WHERE codpontodiacompensada = :cod ORDER BY data LIMIT 1
+        ', ['cod' => $dia->codpontodia])->data ?? null;
+        if ($ret['compensadapor']) {
+            $ret['compensacao'] = 'F';
+        } elseif (!empty($dia->correcao) && $ret['descanso']) {
+            $ret['compensacao'] = (int) $dia->carga > 0 ? 'F' : 'P';
         }
         if ($dia->tipo === 'F') {
-            if ($dia->codescaladiacompensada) {
-                $c = DB::selectOne('SELECT codescaladia, data FROM tblescaladia WHERE codescaladia = :cod',
-                    ['cod' => $dia->codescaladiacompensada]);
+            if ($dia->codpontodiacompensada) {
+                $c = DB::selectOne('SELECT codpontodia, data FROM tblpontodia WHERE codpontodia = :cod',
+                    ['cod' => $dia->codpontodiacompensada]);
                 $ret['compensa'] = $c ? [
-                    'codescaladia' => (int) $c->codescaladia,
+                    'codpontodia' => (int) $c->codpontodia,
                     'data' => $c->data,
                     'descanso' => static::descanso($c->data),
                 ] : null;
             }
-            $ret['opcoes'] = static::compensaveis($codcolaborador, $data, (int) $dia->codescaladia);
+            $ret['opcoes'] = static::compensaveis($codcolaborador, $data, (int) $dia->codpontodia);
         }
         return $ret;
     }
@@ -146,17 +215,46 @@ class PontoDecisaoService
     // Diária de CLT com batida
     // ------------------------------------------------------------------
 
-    /** D: as horas ficam com a diária; P: entram no ponto; null desfaz. */
+    /**
+     * D: as horas ficam com a diária (carga zero, tudo desconsiderado); P: entram no
+     * ponto (a conta do ponto, assumida); null volta à conta do ponto.
+     */
     public static function diaria(int $coddiaria, ?string $ponto): object
     {
         $d = DB::selectOne('SELECT * FROM tbldiaria WHERE coddiaria = :cod', ['cod' => $coddiaria]);
         abort_unless($d, 404, 'Diária não encontrada.');
         abort_unless($d->codcolaborador, 422, 'A diária não é de colaborador: não entra no ponto.');
+        // a conta só lê a diária executada: decidir antes travaria o dia na conta sem ela
+        abort_unless($ponto === null || $d->execucao, 422, 'A diária não está executada: não entra no ponto.');
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
         PontoService::recusaDiaFechado($d->data);
-        DB::update('UPDATE tbldiaria SET ponto = :p, alteracao = now(), codusuarioalteracao = :u
-            WHERE coddiaria = :cod', ['p' => $ponto, 'u' => Auth::id(), 'cod' => $coddiaria]);
-        return DB::selectOne('SELECT * FROM tbldiaria WHERE coddiaria = :cod', ['cod' => $coddiaria]);
+        $codpontodia = PontoDiaService::codpontodia((int) $d->codcolaborador, $d->data);
+        abort_unless($codpontodia, 422, 'O dia da diária não está na escala.');
+        $pd = static::pontoDia($codpontodia);
+        if ($ponto === null) {
+            static::voltarSugestao($pd);
+        } else {
+            static::corrigirComOpcoes($pd, $ponto === 'D' ? ['diaria' => true] : []);
+        }
+        return $d;
+    }
+
+    /**
+     * A execução da diária desfeita leva junto a decisão dela no dia (a correção do RH):
+     * o dia volta à conta do ponto. No período fechado, recusa.
+     */
+    public static function desfazerDiaria(int $codcolaborador, string $data): void
+    {
+        $codpontodia = PontoDiaService::codpontodia($codcolaborador, $data);
+        if (!$codpontodia) {
+            return;
+        }
+        $pd = static::pontoDia($codpontodia);
+        if (!$pd->correcao) {
+            return;
+        }
+        PontoService::recusaDiaFechado($data);
+        static::voltarSugestao($pd);
     }
 
     // ------------------------------------------------------------------
@@ -164,76 +262,76 @@ class PontoDecisaoService
     // ------------------------------------------------------------------
 
     /**
-     * Desconta ou não desconta o DSR da semana (segunda a domingo). A semana é do
-     * período do domingo; a decisão grava as faltas e os atrasos de agora: se
-     * mudarem, volta à sugestão do ponto, que desconta (TASK-336).
+     * Desconta ou não desconta o DSR da semana (segunda a domingo): o totalizador
+     * dsr no domingo, que vira correção (o resto da conta do domingo fica como está).
+     * O domingo sem dia ganha o dia (folga).
      */
-    public static function dsr(int $codcolaborador, string $semana, bool $desconta, ?string $motivo): object
+    public static function dsr(int $codcolaborador, string $semana, bool $desconta): object
     {
         $seg = E::segunda($semana)->toDateString();
         $dom = Carbon::parse($seg)->addDays(6)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $dom);
         PontoService::recusaDiaFechado($dom);
-        $s = static::semana($codcolaborador, $seg);
+        $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($seg), Carbon::parse($dom))[$codcolaborador] ?? null;
+        $s = $ap['apuracao']['semanas'][0] ?? null;
         abort_unless($s && ($s['faltas'] || $s['atrasos']), 422,
             'A semana não tem falta nem atraso de mais de 2 h: o DSR não se decide.');
-        $motivo = trim((string) $motivo) ?: null;
-        DB::insert('
-            INSERT INTO tblpontodsr (codcolaborador, semana, desconta, faltas, atrasos, motivo, codusuariocriacao, codusuarioalteracao)
-            VALUES (:col, :seg, :d, :f, :a, :m, :u1, :u2)
-            ON CONFLICT (codcolaborador, semana) DO UPDATE
-            SET desconta = EXCLUDED.desconta, faltas = EXCLUDED.faltas, atrasos = EXCLUDED.atrasos,
-                motivo = EXCLUDED.motivo, alteracao = now(), codusuarioalteracao = EXCLUDED.codusuarioalteracao
-        ', ['col' => $codcolaborador, 'seg' => $seg, 'd' => $desconta, 'f' => $s['faltas'], 'a' => $s['atrasos'],
-            'm' => $motivo, 'u1' => Auth::id(), 'u2' => Auth::id()]);
-        return DB::selectOne('SELECT * FROM tblpontodsr WHERE codcolaborador = :col AND semana = :seg',
-            ['col' => $codcolaborador, 'seg' => $seg]);
+        return static::gravarDsr($codcolaborador, $dom, $desconta, (int) $s['carga']);
     }
 
-    /** A semana do DSR apurada agora: faltas e atrasos. */
-    private static function semana(int $codcolaborador, string $seg): ?array
+    /**
+     * Liga ou desliga o totalizador dsr no domingo, como correção (o resto da conta
+     * do domingo fica como está). Sem autorização: quem chama autoriza.
+     */
+    public static function gravarDsr(int $codcolaborador, string $dom, bool $desconta, int $carga): object
     {
-        $dom = Carbon::parse($seg)->addDays(6);
-        $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($seg), $dom)[$codcolaborador] ?? null;
-        return $ap['apuracao']['semanas'][0] ?? null;
+        $codpontodia = PontoDiaService::criar($codcolaborador, $dom, 'F', 'DSR');
+        abort_unless($codpontodia, 422, 'O domingo está fora do contrato ou sem setor no período do RH.');
+        $dia = static::apurado($codcolaborador, $dom);
+        $base = $dia['gravado'] ? $dia['totalizadores'] : $dia['sugestao'];
+        $lista = array_values(array_filter($base, fn($t) => $t['totalizador'] !== 'dsr'));
+        if ($desconta) {
+            $lista[] = PontoApuracaoService::totalizador('dsr', null, $carga);
+        }
+        PontoDiaService::gravarCorrecao($codpontodia, $dia['gravado'] ? (int) $dia['carga'] : (int) $dia['cargasugerida'], $lista);
+        return static::pontoDia($codpontodia);
     }
 
+    /** Volta à conta do ponto no domingo da semana. */
     public static function desfazerDsr(int $codcolaborador, string $semana): void
     {
-        $seg = E::segunda($semana)->toDateString();
-        $dom = Carbon::parse($seg)->addDays(6)->toDateString();
+        $dom = E::segunda($semana)->addDays(6)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $dom);
         PontoService::recusaDiaFechado($dom);
-        DB::delete('DELETE FROM tblpontodsr WHERE codcolaborador = :col AND semana = :seg',
-            ['col' => $codcolaborador, 'seg' => $seg]);
+        if ($codpontodia = PontoDiaService::codpontodia($codcolaborador, $dom)) {
+            static::voltarSugestao(static::pontoDia($codpontodia));
+        }
     }
 
     // ------------------------------------------------------------------
-    // Correção das contas do dia pelo RH (TASK-336)
+    // Correção das contas do dia pelo RH (TASK-336, TASK-339)
     // ------------------------------------------------------------------
 
     /**
-     * Os totalizadores do dia corrigidos pelo RH, no lugar dos do ponto: uma linha
-     * por totalizador, filha do dia da escala (tblescaladiatotalizador). A conta do
-     * ponto é só a sugestão; recusa apenas quando os do saldo (banco + extra - falta -
-     * atraso) não somam o saldo do dia. Adicional noturno e intervalo ficam à parte.
+     * A carga e os totalizadores do dia pelo RH, no lugar dos do ponto. A conta do
+     * ponto é só a sugestão; a única trava é a soma dos do saldo (banco + extra +
+     * desconsiderado - falta - atraso - abono) bater com o trabalhado menos a carga.
+     * Noturno, intervalo, interjornada e DSR ficam à parte.
      * $totalizadores: [[totalizador, percentual, minutos], ...]
      */
-    public static function correcao(int $codcolaborador, string $data, array $totalizadores): void
+    public static function correcao(int $codcolaborador, string $data, ?int $carga, array $totalizadores): void
     {
         PontoService::autorizaRh();
         $data = Carbon::parse($data)->toDateString();
         PontoService::recusaDiaFechado($data);
-        $c0 = Carbon::parse($data);
-        $dia = PontoService::apuracoes([$codcolaborador], $c0, $c0)[$codcolaborador]['apuracao']['dias'][0] ?? null;
-        abort_unless($dia, 404, 'Colaborador não encontrado.');
+        $dia = static::apurado($codcolaborador, $data);
         abort_if($dia['impar'] && !$dia['hoje'], 422, 'O dia tem batida ímpar: acerte as batidas antes de corrigir as contas.');
         $corr = $dia['correcao'] ?? null;
         abort_unless($corr, 422, 'Este dia não tem conta para corrigir.');
-        $codescaladia = DB::selectOne('
-            SELECT codescaladia FROM tblescaladia WHERE codcolaborador = :col AND data = :data
-        ', ['col' => $codcolaborador, 'data' => $data])?->codescaladia;
-        abort_unless($codescaladia, 422, 'O dia não está na escala.');
+        $codpontodia = PontoDiaService::codpontodia($codcolaborador, $data);
+        abort_unless($codpontodia, 422, 'O dia não está na escala.');
+        $carga = $carga ?? (int) $corr['carga'];
+        abort_if($carga < 0, 422, 'A carga não pode ser negativa.');
 
         // uma linha por totalizador e percentual
         $lista = [];
@@ -246,38 +344,31 @@ class PontoDecisaoService
                 abort_unless(in_array($pct, $corr['percentuais'], true), 422, "Hora extra de {$pct}% não é da convenção do dia.");
             }
             $min = (int) ($t['minutos'] ?? 0);
-            abort_if($tipo !== 'banco' && $min < 0, 422, 'Só o banco de horas leva sinal.');
+            abort_if(!in_array($tipo, PontoApuracaoService::TOTALIZADORES_SINAL, true) && $min < 0, 422,
+                'Só o banco de horas e o desconsiderado levam sinal.');
             $k = "{$tipo}|{$pct}";
             $lista[$k] = PontoApuracaoService::totalizador($tipo, $pct, ($lista[$k]['minutos'] ?? 0) + $min);
         }
+        $lista = array_values(array_filter($lista, fn($t) => $t['minutos'] !== 0));
         $soma = PontoApuracaoService::somaSaldo($lista);
-        abort_unless($soma === $corr['alvo'], 422, sprintf(
-            'A correção soma %s, e o saldo do dia é %s.',
+        $alvo = (int) $corr['trabalhado'] - $carga;
+        abort_unless($soma === $alvo, 422, sprintf(
+            'A correção soma %s, e o trabalhado menos a carga é %s.',
             static::textoMinutos($soma),
-            static::textoMinutos($corr['alvo'])
+            static::textoMinutos($alvo)
         ));
-
-        DB::delete('DELETE FROM tblescaladiatotalizador WHERE codescaladia = :cod', ['cod' => $codescaladia]);
-        foreach ($lista as $t) {
-            DB::insert('
-                INSERT INTO tblescaladiatotalizador
-                    (codescaladia, totalizador, percentual, minutos, codusuariocriacao, codusuarioalteracao)
-                VALUES (:cod, :t, :p, :m, :u1, :u2)
-            ', ['cod' => $codescaladia, 't' => $t['totalizador'], 'p' => $t['percentual'], 'm' => $t['minutos'],
-                'u1' => Auth::id(), 'u2' => Auth::id()]);
-        }
+        PontoDiaService::gravarCorrecao($codpontodia, $carga, $lista);
     }
 
-    /** Volta à sugestão do ponto: apaga os totalizadores do RH no dia. */
+    /** Volta à sugestão do ponto no dia. */
     public static function desfazerCorrecao(int $codcolaborador, string $data): void
     {
         PontoService::autorizaRh();
         $data = Carbon::parse($data)->toDateString();
         PontoService::recusaDiaFechado($data);
-        DB::delete('
-            DELETE FROM tblescaladiatotalizador
-            WHERE codescaladia IN (SELECT codescaladia FROM tblescaladia WHERE codcolaborador = :col AND data = :data)
-        ', ['col' => $codcolaborador, 'data' => $data]);
+        if ($codpontodia = PontoDiaService::codpontodia($codcolaborador, $data)) {
+            static::voltarSugestao(static::pontoDia($codpontodia));
+        }
     }
 
     /** 144 → +2:24; -504 → -8:24 */

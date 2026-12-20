@@ -21,8 +21,12 @@ class EscalaDiaRequest extends FormRequest
             'data' => 'required|date',
             'tipo' => 'required|in:T,F,H',
             'horario' => 'nullable|array',
-            'horario.*' => 'array|size:2',
-            'codunidadenegocio' => 'nullable|integer|exists:tblunidadenegocio,codunidadenegocio',
+            // cada turno: [entrada, saida] ou [entrada, saida, codsetor] (TASK-339)
+            // com regra no setor, o validated() só devolve as posições que têm regra: as três precisam
+            'horario.*' => 'array|min:2|max:3',
+            'horario.*.0' => 'required|string',
+            'horario.*.1' => 'required|string',
+            'horario.*.2' => 'nullable|integer|exists:tblsetor,codsetor',
             'codsetor' => 'nullable|integer|exists:tblsetor,codsetor',
             'motivo' => 'nullable|string|max:500',
         ];

@@ -75,15 +75,20 @@ class PontoBancoService
             $desde[$cod] = $f ? Carbon::parse($f->data)->addDay()->toDateString() : PontoService::INICIO;
         }
 
-        // os dias dos períodos fechados vêm gravados; os dos abertos, apurados na hora
+        // os dias dos períodos fechados vêm gravados (o totalizador banco do dia); os dos
+        // abertos, apurados na hora
         $fechado = PontoService::ultimoDiaFechado();
         $mov = [];
         if ($fechado) {
             foreach (DB::select("
-                SELECT codcolaborador, data, banco FROM tblpontodia
-                WHERE codcolaborador IN ({$in}) AND banco <> 0 AND data <= :ate AND data <= :fechado
-                  AND data >= :desde
-                ORDER BY data
+                SELECT d.codcolaborador, d.data, sum(t.minutos) AS banco
+                FROM tblpontodia d
+                JOIN tblpontodiatotalizador t ON t.codpontodia = d.codpontodia AND t.totalizador = 'banco'
+                WHERE d.codcolaborador IN ({$in}) AND d.data <= :ate AND d.data <= :fechado
+                  AND d.data >= :desde
+                GROUP BY d.codcolaborador, d.data
+                HAVING sum(t.minutos) <> 0
+                ORDER BY d.data
             ", ['ate' => $ate, 'fechado' => $fechado, 'desde' => min($desde)]) as $l) {
                 if ($l->data >= $desde[(int) $l->codcolaborador]) {
                     $mov[(int) $l->codcolaborador][] = ['data' => $l->data, 'minutos' => (int) $l->banco, 'tipo' => 'dia'];

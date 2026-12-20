@@ -7,16 +7,11 @@ import { escalaStore } from 'stores/escala'
 import { pontoStore } from 'stores/ponto'
 import { formataData, formataDiaSemana, formataTimestamp } from '@components/formatters'
 import { agora, hoje, paraDate } from '@components/utils/datas'
-import {
-  minutosHorario,
-  nomeCurto,
-  textoHorario,
-  textoRetrato,
-  textoSemana,
-} from 'src/utils/escala'
+import { minutosHorario, nomeCurto, textoHorario, textoSemana } from 'src/utils/escala'
 import {
   TIPOS_ATESTADO,
   classeBatida,
+  comSinal,
   corSaldo,
   formataHora,
   formataSaldo,
@@ -103,28 +98,23 @@ const textoDoDia = computed(() => {
   if (!d) return 'Sem escala neste dia'
   if (d.tipo === 'F') return 'Folga'
   if (d.tipo === 'H') return 'Feriado'
-  const fora =
-    d.codunidadenegocio && d.codunidadenegocio !== det.value.codunidadenegocio
-      ? ' · em outra unidade'
-      : d.codsetor && d.codsetor !== det.value.codsetor
-        ? ' · em outro setor'
-        : ''
+  const turnos = d.turnos || []
+  const fora = turnos.some((t) => t.codunidadenegocio !== det.value.codunidadenegocio)
+    ? ' · em outra unidade'
+    : turnos.some((t) => t.codsetor !== det.value.codsetor)
+      ? ' · em outro setor'
+      : ''
   return (textoHorario(d.horario) || 'Trabalho') + fora
 })
 
+// alterado depois de publicado, com menos de 10 dias de antecedência
 const ultimaAntecedencia = computed(() => {
-  const a = det.value?.alteracoes?.[0]
-  return a && a.antecedencia !== null && a.antecedencia < 10 ? a.antecedencia : null
+  const d = det.value?.dia
+  return d?.alterada && d.antecedencia !== null && d.antecedencia < 10 ? d.antecedencia : null
 })
 
 const podeTrocar = computed(
   () => det.value?.podeeditar && det.value?.dia?.tipo === 'F' && !domingo.value,
-)
-
-// Tirou/Não tirou é da folga de segunda a sábado; o domingo é fixo.
-const podeConfirmar = computed(
-  () =>
-    det.value?.podeeditar && det.value?.dia?.tipo === 'F' && det.value?.passou && !domingo.value,
 )
 
 // Batidas do relógio (TASK-309) e do dispositivo (TASK-313) no dia
@@ -202,11 +192,12 @@ const totalizadoresSaldo = computed(() => (pdia.value?.totalizadores || []).filt
 const totalizadoresParte = computed(() => (pdia.value?.totalizadores || []).filter((t) => !t.saldo))
 
 const textoTotalizador = (t) =>
-  t.totalizador === 'banco' ? formataSaldo(t.minutos) : formataHora(t.minutos)
+  comSinal(t.totalizador) ? formataSaldo(t.minutos) : formataHora(t.minutos)
 
 const corTotalizador = (t) => {
   if (t.totalizador === 'banco') return corSaldo(t.minutos)
   if (t.totalizador === 'extra') return 'text-blue-8'
+  if (t.totalizador === 'abono' || t.totalizador === 'desconsiderado') return 'text-grey-7'
   return 'text-negative'
 }
 
@@ -265,14 +256,15 @@ const podeUsarPadrao = computed(
     (det.value?.dia?.tipo !== 'T' || !mesmoHorario(det.value.dia.horario, det.value.padrao)),
 )
 
-const foraDoCadastro = computed(() => {
-  const d = det.value?.dia
-  return (
-    !!d &&
-    ((d.codunidadenegocio && d.codunidadenegocio !== det.value.codunidadenegocio) ||
-      (d.codsetor && d.codsetor !== det.value.codsetor))
-  )
-})
+// algum turno fora do setor do cadastro
+const foraDoCadastro = computed(() =>
+  (det.value?.dia?.turnos || []).some((t) => t.codsetor !== det.value.codsetor),
+)
+
+// onde: a unidade e o setor de cada turno; sem turno, os do cadastro
+const textoLugares = computed(() =>
+  (det.value?.lugares || []).map((l) => `${l.unidade} · ${l.setor}`).join(' / '),
+)
 
 const validas = computed(() => (pdia.value?.batidas || []).filter((b) => b.tipo !== 'D'))
 
@@ -525,19 +517,6 @@ const salvarTroca = async () => {
   }
 }
 
-// --- tirou a folga? ---
-
-const confirmar = async (confirmada) => {
-  const ret =
-    confirmada === null
-      ? await sEscala.desconfirmar(det.value.dia.codescaladia)
-      : await sEscala.confirmar(det.value.dia.codescaladia, confirmada)
-  if (ret) {
-    emit('alterou')
-    carregar()
-  }
-}
-
 // --- Paga ou Folga no domingo e no feriado trabalhados (TASK-312) ---
 
 const comp = computed(() => det.value?.compensacao || {})
@@ -571,7 +550,7 @@ const legendaCompensacao = computed(() => {
 })
 
 const marcarCompensacao = async (c) => {
-  if (await sPonto.compensacao(det.value.dia.codescaladia, c)) {
+  if (await sPonto.compensacao(det.value.dia.codpontodia, c)) {
     emit('alterou')
     carregar()
   }
@@ -579,7 +558,7 @@ const marcarCompensacao = async (c) => {
 
 // Na folga: qual domingo ou feriado trabalhado ela compensa
 const marcarCompensada = async (cod) => {
-  if (await sPonto.compensada(det.value.dia.codescaladia, cod)) {
+  if (await sPonto.compensada(det.value.dia.codpontodia, cod)) {
     emit('alterou')
     carregar()
   }
@@ -812,12 +791,7 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                   <q-item-label>
                     Bateu ponto na folga: {{ det.batidas.horas.join(' · ') }}
                   </q-item-label>
-                  <q-item-label caption>
-                    No {{ textoRelogios }}
-                    <template v-if="podeConfirmar && det.dia.confirmada === null">
-                      · confirme se tirou a folga
-                    </template>
-                  </q-item-label>
+                  <q-item-label caption> No {{ textoRelogios }} </q-item-label>
                 </q-item-section>
               </q-item>
               <q-item v-else-if="det.batidas && !ponto">
@@ -911,7 +885,7 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                   <q-icon name="store" color="grey-6" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label>{{ det.lugar.unidade }} · {{ det.lugar.setor }}</q-item-label>
+                  <q-item-label>{{ textoLugares }}</q-item-label>
                   <q-item-label caption>
                     Unidade e setor do dia{{ foraDoCadastro ? ' · fora do cadastro' : '' }}
                   </q-item-label>
@@ -974,7 +948,7 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
               <!-- O DSR DA SEMANA: o ponto desconta; o gerente ou o RH liga e desliga (TASK-336) -->
               <q-item v-if="semanaDsr && det.podeeditar">
                 <q-item-section avatar>
-                  <q-icon name="event_busy" :color="semanaDsr.mudou ? 'orange-8' : 'grey-6'" />
+                  <q-icon name="event_busy" color="grey-6" />
                 </q-item-section>
                 <q-item-section>
                   <q-item-label>
@@ -983,9 +957,6 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                   <q-item-label caption>
                     Semana de {{ textoSemana(semanaDsr.inicio) }} ·
                     {{ textoFaltasSemana(semanaDsr) }}
-                    <template v-if="semanaDsr.mudou">
-                      · as faltas mudaram: voltou a descontar</template
-                    >
                     <template v-if="ponto.dsrfechado">
                       · o período do domingo está fechado</template
                     >
@@ -1095,17 +1066,15 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                 </q-item-section>
               </q-item>
 
-              <q-item v-for="a in det.alteracoes" :key="a.codescalaalteracao">
+              <q-item v-if="det.dia?.alterada">
                 <q-item-section avatar>
-                  <q-icon :name="a.troca ? 'swap_horiz' : 'edit'" color="grey-6" />
+                  <q-icon name="edit" color="grey-6" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label>{{ a.usuario }}, em {{ formataTimestamp(a.criacao) }}</q-item-label>
-                  <q-item-label caption>
-                    {{ textoRetrato(a.antes) }} → {{ textoRetrato(a.depois) }}
-                    <template v-if="a.troca">· troca com {{ nomeCurto(a.troca) }}</template>
-                    <template v-if="a.motivo"> · motivo: {{ a.motivo }}</template>
+                  <q-item-label>
+                    {{ det.dia.usuarioalteracao }}, em {{ formataTimestamp(det.dia.alteracao) }}
                   </q-item-label>
+                  <q-item-label caption>Alterado depois da publicação</q-item-label>
                 </q-item-section>
               </q-item>
 
@@ -1207,95 +1176,25 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                     <q-item-label
                       >É a folga a mais de um domingo ou feriado trabalhado?</q-item-label
                     >
-                    <q-item-label caption>Marcados como Folga nos 15 dias antes</q-item-label>
+                    <q-item-label caption>
+                      Trabalhados no prazo da convenção, sem outra folga que compense
+                    </q-item-label>
                   </q-item-section>
                 </q-item>
                 <div class="row justify-end q-px-md q-pb-sm q-gutter-sm">
                   <q-btn
                     v-for="o in comp.opcoes"
-                    :key="o.codescaladia"
+                    :key="o.codpontodia"
                     flat
                     dense
                     no-caps
                     color="primary"
                     :label="`Compensa o ${textoDescanso(o)}`"
                     :disable="sPonto.salvando"
-                    @click="marcarCompensada(o.codescaladia)"
+                    @click="marcarCompensada(o.codpontodia)"
                   />
                 </div>
               </template>
-
-              <q-item v-if="podeConfirmar">
-                <q-item-section avatar>
-                  <q-icon
-                    :name="
-                      det.dia.confirmada === true
-                        ? 'check_circle'
-                        : det.dia.confirmada === false
-                          ? 'cancel'
-                          : 'help'
-                    "
-                    :color="
-                      det.dia.confirmada === true
-                        ? 'green-6'
-                        : det.dia.confirmada === false
-                          ? 'red-5'
-                          : 'grey-6'
-                    "
-                  />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label v-if="det.dia.confirmada === true">Tirou a folga</q-item-label>
-                  <q-item-label v-else-if="det.dia.confirmada === false"
-                    >Não tirou a folga</q-item-label
-                  >
-                  <q-item-label v-else>Tirou a folga?</q-item-label>
-                  <q-item-label caption>
-                    <template v-if="det.dia.confirmadapelorelogio">
-                      Confirmado pelo relógio em {{ formataTimestamp(det.dia.confirmacao) }}, sem
-                      batida no dia
-                    </template>
-                    <template v-else-if="det.dia.confirmacao">
-                      Confirmado em {{ formataTimestamp(det.dia.confirmacao) }}
-                    </template>
-                    <template v-else>Sem confirmação, a folga conta como tirada</template>
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-              <div v-if="podeConfirmar" class="row justify-end q-px-md q-pb-sm q-gutter-sm">
-                <q-btn
-                  v-if="det.dia.confirmada !== null"
-                  flat
-                  dense
-                  no-caps
-                  label="Desfazer"
-                  color="grey-7"
-                  :disable="det.dia.confirmadapelorelogio"
-                  @click="confirmar(null)"
-                >
-                  <q-tooltip v-if="det.dia.confirmadapelorelogio">
-                    Sem batida no dia, o relógio confirma de novo. Se não tirou, marque Não tirou
-                  </q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="det.dia.confirmada !== true"
-                  flat
-                  dense
-                  no-caps
-                  label="Tirou"
-                  color="green-7"
-                  @click="confirmar(true)"
-                />
-                <q-btn
-                  v-if="det.dia.confirmada !== false"
-                  flat
-                  dense
-                  no-caps
-                  label="Não tirou"
-                  color="red-5"
-                  @click="confirmar(false)"
-                />
-              </div>
             </q-list>
           </div>
         </div>

@@ -227,6 +227,13 @@ class PontoController extends Controller
         )]));
     }
 
+    public function mudarDiaBatida(int $codbatida, PontoBatidaDiaRequest $request)
+    {
+        PontoService::autorizaVer();
+        $d = $request->validated();
+        return $this->transacao(fn() => response()->json(['data' => PontoBatidaService::mudarDia($codbatida, $d['data'])]));
+    }
+
     public function tratarBatida(int $codbatida, PontoTratamentoRequest $request)
     {
         PontoService::autorizaVer();
@@ -241,17 +248,17 @@ class PontoController extends Controller
     // Decisões do dia: Paga ou Folga, folga a mais, diária e DSR
     // ------------------------------------------------------------------
 
-    public function compensacao(int $codescaladia, PontoCompensacaoRequest $request)
+    public function compensacao(int $codpontodia, PontoCompensacaoRequest $request)
     {
         $c = $request->validated()['compensacao'];
-        return $this->transacao(fn() => response()->json(['data' => PontoDecisaoService::compensacao($codescaladia, $c)]));
+        return $this->transacao(fn() => response()->json(['data' => PontoDecisaoService::compensacao($codpontodia, $c)]));
     }
 
-    public function compensada(int $codescaladia, PontoCompensadaRequest $request)
+    public function compensada(int $codpontodia, PontoCompensadaRequest $request)
     {
-        $c = $request->validated()['codescaladiacompensada'];
+        $c = $request->validated()['codpontodiacompensada'];
         return $this->transacao(fn() => response()->json(['data' => PontoDecisaoService::compensada(
-            $codescaladia, $c ? (int) $c : null
+            $codpontodia, $c ? (int) $c : null
         )]));
     }
 
@@ -265,7 +272,7 @@ class PontoController extends Controller
     {
         $d = $request->validated();
         return $this->transacao(fn() => response()->json(['data' => PontoDecisaoService::dsr(
-            (int) $d['codcolaborador'], $d['semana'], (bool) $d['desconta'], $d['motivo'] ?? null
+            (int) $d['codcolaborador'], $d['semana'], (bool) $d['desconta']
         )]));
     }
 
@@ -277,12 +284,13 @@ class PontoController extends Controller
         });
     }
 
-    // a correção das contas do dia pelo RH (TASK-336)
+    // a correção das contas do dia pelo RH: a carga e os totalizadores (TASK-336, TASK-339)
     public function correcao(PontoCorrecaoRequest $request)
     {
         $d = $request->validated();
         return $this->transacao(function () use ($d) {
-            PontoDecisaoService::correcao((int) $d['codcolaborador'], $d['data'], $d['totalizadores']);
+            PontoDecisaoService::correcao((int) $d['codcolaborador'], $d['data'],
+                isset($d['carga']) ? (int) $d['carga'] : null, $d['totalizadores']);
             return response()->json(['data' => null]);
         });
     }

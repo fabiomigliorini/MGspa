@@ -539,20 +539,19 @@ class RelogioPontoService
 
     /**
      * A batida do Secullum (TASK-86) traz, no lugar do PIS, o número do colaborador
-     * no ponto (tblcolaborador.numeroponto): liga a batida ao colaborador contratado
-     * no dia. Passa por todas as batidas do relógio ainda sem colaborador, então o
-     * número cadastrado depois casa quando o arquivo for importado de novo. A batida
-     * nova em dia sem escala cria o dia da escala com o horário padrão, como em
-     * diasDasBatidas. Devolve quantos dias nasceram.
+     * no ponto (tblcolaborador.numeroponto): liga a batida ao dia do colaborador
+     * contratado no dia, que diz de quem ela é (TASK-342); o dia que não existe nasce,
+     * como na batida em dia sem escala. Passa por todas as batidas do relógio ainda
+     * sem dia, então o número cadastrado depois casa quando o arquivo for importado de
+     * novo. Devolve quantos dias nasceram.
      */
     private static function casarNumeroPonto(RelogioPonto $relogio): int
     {
         $virada = (int) PontoApuracaoService::VIRADA;
         $casadas = DB::select("
-            UPDATE tblbatida b
-            SET codcolaborador = m.codcolaborador
+            SELECT m.codcolaborador, m.dia, array_to_string(array_agg(m.codbatida), ',') AS codbatidas
             FROM (
-                SELECT s.codbatida, (
+                SELECT s.codbatida, (s.batida - interval '{$virada} minutes')::date AS dia, (
                     SELECT c.codcolaborador
                     FROM tblcolaborador c
                     WHERE ltrim(trim(c.numeroponto), '0') = s.pis::text
@@ -562,20 +561,33 @@ class RelogioPontoService
                     LIMIT 1
                 ) AS codcolaborador
                 FROM tblbatida s
-                WHERE s.codrelogioponto = :cod AND s.codcolaborador IS NULL
+                WHERE s.codrelogioponto = :cod AND s.codpontodia IS NULL
             ) m
-            WHERE b.codbatida = m.codbatida AND m.codcolaborador IS NOT NULL
-            RETURNING b.codcolaborador, b.batida
+            WHERE m.codcolaborador IS NOT NULL
+            GROUP BY m.codcolaborador, m.dia
         ", ['cod' => $relogio->codrelogioponto]);
 
-        $lista = [];
-        foreach ($casadas as $b) {
-            $dia = PontoBatidaService::diaDaBatida($b->batida);
-            if ($dia >= PontoService::INICIO) {
-                $lista["{$b->codcolaborador}|{$dia}"] = [(int) $b->codcolaborador, $dia];
+        $criados = 0;
+        $pares = [];
+        foreach ($casadas as $c) {
+            $cod = (int) $c->codcolaborador;
+            $existia = PontoDiaService::codpontodia($cod, $c->dia);
+            $codpontodia = PontoDiaService::criar($cod, $c->dia, 'T', 'Batida em dia sem escala', true);
+            if (!$codpontodia) {
+                continue;
             }
+            if (!$existia) {
+                $criados++;
+            }
+            $codbatidas = implode(',', array_map('intval', explode(',', $c->codbatidas)));
+            DB::update("UPDATE tblbatida SET codpontodia = :d WHERE codbatida IN ({$codbatidas}) AND codpontodia IS NULL",
+                ['d' => $codpontodia]);
+            $pares[] = [$cod, $c->dia];
         }
-        return $lista ? PontoService::garantirDiasDaEscala(array_values($lista)) : 0;
+        if ($pares) {
+            PontoDiaService::recalcular($pares);
+        }
+        return $criados;
     }
 
     /**
@@ -651,14 +663,16 @@ class RelogioPontoService
 
         $linhas = DB::select("
             WITH b AS (
-                SELECT b.codrelogioponto, b.pis, b.codcolaborador,
+                SELECT b.codrelogioponto, b.pis, bd.codcolaborador,
                     json_agg(to_char(b.batida, 'HH24:MI') ORDER BY b.batida) AS horas
                 FROM tblbatida b
+                LEFT JOIN tblpontodia bd ON bd.codpontodia = b.codpontodia
                 WHERE b.batida >= :ini AND b.batida < :fim
                   AND b.codrelogioponto IS NOT NULL
-                GROUP BY b.codrelogioponto, b.pis, b.codcolaborador
+                GROUP BY b.codrelogioponto, b.pis, bd.codcolaborador
             ), q AS (
-                -- a do Secullum já vem com o colaborador, pelo número do ponto (TASK-86); a do Henry, pelo PIS
+                -- a batida no dia já sabe de quem é, pelo dia (TASK-342; a do Secullum casa pelo
+                -- número do ponto, TASK-86); a sem dia, pelo PIS
                 SELECT b.codrelogioponto, b.pis, b.horas,
                     COALESCE(pc.codpessoa, pe.codpessoa) AS codpessoa,
                     COALESCE(pc.pessoa, pe.pessoa) AS pessoa,
@@ -679,9 +693,9 @@ class RelogioPontoService
                     LIMIT 1
                 ) pe ON true
             )
-            SELECT q.*, d.codescaladia, d.tipo, d.confirmada
+            SELECT q.*, d.codpontodia, d.tipo
             FROM q
-            LEFT JOIN tblescaladia d ON d.codcolaborador = q.codcolaborador AND d.data = :data
+            LEFT JOIN tblpontodia d ON d.codcolaborador = q.codcolaborador AND d.data = :data
             ORDER BY q.pessoa NULLS LAST, q.nomerelogio NULLS LAST, q.pis
         ", [
             'ini' => $data,
@@ -701,10 +715,9 @@ class RelogioPontoService
                 'nomerelogio' => $l->nomerelogio,
                 'codcolaborador' => $l->codcolaborador ? (int) $l->codcolaborador : null,
                 'horas' => $horas,
-                'escala' => $l->codescaladia ? [
-                    'codescaladia' => (int) $l->codescaladia,
+                'escala' => $l->codpontodia ? [
+                    'codpontodia' => (int) $l->codpontodia,
                     'tipo' => $l->tipo,
-                    'confirmada' => $l->confirmada,
                 ] : null,
                 'folgacombatida' => $folgaComBatida,
             ];
@@ -715,26 +728,27 @@ class RelogioPontoService
         }
 
         // os aparelhos da loja (REP-P, TASK-313): um por dispositivo que bateu ponto no dia. A
-        // batida já sabe quem é (codcolaborador); a filial do aparelho é a do local de estoque.
+        // batida já sabe quem é, pelo dia (TASK-342); a filial do aparelho é a do local de estoque.
         $aparelhos = [];
         foreach (DB::select("
             WITH b AS (
-                SELECT b.codpdv, b.codcolaborador,
+                SELECT b.codpdv, bd.codcolaborador,
                     json_agg(to_char(b.batida, 'HH24:MI') ORDER BY b.batida) AS horas
                 FROM tblbatida b
+                JOIN tblpontodia bd ON bd.codpontodia = b.codpontodia
                 WHERE b.batida >= :ini AND b.batida < :fim
                   AND b.origem = 'P'
-                GROUP BY b.codpdv, b.codcolaborador
+                GROUP BY b.codpdv, bd.codcolaborador
             )
             SELECT b.codpdv, pdv.apelido, f.filial, b.codcolaborador, b.horas,
-                p.codpessoa, p.pessoa, d.codescaladia, d.tipo, d.confirmada
+                p.codpessoa, p.pessoa, d.codpontodia, d.tipo
             FROM b
             JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             LEFT JOIN tblestoquelocal el ON el.codestoquelocal = pdv.codestoquelocal
             LEFT JOIN tblfilial f ON f.codfilial = el.codfilial
             JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
-            LEFT JOIN tblescaladia d ON d.codcolaborador = b.codcolaborador AND d.data = :data
+            LEFT JOIN tblpontodia d ON d.codcolaborador = b.codcolaborador AND d.data = :data
             ORDER BY pdv.apelido NULLS LAST, b.codpdv, p.pessoa
         ", [
             'ini' => $data,
@@ -757,10 +771,9 @@ class RelogioPontoService
                 'nomerelogio' => null,
                 'codcolaborador' => (int) $l->codcolaborador,
                 'horas' => $horas,
-                'escala' => $l->codescaladia ? [
-                    'codescaladia' => (int) $l->codescaladia,
+                'escala' => $l->codpontodia ? [
+                    'codpontodia' => (int) $l->codpontodia,
                     'tipo' => $l->tipo,
-                    'confirmada' => $l->confirmada,
                 ] : null,
                 'folgacombatida' => $folgaComBatida,
             ];

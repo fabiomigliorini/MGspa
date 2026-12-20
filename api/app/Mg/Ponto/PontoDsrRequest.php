@@ -18,7 +18,6 @@ class PontoDsrRequest extends FormRequest
             'codcolaborador' => 'required|integer|exists:tblcolaborador,codcolaborador',
             'semana' => 'required|date',
             'desconta' => 'required|boolean',
-            'motivo' => 'nullable|string|max:150',
         ];
     }
 }

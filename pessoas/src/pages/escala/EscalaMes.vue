@@ -177,7 +177,6 @@ const pedacosFolgas = (cel) => {
 
 const corCelula = (cel) => {
   if (cel.situacao === 'R') return 'text-grey-6'
-  if (cel.folgas.some((f) => f.passou && f.confirmada === false)) return 'text-red-6'
   return ''
 }
 

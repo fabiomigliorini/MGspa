@@ -214,6 +214,21 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
+    // O dia do ponto da batida (TASK-339): o dia dela ou o anterior; data = 'YYYY-MM-DD'
+    async mudarDiaBatida(codbatida, data) {
+      this.salvando = true
+      try {
+        const ret = await api.put(`v1/ponto/batida/${codbatida}/dia`, { data })
+        notificaOk('Batida passada para outro dia')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao mudar o dia da batida')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
     // desconsiderada: true (não vale, com motivo), false (entre as repetidas, vale
     // esta) ou null (volta ao automático)
     async tratarBatida(codbatida, desconsiderada, motivo = null) {
@@ -236,10 +251,10 @@ export const pontoStore = defineStore('ponto', {
     // --- decisões do dia ---
 
     // Domingo ou feriado trabalhado: 'P' paga, 'F' folga a mais, null desfaz
-    async compensacao(codescaladia, compensacao) {
+    async compensacao(codpontodia, compensacao) {
       this.salvando = true
       try {
-        const ret = await api.put(`v1/ponto/escala-dia/${codescaladia}/compensacao`, {
+        const ret = await api.put(`v1/ponto/dia/${codpontodia}/compensacao`, {
           compensacao,
         })
         notificaOk(
@@ -259,13 +274,13 @@ export const pontoStore = defineStore('ponto', {
     },
 
     // Na folga a mais, o domingo ou feriado que ela compensa (null desfaz)
-    async compensada(codescaladia, codescaladiacompensada) {
+    async compensada(codpontodia, codpontodiacompensada) {
       this.salvando = true
       try {
-        const ret = await api.put(`v1/ponto/escala-dia/${codescaladia}/compensada`, {
-          codescaladiacompensada,
+        const ret = await api.put(`v1/ponto/dia/${codpontodia}/compensada`, {
+          codpontodiacompensada,
         })
-        notificaOk(codescaladiacompensada ? 'Folga a mais marcada' : 'Desfeito')
+        notificaOk(codpontodiacompensada ? 'Folga a mais marcada' : 'Desfeito')
         return ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao marcar a folga a mais')
@@ -321,14 +336,13 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // --- a correção das contas do dia pelo RH (TASK-336) ---
+    // --- a correção das contas do dia pelo RH (TASK-336, TASK-339) ---
 
-    // banco com sinal, extras { percentual: minutos }, desconto em minutos
-    // os totalizadores do dia corrigidos pelo RH: [{ totalizador, percentual, minutos }]
-    async corrigirContas(codcolaborador, data, totalizadores) {
+    // a carga do dia em minutos e os totalizadores: [{ totalizador, percentual, minutos }]
+    async corrigirContas(codcolaborador, data, carga, totalizadores) {
       this.salvando = true
       try {
-        await api.put('v1/ponto/correcao', { codcolaborador, data, totalizadores })
+        await api.put('v1/ponto/correcao', { codcolaborador, data, carga, totalizadores })
         notificaOk('Contas do dia corrigidas')
         return true
       } catch (error) {

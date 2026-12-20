@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { pontoStore } from 'stores/ponto'
-import { formataTimestamp } from '@components/formatters'
+import { formataData, formataTimestamp } from '@components/formatters'
 import { somaDias } from '@components/utils/datas'
 import { nomeBatida } from 'src/utils/ponto'
 
@@ -12,6 +12,7 @@ import { nomeBatida } from 'src/utils/ponto'
 // NSR, quem incluiu ou mexeu, e como ela entra na conta. Embaixo, o que o RH faz com ela:
 // a incluída à mão já vem no formulário para alterar, com o Excluir; a automática só se
 // exclui com o motivo, e a original fica guardada (sai da conta). Sem batida, inclui.
+// O RH também passa a batida para o dia dela ou o anterior (o dia do ponto, TASK-339).
 // Cada ação grava na hora.
 
 const props = defineProps({
@@ -89,6 +90,13 @@ const textoConta = computed(() => {
 // Antes das 5h é a madrugada seguinte, que ainda conta neste dia
 const batidaDaHora = (h) => (h < '05:00' ? `${somaDias(props.data, 1)} ${h}` : `${props.data} ${h}`)
 
+// o outro dia em que a batida pode contar: o dela ou o anterior
+const outroDia = computed(() => {
+  if (!b.value) return null
+  const doDia = b.value.batida.slice(0, 10)
+  return props.data === doDia ? somaDias(doDia, -1) : doDia
+})
+
 const fechar = () => {
   emit('gravou')
   aberto.value = false
@@ -126,6 +134,10 @@ const excluirManual = () => {
   })
 }
 
+const mudarDia = async () => {
+  if (await sPonto.mudarDiaBatida(b.value.codbatida, outroDia.value)) fechar()
+}
+
 // entre as repetidas, vale esta; ou volta à escolha automática
 const valeEsta = async () => {
   if (await sPonto.tratarBatida(b.value.codbatida, false)) fechar()
@@ -159,6 +171,30 @@ const horaValida = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') || 'Hora inv
                   Data e hora
                   <template v-if="b.min >= 1440">· madrugada seguinte, conta neste dia</template>
                 </q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item>
+              <q-item-section avatar>
+                <q-icon name="event" color="grey-6" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ formataData(data) }}</q-item-label>
+                <q-item-label caption>
+                  Dia do ponto
+                  <template v-if="b.outrodia">· passada para este dia</template>
+                </q-item-label>
+              </q-item-section>
+              <q-item-section v-if="pode" side>
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  :label="`Passar para ${formataData(outroDia, 0)}`"
+                  :disable="sPonto.salvando"
+                  @click="mudarDia()"
+                />
               </q-item-section>
             </q-item>
 

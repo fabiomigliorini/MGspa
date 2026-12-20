@@ -198,13 +198,4 @@ export const textoSemana = (inicio) => {
     : `${ini} a ${formataData(fim, 0)}`
 }
 
-// Retrato do dia guardado na alteração: { tipo, horario, onde }
-export const textoRetrato = (r) => {
-  if (!r) return 'sem escala'
-  if (r.tipo === 'F') return 'folga'
-  if (r.tipo === 'H') return 'feriado'
-  const onde = r.onde ? ` · ${r.onde}` : ''
-  return (textoHorario(r.horario) || 'trabalho') + onde
-}
-
 export const nomeCurto = (nome) => (nome || '').split(' ')[0]

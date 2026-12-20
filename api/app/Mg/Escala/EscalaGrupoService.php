@@ -197,13 +197,13 @@ class EscalaGrupoService
         $ini = $atual->copy()->subWeeks(2 * $volta);
         $fim = $atual->copy();
         // as semanas antes da primeira montada não entram (a escala começou depois), mas esta entra
-        $primeira = $membros ? DB::table('tblescaladia')->whereIn('codcolaborador', $membros)
+        $primeira = $membros ? DB::table('tblpontodia')->whereIn('codcolaborador', $membros)
             ->where('data', '>=', $ini->toDateString())->min('data') : null;
         $comeco = $primeira && E::segunda($primeira) < $atual ? E::segunda($primeira) : $atual->copy();
         if ($comeco > $ini) {
             $ini = $comeco;
         }
-        $ultima = $membros ? DB::table('tblescaladia')->whereIn('codcolaborador', $membros)->max('data') : null;
+        $ultima = $membros ? DB::table('tblpontodia')->whereIn('codcolaborador', $membros)->max('data') : null;
         if ($ultima && E::segunda($ultima) > $fim) {
             $limite = $atual->copy()->addWeeks(2 * $volta);
             $fim = E::segunda($ultima) < $limite ? E::segunda($ultima) : $limite;
@@ -224,9 +224,8 @@ class EscalaGrupoService
         $afast = E::afastamentos($membros, $ini, $fimDias);
         $trocas = static::trocas($membros, $ini, $fimDias);
         $comTroca = [];
-        foreach ($trocas as $t) {
+        foreach (static::trocas($membros, $ini, $fimDias, false) as $t) {
             $comTroca[$t->codcolaborador][$t->semana] = true;
-            $comTroca[$t->codcolaboradortroca][$t->semana] = true;
         }
 
         $linhas = [];
@@ -327,7 +326,7 @@ class EscalaGrupoService
     private static function proximaSemana(array $membros): Carbon
     {
         $atual = E::segunda(Carbon::today());
-        $ultima = $membros ? DB::table('tblescaladia')->whereIn('codcolaborador', $membros)->max('data') : null;
+        $ultima = $membros ? DB::table('tblpontodia')->whereIn('codcolaborador', $membros)->max('data') : null;
         $seguinte = $ultima ? E::segunda($ultima)->addWeek() : $atual;
         return $seguinte > $atual ? $seguinte : $atual;
     }
@@ -369,29 +368,39 @@ class EscalaGrupoService
         return $ret;
     }
 
-    /** Trocas autorizadas entre os do grupo no período (uma linha por troca). */
-    private static function trocas(array $membros, Carbon $ini, Carbon $fim): array
+    /**
+     * As trocas de folga dos do grupo no período: a folga que veio da troca guarda
+     * o motivo "Troca com ..." (EscalaDiaService::trocar), com quem alterou e quando.
+     * Sem histórico (TASK-339): o dia alterado depois deixa de contar como troca.
+     */
+    private static function trocas(array $membros, Carbon $ini, Carbon $fim, bool $umaPorTroca = true): array
     {
         if (empty($membros)) {
             return [];
         }
-        return DB::select("
-            SELECT DISTINCT ON (a.criacao, least(d.codcolaborador, a.codcolaboradortroca), greatest(d.codcolaborador, a.codcolaboradortroca))
-                a.criacao, a.motivo, u.usuario, pa.pessoa AS nome, pb.pessoa AS troca,
-                d.codcolaborador, a.codcolaboradortroca,
+        $linhas = DB::select("
+            SELECT d.alteracao AS criacao, u.usuario, p.pessoa AS nome, d.codcolaborador,
+                substring(d.motivo from '^Troca com (.*?): ') AS troca,
+                substring(d.motivo from '^Troca com .*?: (.*)$') AS motivo,
                 date_trunc('week', d.data)::date AS semana
-            FROM tblescalaalteracao a
-            JOIN tblescaladia d ON d.codescaladia = a.codescaladia
-            JOIN tblcolaborador ca ON ca.codcolaborador = d.codcolaborador
-            JOIN tblpessoa pa ON pa.codpessoa = ca.codpessoa
-            JOIN tblcolaborador cb ON cb.codcolaborador = a.codcolaboradortroca
-            JOIN tblpessoa pb ON pb.codpessoa = cb.codpessoa
-            LEFT JOIN tblusuario u ON u.codusuario = a.codusuariocriacao
+            FROM tblpontodia d
+            JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
+            JOIN tblpessoa p ON p.codpessoa = c.codpessoa
+            LEFT JOIN tblusuario u ON u.codusuario = d.codusuarioalteracao
             WHERE d.codcolaborador IN (" . implode(',', array_map('intval', $membros)) . ")
-              AND a.codcolaboradortroca IS NOT NULL
+              AND d.tipo = 'F' AND d.motivo LIKE 'Troca com %: %'
               AND d.data BETWEEN :ini AND :fim
-            ORDER BY a.criacao DESC, least(d.codcolaborador, a.codcolaboradortroca), greatest(d.codcolaborador, a.codcolaboradortroca)
+            ORDER BY d.alteracao DESC, p.pessoa
         ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]);
+        if (!$umaPorTroca) {
+            return $linhas;
+        }
+        // a troca muda a folga dos dois na mesma hora: uma linha por troca
+        $ret = [];
+        foreach ($linhas as $l) {
+            $ret[$l->semana . '|' . $l->criacao . '|' . $l->motivo] ??= $l;
+        }
+        return array_values($ret);
     }
 
     /**

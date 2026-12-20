@@ -352,7 +352,13 @@ class EscalaService
         return true;
     }
 
-    /** Dias gravados: [codcolaborador => [data => linha]] */
+    /**
+     * Os dias do ponto (tblpontodia, TASK-339): [codcolaborador => [data => linha]].
+     * A linha traz os turnos (cada um no seu setor), o horario ([[entrada, saida]])
+     * e o lugar do dia: o do primeiro turno, ou nenhum (o dia sem turno fica no
+     * setor do cadastro). O dia sem semana nasceu da batida ou da conta: vale como
+     * publicado. Alterado = mudou depois de a semana ser publicada.
+     */
     public static function diasGravados(array $codcolaboradores, Carbon $ini, Carbon $fim): array
     {
         if (empty($codcolaboradores)) {
@@ -360,21 +366,54 @@ class EscalaService
         }
         $in = implode(',', array_map('intval', $codcolaboradores));
         $linhas = DB::select("
-            SELECT d.*, s.status, s.publicacao, s.codunidadenegocio AS codunidadesemana,
-                u.descricao AS unidade, st.setor,
-                (SELECT count(*) FROM tblescalaalteracao a WHERE a.codescaladia = d.codescaladia) AS alteracoes,
-                (SELECT min(d.data - a.criacao::date) FROM tblescalaalteracao a WHERE a.codescaladia = d.codescaladia) AS antecedencia
-            FROM tblescaladia d
-            JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
-            LEFT JOIN tblunidadenegocio u ON u.codunidadenegocio = d.codunidadenegocio
-            LEFT JOIN tblsetor st ON st.codsetor = d.codsetor
+            SELECT d.codpontodia, d.codcolaborador, d.data, d.tipo, d.carga, d.motivo,
+                d.codpontodiacompensada, d.correcao, d.codusuariocorrecao, uc.usuario AS usuariocorrecao,
+                d.codescalasemana, d.criacao, d.codusuariocriacao, d.alteracao, d.codusuarioalteracao,
+                ua.usuario AS usuarioalteracao,
+                s.status, s.publicacao,
+                cad.codsetor AS codsetorcadastro, cad.setor AS setorcadastro,
+                cad.codunidadenegocio AS codunidadecadastro, cad.unidade AS unidadecadastro
+            FROM tblpontodia d
+            LEFT JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
+            LEFT JOIN tblusuario uc ON uc.codusuario = d.codusuariocorrecao
+            LEFT JOIN tblusuario ua ON ua.codusuario = d.codusuarioalteracao
+            -- o dia sem turno fica no setor do colaborador no período do RH (doc-12)
+            LEFT JOIN LATERAL (
+                SELECT st.codsetor, st.setor, st.codunidadenegocio, u.descricao AS unidade
+                FROM tblperiodocolaborador pc
+                JOIN tblperiodo per ON per.codperiodo = pc.codperiodo
+                JOIN tblsetor st ON st.codsetor = pc.codsetor
+                JOIN tblunidadenegocio u ON u.codunidadenegocio = st.codunidadenegocio
+                WHERE pc.codcolaborador = d.codcolaborador AND per.periodoinicial < d.data + 1
+                ORDER BY per.periodoinicial DESC, per.codperiodo DESC
+                LIMIT 1
+            ) cad ON NOT EXISTS (SELECT 1 FROM tblpontodiahorario h WHERE h.codpontodia = d.codpontodia)
             WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
         ", ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()]);
+        $turnos = \Mg\Ponto\PontoDiaService::turnos(array_map(fn($l) => $l->codpontodia, $linhas));
         $ret = [];
         foreach ($linhas as $l) {
-            $l->horario = $l->horario ? json_decode($l->horario, true) : null;
-            $l->confirmada = $l->confirmada === null ? null : (bool) $l->confirmada;
-            $ret[(int) $l->codcolaborador][$l->data] = $l;
+            $l->codpontodia = (int) $l->codpontodia;
+            $l->codcolaborador = (int) $l->codcolaborador;
+            $l->carga = (int) $l->carga;
+            $l->codpontodiacompensada = $l->codpontodiacompensada ? (int) $l->codpontodiacompensada : null;
+            $l->codescalasemana = $l->codescalasemana ? (int) $l->codescalasemana : null;
+            $l->status = $l->status ?? 'P';
+            $l->turnos = $turnos[$l->codpontodia] ?? [];
+            $l->horario = $l->turnos ? array_map(fn($t) => [$t['entrada'], $t['saida']], $l->turnos) : null;
+            // o setor do dia: o do primeiro turno; sem turno, o do cadastro
+            $primeiro = $l->turnos[0] ?? null;
+            $l->codsetor = $primeiro['codsetor'] ?? ($l->codsetorcadastro ? (int) $l->codsetorcadastro : null);
+            $l->setor = $primeiro['setor'] ?? $l->setorcadastro;
+            $l->codunidadenegocio = $primeiro['codunidadenegocio']
+                ?? ($l->codunidadecadastro ? (int) $l->codunidadecadastro : null);
+            $l->unidade = $primeiro['unidade'] ?? $l->unidadecadastro;
+            unset($l->codsetorcadastro, $l->setorcadastro, $l->codunidadecadastro, $l->unidadecadastro);
+            $l->alterada = $l->publicacao && $l->alteracao && $l->alteracao > $l->publicacao;
+            $l->antecedencia = $l->alterada
+                ? (int) Carbon::parse($l->alteracao)->startOfDay()->diffInDays(Carbon::parse($l->data), false)
+                : null;
+            $ret[$l->codcolaborador][$l->data] = $l;
         }
         return $ret;
     }
@@ -436,10 +475,11 @@ class EscalaService
                 -- a batida no dispositivo da loja (REP-P, TASK-313)
                 COALESCE(json_agg(DISTINCT COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')))
                     FILTER (WHERE b.codpdv IS NOT NULL), '[]') AS dispositivos
-            FROM tblpessoa p
-            -- pelo colaborador quando a batida tem (incluída, TASK-316); senão pelo PIS
-            JOIN tblbatida b ON (b.codcolaborador IS NULL AND b.pis = p.pispasep)
-                OR b.codcolaborador IN (SELECT c.codcolaborador FROM tblcolaborador c WHERE c.codpessoa = p.codpessoa)
+            FROM tblbatida b
+            -- pelo dia quando a batida tem (TASK-342); senão pelo PIS
+            LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
+            LEFT JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
+            JOIN tblpessoa p ON p.codpessoa = c.codpessoa OR (d.codpontodia IS NULL AND p.pispasep = b.pis)
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
             LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             WHERE p.codpessoa IN ({$in})

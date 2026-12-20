@@ -199,10 +199,12 @@ class PontoAparelhoService
     {
         $nome = $col->fantasia ?: $col->pessoa;
         $repetida = DB::selectOne('
-            SELECT codbatida, batida, nsr FROM tblbatida
-            WHERE origem = \'P\' AND codcolaborador = :col AND codpdv = :pdv
-              AND batida >= now() - make_interval(secs => :seg)
-            ORDER BY codbatida DESC LIMIT 1
+            SELECT b.codbatida, b.batida, b.nsr
+            FROM tblbatida b
+            JOIN tblpontodia d ON d.codpontodia = b.codpontodia
+            WHERE b.origem = \'P\' AND d.codcolaborador = :col AND b.codpdv = :pdv
+              AND b.batida >= now() - make_interval(secs => :seg)
+            ORDER BY b.codbatida DESC LIMIT 1
         ', ['col' => $col->codcolaborador, 'pdv' => $pdv->codpdv, 'seg' => static::SEGUNDOS_REPETIDA]);
         if ($repetida) {
             return static::resposta($repetida, $nome, true);
@@ -211,6 +213,11 @@ class PontoAparelhoService
         $cpf = preg_replace('/\D/', '', (string) $col->cpf);
         abort_unless($cpf !== '' && strlen($cpf) <= 11, 422, 'Seu cadastro está sem CPF: avise o RH.');
         $agora = Carbon::now();
+        // a batida nasce no dia, que diz de quem ela é (TASK-342); o dia sem escala nasce
+        // antes do registro do REP-P, para um erro aqui não gastar o NSR
+        $cod = (int) $col->codcolaborador;
+        $dia = PontoBatidaService::diaDaBatida($agora->format('Y-m-d H:i:s'));
+        $codpontodia = PontoDiaService::criar($cod, $dia, 'T', 'Batida em dia sem escala', true);
         [$nsr] = PontoRepService::marcar((int) $col->codfilial, (object) [
             'cpf' => $cpf,
             'nome' => $col->pessoa,
@@ -221,7 +228,7 @@ class PontoAparelhoService
             'batida' => $agora->format('Y-m-d H:i:s'),
             'pis' => $col->pispasep ?: null,
             'origem' => 'P',
-            'codcolaborador' => $col->codcolaborador,
+            'codpontodia' => $codpontodia,
             'codpdv' => $pdv->codpdv,
             'codfilial' => $col->codfilial,
             'nsr' => $nsr,
@@ -231,6 +238,15 @@ class PontoAparelhoService
             'precisao' => is_numeric($local['precisao'] ?? null) ? (float) $local['precisao'] : null,
             'semelhanca' => $semelhanca,
         ], 'codbatida');
+
+        // a conta do dia, depois de gravada a batida: um erro na conta nunca derruba a batida
+        DB::afterCommit(function () use ($cod, $dia) {
+            try {
+                DB::transaction(fn() => PontoDiaService::recalcular([[$cod, $dia]]));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
 
         $email = static::email($col->email);
         if ($email) {

@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
  * o RH, em ordem: fecha depois do anterior e reabre antes do seguinte, porque o
  * banco passa de um período para o outro. Fechar recusa enquanto houver batida
  * ímpar ou decisão pendente, ou relógio sem leitura depois do fim do período, e
- * diz o que falta; fechado, a apuração de cada dia fica gravada (tblpontodia),
- * com a lotação do dia, e nada do período muda. Reabrir apaga o gravado e o
- * cálculo volta a ser feito na hora.
+ * diz o que falta. Fechar grava a conta do ponto nos dias que o RH não corrigiu
+ * (carga e totalizadores do tblpontodia) e trava: nada do período muda. Reabrir só
+ * destrava (TASK-339).
  */
 class PontoFechamentoService
 {
@@ -41,17 +41,8 @@ class PontoFechamentoService
                 . ': a última leitura é de antes do fim do período.');
         }
 
-        $lista = PontoService::colaboradores($ini, $fim);
-        $lotacao = [];
-        foreach ($lista as $c) {
-            $lotacao[(int) $c->codcolaborador] = [
-                'codunidadenegocio' => (int) $c->codunidadenegocio,
-                'codsetor' => (int) $c->codsetor,
-                'setor' => $c->setor,
-                'cargo' => $c->cargo,
-            ];
-        }
-        $ap = PontoService::apuracoes(array_keys($lotacao), $ini, $fim);
+        $cods = array_map(fn($c) => (int) $c->codcolaborador, PontoService::colaboradores($ini, $fim));
+        $ap = PontoService::apuracoes($cods, $ini, $fim);
 
         // o que falta resolver, por pessoa
         $faltam = [];
@@ -69,31 +60,8 @@ class PontoFechamentoService
             abort(422, 'O período tem pendências, entre batida ímpar, Paga ou Folga e diária: ' . $texto . '.');
         }
 
-        // a apuração de cada dia, gravada com a lotação e o empregador de quando fechou
-        DB::delete('DELETE FROM tblpontodia WHERE codperiodo = :cod', ['cod' => $codperiodo]);
-        $linhas = [];
-        foreach ($ap as $cod => $a) {
-            $col = $a['ctx']['colaborador'];
-            $extra = ($lotacao[$cod] ?? []) + [
-                'codfilial' => $col->codfilial ? (int) $col->codfilial : null,
-                'pis' => $col->pispasep,
-            ];
-            foreach ($a['apuracao']['dias'] as $d) {
-                $d['avisos'] = array_values(array_filter($d['avisos'], fn($x) => empty($x['folga'])));
-                $d['lotacao'] = $extra;
-                $linhas[] = [
-                    'codperiodo' => $codperiodo,
-                    'codcolaborador' => $cod,
-                    'data' => $d['data'],
-                    'banco' => (int) $d['banco'],
-                    'dados' => json_encode($d, JSON_UNESCAPED_UNICODE),
-                    'codusuariocriacao' => Auth::id(),
-                ];
-            }
-        }
-        foreach (array_chunk($linhas, 500) as $lote) {
-            DB::table('tblpontodia')->insert($lote);
-        }
+        // a conta de cada dia que o RH não corrigiu fica gravada como está agora
+        PontoDiaService::regravar($cods, $ini->toDateString(), $fim->toDateString(), true);
 
         DB::update('
             UPDATE tblperiodo
@@ -106,7 +74,6 @@ class PontoFechamentoService
         PontoCienteService::pedir(PontoService::periodo($codperiodo), array_keys(array_filter(
             $ap,
             fn($a) => $a['ctx']['colaborador']->bateponto
-                && $a['ctx']['colaborador']->pispasep
                 && (!$a['ctx']['colaborador']->rescisao || $a['ctx']['colaborador']->rescisao >= $hoje)
         )));
         return PontoService::periodo($codperiodo);
@@ -134,7 +101,6 @@ class PontoFechamentoService
             abort(422, 'Desfaça antes o fechamento do banco de horas de '
                 . implode(', ', array_map(fn($b) => $b->nome, $bancos)) . '.');
         }
-        DB::delete('DELETE FROM tblpontodia WHERE codperiodo = :cod', ['cod' => $codperiodo]);
         PontoCienteService::descartarPendentes($codperiodo);
         DB::update('
             UPDATE tblperiodo
@@ -145,18 +111,27 @@ class PontoFechamentoService
     }
 
     /**
-     * Quem está no ponto do período fechado, pelo gravado (TASK-316): [codcolaborador
-     * => lotação do último dia]. O gerente só recebe os da filial dele.
+     * Quem está no ponto do período fechado: os que têm dia do ponto no período,
+     * com a lotação do cadastro do RH (tblperiodocolaborador): [codcolaborador =>
+     * [codunidadenegocio, codsetor, setor, cargo, codfilial]].
      */
     public static function colaboradoresGravados(int $codperiodo): array
     {
+        [$ini, $fim] = PontoService::limites(PontoService::periodoDoPonto($codperiodo));
+        $comDia = array_flip(array_map(fn($l) => (int) $l->codcolaborador, DB::select('
+            SELECT DISTINCT codcolaborador FROM tblpontodia WHERE data BETWEEN :ini AND :fim
+        ', ['ini' => $ini->toDateString(), 'fim' => $fim->toDateString()])));
         $ret = [];
-        foreach (DB::select("
-            SELECT DISTINCT ON (codcolaborador) codcolaborador, dados->'lotacao' AS lotacao
-            FROM tblpontodia WHERE codperiodo = :cod
-            ORDER BY codcolaborador, data DESC
-        ", ['cod' => $codperiodo]) as $l) {
-            $ret[(int) $l->codcolaborador] = json_decode($l->lotacao ?? '{}', true) ?: [];
+        foreach (\Mg\Escala\EscalaService::colaboradores($ini, $fim) as $c) {
+            if (isset($comDia[(int) $c->codcolaborador])) {
+                $ret[(int) $c->codcolaborador] = [
+                    'codunidadenegocio' => (int) $c->codunidadenegocio,
+                    'codsetor' => (int) $c->codsetor,
+                    'setor' => $c->setor,
+                    'cargo' => $c->cargo,
+                    'codfilial' => $c->codfilial ? (int) $c->codfilial : null,
+                ];
+            }
         }
         return $ret;
     }

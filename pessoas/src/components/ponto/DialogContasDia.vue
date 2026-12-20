@@ -4,13 +4,21 @@ import MgSelect from '@components/MgSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { pontoStore } from 'stores/ponto'
 import { formataTimestamp } from '@components/formatters'
-import { efeitoSaldo, formataHora, formataSaldo, lerHoras, nomeTotalizador } from 'src/utils/ponto'
+import {
+  comSinal,
+  efeitoSaldo,
+  formataHora,
+  formataSaldo,
+  lerHoras,
+  nomeTotalizador,
+} from 'src/utils/ponto'
 
-// As contas do dia, por cima da janela do dia (TASK-336): os totalizadores do ponto
-// são a sugestão, e o RH diz quais valem, quantos precisar. Os do saldo (banco, hora
-// extra por percentual da convenção, falta e atraso) têm que somar o saldo das
-// batidas, a única recusa; os de fora do saldo (adicional noturno e intervalo não
-// feito) o RH altera livre. Grava na hora; "Usar a sugestão" volta à conta do ponto.
+// As contas do dia, por cima da janela do dia (TASK-336, TASK-339): a carga e os
+// totalizadores do ponto são a sugestão, e o RH diz quais valem, quantos precisar. Os
+// do saldo (banco, hora extra por percentual da convenção, falta, atraso, abono e
+// desconsiderado) têm que somar o trabalhado menos a carga, a única recusa; os de fora
+// do saldo (adicional noturno, intervalo não feito, interjornada e DSR) o RH altera
+// livre. Grava na hora; "Usar a sugestão" volta à conta do ponto.
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -36,10 +44,12 @@ const lerChave = (c) => {
   const [totalizador, percentual] = c.split(':')
   return { totalizador, percentual: percentual ?? null }
 }
-const DO_SALDO = ['banco', 'extra', 'falta', 'atraso']
+const DO_SALDO = ['banco', 'extra', 'falta', 'atraso', 'abono', 'desconsiderado']
 const doSaldo = (c) => DO_SALDO.includes(lerChave(c).totalizador)
+const sinal = (c) => comSinal(lerChave(c || '').totalizador)
+const horasDe = (t) => (comSinal(t.totalizador) ? formataSaldo(t.minutos) : formataHora(t.minutos))
 
-const form = ref({ saldo: [], parte: [] })
+const form = ref({ carga: '', saldo: [], parte: [] })
 
 watch(
   () => props.modelValue,
@@ -47,9 +57,10 @@ watch(
     if (!v || !props.dia) return
     const linhas = (props.dia.totalizadores || []).map((t) => ({
       chave: chave(t),
-      horas: t.totalizador === 'banco' ? formataSaldo(t.minutos) : formataHora(t.minutos),
+      horas: horasDe(t),
     }))
     form.value = {
+      carga: formataHora(props.dia.carga),
       saldo: linhas.filter((l) => doSaldo(l.chave)),
       parte: linhas.filter((l) => !doSaldo(l.chave)),
     }
@@ -64,11 +75,15 @@ const opcoesSaldo = computed(() => [
   })),
   { value: 'falta', label: 'Falta' },
   { value: 'atraso', label: 'Atraso' },
+  { value: 'abono', label: 'Abono' },
+  { value: 'desconsiderado', label: 'Desconsiderado' },
 ])
 
 const opcoesParte = [
   { value: 'noturno', label: 'Adicional noturno' },
   { value: 'intervalo', label: 'Intervalo não feito' },
+  { value: 'interjornada', label: 'Interjornada' },
+  { value: 'dsr', label: 'DSR descontado' },
 ]
 
 const incluir = (grupo) => {
@@ -86,45 +101,57 @@ const totalizadores = computed(() =>
     .map((l) => ({ ...lerChave(l.chave), minutos: lerHoras(l.horas) })),
 )
 
-const valido = computed(() =>
-  totalizadores.value.every(
-    (t) => t.minutos !== null && (t.totalizador === 'banco' || t.minutos >= 0),
-  ),
+// a carga do dia, que o RH também troca (folga descontada do banco, Paga ou Folga…)
+const carga = computed(() => lerHoras(form.value.carga))
+
+const valido = computed(
+  () =>
+    carga.value !== null &&
+    carga.value >= 0 &&
+    totalizadores.value.every(
+      (t) => t.minutos !== null && (comSinal(t.totalizador) || t.minutos >= 0),
+    ),
 )
+
+// o trabalhado das batidas menos a carga: o que os do saldo têm que somar
+const alvo = computed(() => (corr.value?.trabalhado ?? 0) - (carga.value ?? 0))
 
 const soma = computed(() => totalizadores.value.reduce((s, t) => s + efeitoSaldo(t), 0))
 
-const bate = computed(() => valido.value && soma.value === corr.value?.alvo)
+const bate = computed(() => valido.value && soma.value === alvo.value)
 
 const textoSoma = computed(() => {
-  if (!valido.value) return 'Confira as horas: 1:30, e -1:30 só no banco'
-  const alvo = formataSaldo(corr.value.alvo)
-  if (bate.value) return `Distribuído ${formataSaldo(soma.value)} de ${alvo}`
-  return `Distribuído ${formataSaldo(soma.value)}: tem que dar ${alvo}`
+  if (!valido.value) return 'Confira as horas: 1:30, e -1:30 só no banco e no desconsiderado'
+  const meta = formataSaldo(alvo.value)
+  if (bate.value) return `Distribuído ${formataSaldo(soma.value)} de ${meta}`
+  return `Distribuído ${formataSaldo(soma.value)}: tem que dar ${meta}`
 })
 
 // O ponto calculou: banco +2:24 · hora extra 60% 1:00 · adicional noturno 1:54
 const textoSugestao = computed(() => {
   const s = corr.value?.sugestao || []
-  const partes = s.map(
-    (t) =>
-      `${nomeTotalizador(t)} ${t.totalizador === 'banco' ? formataSaldo(t.minutos) : formataHora(t.minutos)}`,
-  )
-  return `O ponto calculou: ${partes.join(' · ') || 'nada'}`
+  const partes = s.map((t) => `${nomeTotalizador(t)} ${horasDe(t)}`)
+  return `O ponto calculou: carga ${formataHora(corr.value?.cargasugerida)} · ${
+    partes.join(' · ') || 'nada'
+  }`
 })
 
 const legenda = computed(() => {
   const d = props.dia
   if (!d) return ''
-  const partes = [`Trabalhou ${formataHora(d.trabalhado)}`, `carga ${formataHora(d.carga)}`]
-  if (d.interjornada) partes.push(`inclui ${formataHora(d.interjornada)} de interjornada`)
+  const partes = [`Trabalhou ${formataHora(corr.value?.trabalhado ?? d.trabalhado)}`]
   if (!d.temBanco) partes.push('sem acordo de banco de horas')
   return partes.join(' · ')
 })
 
 const gravar = async () => {
   if (!bate.value) return
-  const ok = await sPonto.corrigirContas(props.codcolaborador, props.data, totalizadores.value)
+  const ok = await sPonto.corrigirContas(
+    props.codcolaborador,
+    props.data,
+    carga.value,
+    totalizadores.value,
+  )
   if (!ok) return
   emit('gravou')
   aberto.value = false
@@ -145,7 +172,7 @@ const semSinal = (v) => (lerHoras(v) ?? 0) >= 0 || 'Sem sinal'
     <q-card v-if="dia && corr" flat class="column no-wrap" style="width: 400px; max-width: 90vw">
       <q-form class="col column no-wrap" @submit.prevent="gravar()">
         <q-item-label header class="text-h6 q-pb-none">
-          Contas do dia · saldo {{ formataSaldo(corr.alvo) }}
+          Contas do dia · {{ formataSaldo(alvo) }}
         </q-item-label>
         <div class="text-caption text-grey-7 q-px-md q-pb-sm">{{ legenda }}</div>
         <q-separator inset />
@@ -155,7 +182,19 @@ const semSinal = (v) => (lerHoras(v) ?? 0) >= 0 || 'Sem sinal'
             As batidas mudaram depois da correção de {{ corr.usuario }}: corrija de novo
           </div>
 
-          <!-- O SALDO VAI PARA: têm que somar o saldo das batidas -->
+          <!-- A CARGA DO DIA: o trabalhado menos ela é o que os do saldo somam -->
+          <div class="row q-col-gutter-sm q-px-md q-pt-md">
+            <div class="col-4">
+              <MgInput
+                v-model="form.carga"
+                label="Carga"
+                autofocus
+                :rules="[horasValidas, semSinal]"
+              />
+            </div>
+          </div>
+
+          <!-- O SALDO VAI PARA: têm que somar o trabalhado menos a carga -->
           <q-item-label header class="row items-center no-wrap q-py-sm q-pr-sm">
             <span class="col">O saldo vai para</span>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="incluir('saldo')">
@@ -181,7 +220,7 @@ const semSinal = (v) => (lerHoras(v) ?? 0) >= 0 || 'Sem sinal'
                 <MgInput
                   v-model="l.horas"
                   label="Horas"
-                  :rules="l.chave === 'banco' ? [horasValidas] : [horasValidas, semSinal]"
+                  :rules="sinal(l.chave) ? [horasValidas] : [horasValidas, semSinal]"
                 />
               </div>
               <div class="col-auto q-pt-md">

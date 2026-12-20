@@ -2,10 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { escalaStore } from 'stores/escala'
-import { formataData, formataTimestamp } from '@components/formatters'
+import { formataData } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import { confirmarRosto } from '@components/midia/confirmarRosto'
-import { textoRetrato } from 'src/utils/escala'
 import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
 
@@ -129,20 +128,6 @@ const assinar = async () => {
             <q-item-section>
               <q-item-label style="white-space: pre-line">{{ c.descricao }}</q-item-label>
               <q-item-label caption>O que está assinando</q-item-label>
-            </q-item-section>
-          </q-item>
-          <q-item v-for="(a, i) in c.alteracoes" :key="i">
-            <q-item-section avatar>
-              <q-icon :name="a.troca ? 'swap_horiz' : 'edit'" color="grey-6" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ a.texto }}</q-item-label>
-              <q-item-label caption>
-                Antes: {{ a.antestexto || textoRetrato(a.antes) }}
-                <template v-if="a.troca">· troca com {{ a.troca }}</template>
-                <template v-if="a.motivo"> · motivo: {{ a.motivo }}</template>
-                · {{ a.usuario }}, {{ formataTimestamp(a.criacao) }}
-              </q-item-label>
             </q-item-section>
           </q-item>
           <q-separator />

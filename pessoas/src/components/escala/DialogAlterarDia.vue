@@ -1,14 +1,14 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
-import MgSelectUnidadeNegocio from '@components/MgSelectUnidadeNegocio.vue'
 import MgSelectSetor from '@components/MgSelectSetor.vue'
 import { computed, ref, watch } from 'vue'
 import { escalaStore } from 'stores/escala'
 import { textoHorario } from 'src/utils/escala'
 
 // Uma alteração da escala do dia, por cima da janela do dia (TASK-336): um trecho
-// (entrada e saída, com Excluir), um trecho novo, Trabalha/Folga/Feriado, o horário
-// padrão, ou a unidade e o setor do dia. Grava na hora, sem pedir motivo; na semana
+// (entrada, saída e o setor do trecho, com Excluir), um trecho novo,
+// Trabalha/Folga/Feriado, o horário padrão, ou o setor de todos os trechos do dia (a
+// unidade vem do setor, TASK-339). Grava na hora, sem pedir motivo; na semana
 // publicada o colaborador dá o ciente (a publicação ainda vai ser revista).
 //
 // acao: { tipo: 'trecho', indice } (indice null = incluir), { tipo: 'dia', valor: 'T'|'F'|'H' },
@@ -32,7 +32,12 @@ const aberto = computed({
 })
 
 const publicada = computed(() => props.det?.semana?.status === 'P')
-const horarioAtual = computed(() => props.det?.dia?.horario || [])
+// os trechos do dia: [entrada, saída, codsetor]
+const horarioAtual = computed(() => {
+  const d = props.det?.dia
+  if (d?.turnos?.length) return d.turnos.map((t) => [t.entrada, t.saida, t.codsetor])
+  return (d?.horario || []).map((t) => [t[0], t[1], null])
+})
 const tipoAtual = computed(() => props.det?.dia?.tipo || null)
 const tipo = computed(() => props.acao?.tipo)
 const indice = computed(() => props.acao?.indice ?? null)
@@ -45,8 +50,7 @@ watch(
     form.value = {
       entrada: t[0] || null,
       saida: t[1] || null,
-      codunidadenegocio: props.det.dia?.codunidadenegocio || props.det.codunidadenegocio,
-      codsetor: props.det.dia?.codsetor || props.det.codsetor,
+      codsetor: t[2] || horarioAtual.value[0]?.[2] || props.det.codsetor,
     }
   },
 )
@@ -61,7 +65,7 @@ const titulo = computed(() => {
   }
   if (tipo.value === 'dia') return `${nomeTipo[props.acao.valor]} neste dia`
   if (tipo.value === 'padrao') return 'Usar o horário padrão'
-  return 'Unidade e setor do dia'
+  return 'Setor do dia'
 })
 
 const textoMudanca = computed(() => {
@@ -96,10 +100,9 @@ const montar = (excluir = false) => {
   const d = props.det.dia
   let novoTipo = d?.tipo || 'T'
   let horario = horarioAtual.value.map((t) => [...t])
-  let codunidadenegocio = d?.codunidadenegocio || null
-  let codsetor = d?.codsetor || null
+  let codsetor = null
   if (tipo.value === 'trecho') {
-    const trecho = [form.value.entrada, form.value.saida]
+    const trecho = [form.value.entrada, form.value.saida, form.value.codsetor]
     if (novoTipo !== 'T') horario = []
     novoTipo = 'T'
     if (indice.value === null) horario.push(trecho)
@@ -113,15 +116,14 @@ const montar = (excluir = false) => {
     novoTipo = 'T'
     horario = (props.det.padrao || []).map((t) => [...t])
   } else {
-    codunidadenegocio = form.value.codunidadenegocio
     codsetor = form.value.codsetor
+    horario = horario.map((t) => [t[0], t[1], codsetor])
   }
   return {
     codcolaborador: props.det.codcolaborador,
     data: props.det.data,
     tipo: novoTipo,
     horario: novoTipo === 'T' ? horario : null,
-    codunidadenegocio,
     codsetor,
   }
 }
@@ -175,17 +177,13 @@ const semEncavalar = () => {
                   :rules="[obrigatorio, horaValida, depoisDaEntrada, semEncavalar]"
                 />
               </div>
+              <div class="col-12">
+                <MgSelectSetor v-model="form.codsetor" :rules="[obrigatorio]" />
+              </div>
             </template>
             <template v-if="tipo === 'lugar'">
               <div class="col-12">
-                <MgSelectUnidadeNegocio
-                  v-model="form.codunidadenegocio"
-                  autofocus
-                  :rules="[obrigatorio]"
-                />
-              </div>
-              <div class="col-12">
-                <MgSelectSetor v-model="form.codsetor" :rules="[obrigatorio]" />
+                <MgSelectSetor v-model="form.codsetor" autofocus :rules="[obrigatorio]" />
               </div>
             </template>
           </div>

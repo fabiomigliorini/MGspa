@@ -6,11 +6,14 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
-use Mg\Escala\EscalaPublicacaoService as Pub;
+use Mg\Ponto\PontoDia;
+use Mg\Ponto\PontoDiaService;
 
 /**
- * O dia de um colaborador na escala (doc-10): alterar, trocar a folga com um
- * colega e confirmar se a folga foi tirada.
+ * O dia de um colaborador na escala (doc-10): alterar e trocar a folga com um
+ * colega. O dia é o dia do ponto (tblpontodia, TASK-339): o RH e o gerente mudam
+ * à vontade, sem histórico, e o colaborador vê na hora. Cada turno fica no seu
+ * setor; o dia sem turno fica no setor do cadastro.
  */
 class EscalaDiaService
 {
@@ -27,31 +30,15 @@ class EscalaDiaService
         $data = $c0->toDateString();
         $col = static::colaborador($codcolaborador, $data);
         $podeEditar = !$proprio && E::podeEditar($col->codunidadenegocio);
-        $dia = EscalaDia::where('codcolaborador', $codcolaborador)->where('data', $data)->first();
+        $dia = E::diasGravados([$codcolaborador], $c0, $c0)[$codcolaborador][$data] ?? null;
         $afast = E::afastamentos([$codcolaborador], $c0, $c0);
         $dow = $c0->dayOfWeekIso;
         $padrao = $col->horario[$dow] ?? [];
 
-        $alteracoes = [];
         $ciente = null;
         $semana = null;
-        if ($dia) {
-            $semana = $dia->EscalaSemana;
-            $alteracoes = DB::select("
-                SELECT a.codescalaalteracao, a.criacao, a.motivo, a.antes, a.depois,
-                    u.usuario, pt.pessoa AS troca
-                FROM tblescalaalteracao a
-                LEFT JOIN tblusuario u ON u.codusuario = a.codusuariocriacao
-                LEFT JOIN tblcolaborador ct ON ct.codcolaborador = a.codcolaboradortroca
-                LEFT JOIN tblpessoa pt ON pt.codpessoa = ct.codpessoa
-                WHERE a.codescaladia = :cod
-                ORDER BY a.criacao DESC, a.codescalaalteracao DESC
-            ", ['cod' => $dia->codescaladia]);
-            foreach ($alteracoes as $a) {
-                $a->antes = $a->antes ? json_decode($a->antes, true) : null;
-                $a->depois = $a->depois ? json_decode($a->depois, true) : null;
-                $a->antecedencia = Carbon::parse($a->criacao)->startOfDay()->diffInDays($c0, false);
-            }
+        if ($dia && $dia->codescalasemana) {
+            $semana = EscalaSemana::find($dia->codescalasemana);
             $ci = EscalaCiente::where('codescalasemana', $dia->codescalasemana)
                 ->where('codcolaborador', $codcolaborador)
                 ->orderByRaw('assinado IS NULL DESC')
@@ -66,20 +53,25 @@ class EscalaDiaService
             }
         }
 
-        // a unidade e o setor do dia: os do dia da escala, ou os do cadastro (TASK-336)
-        $lugar = DB::selectOne('
-            SELECT u.descricao AS unidade, s.setor
-            FROM tblunidadenegocio u, tblsetor s
-            WHERE u.codunidadenegocio = :u AND s.codsetor = :s
-        ', [
-            'u' => $dia->codunidadenegocio ?? $col->codunidadenegocio,
-            's' => $dia->codsetor ?? $col->codsetor,
-        ]);
+        // onde: o setor de cada turno; sem turno, o do cadastro
+        $lugares = [];
+        foreach (($dia->turnos ?? null) ?: [null] as $t) {
+            $l = DB::selectOne('
+                SELECT u.descricao AS unidade, s.setor
+                FROM tblsetor s JOIN tblunidadenegocio u ON u.codunidadenegocio = s.codunidadenegocio
+                WHERE s.codsetor = :s
+            ', ['s' => $t['codsetor'] ?? $col->codsetor]);
+            if ($l) {
+                $lugares[$l->setor . '|' . $l->unidade] = ['unidade' => $l->unidade, 'setor' => $l->setor];
+            }
+        }
+        $lugares = array_values($lugares);
 
         return [
             'codcolaborador' => $codcolaborador,
             'nome' => $col->pessoa,
-            'lugar' => $lugar ? ['unidade' => $lugar->unidade, 'setor' => $lugar->setor] : null,
+            'lugar' => $lugares[0] ?? null,
+            'lugares' => $lugares,
             'cargo' => $col->cargo,
             'codsetor' => $col->codsetor,
             'setor' => $col->setor,
@@ -91,22 +83,21 @@ class EscalaDiaService
             'afastamento' => E::afastamentoNoDia($afast[$codcolaborador] ?? [], $data),
             'padrao' => $padrao,
             'dia' => $dia ? [
-                'codescaladia' => (int) $dia->codescaladia,
+                'codpontodia' => $dia->codpontodia,
                 'tipo' => $dia->tipo,
                 'horario' => $dia->horario,
-                'codunidadenegocio' => $dia->codunidadenegocio,
-                'codsetor' => $dia->codsetor,
+                'turnos' => $dia->turnos,
                 'motivo' => $dia->motivo,
-                'confirmada' => $dia->confirmada,
-                'confirmacao' => $dia->confirmacao ? $dia->confirmacao->format('Y-m-d H:i:s') : null,
-                'confirmadapelorelogio' => $dia->confirmacao !== null && $dia->codusuarioconfirmacao === null,
+                'alteracao' => $dia->alteracao,
+                'usuarioalteracao' => $dia->usuarioalteracao,
+                'alterada' => $dia->alterada,
+                'antecedencia' => $dia->antecedencia,
             ] : null,
             'batidas' => E::batidas([$col->codpessoa], $c0, $c0)[$col->codpessoa][$data] ?? null,
             'semana' => $semana ? [
                 'codescalasemana' => (int) $semana->codescalasemana,
                 'status' => $semana->status,
             ] : null,
-            'alteracoes' => $alteracoes,
             'ciente' => $ciente,
             'colegas' => $podeEditar ? static::colegasParaTroca($col, $c0) : [],
             // Paga ou Folga no domingo e no feriado, e a folga a mais que compensa (TASK-312)
@@ -116,27 +107,34 @@ class EscalaDiaService
         ];
     }
 
-    /** Colegas do mesmo grupo (ou setor) com folga de dia útil na semana. */
+    /** Colegas do mesmo grupo (ou setor do cadastro) com folga de dia útil na semana. */
     public static function colegasParaTroca(object $col, Carbon $data): array
     {
         $ini = E::segunda($data);
         $sab = $ini->copy()->addDays(5);
-        $campo = $col->codescalagrupo ? 'gc.codescalagrupo = :ref' : 'd.codsetor = :ref';
-        $ref = $col->codescalagrupo ?: $col->codsetor;
-        $join = $col->codescalagrupo
-            ? 'JOIN tblescalagrupocolaborador gc ON gc.codcolaborador = d.codcolaborador'
-            : '';
+        if ($col->codescalagrupo) {
+            $cods = DB::table('tblescalagrupocolaborador')->where('codescalagrupo', $col->codescalagrupo)
+                ->pluck('codcolaborador')->all();
+        } else {
+            $cods = array_map(fn($c) => $c->codcolaborador, array_filter(
+                E::colaboradores($ini, $sab),
+                fn($c) => $c->codsetor === $col->codsetor
+            ));
+        }
+        $cods = array_values(array_diff(array_map('intval', $cods), [$col->codcolaborador]));
+        if (!$cods) {
+            return [];
+        }
         $linhas = DB::select("
             SELECT d.codcolaborador, p.pessoa, min(d.data) AS folga
-            FROM tblescaladia d
-            {$join}
+            FROM tblpontodia d
             JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
-            WHERE {$campo} AND d.tipo = 'F' AND d.data BETWEEN :ini AND :sab
-              AND d.codcolaborador <> :cod
+            WHERE d.codcolaborador IN (" . implode(',', $cods) . ")
+              AND d.tipo = 'F' AND d.data BETWEEN :ini AND :sab
             GROUP BY d.codcolaborador, p.pessoa
             ORDER BY p.pessoa
-        ", ['ref' => $ref, 'ini' => $ini->toDateString(), 'sab' => $sab->toDateString(), 'cod' => $col->codcolaborador]);
+        ", ['ini' => $ini->toDateString(), 'sab' => $sab->toDateString()]);
         return array_map(fn($l) => [
             'codcolaborador' => (int) $l->codcolaborador,
             'nome' => $l->pessoa,
@@ -155,12 +153,13 @@ class EscalaDiaService
     }
 
     /**
-     * Grava o dia (cria se ainda não existe). Na semana publicada a mudança pede
-     * o ciente do colaborador; o motivo é opcional.
+     * Grava o dia (cria se ainda não existe). Sem histórico nem ciente (TASK-339):
+     * o colaborador vê na hora. O motivo é opcional.
      *
-     * $dados: codcolaborador, data, tipo (T/F/H), horario, codunidadenegocio, codsetor, motivo
+     * $dados: codcolaborador, data, tipo (T/F/H), horario ([[entrada, saida, codsetor]]),
+     * codsetor (o do turno que vem sem setor; sem ele, o do cadastro), motivo
      */
-    public static function salvar(array $dados): EscalaDia
+    public static function salvar(array $dados): PontoDia
     {
         $data = Carbon::parse($dados['data'])->toDateString();
         $col = static::colaborador((int) $dados['codcolaborador'], $data);
@@ -168,54 +167,47 @@ class EscalaDiaService
         // o dia do ponto é o dia da escala: fechado, não se altera (TASK-316)
         \Mg\Ponto\PontoService::recusaEscalaFechada($data);
 
-        $dia = EscalaDia::where('codcolaborador', $col->codcolaborador)->where('data', $data)->first();
+        $dia = PontoDia::where('codcolaborador', $col->codcolaborador)->where('data', $data)->first();
         if (!$dia) {
             $semana = EscalaSemana::firstOrCreate(
                 ['codunidadenegocio' => $col->codunidadenegocio, 'inicio' => E::segunda($data)->toDateString()],
                 ['status' => 'R']
             );
-            $dia = new EscalaDia([
+            $dia = new PontoDia([
                 'codescalasemana' => $semana->codescalasemana,
                 'codcolaborador' => $col->codcolaborador,
                 'data' => $data,
             ]);
         }
-        $publicada = $dia->exists
-            ? $dia->EscalaSemana->status === 'P'
-            : EscalaSemana::find($dia->codescalasemana)->status === 'P';
-        // o motivo é opcional; a publicação da escala e o ciente ainda vão ser revistos (TASK-336)
-        $motivo = trim((string) ($dados['motivo'] ?? ''));
-
-        $antes = $dia->exists ? static::retrato($dia, $col) : null;
         $tipo = $dados['tipo'];
+        $trechos = $tipo === 'T' ? static::normalizaTurnos($dados['horario'] ?? []) : [];
+        $codsetor = (int) (($dados['codsetor'] ?? null) ?: $col->codsetor);
+        foreach ($trechos as $t) {
+            E::autorizaEditar((int) DB::table('tblsetor')->where('codsetor', $t[2] ?: $codsetor)->value('codunidadenegocio'));
+        }
+        $motivo = trim((string) ($dados['motivo'] ?? ''));
         $dia->tipo = $tipo;
-        $dia->horario = $tipo === 'T' ? static::normalizaHorario($dados['horario'] ?? []) : null;
-        $dia->codunidadenegocio = $dados['codunidadenegocio'] ?? $col->codunidadenegocio;
-        $dia->codsetor = $dados['codsetor'] ?? $col->codsetor;
-        if ($tipo !== 'F') {
-            $dia->confirmada = null;
-            $dia->confirmacao = null;
-            $dia->codusuarioconfirmacao = null;
+        if (!$dia->exists) {
+            // a carga do dia de trabalho, pelo cargo; o ponto acerta a sugestão na conta
+            $dia->carga = $tipo === 'T' ? PontoDiaService::cargaDoCargo($col->codcolaborador, $data) : 0;
         }
         if ($motivo !== '') {
             $dia->motivo = $motivo;
         }
+        $dia->alteracao = Carbon::now();
         $dia->save();
-
-        if ($publicada) {
-            $depois = static::retrato($dia, $col);
-            if ($antes != $depois) {
-                Pub::registrarAlteracao($dia, $antes, $depois, $motivo);
-            }
-        }
+        PontoDiaService::salvarTurnos($dia->codpontodia, $data, $trechos, $codsetor);
+        PontoDiaService::ligarBatidas($data, $data, [$col->codcolaborador]);
+        PontoDiaService::recalcular([[(int) $col->codcolaborador, $data]]);
         return $dia->fresh();
     }
 
     /**
      * Troca a folga de dois colaboradores na semana: cada um passa a folgar no
-     * dia do outro e trabalha, no horário padrão, no dia em que folgava.
+     * dia do outro e trabalha, no horário padrão, no dia em que folgava. O motivo
+     * fica nos quatro dias.
      */
-    public static function trocar(int $codcolaborador, string $data, int $codcolaboradortroca, string $motivo): EscalaDia
+    public static function trocar(int $codcolaborador, string $data, int $codcolaboradortroca, string $motivo): PontoDia
     {
         $motivo = trim($motivo);
         if ($motivo === '') {
@@ -233,11 +225,11 @@ class EscalaDiaService
         E::autorizaEditar($colA->codunidadenegocio);
         E::autorizaEditar($colB->codunidadenegocio);
 
-        $folgaA = EscalaDia::where('codcolaborador', $codcolaborador)->where('data', $data)->first();
+        $folgaA = PontoDia::where('codcolaborador', $codcolaborador)->where('data', $data)->first();
         if (!$folgaA || $folgaA->tipo !== 'F') {
             throw new \Exception("{$colA->pessoa} não folga neste dia.");
         }
-        $folgaB = EscalaDia::where('codcolaborador', $codcolaboradortroca)
+        $folgaB = PontoDia::where('codcolaborador', $codcolaboradortroca)
             ->whereBetween('data', [$ini->toDateString(), $sab])
             ->where('tipo', 'F')
             ->orderBy('data')
@@ -249,127 +241,50 @@ class EscalaDiaService
         if ($dataB === $data) {
             throw new \Exception('Os dois já folgam no mesmo dia.');
         }
-        $trabA = EscalaDia::where('codcolaborador', $codcolaborador)->where('data', $dataB)->first();
-        $trabB = EscalaDia::where('codcolaborador', $codcolaboradortroca)->where('data', $data)->first();
+        $trabA = PontoDia::where('codcolaborador', $codcolaborador)->where('data', $dataB)->first();
+        $trabB = PontoDia::where('codcolaborador', $codcolaboradortroca)->where('data', $data)->first();
         if (!$trabA || !$trabB) {
             throw new \Exception('Um dos dois não está na escala no dia da troca (afastado ou fora do contrato).');
         }
 
+        $nomeA = $colA->fantasia ?: $colA->pessoa;
+        $nomeB = $colB->fantasia ?: $colB->pessoa;
         // A: folgava em $data, passa a folgar em $dataB
-        static::virar($folgaA, $colA, 'T', $motivo, $codcolaboradortroca);
-        static::virar($trabA, $colA, 'F', $motivo, $codcolaboradortroca);
+        static::virar($folgaA, $colA, 'T', "Troca com {$nomeB}: {$motivo}");
+        static::virar($trabA, $colA, 'F', "Troca com {$nomeB}: {$motivo}");
         // B: folgava em $dataB, passa a folgar em $data
-        static::virar($folgaB, $colB, 'T', $motivo, $codcolaborador);
-        static::virar($trabB, $colB, 'F', $motivo, $codcolaborador);
+        static::virar($folgaB, $colB, 'T', "Troca com {$nomeA}: {$motivo}");
+        static::virar($trabB, $colB, 'F', "Troca com {$nomeA}: {$motivo}");
+        $de = min($data, $dataB);
+        $ate = Carbon::parse(max($data, $dataB))->addDay()->toDateString();
+        PontoDiaService::regravar([$codcolaborador, $codcolaboradortroca], $de, $ate);
 
         return $folgaA->fresh();
     }
 
-    private static function virar(EscalaDia $dia, object $col, string $tipo, string $motivo, int $codtroca): void
+    private static function virar(PontoDia $dia, object $col, string $tipo, string $motivo): void
     {
-        \Mg\Ponto\PontoService::recusaEscalaFechada($dia->data->toDateString());
-        $antes = static::retrato($dia, $col);
-        $dow = Carbon::parse($dia->data)->dayOfWeekIso;
+        $data = $dia->data->toDateString();
+        \Mg\Ponto\PontoService::recusaEscalaFechada($data);
+        $dow = Carbon::parse($data)->dayOfWeekIso;
         $dia->tipo = $tipo;
-        $dia->horario = $tipo === 'T'
-            ? ($col->horario[$dow] ?? [])
-            : null;
-        $dia->codunidadenegocio = $col->codunidadenegocio;
-        $dia->codsetor = $col->codsetor;
-        $dia->confirmada = null;
-        $dia->confirmacao = null;
-        $dia->codusuarioconfirmacao = null;
         $dia->motivo = $motivo;
+        $dia->alteracao = Carbon::now();
         $dia->save();
-        Pub::registrarAlteracao($dia, $antes, static::retrato($dia, $col), $motivo, $codtroca);
+        PontoDiaService::salvarTurnos($dia->codpontodia, $data, $tipo === 'T' ? ($col->horario[$dow] ?? []) : [], $col->codsetor);
     }
 
-    /** Depois que o dia passa: tirou (true), não tirou (false) ou desfaz (null). */
-    public static function confirmar(EscalaDia $dia, ?bool $confirmada): EscalaDia
+    /** Ordena os trechos, confere o formato e recusa trecho sobreposto: [[entrada, saida]]. */
+    public static function normalizaHorario(array $horario): array
     {
-        E::autorizaEditar((int) $dia->EscalaSemana->codunidadenegocio);
-        if ($dia->tipo !== 'F') {
-            throw new \Exception('Só a folga se confirma.');
-        }
-        if ($dia->data->toDateString() >= Carbon::today()->toDateString()) {
-            throw new \Exception('A folga só se confirma depois que o dia passa.');
-        }
-        \Mg\Ponto\PontoService::recusaEscalaFechada($dia->data->toDateString());
-        $dia->confirmada = $confirmada;
-        $dia->confirmacao = $confirmada === null ? null : Carbon::now();
-        $dia->codusuarioconfirmacao = $confirmada === null ? null : (Auth::user()->codusuario ?? null);
-        $dia->save();
-        return $dia->fresh();
+        return array_map(fn($t) => [$t[0], $t[1]], static::normalizaTurnos($horario));
     }
 
     /**
-     * Folga que passou sem nenhuma batida da pessoa vira tirada (TASK-309), com o
-     * relógio no lugar do usuário (codusuarioconfirmacao nulo). Só os dias que
-     * todos os relógios ativos já cobrem: lidos depois do fim do dia e com batida
-     * importada desde antes dele. O relógio serve qualquer colaborador de qualquer
-     * unidade (decidido em 11/12/2026): fica de fora só quem não bate ponto e quem
-     * não tem PIS. A folga com batida fica para o gerente.
+     * Os turnos do dia como normalizaHorario, cada um com o setor (TASK-339):
+     * [entrada, saida] ou [entrada, saida, codsetor] viram [entrada, saida, codsetor|null].
      */
-    public static function confirmarPeloRelogio(): int
-    {
-        $cobertura = DB::selectOne("
-            SELECT count(*) AS relogios,
-                bool_and(r.ultimaleitura IS NOT NULL AND pb.primeira IS NOT NULL) AS lidos,
-                min(r.ultimaleitura)::date AS ate,
-                max(pb.primeira) AS desde
-            FROM tblrelogioponto r
-            LEFT JOIN LATERAL (
-                SELECT min(b.batida)::date AS primeira
-                FROM tblbatida b
-                WHERE b.codrelogioponto = r.codrelogioponto
-            ) pb ON true
-            WHERE r.inativo IS NULL
-        ");
-        if (!$cobertura->relogios || !$cobertura->lidos) {
-            return 0;
-        }
-        return DB::affectingStatement("
-            UPDATE tblescaladia d
-            SET confirmada = true, confirmacao = now(), codusuarioconfirmacao = NULL
-            FROM tblcolaborador c, tblpessoa p
-            WHERE c.codcolaborador = d.codcolaborador
-              AND p.codpessoa = c.codpessoa
-              AND d.tipo = 'F'
-              AND d.confirmada IS NULL
-              AND d.data >= :desde
-              AND d.data < :ate
-              AND d.data < :hoje
-              AND c.bateponto
-              AND p.pispasep IS NOT NULL
-              AND NOT EXISTS (
-                  SELECT 1 FROM tblbatida b
-                  -- a do Secullum vem ligada ao colaborador, pelo número do ponto (TASK-86)
-                  WHERE (b.pis = p.pispasep OR b.codcolaborador = c.codcolaborador)
-                    AND b.batida >= d.data
-                    AND b.batida < d.data + 1
-                    AND b.desconsiderada IS NOT TRUE
-              )
-        ", [
-            'desde' => $cobertura->desde,
-            'ate' => $cobertura->ate,
-            'hoje' => Carbon::today()->toDateString(),
-        ]);
-    }
-
-    /** O que importa para o colaborador: tipo, horário e onde. */
-    public static function retrato(EscalaDia $dia, object $col): array
-    {
-        $onde = null;
-        if ($dia->tipo === 'T' && $dia->codunidadenegocio && $dia->codunidadenegocio != $col->codunidadenegocio) {
-            $onde = 'no ' . DB::table('tblunidadenegocio')->where('codunidadenegocio', $dia->codunidadenegocio)->value('descricao');
-        } elseif ($dia->tipo === 'T' && $dia->codsetor && $dia->codsetor != $col->codsetor) {
-            $onde = 'em ' . DB::table('tblsetor')->where('codsetor', $dia->codsetor)->value('setor');
-        }
-        return ['tipo' => $dia->tipo, 'horario' => $dia->horario, 'onde' => $onde];
-    }
-
-    /** Ordena os trechos, confere o formato e recusa trecho sobreposto. */
-    public static function normalizaHorario(array $horario): array
+    public static function normalizaTurnos(array $horario): array
     {
         $trechos = [];
         foreach ($horario as $t) {
@@ -384,7 +299,7 @@ class EscalaDiaService
             if ($fim <= $ini) {
                 throw new \Exception("O trecho {$ini}–{$fim} termina antes de começar.");
             }
-            $trechos[] = [$ini, $fim];
+            $trechos[] = [$ini, $fim, isset($t[2]) && $t[2] ? (int) $t[2] : null];
         }
         usort($trechos, fn($a, $b) => strcmp($a[0], $b[0]));
         for ($i = 1; $i < count($trechos); $i++) {

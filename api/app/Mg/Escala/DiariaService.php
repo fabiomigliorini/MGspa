@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Mg\Colaborador\Colaborador;
 use Mg\Escala\EscalaService as E;
 use Mg\Pessoa\Pessoa;
+use Mg\Ponto\PontoDecisaoService;
 use Mg\Titulo\Titulo;
 use Mg\Titulo\TituloService;
 use Mpdf\Mpdf;
@@ -139,6 +140,9 @@ class DiariaService
         }
         $titulo = Titulo::findOrFail($diaria->codtitulo);
         static::verificaTituloAberto($titulo);
+        if ($diaria->codcolaborador) {
+            PontoDecisaoService::desfazerDiaria((int) $diaria->codcolaborador, $diaria->data->toDateString());
+        }
         TituloService::estornar($titulo, 'Execução da diária desfeita');
         $diaria->percentual = null;
         $diaria->execucao = null;

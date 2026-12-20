@@ -1622,8 +1622,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('colaborador/{codcolaborador}/dia/{data}', "{$c}@detalheDia")->whereNumber('codcolaborador');
         Route::put('dia', "{$c}@salvarDia");
         Route::post('dia/troca', "{$c}@trocar");
-        Route::post('dia/{codescaladia}/confirmacao', "{$c}@confirmar")->whereNumber('codescaladia');
-        Route::delete('dia/{codescaladia}/confirmacao', "{$c}@desconfirmar")->whereNumber('codescaladia');
 
         Route::get('grupo', "{$c}@grupos");
         Route::post('grupo', "{$c}@criarGrupo");
@@ -1721,16 +1719,17 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::delete('batida/{codbatida}', "{$c}@excluirBatida")->whereNumber('codbatida');
         Route::put('batida/{codbatida}', "{$c}@alterarBatida")->whereNumber('codbatida');
         Route::put('batida/{codbatida}/tratamento', "{$c}@tratarBatida")->whereNumber('codbatida');
+        Route::put('batida/{codbatida}/dia', "{$c}@mudarDiaBatida")->whereNumber('codbatida');
 
         // decisões do dia: Paga ou Folga, folga a mais, diária de CLT e DSR
-        Route::put('escala-dia/{codescaladia}/compensacao', "{$c}@compensacao")->whereNumber('codescaladia');
-        Route::put('escala-dia/{codescaladia}/compensada', "{$c}@compensada")->whereNumber('codescaladia');
+        Route::put('dia/{codpontodia}/compensacao', "{$c}@compensacao")->whereNumber('codpontodia');
+        Route::put('dia/{codpontodia}/compensada', "{$c}@compensada")->whereNumber('codpontodia');
         Route::put('diaria/{coddiaria}/ponto', "{$c}@diaria")->whereNumber('coddiaria');
         Route::put('dsr', "{$c}@dsr");
         Route::delete('dsr/{codcolaborador}/{semana}', "{$c}@desfazerDsr")
             ->whereNumber('codcolaborador')->where('semana', '\\d{4}-\\d{2}-\\d{2}');
 
-        // a correção das contas do dia pelo RH: banco, hora extra e desconto (TASK-336)
+        // a correção das contas do dia pelo RH: a carga e os totalizadores (TASK-336, TASK-339)
         Route::put('correcao', "{$c}@correcao");
         Route::delete('correcao/{codcolaborador}/{data}', "{$c}@desfazerCorrecao")
             ->whereNumber('codcolaborador')->where('data', '\\d{4}-\\d{2}-\\d{2}');

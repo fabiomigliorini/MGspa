@@ -3,7 +3,6 @@
 namespace Mg\Ponto;
 
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
 
@@ -315,7 +314,7 @@ class PontoService
 
         $diarias = [];
         foreach (DB::select("
-            SELECT d.coddiaria, d.codcolaborador, d.data, d.ponto, d.execucao, u.descricao AS unidade
+            SELECT d.coddiaria, d.codcolaborador, d.data, d.execucao, u.descricao AS unidade
             FROM tbldiaria d
             JOIN tblunidadenegocio u ON u.codunidadenegocio = d.codunidadenegocio
             WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
@@ -324,49 +323,45 @@ class PontoService
             $diarias[(int) $l->codcolaborador][$l->data] = $l;
         }
 
-        $dsr = [];
-        foreach (DB::select("
-            SELECT * FROM tblpontodsr
-            WHERE codcolaborador IN ({$in}) AND semana BETWEEN :ini AND :fim
-        ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
-            $dsr[(int) $l->codcolaborador][$l->semana] = $l;
-        }
-
-        // os totalizadores do dia corrigidos pelo RH, filhos do dia da escala (TASK-336)
+        // as contas gravadas do dia: a correção do RH e o fechamento (TASK-339)
         $totalizadores = [];
         foreach (DB::select("
-            SELECT d.codcolaborador, d.data, t.totalizador, t.percentual, t.minutos, t.alteracao,
-                COALESCE(ua.usuario, uc.usuario) AS usuario
-            FROM tblescaladiatotalizador t
-            JOIN tblescaladia d ON d.codescaladia = t.codescaladia
-            LEFT JOIN tblusuario uc ON uc.codusuario = t.codusuariocriacao
-            LEFT JOIN tblusuario ua ON ua.codusuario = t.codusuarioalteracao
+            SELECT d.codcolaborador, d.data, t.totalizador, t.percentual, t.minutos
+            FROM tblpontodiatotalizador t
+            JOIN tblpontodia d ON d.codpontodia = t.codpontodia
             WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
-            ORDER BY t.codescaladiatotalizador
+            ORDER BY t.codpontodiatotalizador
         ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
             $totalizadores[(int) $l->codcolaborador][$l->data][] = $l;
         }
 
-        // domingo e feriado marcados como Folga: a data da folga a mais que compensa, se já tem
+        // o domingo ou feriado trabalhado: a data da folga a mais que o compensa
         $compensadas = [];
         foreach (DB::select("
-            SELECT o.codescaladiacompensada, min(o.data) AS folga
-            FROM tblescaladia d
-            JOIN tblescaladia o ON o.codescaladiacompensada = d.codescaladia
-            WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim AND d.compensacao = 'F'
-            GROUP BY o.codescaladiacompensada
-        ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
-            $compensadas[(int) $l->codescaladiacompensada] = $l->folga;
+            SELECT codpontodiacompensada, min(data) AS folga
+            FROM tblpontodia
+            WHERE codcolaborador IN ({$in}) AND codpontodiacompensada IS NOT NULL
+            GROUP BY codpontodiacompensada
+        ") as $l) {
+            $compensadas[(int) $l->codpontodiacompensada] = $l->folga;
         }
 
-        // batidas: pelo colaborador quando a batida tem (incluída, TASK-316); senão pelo PIS
+        // as batidas: as ligadas ao dia do ponto (TASK-339) e as sem dia, pelo
+        // colaborador quando a batida tem (incluída, TASK-316) ou pelo PIS
         $porPis = [];
         $porCol = [];
+        $donoDoDia = [];
+        foreach ($dias as $cod => $porData) {
+            foreach ($porData as $d) {
+                $donoDoDia[(int) $d->codpontodia] = (int) $cod;
+            }
+        }
+        $inDias = $donoDoDia ? implode(',', array_keys($donoDoDia)) : '0';
         $pises = array_filter(array_map(fn($c) => $c->pispasep, $cols));
         $inPis = $pises ? implode(',', array_map(fn($p) => (string) (int) $p, $pises)) : '0';
         foreach (DB::select("
-            SELECT b.codbatida, b.batida, b.pis, b.codcolaborador, b.origem, b.motivo, b.desconsiderada,
-                b.nsr, b.codrelogioponto,
+            SELECT b.codbatida, b.batida, b.pis, d.codcolaborador, b.codpontodia, b.origem, b.motivo,
+                b.desconsiderada, b.nsr, b.codrelogioponto,
                 -- a do dispositivo (REP-P, TASK-313) leva o nome dele, como Dispositivo Dev Fabio
                 COALESCE(r.relogioponto, CASE WHEN b.origem = 'P' THEN
                     'Dispositivo ' || COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')) END)
@@ -374,19 +369,21 @@ class PontoService
                 b.tratamento, ut.usuario AS usuariotratamento,
                 b.criacao, uc.usuario AS usuariocriacao
             FROM tblbatida b
+            LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
             LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             LEFT JOIN tblusuario ut ON ut.codusuario = b.codusuariotratamento
             LEFT JOIN tblusuario uc ON uc.codusuario = b.codusuariocriacao
-            WHERE b.batida >= :ini AND b.batida < :fim
-              AND (b.codcolaborador IN ({$in}) OR (b.codcolaborador IS NULL AND b.pis IN ({$inPis})))
+            WHERE b.codpontodia IN ({$inDias})
+               -- sem dia só fica a do relógio, de quem tem o PIS (TASK-342)
+               OR (b.codpontodia IS NULL AND b.batida >= :ini AND b.batida < :fim AND b.pis IN ({$inPis}))
             ORDER BY b.batida, b.codbatida
         ", [
             'ini' => $antes->toDateString() . ' 05:00:00',
             'fim' => $fim->copy()->addDay()->toDateString() . ' 05:00:00',
         ]) as $b) {
-            if ($b->codcolaborador) {
-                $porCol[(int) $b->codcolaborador][] = $b;
+            if ($b->codpontodia && isset($donoDoDia[(int) $b->codpontodia])) {
+                $porCol[$donoDoDia[(int) $b->codpontodia]][] = $b;
             } else {
                 $porPis[(string) (int) $b->pis][] = $b;
             }
@@ -394,6 +391,7 @@ class PontoService
 
         $convencoes = static::convencoes();
 
+        $fechadoate = static::ultimoDiaFechado();
         $ret = [];
         foreach ($cols as $c) {
             $cod = (int) $c->codcolaborador;
@@ -401,6 +399,7 @@ class PontoService
                 $c->pispasep ? ($porPis[(string) (int) $c->pispasep] ?? []) : [],
                 $porCol[$cod] ?? []
             );
+            usort($batidas, fn($x, $y) => [$x->batida, $x->codbatida] <=> [$y->batida, $y->codbatida]);
             $ret[$cod] = [
                 'colaborador' => $c,
                 'cargos' => $cargos[$cod] ?? [],
@@ -410,50 +409,29 @@ class PontoService
                 'atestados' => $atestados[$cod] ?? [],
                 'gestacoes' => $gestacoes[$cod] ?? [],
                 'diarias' => $diarias[$cod] ?? [],
-                'dsr' => $dsr[$cod] ?? [],
                 'totalizadores' => $totalizadores[$cod] ?? [],
                 'compensadas' => $compensadas,
                 'convencoes' => $convencoes,
                 'batidas' => $batidas,
+                'fechadoate' => $fechadoate,
             ];
         }
         return $ret;
     }
 
     /**
-     * Os dias gravados no fechamento, por data (o período fechado não recalcula):
-     * [codcolaborador => [data => dia]].
+     * A apuração de [ini, fim] de cada colaborador: [codcolaborador => ['ctx' =>
+     * contexto, 'apuracao' => apuração]]. $opcoes = [codcolaborador => [data =>
+     * opções]]: a conta pedida para um dia (PontoApuracaoService::apurar).
      */
-    public static function diasGravados(array $codcolaboradores, string $de, string $ate): array
-    {
-        if (!$codcolaboradores) {
-            return [];
-        }
-        $in = implode(',', array_map('intval', $codcolaboradores));
-        $ret = [];
-        foreach (DB::select("
-            SELECT codcolaborador, data, dados FROM tblpontodia
-            WHERE codcolaborador IN ({$in}) AND data BETWEEN :de AND :ate
-            ORDER BY codcolaborador, data
-        ", ['de' => $de, 'ate' => $ate]) as $l) {
-            $ret[(int) $l->codcolaborador][$l->data] = json_decode($l->dados, true);
-        }
-        return $ret;
-    }
-
-    /**
-     * A apuração de [ini, fim] de cada colaborador, com o gravado no lugar do
-     * calculado: [codcolaborador => ['ctx' => contexto, 'apuracao' => apuração]].
-     */
-    public static function apuracoes(array $codcolaboradores, Carbon $ini, Carbon $fim): array
+    public static function apuracoes(array $codcolaboradores, Carbon $ini, Carbon $fim, array $opcoes = []): array
     {
         $ctxs = static::contexto($codcolaboradores, $ini, $fim);
-        $gravados = static::diasGravados(array_keys($ctxs), E::segunda($ini)->subDay()->toDateString(), $fim->toDateString());
         $ret = [];
         foreach ($ctxs as $cod => $ctx) {
             $ret[$cod] = [
                 'ctx' => $ctx,
-                'apuracao' => PontoApuracaoService::apurar($ctx, $ini, $fim, $gravados[$cod] ?? []),
+                'apuracao' => PontoApuracaoService::apurar($ctx, $ini, $fim, null, $opcoes[$cod] ?? []),
             ];
         }
         return $ret;
@@ -480,15 +458,14 @@ class PontoService
     }
 
     // ------------------------------------------------------------------
-    // O dia do ponto é o dia da escala (TASK-316)
+    // O dia do ponto é o dia da escala (TASK-316, TASK-339)
     // ------------------------------------------------------------------
 
     /**
-     * Dia sem escala ganha o dia da escala, com o horário padrão, quando chega a
-     * primeira batida: o horário fica num lugar só (tblescaladia). $pares =
-     * [[codcolaborador, data], ...]. Só para quem bate ponto, no contrato, a
-     * partir do início do ponto. A semana que não existe nasce publicada: o dia
-     * já aconteceu.
+     * A batida nova liga no dia do ponto e a conta do dia é regravada. O dia sem
+     * escala nasce com o horário padrão (o horário fica num lugar só), para quem
+     * bate ponto, no contrato, a partir do início do ponto. $pares =
+     * [[codcolaborador, data], ...]. Devolve quantos dias nasceram.
      */
     public static function garantirDiasDaEscala(array $pares): int
     {
@@ -496,56 +473,19 @@ class PontoService
         $vistos = [];
         foreach ($pares as [$cod, $data]) {
             $cod = (int) $cod;
-            if ($data < static::INICIO || isset($vistos["{$cod}|{$data}"])) {
+            if (isset($vistos["{$cod}|{$data}"])) {
                 continue;
             }
             $vistos["{$cod}|{$data}"] = true;
-            $col = DB::selectOne('
-                SELECT c.codcolaborador, c.bateponto, c.contratacao, c.rescisao,
-                    EXISTS (SELECT 1 FROM tblescaladia d WHERE d.codcolaborador = c.codcolaborador AND d.data = :data1) AS temdia
-                FROM tblcolaborador c WHERE c.codcolaborador = :cod
-            ', ['cod' => $cod, 'data1' => $data]);
-            if (!$col || $col->temdia || !$col->bateponto || $data < $col->contratacao
-                || ($col->rescisao && $data > $col->rescisao)) {
-                continue;
+            if ($data >= static::INICIO && !PontoDiaService::codpontodia($cod, $data)) {
+                $bate = DB::selectOne('SELECT bateponto FROM tblcolaborador WHERE codcolaborador = :cod', ['cod' => $cod]);
+                if ($bate && $bate->bateponto && PontoDiaService::criar($cod, $data, 'T', 'Batida em dia sem escala')) {
+                    $criados++;
+                }
             }
-            $setor = DB::selectOne("
-                SELECT s.codsetor, s.codunidadenegocio
-                FROM tblperiodocolaborador pc
-                JOIN tblperiodo per ON per.codperiodo = pc.codperiodo
-                JOIN tblsetor s ON s.codsetor = pc.codsetor
-                WHERE pc.codcolaborador = :cod AND per.periodoinicial <= :data
-                ORDER BY per.periodoinicial DESC, per.codperiodo DESC
-                LIMIT 1
-            ", ['cod' => $cod, 'data' => $data . ' 23:59:59']);
-            if (!$setor) {
-                continue;
-            }
-            $segunda = E::segunda($data)->toDateString();
-            DB::insert("
-                INSERT INTO tblescalasemana (codunidadenegocio, inicio, status, publicacao, codusuariopublicacao,
-                    codusuariocriacao, codusuarioalteracao)
-                VALUES (:uni, :ini, 'P', now(), :u1, :u2, :u3)
-                ON CONFLICT (codunidadenegocio, inicio) DO NOTHING
-            ", ['uni' => $setor->codunidadenegocio, 'ini' => $segunda,
-                'u1' => Auth::id(), 'u2' => Auth::id(), 'u3' => Auth::id()]);
-            $codsemana = DB::selectOne('
-                SELECT codescalasemana FROM tblescalasemana WHERE codunidadenegocio = :uni AND inicio = :ini
-            ', ['uni' => $setor->codunidadenegocio, 'ini' => $segunda])->codescalasemana;
-            $dow = Carbon::parse($data)->dayOfWeekIso;
-            $horario = E::horariosPadrao([$cod])[$cod][$dow] ?? [];
-            $n = DB::insert("
-                INSERT INTO tblescaladia (codescalasemana, codcolaborador, data, tipo, codunidadenegocio, codsetor,
-                    horario, motivo, codusuariocriacao, codusuarioalteracao)
-                VALUES (:sem, :cod, :data, 'T', :uni, :setor, :horario, :motivo, :u1, :u2)
-                ON CONFLICT (codcolaborador, data) DO NOTHING
-            ", [
-                'sem' => $codsemana, 'cod' => $cod, 'data' => $data, 'uni' => $setor->codunidadenegocio,
-                'setor' => $setor->codsetor, 'horario' => $horario ? json_encode($horario) : null,
-                'motivo' => 'Batida em dia sem escala', 'u1' => Auth::id(), 'u2' => Auth::id(),
-            ]);
-            $criados += $n ? 1 : 0;
+            PontoDiaService::ligarBatidas($data, $data, [$cod]);
         }
+        PontoDiaService::recalcular($pares);
         return $criados;
     }
 }

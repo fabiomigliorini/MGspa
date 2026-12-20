@@ -49,11 +49,9 @@ class MeuPainelEscalaService
                 $mot = E::afastamentoNoDia($afast, $data);
                 $linha = static::linha($data, $dia, $mot, $dados, $nomeUnidade, $nomeSetor);
                 if ($dia && $dia->status === 'P') {
-                    if ($dia->alteracoes > 0) {
-                        $ultima = DB::table('tblescalaalteracao')->where('codescaladia', $dia->codescaladia)->max('criacao');
-                        if ($ultima && (!$mudou || $ultima > $mudou)) {
-                            $mudou = $ultima;
-                        }
+                    // mudou depois de publicada (TASK-339: sem histórico, vale a última alteração)
+                    if ($dia->alterada && (!$mudou || $dia->alteracao > $mudou)) {
+                        $mudou = $dia->alteracao;
                     }
                     // o domingo é folga como as outras: pode ser a próxima
                     if ($dia->tipo === 'F' && !$mot && $data >= $hoje->toDateString() && !$proximaFolga) {
@@ -87,7 +85,7 @@ class MeuPainelEscalaService
                     if ($dia && $dia->status === 'P') {
                         $tem = true;
                         // a folga em dia de afastamento não conta, como na coluna Folgas do mês
-                        if ($dia->tipo === 'F' && $dia->confirmada !== false && !E::afastamentoNoDia($afMes, $data)) {
+                        if ($dia->tipo === 'F' && !E::afastamentoNoDia($afMes, $data)) {
                             $tiradas++;
                         }
                     }
@@ -146,10 +144,15 @@ class MeuPainelEscalaService
             'mudou' => false,
         ];
         if ($dia && $dia->status === 'P') {
-            $ondeU = $dia->codunidadenegocio ?: ($dados->codunidadenegocio ?? null);
-            $ondeS = $dia->codsetor ?: ($dados->codsetor ?? null);
-            $linha['onde'] = trim(($nomeSetor[$ondeS] ?? '') . ' · ' . ($nomeUnidade[$ondeU] ?? ''), ' ·');
-            if ($dia->alteracoes > 0) {
+            // cada turno no seu setor (TASK-339); sem turno, o setor do cadastro
+            $lugares = [];
+            foreach ($dia->turnos ?: [null] as $t) {
+                $ondeU = $t['codunidadenegocio'] ?? ($dados->codunidadenegocio ?? null);
+                $ondeS = $t['codsetor'] ?? ($dados->codsetor ?? null);
+                $lugares[] = trim(($nomeSetor[$ondeS] ?? '') . ' · ' . ($nomeUnidade[$ondeU] ?? ''), ' ·');
+            }
+            $linha['onde'] = implode(' / ', array_unique(array_filter($lugares))) ?: null;
+            if ($dia->alterada) {
                 $linha['mudou'] = true;
                 $linha['motivo'] = $dia->motivo;
             }

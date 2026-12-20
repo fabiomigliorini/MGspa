@@ -126,20 +126,6 @@ class EscalaController extends Controller
         ));
     }
 
-    public function confirmar(int $codescaladia, EscalaConfirmacaoRequest $request)
-    {
-        $dia = EscalaDia::findOrFail($codescaladia);
-        return $this->transacao(fn() => new EscalaDiaResource(
-            EscalaDiaService::confirmar($dia, (bool) $request->validated()['confirmada'])
-        ));
-    }
-
-    public function desconfirmar(int $codescaladia)
-    {
-        $dia = EscalaDia::findOrFail($codescaladia);
-        return $this->transacao(fn() => new EscalaDiaResource(EscalaDiaService::confirmar($dia, null)));
-    }
-
     // ------------------------------------------------------------------
     // Rodízio
     // ------------------------------------------------------------------
