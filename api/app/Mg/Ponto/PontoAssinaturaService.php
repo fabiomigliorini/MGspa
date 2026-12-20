@@ -14,6 +14,9 @@ use Symfony\Component\Process\Process;
  * MTE, pergunta 44).
  *
  * O CMS sai do `openssl cms -sign -cades`, que põe o signingCertificateV2 (CAdES-BES).
+ *
+ * Os documentos (TASK-337) assinam com o A1 da filial do documento: quem chama passa a
+ * filial; sem ela, é a FDF, como no ponto.
  */
 class PontoAssinaturaService
 {
@@ -21,11 +24,12 @@ class PontoAssinaturaService
     const ESPACO_ASSINATURA = 32768;
 
     /** O .p7s destacado (DER) do conteúdo. */
-    public static function cades(string $conteudo): string
+    public static function cades(string $conteudo, ?Filial $filial = null): string
     {
+        $filial ??= static::filial();
         $dir = static::pastaTemporaria();
         try {
-            static::certificado($dir);
+            static::certificado($dir, $filial);
             file_put_contents("{$dir}/entrada", $conteudo);
             $cmd = [
                 'openssl', 'cms', '-sign', '-binary', '-cades', '-nosmimecap', '-md', 'sha256',
@@ -38,7 +42,7 @@ class PontoAssinaturaService
             $proc = new Process($cmd);
             $proc->run();
             abort_unless($proc->isSuccessful() && filesize("{$dir}/saida") > 0, 422,
-                'Não foi possível assinar com o certificado da FDF: ' . trim($proc->getErrorOutput()));
+                "Não foi possível assinar com o certificado da {$filial->filial}: " . trim($proc->getErrorOutput()));
             return file_get_contents("{$dir}/saida");
         } finally {
             static::apagar($dir);
@@ -51,8 +55,9 @@ class PontoAssinaturaService
      * o CMS do que fica fora do /Contents. O PDF vem do mPDF (xref em tabela, sem
      * object stream).
      */
-    public static function pades(string $pdf, string $motivo): string
+    public static function pades(string $pdf, string $motivo, ?Filial $filial = null): string
     {
+        $filial ??= static::filial();
         abort_unless(preg_match_all('/startxref\s+(\d+)\s+%%EOF/', $pdf, $m), 422, 'PDF sem startxref.');
         $xrefAnterior = (int) end($m[1]);
         $trailer = substr($pdf, strrpos($pdf, 'trailer'));
@@ -88,7 +93,7 @@ class PontoAssinaturaService
             . $placeholderByteRange
             . ' /Contents <' . str_repeat('0', static::ESPACO_ASSINATURA) . '>'
             . ' /M (' . $m . ')'
-            . ' /Name (' . static::textoPdf(static::nomeCertificado()) . ')'
+            . ' /Name (' . static::textoPdf(static::nomeCertificado($filial)) . ')'
             . ' /Reason (' . static::textoPdf($motivo) . ') >>';
         $campo = "<< /Type /Annot /Subtype /Widget /FT /Sig /Rect [0 0 0 0] /F 132 /T (Assinatura) "
             . "/V {$codSig} 0 R /P {$codPagina} 0 R >>";
@@ -121,7 +126,7 @@ class PontoAssinaturaService
         $posByteRange = strpos($saida, $placeholderByteRange, $offsets[$codSig]);
         $saida = substr_replace($saida, $byteRange, $posByteRange, strlen($placeholderByteRange));
 
-        $cms = strtoupper(bin2hex(static::cades(substr($saida, 0, $ini) . substr($saida, $fim))));
+        $cms = strtoupper(bin2hex(static::cades(substr($saida, 0, $ini) . substr($saida, $fim), $filial)));
         abort_if(strlen($cms) > static::ESPACO_ASSINATURA, 422, 'A assinatura não coube no PDF.');
         return substr_replace($saida, str_pad($cms, static::ESPACO_ASSINATURA, '0'), $ini + 1, static::ESPACO_ASSINATURA);
     }
@@ -152,32 +157,31 @@ class PontoAssinaturaService
         return Filial::findOrFail(PontoAejService::FILIAL_DESENVOLVEDORA);
     }
 
-    private static function nomeCertificado(): string
+    private static function nomeCertificado(Filial $filial): string
     {
-        $certs = static::lerPfx();
+        $certs = static::lerPfx($filial);
         $dados = openssl_x509_parse($certs['cert']);
         return $dados['subject']['CN'] ?? 'FDF';
     }
 
-    private static function lerPfx(): array
+    private static function lerPfx(Filial $filial): array
     {
-        $filial = static::filial();
         $certs = [];
         try {
             CertificadoService::validarValidade($filial);
             $lido = openssl_pkcs12_read(CertificadoService::pfxConteudo($filial), $certs,
                 CertificadoService::pfxSenha($filial));
         } catch (\Exception $e) {
-            abort(422, 'O ponto é assinado com o certificado da FDF: ' . $e->getMessage());
+            abort(422, "Certificado da {$filial->filial}: " . $e->getMessage());
         }
-        abort_unless($lido, 422, 'Não foi possível ler o certificado da FDF.');
+        abort_unless($lido, 422, "Não foi possível ler o certificado da {$filial->filial}.");
         return $certs;
     }
 
     /** cert.pem, chave.pem (só nesta pasta, 0700) e cadeia.pem. */
-    private static function certificado(string $dir): void
+    private static function certificado(string $dir, Filial $filial): void
     {
-        $certs = static::lerPfx();
+        $certs = static::lerPfx($filial);
         file_put_contents("{$dir}/cert.pem", $certs['cert']);
         openssl_pkey_export($certs['pkey'], $chave);
         file_put_contents("{$dir}/chave.pem", $chave);

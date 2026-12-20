@@ -4,6 +4,14 @@ import { nextTick, onMounted, ref } from 'vue'
 // Quadro da assinatura desenhada com o dedo: cientes da escala e do ponto (doc-10) e o termo da
 // LGPD do rosto (TASK-82).
 // O pai lê a assinatura em SVG com svg(); vazio diz se já tem traço.
+//
+// girado: o quadro ocupa a janela de tela cheia desenhada de lado (90 graus no sentido do
+// relógio), para assinar com o celular deitado mesmo com a rotação da tela travada (documentos,
+// TASK-337). O dedo chega nas coordenadas da tela e o ponto se converte para as do quadro.
+
+const props = defineProps({
+  girado: { type: Boolean, default: false },
+})
 
 const vazio = defineModel('vazio', { type: Boolean, default: true })
 
@@ -31,6 +39,7 @@ const desenhar = () => {
 
 const ponto = (e) => {
   const r = canvas.value.getBoundingClientRect()
+  if (props.girado) return [Math.round(e.clientY - r.top), Math.round(r.right - e.clientX)]
   return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]
 }
 
@@ -83,7 +92,7 @@ defineExpose({ svg, limpar })
 </script>
 
 <template>
-  <div>
+  <div :class="girado ? 'column no-wrap' : ''">
     <div class="row items-center q-mb-xs">
       <div class="text-caption text-grey-7">Assine com o dedo no quadro</div>
       <q-space />
@@ -94,7 +103,8 @@ defineExpose({ svg, limpar })
     <canvas
       ref="canvas"
       class="full-width rounded-borders bg-grey-1"
-      style="height: 180px; touch-action: none"
+      :class="girado ? 'col' : ''"
+      :style="girado ? 'min-height: 0; touch-action: none' : 'height: 180px; touch-action: none'"
       @pointerdown.prevent="inicio"
       @pointermove.prevent="move"
       @pointerup="fim"

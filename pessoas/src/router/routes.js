@@ -298,6 +298,43 @@ const routes = [
         component: () => import('pages/rh/FolhaPagamentoForm.vue'),
       },
 
+      // Documentos com assinatura eletrônica (TASK-337)
+      {
+        path: '/documento',
+        name: 'documentoLista',
+        component: () => import('pages/documento/DocumentoLista.vue'),
+      },
+      {
+        path: '/documento/novo',
+        name: 'documentoEmitir',
+        component: () => import('pages/documento/DocumentoEmitir.vue'),
+      },
+      {
+        path: '/documento/:coddocumento(\\d+)',
+        name: 'documento',
+        component: () => import('pages/documento/DocumentoDetalhe.vue'),
+      },
+      {
+        path: '/documento-modelo',
+        name: 'documentoModeloLista',
+        component: () => import('pages/documento/ModeloLista.vue'),
+      },
+      {
+        path: '/documento-modelo/novo',
+        name: 'documentoModeloNovo',
+        component: () => import('pages/documento/ModeloForm.vue'),
+      },
+      {
+        path: '/documento-modelo/:coddocumentomodelo(\\d+)',
+        name: 'documentoModelo',
+        component: () => import('pages/documento/ModeloDetalhe.vue'),
+      },
+      {
+        path: '/documento-modelo/:coddocumentomodelo(\\d+)/editar',
+        name: 'documentoModeloEditar',
+        component: () => import('pages/documento/ModeloForm.vue'),
+      },
+
       // RH — Metas & Variáveis (admin)
       {
         path: '/rh',

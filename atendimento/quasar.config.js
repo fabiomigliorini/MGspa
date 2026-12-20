@@ -98,6 +98,8 @@ export default defineConfig((/* ctx */) => {
         konva: path.resolve(import.meta.dirname, 'node_modules/konva'),
         'maxrects-packer': path.resolve(import.meta.dirname, 'node_modules/maxrects-packer'),
         jspdf: path.resolve(import.meta.dirname, 'node_modules/jspdf'),
+        // a selfie de quem assina documento (@components/midia, TASK-337)
+        '@vladmandic/human': path.resolve(import.meta.dirname, 'node_modules/@vladmandic/human'),
       },
 
       vueRouterMode: 'history', // available values: 'hash', 'history'

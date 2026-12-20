@@ -17,6 +17,9 @@ import {
 const props = defineProps({
   codigo: { type: String, required: true },
   gestos: { type: Array, required: true },
+  // manda junto a foto do fim do desafio: quem assina documento sem rosto marcado na galeria
+  // não tem com o que comparar, e a selfie fica guardada no PDF (TASK-337)
+  foto: { type: Boolean, default: false },
 })
 const emit = defineEmits(['confirmou', 'vencido'])
 
@@ -149,12 +152,24 @@ const cumpriu = (gesto, m) => {
   }
 }
 
+// o quadro da câmera como JPEG, sem o espelho da tela
+const fotografar = () => {
+  const v = video.value
+  const canvas = document.createElement('canvas')
+  canvas.width = v.videoWidth
+  canvas.height = v.videoHeight
+  canvas.getContext('2d').drawImage(v, 0, 0)
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
+
 const conferir = async (assinatura) => {
+  const foto = props.foto ? fotografar() : undefined
   estado.value = 'conferindo'
   try {
     await api.post(`v1/rosto/confirmacao/${props.codigo}/desafio`, {
       assinatura,
       modelo: MODELO,
+      foto,
     })
     estado.value = 'confirmado'
     await espera(700)

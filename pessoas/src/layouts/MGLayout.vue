@@ -200,6 +200,26 @@ const menuGroups = computed(() => {
       ],
     },
     {
+      // assinatura eletrônica de documentos (TASK-337)
+      label: 'Documentos',
+      items: [
+        {
+          label: 'Documentos',
+          icon: 'draw',
+          color: 'blue-grey-7',
+          to: { name: 'documentoLista' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
+        },
+        {
+          label: 'Modelos de documento',
+          icon: 'article',
+          color: 'blue-grey-7',
+          to: { name: 'documentoModeloLista' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
+        },
+      ],
+    },
+    {
       label: 'Cadastros',
       items: [
         { label: 'Etnia', icon: 'diversity_1', color: 'grey-8', to: { name: 'etnia' } },

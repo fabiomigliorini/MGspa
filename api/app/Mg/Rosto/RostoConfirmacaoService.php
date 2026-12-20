@@ -34,7 +34,16 @@ use SimpleSoftwareIO\QrCode\Generator;
 class RostoConfirmacaoService
 {
     /** As operações que pedem a selfie. */
-    const OPERACOES = ['escala-ciente', 'ponto-ciente'];
+    const OPERACOES = ['escala-ciente', 'ponto-ciente', 'documento'];
+
+    /**
+     * Assinar documento (TASK-337): quem assina não tem usuário. Sem rosto marcado (o
+     * cliente), faz os gestos do mesmo jeito e a selfie fica guardada como prova.
+     */
+    const OPERACAO_DOCUMENTO = 'documento';
+
+    /** O tamanho máximo da selfie guardada. */
+    const BYTES_FOTO = 2000000;
 
     /** Os gestos que o servidor sorteia; a tela sabe mostrar e conferir cada um. */
     const GESTOS = ['piscar', 'esquerda', 'direita', 'cima'];
@@ -141,13 +150,7 @@ class RostoConfirmacaoService
         if (static::valendo()) {
             return ['necessaria' => false, 'semrosto' => false];
         }
-        $disponiveis = static::GESTOS;
-        $gestos = [];
-        for ($i = 0; $i < static::QUANTIDADE_GESTOS; $i++) {
-            $k = random_int(0, count($disponiveis) - 1);
-            $gestos[] = $disponiveis[$k];
-            array_splice($disponiveis, $k, 1);
-        }
+        $gestos = static::sortearGestos();
         $c = RostoConfirmacao::create([
             'codpessoa' => $usuario->codpessoa,
             'codusuario' => $usuario->codusuario,
@@ -167,6 +170,38 @@ class RostoConfirmacaoService
             'url' => $url,
             'qrcode' => 'data:image/svg+xml;base64,' . base64_encode((string) $qrcode),
         ] + static::situacao($c);
+    }
+
+    /**
+     * A selfie de quem assina documento, pelo link (sem login): sorteia o desafio para a
+     * pessoa que assina. Sem rosto que confere, a selfie vai junto e fica guardada.
+     */
+    public static function pedirDocumento(int $codpessoa): array
+    {
+        $c = RostoConfirmacao::create([
+            'codpessoa' => $codpessoa,
+            'operacao' => static::OPERACAO_DOCUMENTO,
+            'codigo' => Str::random(40),
+            'gestos' => implode(',', static::sortearGestos()),
+            'validade' => Carbon::now()->addSeconds(static::SEGUNDOS_CODIGO),
+        ]);
+        return [
+            'codigo' => $c->codigo,
+            'gestos' => explode(',', $c->gestos),
+            'semrosto' => !static::temRosto($codpessoa),
+        ] + static::situacao($c);
+    }
+
+    private static function sortearGestos(): array
+    {
+        $disponiveis = static::GESTOS;
+        $gestos = [];
+        for ($i = 0; $i < static::QUANTIDADE_GESTOS; $i++) {
+            $k = random_int(0, count($disponiveis) - 1);
+            $gestos[] = $disponiveis[$k];
+            array_splice($disponiveis, $k, 1);
+        }
+        return $gestos;
     }
 
     /** Como está a confirmação: aguardando, confirmado, vencido ou recusado. */
@@ -218,13 +253,25 @@ class RostoConfirmacaoService
      * Confere o rosto, pelo código (sem login). Devolve confirmado ou a mensagem do
      * que não deu; a tentativa que não conferiu fica contada.
      */
-    public static function conferir(string $codigo, array $assinatura, string $modelo, ?string $aparelho, ?string $ip): array
+    public static function conferir(string $codigo, array $assinatura, string $modelo, ?string $aparelho, ?string $ip, ?string $foto = null): array
     {
         $c = RostoConfirmacao::where('codigo', $codigo)->lockForUpdate()->first();
         abort_unless($c, 404, 'Este código não existe. Leia de novo o QR code da tela.');
         abort_if((bool) $c->confirmado, 409, 'Esta selfie já foi conferida.');
         abort_if($c->tentativas >= static::TENTATIVAS, 422, static::MENSAGEM_RH);
         abort_if($c->validade->isPast(), 410, 'O código venceu. Peça outro na tela.');
+
+        // assinar documento sem rosto marcado: os gestos passaram no aparelho, a selfie fica
+        // guardada como prova (doc-11)
+        if ($c->operacao === static::OPERACAO_DOCUMENTO && !static::temRosto($c->codpessoa)) {
+            $c->update([
+                'confirmado' => Carbon::now(),
+                'foto' => static::guardarFoto($c, $foto),
+                'aparelho' => $aparelho ? mb_substr($aparelho, 0, 500) : null,
+                'ip' => $ip,
+            ]);
+            return ['confirmado' => true, 'mensagem' => null] + static::situacao($c);
+        }
 
         $semelhanca = static::semelhanca($c->codpessoa, $assinatura, $modelo);
         if ($semelhanca !== null && $semelhanca >= static::SEMELHANCA_MINIMA) {
@@ -261,6 +308,30 @@ class RostoConfirmacaoService
         $c = static::valendo();
         abort_unless($c, 422, 'Confirme com a selfie antes de assinar.');
         return ['codrostoconfirmacao' => $c->codrostoconfirmacao, 'semrosto' => false];
+    }
+
+    /** Guarda a selfie (JPEG em data URL) em storage/app e devolve o caminho. */
+    private static function guardarFoto(RostoConfirmacao $c, ?string $foto): string
+    {
+        abort_unless(
+            $foto && preg_match('/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/', $foto, $m),
+            422,
+            'A selfie não chegou. Tente de novo.'
+        );
+        $bytes = base64_decode($m[1], true);
+        abort_unless(
+            $bytes !== false && strlen($bytes) <= static::BYTES_FOTO
+                && (@getimagesizefromstring($bytes)['mime'] ?? null) === 'image/jpeg',
+            422,
+            'A selfie não chegou. Tente de novo.'
+        );
+        $caminho = "rosto-confirmacao/{$c->codrostoconfirmacao}.jpg";
+        $dir = storage_path('app/rosto-confirmacao');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents(storage_path("app/{$caminho}"), $bytes);
+        return $caminho;
     }
 
     /** O texto que vai embaixo da assinatura do ciente. */

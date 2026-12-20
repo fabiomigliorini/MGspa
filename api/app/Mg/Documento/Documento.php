@@ -1,0 +1,69 @@
+<?php
+
+namespace Mg\Documento;
+
+use Mg\Filial\Filial;
+use Mg\MgModel;
+use Mg\Usuario\Usuario;
+
+/**
+ * O documento emitido (TASK-337, doc-11): o texto preenchido e congelado na emissão, com o
+ * hash, a filial e quem assina. Concluído quando todos assinaram e a filial assinou por último
+ * com o certificado; o PDF final fica guardado (arquivo). Cancelado guarda o motivo.
+ */
+class Documento extends MgModel
+{
+    protected $table = 'tbldocumento';
+    protected $primaryKey = 'coddocumento';
+
+    protected $fillable = [
+        'coddocumentomodelo',
+        'codfilial',
+        'titulo',
+        'texto',
+        'hash',
+        'cancelado',
+        'codusuariocancelamento',
+        'motivocancelamento',
+        'concluido',
+        'arquivo',
+    ];
+
+    // o caminho do PDF no servidor não sai em resposta nenhuma
+    protected $hidden = [
+        'arquivo',
+    ];
+
+    protected $casts = [
+        'coddocumento' => 'integer',
+        'coddocumentomodelo' => 'integer',
+        'codfilial' => 'integer',
+        'cancelado' => 'datetime',
+        'codusuariocancelamento' => 'integer',
+        'concluido' => 'datetime',
+        'criacao' => 'datetime',
+        'alteracao' => 'datetime',
+        'codusuariocriacao' => 'integer',
+        'codusuarioalteracao' => 'integer',
+    ];
+
+    public function DocumentoModelo()
+    {
+        return $this->belongsTo(DocumentoModelo::class, 'coddocumentomodelo', 'coddocumentomodelo');
+    }
+
+    public function Filial()
+    {
+        return $this->belongsTo(Filial::class, 'codfilial', 'codfilial');
+    }
+
+    public function UsuarioCancelamento()
+    {
+        return $this->belongsTo(Usuario::class, 'codusuariocancelamento', 'codusuario');
+    }
+
+    public function DocumentoAssinaturaS()
+    {
+        return $this->hasMany(DocumentoAssinatura::class, 'coddocumento', 'coddocumento')->orderBy('ordem');
+    }
+}

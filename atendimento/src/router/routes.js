@@ -27,6 +27,12 @@ const routes = [
         component: () => import('pages/PedidoPage.vue'),
         meta: { title: 'Seu pedido' },
       },
+      // assinar documento pelo celular (TASK-337): o link e o QR code que a empresa manda
+      {
+        path: 'documento/:token',
+        component: () => import('pages/DocumentoPage.vue'),
+        meta: { title: 'Assinar documento', app: 'Documentos' },
+      },
     ],
   },
 

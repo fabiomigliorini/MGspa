@@ -35,13 +35,16 @@ class RostoConfirmacaoController extends MgController
             'assinatura' => 'required|array|size:1024',
             'assinatura.*' => 'numeric',
             'modelo' => 'required|string|max:30',
+            // a selfie de quem assina documento sem rosto marcado (TASK-337)
+            'foto' => 'nullable|string|max:2800000',
         ]);
         $ret = DB::transaction(fn () => RostoConfirmacaoService::conferir(
             $codigo,
             $request->assinatura,
             $request->modelo,
             $request->userAgent(),
-            $request->ip()
+            $request->ip(),
+            $request->foto
         ));
         // o rosto que não conferiu volta 422 com a mensagem, depois de contar a tentativa
         return response()->json($ret, $ret['confirmado'] ? 200 : 422);

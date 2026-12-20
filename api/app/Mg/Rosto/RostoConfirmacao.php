@@ -29,12 +29,14 @@ class RostoConfirmacao extends MgModel
         'semelhanca',
         'aparelho',
         'ip',
+        'foto',
     ];
 
-    // o login e o código não saem em resposta nenhuma por acidente
+    // o login, o código e o caminho da selfie não saem em resposta nenhuma por acidente
     protected $hidden = [
         'token',
         'codigo',
+        'foto',
     ];
 
     protected $casts = [

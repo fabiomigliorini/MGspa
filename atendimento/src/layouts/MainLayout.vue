@@ -5,7 +5,7 @@
     <q-header class="bg-primary text-white">
       <q-toolbar>
         <q-toolbar-title>MG Papelaria</q-toolbar-title>
-        <div class="text-caption">Atendimento</div>
+        <div class="text-caption">{{ $route.meta.app || 'Atendimento' }}</div>
       </q-toolbar>
     </q-header>
 

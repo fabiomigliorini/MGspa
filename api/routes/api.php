@@ -1133,6 +1133,39 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         });
     });
 
+    // Documentos com assinatura eletrônica (TASK-337): os modelos e os documentos, no app
+    // Pessoas; a página de assinar, no app Atendimento, pelo token do link, sem login
+    Route::prefix('documento-modelo')->group(function () {
+        $c = '\\Mg\\Documento\\DocumentoModeloController';
+        Route::get('/', "{$c}@index");
+        Route::post('/', "{$c}@store");
+        Route::get('{coddocumentomodelo}', "{$c}@show")->whereNumber('coddocumentomodelo');
+        Route::put('{coddocumentomodelo}', "{$c}@update")->whereNumber('coddocumentomodelo');
+        Route::post('{coddocumentomodelo}/inativo', "{$c}@inativar")->whereNumber('coddocumentomodelo');
+        Route::delete('{coddocumentomodelo}/inativo', "{$c}@ativar")->whereNumber('coddocumentomodelo');
+    });
+    Route::prefix('documento')->group(function () {
+        $c = '\\Mg\\Documento\\DocumentoController';
+        Route::get('/', "{$c}@index");
+        Route::post('/', "{$c}@store");
+        Route::get('campos', "{$c}@campos");
+        Route::get('previa', "{$c}@previa");
+        Route::prefix('{coddocumento}')->whereNumber('coddocumento')->group(function () use ($c) {
+            Route::get('/', "{$c}@show");
+            Route::post('cancelamento', "{$c}@cancelar");
+            Route::post('conclusao', "{$c}@concluir");
+            Route::get('pdf', "{$c}@pdf");
+        });
+        $p = '\\Mg\\Documento\\DocumentoPublicoController';
+        Route::withoutMiddleware('auth:api')->prefix('publico/{token}')->whereUuid('token')
+            ->group(function () use ($p) {
+                Route::get('/', "{$p}@show")->middleware('throttle:60,1,documento-leitura');
+                Route::get('pdf', "{$p}@pdf")->middleware('throttle:60,1,documento-leitura');
+                Route::post('selfie', "{$p}@selfie")->middleware('throttle:20,1,documento-escrita');
+                Route::post('assinatura', "{$p}@assinar")->middleware('throttle:20,1,documento-escrita');
+            });
+    });
+
     // Lixeira da midia (so o Administrador)
     Route::get('midia/lixeira', '\Mg\Midia\MidiaLixeiraController@index');
     Route::get('midia/{codmidia}/lixeira/{tamanho}', '\Mg\Midia\MidiaLixeiraController@imagem')
