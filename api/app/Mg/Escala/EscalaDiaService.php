@@ -193,9 +193,13 @@ class EscalaDiaService
         }
         if ($motivo !== '') {
             $dia->motivo = $motivo;
+        } elseif ($dia->motivo === PontoDiaService::MOTIVO_BATIDA) {
+            // o RH deu a escala do dia que nasceu da batida: não sai mais com ela
+            $dia->motivo = null;
         }
         $dia->alteracao = Carbon::now();
         $dia->save();
+        PontoDiaService::soltarFolgaAMais($dia->codpontodia);
         PontoDiaService::salvarTurnos($dia->codpontodia, $data, $trechos, $codsetor);
         PontoDiaService::ligarBatidas($data, $data, [$col->codcolaborador]);
         PontoDiaService::recalcular([[(int) $col->codcolaborador, $data]]);
@@ -271,6 +275,7 @@ class EscalaDiaService
         $dia->motivo = $motivo;
         $dia->alteracao = Carbon::now();
         $dia->save();
+        PontoDiaService::soltarFolgaAMais($dia->codpontodia);
         PontoDiaService::salvarTurnos($dia->codpontodia, $data, $tipo === 'T' ? ($col->horario[$dow] ?? []) : [], $col->codsetor);
     }
 

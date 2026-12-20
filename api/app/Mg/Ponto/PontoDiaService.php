@@ -18,6 +18,9 @@ use Mg\Escala\EscalaService as E;
  */
 class PontoDiaService
 {
+    /** O motivo do dia que nasceu da batida, sem escala. */
+    const MOTIVO_BATIDA = 'Batida em dia sem escala';
+
     // ------------------------------------------------------------------
     // Turnos
     // ------------------------------------------------------------------
@@ -300,6 +303,42 @@ class PontoDiaService
     // ------------------------------------------------------------------
     // O dia
     // ------------------------------------------------------------------
+
+    /**
+     * O dia que deixou de ser folga não compensa mais o domingo ou o feriado
+     * trabalhado: a ligação sai e ele volta a pedir a folga a mais.
+     */
+    public static function soltarFolgaAMais(int $codpontodia): void
+    {
+        $c = DB::selectOne("
+            UPDATE tblpontodia f SET codpontodiacompensada = NULL
+            FROM tblpontodia c
+            WHERE f.codpontodia = :cod AND f.tipo <> 'F' AND c.codpontodia = f.codpontodiacompensada
+            RETURNING c.codcolaborador, c.data
+        ", ['cod' => $codpontodia]);
+        if ($c) {
+            static::regravar([(int) $c->codcolaborador], $c->data, $c->data);
+        }
+    }
+
+    /**
+     * O dia que nasceu da batida e ficou sem batida não aconteceu: sai. Fica o que
+     * o RH mexeu (escala, correção, folga a mais).
+     */
+    public static function apagarSemBatida(?int $codpontodia): void
+    {
+        if (!$codpontodia) {
+            return;
+        }
+        DB::delete('
+            DELETE FROM tblpontodia d
+            WHERE d.codpontodia = :cod
+              AND d.motivo = :motivo
+              AND d.correcao IS NULL
+              AND d.codpontodiacompensada IS NULL
+              AND NOT EXISTS (SELECT 1 FROM tblbatida b WHERE b.codpontodia = d.codpontodia)
+        ', ['cod' => $codpontodia, 'motivo' => static::MOTIVO_BATIDA]);
+    }
 
     public static function codpontodia(int $codcolaborador, string $data): ?int
     {

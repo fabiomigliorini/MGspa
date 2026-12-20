@@ -479,7 +479,7 @@ class PontoService
             $vistos["{$cod}|{$data}"] = true;
             if ($data >= static::INICIO && !PontoDiaService::codpontodia($cod, $data)) {
                 $bate = DB::selectOne('SELECT bateponto FROM tblcolaborador WHERE codcolaborador = :cod', ['cod' => $cod]);
-                if ($bate && $bate->bateponto && PontoDiaService::criar($cod, $data, 'T', 'Batida em dia sem escala')) {
+                if ($bate && $bate->bateponto && PontoDiaService::criar($cod, $data, 'T', PontoDiaService::MOTIVO_BATIDA)) {
                     $criados++;
                 }
             }

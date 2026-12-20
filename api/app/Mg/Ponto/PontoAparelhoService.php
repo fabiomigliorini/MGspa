@@ -217,7 +217,7 @@ class PontoAparelhoService
         // antes do registro do REP-P, para um erro aqui não gastar o NSR
         $cod = (int) $col->codcolaborador;
         $dia = PontoBatidaService::diaDaBatida($agora->format('Y-m-d H:i:s'));
-        $codpontodia = PontoDiaService::criar($cod, $dia, 'T', 'Batida em dia sem escala', true);
+        $codpontodia = PontoDiaService::criar($cod, $dia, 'T', PontoDiaService::MOTIVO_BATIDA, true);
         [$nsr] = PontoRepService::marcar((int) $col->codfilial, (object) [
             'cpf' => $cpf,
             'nome' => $col->pessoa,

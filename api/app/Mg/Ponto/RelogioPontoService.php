@@ -572,7 +572,7 @@ class RelogioPontoService
         foreach ($casadas as $c) {
             $cod = (int) $c->codcolaborador;
             $existia = PontoDiaService::codpontodia($cod, $c->dia);
-            $codpontodia = PontoDiaService::criar($cod, $c->dia, 'T', 'Batida em dia sem escala', true);
+            $codpontodia = PontoDiaService::criar($cod, $c->dia, 'T', PontoDiaService::MOTIVO_BATIDA, true);
             if (!$codpontodia) {
                 continue;
             }

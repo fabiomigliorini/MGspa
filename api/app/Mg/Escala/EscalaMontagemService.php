@@ -173,7 +173,8 @@ class EscalaMontagemService
 
     /**
      * Apaga os dias do rascunho: os da semana, ou os dos colaboradores no rascunho
-     * de outra unidade. O dia com batida ou corrigido pelo RH fica.
+     * de outra unidade. Fica o dia com batida, o corrigido pelo RH e a folga que
+     * compensa um domingo ou feriado trabalhado.
      */
     private static function apagarDias(?int $codescalasemana, array $cods = [], ?string $ini = null,
         ?string $fim = null, ?int $codunidadeFora = null): void
@@ -188,7 +189,7 @@ class EscalaMontagemService
             $params = ['ini' => $ini, 'fim' => $fim, 'uni' => $codunidadeFora];
         }
         $dias = DB::select("
-            SELECT d.codpontodia, d.correcao IS NOT NULL
+            SELECT d.codpontodia, d.correcao IS NOT NULL OR d.codpontodiacompensada IS NOT NULL
                 OR EXISTS (SELECT 1 FROM tblbatida b WHERE b.codpontodia = d.codpontodia) AS fica
             FROM tblpontodia d
             JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana

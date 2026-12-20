@@ -90,7 +90,7 @@ class PontoBatidaService
 
         // a batida nasce no dia, que diz de quem ela é; o dia sem escala nasce com o
         // horário padrão
-        $codpontodia = PontoDiaService::criar($codcolaborador, $dia, 'T', 'Batida em dia sem escala', true);
+        $codpontodia = PontoDiaService::criar($codcolaborador, $dia, 'T', PontoDiaService::MOTIVO_BATIDA, true);
         $cod = DB::table('tblbatida')->insertGetId([
             'batida' => Carbon::parse($batida)->format('Y-m-d H:i:00'),
             'codpontodia' => $codpontodia,
@@ -113,6 +113,7 @@ class PontoBatidaService
         PontoService::recusaDiaFechado($dia);
         $codcolaborador = static::colaboradorDaBatida($b);
         DB::delete('DELETE FROM tblbatida WHERE codbatida = :cod', ['cod' => $codbatida]);
+        PontoDiaService::apagarSemBatida($b->codpontodia ? (int) $b->codpontodia : null);
         PontoDiaService::recalcular([[$codcolaborador, $dia]]);
     }
 
@@ -176,9 +177,10 @@ class PontoBatidaService
         PontoService::recusaDiaFechado($antes);
         PontoService::recusaDiaFechado($data);
         $codcolaborador = static::colaboradorDaBatida($b);
-        $codpontodia = PontoDiaService::criar($codcolaborador, $data, 'T', 'Batida em dia sem escala', true);
+        $codpontodia = PontoDiaService::criar($codcolaborador, $data, 'T', PontoDiaService::MOTIVO_BATIDA, true);
         abort_unless($codpontodia, 404, 'Colaborador não encontrado.');
         DB::update('UPDATE tblbatida SET codpontodia = :d WHERE codbatida = :cod', ['d' => $codpontodia, 'cod' => $codbatida]);
+        PontoDiaService::apagarSemBatida($b->codpontodia ? (int) $b->codpontodia : null);
         PontoDiaService::recalcular([[$codcolaborador, min($antes, $data)], [$codcolaborador, max($antes, $data)]]);
         return static::buscar($codbatida);
     }
