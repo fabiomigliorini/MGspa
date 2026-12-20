@@ -4,7 +4,7 @@ namespace Mg\Ponto;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** DSR da semana com falta ou atraso (TASK-312): desconta ou mantém. */
+/** DSR da semana com falta ou atraso (TASK-312): desconta ou não desconta. */
 class PontoDsrRequest extends FormRequest
 {
     public function authorize(): bool

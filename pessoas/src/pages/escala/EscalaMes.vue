@@ -223,8 +223,6 @@ const resumoPonto = computed(() => {
   for (const c of l) {
     for (const s of Object.values(c.semanas || {})) {
       for (const d of s.decidir) decidir[d.tipo] = (decidir[d.tipo] || 0) + 1
-      // o DSR se decide pela semana, não pelo dia
-      if (s.dsr === 'pendente') decidir.dsr = (decidir.dsr || 0) + 1
     }
   }
   const comBanco = l.filter((c) => c.banco)
@@ -247,7 +245,6 @@ const resumoPonto = computed(() => {
 })
 
 const NOMES_DECIDIR = {
-  dsr: ['DSR', 'DSR'],
   compensacao: ['domingo ou feriado', 'domingos ou feriados'],
   diaria: ['diária', 'diárias'],
 }
@@ -275,9 +272,6 @@ const achados = (c, i) => {
   if (s.dsr === 'desconta') ret.push({ texto: 'DSR descontado', cls: 'text-negative' })
   for (const d of s.impares) {
     ret.push({ texto: `batida ímpar ${textoDia(d)}`, cls: 'text-orange-8', alerta: true })
-  }
-  if (s.dsr === 'pendente') {
-    ret.push({ texto: 'decidir o DSR', cls: 'text-orange-8', alerta: true })
   }
   for (const d of s.decidir.filter((x) => x.tipo === 'compensacao')) {
     ret.push({ texto: `Paga ou Folga ${textoDia(d.data)}`, cls: 'text-orange-8', alerta: true })

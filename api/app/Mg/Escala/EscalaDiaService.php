@@ -66,9 +66,20 @@ class EscalaDiaService
             }
         }
 
+        // a unidade e o setor do dia: os do dia da escala, ou os do cadastro (TASK-336)
+        $lugar = DB::selectOne('
+            SELECT u.descricao AS unidade, s.setor
+            FROM tblunidadenegocio u, tblsetor s
+            WHERE u.codunidadenegocio = :u AND s.codsetor = :s
+        ', [
+            'u' => $dia->codunidadenegocio ?? $col->codunidadenegocio,
+            's' => $dia->codsetor ?? $col->codsetor,
+        ]);
+
         return [
             'codcolaborador' => $codcolaborador,
             'nome' => $col->pessoa,
+            'lugar' => $lugar ? ['unidade' => $lugar->unidade, 'setor' => $lugar->setor] : null,
             'cargo' => $col->cargo,
             'codsetor' => $col->codsetor,
             'setor' => $col->setor,
@@ -144,8 +155,8 @@ class EscalaDiaService
     }
 
     /**
-     * Grava o dia (cria se ainda não existe). Na semana publicada o motivo é
-     * obrigatório e a mudança pede o ciente do colaborador.
+     * Grava o dia (cria se ainda não existe). Na semana publicada a mudança pede
+     * o ciente do colaborador; o motivo é opcional.
      *
      * $dados: codcolaborador, data, tipo (T/F/H), horario, codunidadenegocio, codsetor, motivo
      */
@@ -172,10 +183,8 @@ class EscalaDiaService
         $publicada = $dia->exists
             ? $dia->EscalaSemana->status === 'P'
             : EscalaSemana::find($dia->codescalasemana)->status === 'P';
+        // o motivo é opcional; a publicação da escala e o ciente ainda vão ser revistos (TASK-336)
         $motivo = trim((string) ($dados['motivo'] ?? ''));
-        if ($publicada && $motivo === '') {
-            throw new \Exception('A semana já foi publicada: informe o motivo da alteração.');
-        }
 
         $antes = $dia->exists ? static::retrato($dia, $col) : null;
         $tipo = $dados['tipo'];

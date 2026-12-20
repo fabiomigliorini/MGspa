@@ -218,6 +218,15 @@ class PontoController extends Controller
         });
     }
 
+    public function alterarBatida(int $codbatida, PontoBatidaAlterarRequest $request)
+    {
+        PontoService::autorizaVer();
+        $d = $request->validated();
+        return $this->transacao(fn() => response()->json(['data' => PontoBatidaService::alterar(
+            $codbatida, $d['batida'], $d['motivo']
+        )]));
+    }
+
     public function tratarBatida(int $codbatida, PontoTratamentoRequest $request)
     {
         PontoService::autorizaVer();
@@ -264,6 +273,24 @@ class PontoController extends Controller
     {
         return $this->transacao(function () use ($codcolaborador, $semana) {
             PontoDecisaoService::desfazerDsr($codcolaborador, $semana);
+            return response()->json(['data' => null]);
+        });
+    }
+
+    // a correção das contas do dia pelo RH (TASK-336)
+    public function correcao(PontoCorrecaoRequest $request)
+    {
+        $d = $request->validated();
+        return $this->transacao(function () use ($d) {
+            PontoDecisaoService::correcao((int) $d['codcolaborador'], $d['data'], $d['totalizadores']);
+            return response()->json(['data' => null]);
+        });
+    }
+
+    public function desfazerCorrecao(int $codcolaborador, string $data)
+    {
+        return $this->transacao(function () use ($codcolaborador, $data) {
+            PontoDecisaoService::desfazerCorrecao($codcolaborador, $data);
             return response()->json(['data' => null]);
         });
     }

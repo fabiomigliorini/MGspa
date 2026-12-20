@@ -29,14 +29,15 @@ use Mg\Escala\EscalaService as E;
  *   carga, sem virar hora extra.
  * - Domingo e feriado trabalhados: Paga = tudo com o percentual do domingo ou do
  *   feriado; Folga = dia normal, e o que passar da carga é pago (banco proibido).
- * - Saldo vai ao banco para quem tem acordo e não está impedido (menor de 18,
- *   gestante até 5 meses depois do parto); sem banco, positivo = hora extra e
- *   negativo = atraso a descontar.
+ * - Saldo vai ao banco para quem tem acordo; sem banco, positivo = hora extra e
+ *   negativo = atraso a descontar. Menor de 18 e gestante (até 5 meses depois do
+ *   parto) com hora no banco: o ponto só avisa, quem decide é o RH (TASK-336).
  * - Os percentuais vêm da convenção vigente no dia (tblconvencao); o dia grava o
  *   percentual que valeu (extras: [percentual => minutos]).
  * - A semana do DSR é do período do domingo, com os 7 dias. Falta, ou atraso de
- *   mais de 2 h no dia, pede a decisão; se as faltas ou os atrasos mudarem depois
- *   de decidido, pede de novo.
+ *   mais de 2 h no dia, desconta o DSR (Lei 605/49, art. 6º): é a sugestão, e o
+ *   gerente ou o RH liga e desliga. Se as faltas ou os atrasos mudarem depois de decidido,
+ *   volta à sugestão com aviso (TASK-336).
  */
 class PontoApuracaoService
 {
@@ -46,7 +47,12 @@ class PontoApuracaoService
     const VIRADA = 300;       // 5h: a batida antes disso é do dia anterior
     const INTERJORNADA = 660; // 11 h
     const AMAMENTACAO = 60;   // 2 × 30 min
-    const ATRASO_DSR = 120;   // atraso acima de 2 h no dia pede a decisão do DSR
+    const ATRASO_DSR = 120;   // atraso acima de 2 h no dia desconta o DSR
+
+    // Os totalizadores do dia (TASK-336). Os do saldo somam o que as batidas deram
+    // (banco + extra - falta - atraso); os outros ficam à parte.
+    const TOTALIZADORES_SALDO = ['banco', 'extra', 'falta', 'atraso'];
+    const TOTALIZADORES = ['banco', 'extra', 'falta', 'atraso', 'noturno', 'intervalo'];
 
     const TIPOS_ATESTADO = [
         'atestado' => 'Atestado médico',
@@ -72,7 +78,12 @@ class PontoApuracaoService
         $d = E::segunda($ini)->subDay();
         while ($d->lte($fim)) {
             $data = $d->toDateString();
-            $dia = $gravados[$data] ?? static::apurarDia($ctx, $data, $porDia[$data] ?? [], $anterior, $hoje);
+            $dia = $gravados[$data]
+                ?? static::corrigir($ctx, static::apurarDia($ctx, $data, $porDia[$data] ?? [], $anterior, $hoje));
+            $dia['totalizadores'] = static::totalizadores($dia);
+            if ((int) ($dia['banco'] ?? 0) !== 0 && ($motivo = static::impedimentoBanco($ctx, $data))) {
+                $dia['avisos'][] = ['texto' => "{$motivo}: a lei não permite banco de horas", 'alerta' => true];
+            }
             if ($data >= E::segunda($ini)->toDateString()) {
                 $todos[$data] = $dia;
             }
@@ -89,18 +100,13 @@ class PontoApuracaoService
         }
         unset($dia);
 
-        $semanas = static::semanas($ctx, $todos, PontoService::domingos($ini, $fim), $hoje);
+        $semanas = static::semanas($ctx, $todos, PontoService::domingos($ini, $fim));
         $totais = static::totais($dias, $semanas);
 
         $pendencias = [];
         foreach ($dias as $dia) {
             foreach ($dia['pendencias'] as $p) {
                 $pendencias[] = ['data' => $dia['data'], 'tipo' => $p, 'texto' => static::textoPendencia($p)];
-            }
-        }
-        foreach ($semanas as $s) {
-            if ($s['dsr'] === 'pendente') {
-                $pendencias[] = ['data' => $s['inicio'], 'tipo' => 'dsr', 'texto' => static::textoPendencia('dsr')];
             }
         }
 
@@ -550,6 +556,164 @@ class PontoApuracaoService
         return $dia;
     }
 
+    // ------------------------------------------------------------------
+    // A correção do RH (TASK-336)
+    // ------------------------------------------------------------------
+
+    /**
+     * O saldo que o RH distribui no dia entre banco, hora extra e desconto: o saldo
+     * mais a interjornada (que o ponto já paga como hora extra); na falta, a carga
+     * inteira para baixo. Null quando não há conta para corrigir: futuro, hoje,
+     * batida ímpar, fora da apuração, diária, ou dia sem batida e sem saldo.
+     */
+    public static function alvoCorrecao(array $dia): ?int
+    {
+        if ($dia['futuro'] || $dia['hoje'] || $dia['impar']) {
+            return null;
+        }
+        if (in_array($dia['situacao'], ['fora', 'diaria'], true)) {
+            return null;
+        }
+        if ($dia['falta']) {
+            return -(int) $dia['carga'];
+        }
+        if ($dia['saldo'] === null) {
+            return null;
+        }
+        $alvo = (int) $dia['saldo'] + (int) $dia['interjornada'];
+        $batidas = array_filter($dia['batidas'] ?? [], fn($b) => in_array($b['tipo'] ?? null, ['E', 'S'], true));
+        return ($alvo === 0 && !$batidas) ? null : $alvo;
+    }
+
+    /**
+     * Os totalizadores do dia, só os que têm valor: banco, hora extra por percentual,
+     * falta, atraso, adicional noturno e intervalo não feito (TASK-336).
+     */
+    public static function totalizadores(array $dia): array
+    {
+        $ret = [];
+        if ((int) ($dia['banco'] ?? 0) !== 0) {
+            $ret[] = static::totalizador('banco', null, (int) $dia['banco']);
+        }
+        foreach ($dia['extras'] ?? [] as $pct => $min) {
+            if ((int) $min > 0) {
+                $ret[] = static::totalizador('extra', (string) $pct, (int) $min);
+            }
+        }
+        if ($dia['falta'] ?? false) {
+            $ret[] = static::totalizador('falta', null, (int) ($dia['faltahoras'] ?? $dia['carga']));
+        }
+        foreach (['atraso' => 'atrasofolha', 'noturno' => 'noturno', 'intervalo' => 'indenizacao'] as $t => $campo) {
+            if ((int) ($dia[$campo] ?? 0) > 0) {
+                $ret[] = static::totalizador($t, null, (int) $dia[$campo]);
+            }
+        }
+        return $ret;
+    }
+
+    public static function totalizador(string $totalizador, ?string $percentual, int $minutos): array
+    {
+        return [
+            'totalizador' => $totalizador,
+            'percentual' => $percentual,
+            'minutos' => $minutos,
+            'saldo' => in_array($totalizador, static::TOTALIZADORES_SALDO, true),
+        ];
+    }
+
+    /** O que os totalizadores do saldo somam: banco + extra - falta - atraso. */
+    public static function somaSaldo(array $lista): int
+    {
+        $soma = 0;
+        foreach ($lista as $t) {
+            $soma += match ($t['totalizador']) {
+                'banco', 'extra' => (int) $t['minutos'],
+                'falta', 'atraso' => -(int) $t['minutos'],
+                default => 0,
+            };
+        }
+        return $soma;
+    }
+
+    /**
+     * A conta do ponto é a sugestão; os totalizadores do RH (tblescaladiatotalizador)
+     * valem no lugar dela. Valem enquanto os do saldo somarem o saldo de agora: se as
+     * batidas mudaram, volta a sugestão e o RH é avisado para corrigir de novo.
+     */
+    public static function corrigir(array $ctx, array $dia): array
+    {
+        $alvo = static::alvoCorrecao($dia);
+        if ($alvo === null) {
+            return $dia;
+        }
+        $conv = PontoService::convencaoNoDia($ctx['convencoes'], $dia['data']);
+        $dia['correcao'] = [
+            'alvo' => $alvo,
+            'percentuais' => array_values(array_unique(array_map(
+                fn($p) => static::chavePercentual((float) $p),
+                [$conv->percentualextra, $conv->percentualdomingo, $conv->percentualferiado]
+            ))),
+            'sugestao' => static::totalizadores($dia),
+            'corrigida' => false,
+            'mudou' => false,
+            'usuario' => null,
+            'alteracao' => null,
+        ];
+
+        $linhas = ($ctx['totalizadores'] ?? [])[$dia['data']] ?? [];
+        if (!$linhas) {
+            return $dia;
+        }
+        $lista = [];
+        foreach ($linhas as $l) {
+            $pct = $l->percentual !== null ? static::chavePercentual((float) $l->percentual) : null;
+            $lista[] = static::totalizador($l->totalizador, $pct, (int) $l->minutos);
+            if ($dia['correcao']['alteracao'] === null || $l->alteracao > $dia['correcao']['alteracao']) {
+                $dia['correcao']['alteracao'] = $l->alteracao;
+                $dia['correcao']['usuario'] = $l->usuario;
+            }
+        }
+        if (static::somaSaldo($lista) !== $alvo) {
+            $dia['correcao']['mudou'] = true;
+            $dia['avisos'][] = [
+                'texto' => 'As batidas mudaram depois da correção do RH: corrija as contas de novo',
+                'alerta' => true,
+            ];
+            return $dia;
+        }
+
+        // os do RH no lugar dos do ponto; o que não veio é zero
+        $dia['correcao']['corrigida'] = true;
+        $dia['banco'] = 0;
+        $dia['extras'] = [];
+        $dia['atrasofolha'] = 0;
+        $dia['noturno'] = 0;
+        $dia['indenizacao'] = 0;
+        $falta = null;
+        foreach ($lista as $t) {
+            $m = (int) $t['minutos'];
+            match ($t['totalizador']) {
+                'banco' => $dia['banco'] += $m,
+                'extra' => $dia['extras'][$t['percentual']] = ($dia['extras'][$t['percentual']] ?? 0) + $m,
+                'falta' => $falta = ($falta ?? 0) + $m,
+                'atraso' => $dia['atrasofolha'] += $m,
+                'noturno' => $dia['noturno'] += $m,
+                'intervalo' => $dia['indenizacao'] += $m,
+            };
+        }
+        ksort($dia['extras'], SORT_NUMERIC);
+        $dia['extra'] = array_sum($dia['extras']);
+        if ($falta !== null) {
+            $dia['falta'] = true;
+            $dia['faltahoras'] = $falta;
+        } elseif ($dia['falta']) {
+            // a falta que o RH tirou: o dia fica com o saldo, sem falta
+            $dia['falta'] = false;
+            $dia['saldo'] = $alvo;
+        }
+        return $dia;
+    }
+
     /** A chave do percentual: 60, 110, 100, 62.5. */
     public static function chavePercentual(float $pct): string
     {
@@ -599,30 +763,44 @@ class PontoApuracaoService
     // Banco de horas: quem pode
     // ------------------------------------------------------------------
 
-    /** Tem acordo, é maior de 18 e não está gestante (nem a menos de 5 meses do parto). */
+    /**
+     * Tem acordo de banco de horas. Menor de 18 e gestante não saem do banco
+     * sozinhos: o ponto avisa (impedimentoBanco) e o RH decide (TASK-336).
+     */
     public static function temBanco(array $ctx, string $data): bool
     {
+        return (bool) $ctx['colaborador']->bancohoras;
+    }
+
+    /**
+     * Por que a lei não deixa hora no banco naquele dia: menor de 18 anos, ou
+     * gestante até 5 meses depois do parto (na perda, ver fimImpedimentoGestacao).
+     * Null quando não há impedimento.
+     */
+    public static function impedimentoBanco(array $ctx, string $data): ?string
+    {
         $col = $ctx['colaborador'];
-        if (!$col->bancohoras) {
-            return false;
-        }
         if ($col->nascimento && Carbon::parse($col->nascimento)->addYears(18)->toDateString() > $data) {
-            return false;
+            return 'Menor de 18 anos';
         }
         foreach ($ctx['gestacoes'] as $g) {
             if ($g->inicio > $data) {
                 continue;
             }
             $fimImpedimento = static::fimImpedimentoGestacao($g);
-            if ($fimImpedimento === null || $data <= $fimImpedimento) {
-                return false;
+            if ($fimImpedimento === null) {
+                return 'Gestante';
+            }
+            if ($data <= $fimImpedimento) {
+                return ($g->parto ? 'Depois do parto' : 'Depois da perda')
+                    . ', até ' . Carbon::parse($fimImpedimento)->format('d/m/Y');
             }
         }
-        return true;
+        return null;
     }
 
     /**
-     * Até quando a gestação tira do banco: 5 meses depois do parto; na perda até a
+     * Até quando a gestação impede o banco: 5 meses depois do parto; na perda até a
      * 23ª semana (aborto), 2 semanas depois; da 23ª em diante conta como parto.
      * Null = ainda gestante.
      */
@@ -645,11 +823,11 @@ class PontoApuracaoService
 
     /**
      * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Falta,
-     * ou atraso de mais de 2 h no dia, pede a decisão do gerente ou do RH; a
-     * decisão vale para as faltas e os atrasos de quando foi tomada.
+     * ou atraso de mais de 2 h no dia, desconta o DSR; o gerente ou o RH liga e
+     * desliga (TASK-336). A decisão vale para as faltas e os atrasos de quando foi tomada.
      * $todos = [data => dia], desde a segunda da primeira semana.
      */
-    public static function semanas(array $ctx, array $todos, array $domingos, string $hoje): array
+    public static function semanas(array $ctx, array $todos, array $domingos): array
     {
         $ret = [];
         foreach ($domingos as $domingo) {
@@ -661,13 +839,7 @@ class PontoApuracaoService
             $vale = $decisao && (int) $decisao->faltas === $faltas && (int) $decisao->atrasos === $atrasos;
             $dsr = null;
             if ($faltas || $atrasos) {
-                if ($vale) {
-                    $dsr = $decisao->desconta ? 'desconta' : 'mantem';
-                } elseif ($domingo < $hoje) {
-                    $dsr = 'pendente';
-                } else {
-                    $dsr = 'aberta';
-                }
+                $dsr = $vale && !$decisao->desconta ? 'mantem' : 'desconta';
             }
             $ret[] = [
                 'inicio' => $seg,
@@ -677,7 +849,7 @@ class PontoApuracaoService
                 'dsr' => $dsr,
                 // o DSR descontado vale um dia de carga
                 'carga' => (int) static::cargaNoDia($ctx['cargos'], $domingo)['carga'],
-                // decidido com outras faltas ou atrasos: pede de novo (TASK-316)
+                // decidido com outras faltas ou atrasos: volta à sugestão, com aviso
                 'mudou' => $decisao && !$vale && ($faltas || $atrasos),
                 'motivo' => $decisao->motivo ?? null,
                 'decidido' => $decisao ? ($decisao->desconta ? 'desconta' : 'mantem') : null,
@@ -710,7 +882,8 @@ class PontoApuracaoService
             }
             if ($d['falta']) {
                 $t['faltas']++;
-                $t['faltashoras'] += (int) $d['carga'];
+                // a falta corrigida pelo RH pode não ser o dia inteiro
+                $t['faltashoras'] += (int) ($d['faltahoras'] ?? $d['carga']);
             }
             $t['impares'] += in_array('impar', $d['pendencias'], true) ? 1 : 0;
         }
@@ -730,7 +903,6 @@ class PontoApuracaoService
             'impar' => 'Batida ímpar: falta uma entrada ou uma saída',
             'compensacao' => 'Domingo ou feriado trabalhado sem Paga ou Folga',
             'diaria' => 'Diária com batida: as horas ficam com a diária ou com o ponto?',
-            'dsr' => 'Semana com falta ou atraso: desconta o DSR?',
         ][$tipo] ?? $tipo;
     }
 

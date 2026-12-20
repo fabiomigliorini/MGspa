@@ -66,7 +66,7 @@ class PontoFechamentoService
             if (count($faltam) > 10) {
                 $texto .= ' e mais ' . (count($faltam) - 10);
             }
-            abort(422, 'O período tem pendências, entre batida ímpar, Paga ou Folga, diária e DSR: ' . $texto . '.');
+            abort(422, 'O período tem pendências, entre batida ímpar, Paga ou Folga e diária: ' . $texto . '.');
         }
 
         // a apuração de cada dia, gravada com a lotação e o empregador de quando fechou

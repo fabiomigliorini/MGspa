@@ -11,6 +11,7 @@ use Mg\Escala\EscalaService as E;
  * As decisões do gerente ou do RH que o ponto pede (TASK-312): Paga ou Folga no
  * domingo e no feriado trabalhados, a folga a mais que compensa, a diária de CLT
  * com batida e o DSR da semana com falta ou atraso. Cada uma grava uma coisa só.
+ * E a correção das contas do dia pelo RH (TASK-336).
  */
 class PontoDecisaoService
 {
@@ -163,9 +164,9 @@ class PontoDecisaoService
     // ------------------------------------------------------------------
 
     /**
-     * Desconta ou mantém o DSR da semana (segunda a domingo). A semana é do
+     * Desconta ou não desconta o DSR da semana (segunda a domingo). A semana é do
      * período do domingo; a decisão grava as faltas e os atrasos de agora: se
-     * mudarem, o ponto pede de novo (TASK-316).
+     * mudarem, volta à sugestão do ponto, que desconta (TASK-336).
      */
     public static function dsr(int $codcolaborador, string $semana, bool $desconta, ?string $motivo): object
     {
@@ -205,5 +206,84 @@ class PontoDecisaoService
         PontoService::recusaDiaFechado($dom);
         DB::delete('DELETE FROM tblpontodsr WHERE codcolaborador = :col AND semana = :seg',
             ['col' => $codcolaborador, 'seg' => $seg]);
+    }
+
+    // ------------------------------------------------------------------
+    // Correção das contas do dia pelo RH (TASK-336)
+    // ------------------------------------------------------------------
+
+    /**
+     * Os totalizadores do dia corrigidos pelo RH, no lugar dos do ponto: uma linha
+     * por totalizador, filha do dia da escala (tblescaladiatotalizador). A conta do
+     * ponto é só a sugestão; recusa apenas quando os do saldo (banco + extra - falta -
+     * atraso) não somam o saldo do dia. Adicional noturno e intervalo ficam à parte.
+     * $totalizadores: [[totalizador, percentual, minutos], ...]
+     */
+    public static function correcao(int $codcolaborador, string $data, array $totalizadores): void
+    {
+        PontoService::autorizaRh();
+        $data = Carbon::parse($data)->toDateString();
+        PontoService::recusaDiaFechado($data);
+        $c0 = Carbon::parse($data);
+        $dia = PontoService::apuracoes([$codcolaborador], $c0, $c0)[$codcolaborador]['apuracao']['dias'][0] ?? null;
+        abort_unless($dia, 404, 'Colaborador não encontrado.');
+        abort_if($dia['impar'] && !$dia['hoje'], 422, 'O dia tem batida ímpar: acerte as batidas antes de corrigir as contas.');
+        $corr = $dia['correcao'] ?? null;
+        abort_unless($corr, 422, 'Este dia não tem conta para corrigir.');
+        $codescaladia = DB::selectOne('
+            SELECT codescaladia FROM tblescaladia WHERE codcolaborador = :col AND data = :data
+        ', ['col' => $codcolaborador, 'data' => $data])?->codescaladia;
+        abort_unless($codescaladia, 422, 'O dia não está na escala.');
+
+        // uma linha por totalizador e percentual
+        $lista = [];
+        foreach ($totalizadores as $t) {
+            $tipo = (string) ($t['totalizador'] ?? '');
+            abort_unless(in_array($tipo, PontoApuracaoService::TOTALIZADORES, true), 422, "Totalizador {$tipo} não existe.");
+            $pct = null;
+            if ($tipo === 'extra') {
+                $pct = PontoApuracaoService::chavePercentual((float) ($t['percentual'] ?? 0));
+                abort_unless(in_array($pct, $corr['percentuais'], true), 422, "Hora extra de {$pct}% não é da convenção do dia.");
+            }
+            $min = (int) ($t['minutos'] ?? 0);
+            abort_if($tipo !== 'banco' && $min < 0, 422, 'Só o banco de horas leva sinal.');
+            $k = "{$tipo}|{$pct}";
+            $lista[$k] = PontoApuracaoService::totalizador($tipo, $pct, ($lista[$k]['minutos'] ?? 0) + $min);
+        }
+        $soma = PontoApuracaoService::somaSaldo($lista);
+        abort_unless($soma === $corr['alvo'], 422, sprintf(
+            'A correção soma %s, e o saldo do dia é %s.',
+            static::textoMinutos($soma),
+            static::textoMinutos($corr['alvo'])
+        ));
+
+        DB::delete('DELETE FROM tblescaladiatotalizador WHERE codescaladia = :cod', ['cod' => $codescaladia]);
+        foreach ($lista as $t) {
+            DB::insert('
+                INSERT INTO tblescaladiatotalizador
+                    (codescaladia, totalizador, percentual, minutos, codusuariocriacao, codusuarioalteracao)
+                VALUES (:cod, :t, :p, :m, :u1, :u2)
+            ', ['cod' => $codescaladia, 't' => $t['totalizador'], 'p' => $t['percentual'], 'm' => $t['minutos'],
+                'u1' => Auth::id(), 'u2' => Auth::id()]);
+        }
+    }
+
+    /** Volta à sugestão do ponto: apaga os totalizadores do RH no dia. */
+    public static function desfazerCorrecao(int $codcolaborador, string $data): void
+    {
+        PontoService::autorizaRh();
+        $data = Carbon::parse($data)->toDateString();
+        PontoService::recusaDiaFechado($data);
+        DB::delete('
+            DELETE FROM tblescaladiatotalizador
+            WHERE codescaladia IN (SELECT codescaladia FROM tblescaladia WHERE codcolaborador = :col AND data = :data)
+        ', ['col' => $codcolaborador, 'data' => $data]);
+    }
+
+    /** 144 → +2:24; -504 → -8:24 */
+    private static function textoMinutos(int $m): string
+    {
+        $a = abs($m);
+        return ($m > 0 ? '+' : ($m < 0 ? '-' : '')) . intdiv($a, 60) . ':' . str_pad((string) ($a % 60), 2, '0', STR_PAD_LEFT);
     }
 }

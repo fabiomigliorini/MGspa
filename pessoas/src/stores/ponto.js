@@ -199,6 +199,21 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
+    // A incluída muda de hora ou de motivo (TASK-336); batida = 'YYYY-MM-DD HH:mm'
+    async alterarBatida(codbatida, batida, motivo) {
+      this.salvando = true
+      try {
+        const ret = await api.put(`v1/ponto/batida/${codbatida}`, { batida, motivo })
+        notificaOk('Batida alterada')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao alterar a batida')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
     // desconsiderada: true (não vale, com motivo), false (entre as repetidas, vale
     // esta) ou null (volta ao automático)
     async tratarBatida(codbatida, desconsiderada, motivo = null) {
@@ -277,12 +292,12 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // DSR da semana: desconta (true) ou mantém (false)
+    // DSR da semana: desconta (true) ou não desconta (false)
     async dsr(codcolaborador, semana, desconta) {
       this.salvando = true
       try {
         const ret = await api.put('v1/ponto/dsr', { codcolaborador, semana, desconta })
-        notificaOk(desconta ? 'DSR descontado' : 'DSR mantido')
+        notificaOk(desconta ? 'Desconta o DSR' : 'Não desconta o DSR')
         return ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao decidir o DSR')
@@ -300,6 +315,39 @@ export const pontoStore = defineStore('ponto', {
         return true
       } catch (error) {
         notificaErro(error, 'Erro ao desfazer o DSR')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // --- a correção das contas do dia pelo RH (TASK-336) ---
+
+    // banco com sinal, extras { percentual: minutos }, desconto em minutos
+    // os totalizadores do dia corrigidos pelo RH: [{ totalizador, percentual, minutos }]
+    async corrigirContas(codcolaborador, data, totalizadores) {
+      this.salvando = true
+      try {
+        await api.put('v1/ponto/correcao', { codcolaborador, data, totalizadores })
+        notificaOk('Contas do dia corrigidas')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao corrigir as contas do dia')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // volta à conta do ponto
+    async desfazerCorrecao(codcolaborador, data) {
+      this.salvando = true
+      try {
+        await api.delete(`v1/ponto/correcao/${codcolaborador}/${data}`)
+        notificaOk('Voltou à conta do ponto')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao voltar à conta do ponto')
         return null
       } finally {
         this.salvando = false

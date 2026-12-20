@@ -283,7 +283,6 @@ const PERGUNTAS = {
   impar: 'Batida ímpar',
   compensacao: 'Paga ou Folga?',
   diaria: 'Diária: horas na diária ou no ponto?',
-  dsr: 'Decidir o DSR',
 }
 
 // O que o ponto achou no dia, cada um com a cor que informa; as perguntas, só ao gestor
@@ -992,13 +991,6 @@ onMounted(carregar)
                   v-if="s.info?.dsr === 'desconta'"
                   color="red-5"
                   label="DSR descontado"
-                  class="q-mr-sm"
-                />
-                <q-badge
-                  v-else-if="gestor && s.info?.dsr === 'pendente'"
-                  outline
-                  color="orange-8"
-                  label="decidir o DSR"
                   class="q-mr-sm"
                 />
                 <span v-if="s.trabalhado || s.saldo" class="text-caption text-grey-8 text-no-wrap">

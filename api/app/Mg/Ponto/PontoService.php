@@ -332,6 +332,21 @@ class PontoService
             $dsr[(int) $l->codcolaborador][$l->semana] = $l;
         }
 
+        // os totalizadores do dia corrigidos pelo RH, filhos do dia da escala (TASK-336)
+        $totalizadores = [];
+        foreach (DB::select("
+            SELECT d.codcolaborador, d.data, t.totalizador, t.percentual, t.minutos, t.alteracao,
+                COALESCE(ua.usuario, uc.usuario) AS usuario
+            FROM tblescaladiatotalizador t
+            JOIN tblescaladia d ON d.codescaladia = t.codescaladia
+            LEFT JOIN tblusuario uc ON uc.codusuario = t.codusuariocriacao
+            LEFT JOIN tblusuario ua ON ua.codusuario = t.codusuarioalteracao
+            WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
+            ORDER BY t.codescaladiatotalizador
+        ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
+            $totalizadores[(int) $l->codcolaborador][$l->data][] = $l;
+        }
+
         // domingo e feriado marcados como Folga: a data da folga a mais que compensa, se já tem
         $compensadas = [];
         foreach (DB::select("
@@ -396,6 +411,7 @@ class PontoService
                 'gestacoes' => $gestacoes[$cod] ?? [],
                 'diarias' => $diarias[$cod] ?? [],
                 'dsr' => $dsr[$cod] ?? [],
+                'totalizadores' => $totalizadores[$cod] ?? [],
                 'compensadas' => $compensadas,
                 'convencoes' => $convencoes,
                 'batidas' => $batidas,

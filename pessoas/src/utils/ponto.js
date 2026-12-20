@@ -31,6 +31,38 @@ export const paraMinutos = (hhmm) => {
   return h * 60 + m
 }
 
+// Os totalizadores do dia (TASK-336): banco, hora extra por percentual, falta e atraso
+// somam o saldo das batidas; adicional noturno e intervalo não feito ficam à parte
+const NOMES_TOTALIZADOR = {
+  banco: 'Banco de horas',
+  falta: 'Falta',
+  atraso: 'Atraso',
+  noturno: 'Adicional noturno',
+  intervalo: 'Intervalo não feito',
+}
+
+export const nomeTotalizador = (t) =>
+  t.totalizador === 'extra'
+    ? `Hora extra ${t.percentual}%`
+    : NOMES_TOTALIZADOR[t.totalizador] || t.totalizador
+
+// quanto mexe no saldo: o banco com o sinal, a extra soma, a falta e o atraso tiram
+export const efeitoSaldo = (t) => {
+  if (t.totalizador === 'banco' || t.totalizador === 'extra') return t.minutos
+  if (t.totalizador === 'falta' || t.totalizador === 'atraso') return -t.minutos
+  return 0
+}
+
+// '1:24' → 84; '-8:24' → -504; vazio → 0; inválido → null (a correção das contas, TASK-336)
+export const lerHoras = (texto) => {
+  const t = String(texto ?? '').trim()
+  if (t === '') return 0
+  const m = /^([+-]?)(\d{1,3}):([0-5]\d)$/.exec(t)
+  if (!m) return null
+  const v = Number(m[2]) * 60 + Number(m[3])
+  return m[1] === '-' ? -v : v
+}
+
 // O período do RH (tblperiodo) como a tela mostra: "Período de 26/11 a 25/12"
 export const textoPeriodo = (p) =>
   p ? `Período de ${formataData(p.inicio, 0)} a ${formataData(p.fim, 0)}` : ''

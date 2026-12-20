@@ -93,6 +93,20 @@ class PontoBatidaService
     }
 
     /**
+     * Altera a hora e o motivo da batida incluída (TASK-336). A do relógio não se
+     * altera: desconsidera. Sai a incluída e entra a nova, com quem alterou: as
+     * mesmas regras da inclusão, no dia antigo e no novo.
+     */
+    public static function alterar(int $codbatida, string $batida, string $motivo): object
+    {
+        PontoService::autorizaRh();
+        $b = static::buscar($codbatida);
+        abort_unless($b->origem === 'I', 422, 'A batida do relógio não se altera: desconsidere.');
+        static::excluir($codbatida);
+        return static::incluir((int) $b->codcolaborador, $batida, $motivo);
+    }
+
+    /**
      * Desconsidera (true, com motivo), faz valer (false: entre as repetidas, vale
      * esta) ou volta ao automático (null).
      */

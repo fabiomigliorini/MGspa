@@ -8,8 +8,8 @@ import { formataData } from '@components/formatters'
 import { lerDataBr } from '@components/utils/datas'
 import { pontoStore } from 'stores/ponto'
 
-// Gestações da colaboradora (TASK-312). A gestante fica sem banco de horas até 5
-// meses depois do parto (convenção). Na perda até a 23ª semana conta como aborto
+// Gestações da colaboradora (TASK-312). Até 5 meses depois do parto (convenção) a
+// hora no banco vira aviso no ponto; quem decide é o RH (TASK-336). Na perda até a 23ª semana conta como aborto
 // (2 semanas); dali em diante, como parto. Pode ter várias.
 
 const props = defineProps({
@@ -90,7 +90,7 @@ const depoisDoInicio = (v) => {
 const partoOuPerda = () => !(model.value.parto && model.value.perda) || 'Ou parto, ou perda'
 const semanasObrigatorias = (v) => !model.value.perda || !!v || 'Com quantas semanas?'
 
-// O que aconteceu e até quando fica sem banco
+// O que aconteceu e até quando o ponto avisa se for hora ao banco (o RH decide)
 const textoSituacao = (g) => {
   if (g.parto) return `Parto em ${formataData(g.parto)}`
   if (g.perda) return `Perda em ${formataData(g.perda)}, com ${g.semanasperda} semanas`
@@ -99,7 +99,9 @@ const textoSituacao = (g) => {
 }
 
 const textoBanco = (g) =>
-  g.sembancoate ? `Sem banco de horas até ${formataData(g.sembancoate)}` : 'Sem banco de horas'
+  g.sembancoate
+    ? `Aviso no banco de horas até ${formataData(g.sembancoate)}`
+    : 'Aviso no banco de horas'
 
 onMounted(carregar)
 watch(() => props.codcolaborador, carregar)

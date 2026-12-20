@@ -1719,6 +1719,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
         Route::post('batida', "{$c}@incluirBatida");
         Route::delete('batida/{codbatida}', "{$c}@excluirBatida")->whereNumber('codbatida');
+        Route::put('batida/{codbatida}', "{$c}@alterarBatida")->whereNumber('codbatida');
         Route::put('batida/{codbatida}/tratamento', "{$c}@tratarBatida")->whereNumber('codbatida');
 
         // decisões do dia: Paga ou Folga, folga a mais, diária de CLT e DSR
@@ -1728,6 +1729,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::put('dsr', "{$c}@dsr");
         Route::delete('dsr/{codcolaborador}/{semana}', "{$c}@desfazerDsr")
             ->whereNumber('codcolaborador')->where('semana', '\\d{4}-\\d{2}-\\d{2}');
+
+        // a correção das contas do dia pelo RH: banco, hora extra e desconto (TASK-336)
+        Route::put('correcao', "{$c}@correcao");
+        Route::delete('correcao/{codcolaborador}/{data}', "{$c}@desfazerCorrecao")
+            ->whereNumber('codcolaborador')->where('data', '\\d{4}-\\d{2}-\\d{2}');
 
         // banco de horas: saldo inicial, ajuste e fechamento por colaborador (TASK-316)
         Route::get('colaborador/{codcolaborador}/banco', "{$c}@banco")->whereNumber('codcolaborador');

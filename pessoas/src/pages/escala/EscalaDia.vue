@@ -205,7 +205,6 @@ const TEXTO_PENDENCIA = {
   impar: 'Batida ímpar',
   compensacao: 'Paga ou Folga?',
   diaria: 'Diária com batida',
-  dsr: 'Decidir o DSR',
 }
 
 const textoPercentual = (pct) => {

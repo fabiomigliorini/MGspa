@@ -5,8 +5,8 @@ namespace Mg\Ponto;
 use Mg\MgModel;
 
 /**
- * Gestação da colaboradora (TASK-312): tira do banco de horas até 5 meses depois
- * do parto (convenção). Na perda, até a 23ª semana conta como aborto (2 semanas);
+ * Gestação da colaboradora (TASK-312): até 5 meses depois do parto (convenção) a
+ * hora no banco vira aviso no ponto, e o RH decide (TASK-336). Na perda, até a 23ª semana conta como aborto (2 semanas);
  * dali em diante, como parto.
  */
 class Gestacao extends MgModel
