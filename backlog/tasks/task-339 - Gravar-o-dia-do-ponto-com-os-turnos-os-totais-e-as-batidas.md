@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-20 08:59'
-updated_date: '2026-12-20 12:39'
+updated_date: '2026-12-20 12:52'
 labels:
   - pessoas
 dependencies: []
@@ -35,6 +35,7 @@ Fase 1 da reestruturação da escala e do ponto (doc-12). O dia do ponto (tblpon
 - [x] #11 Montar de novo a semana em rascunho mantém a folga a mais marcada pelo RH
 - [x] #12 A folga a mais que vira dia de trabalho (na escala ou na troca) solta o domingo ou feriado, que volta a esperar a folga
 - [x] #13 O dia que nasceu da batida sai quando fica sem batida (excluída ou passada para outro dia); se o RH deu a escala do dia, ele fica
+- [x] #14 O dia que nasceu da batida, com todas as batidas desconsideradas, conta como dia sem escala (sem falta)
 <!-- AC:END -->
 
 ## Implementation Notes

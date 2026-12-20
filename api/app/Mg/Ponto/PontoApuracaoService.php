@@ -375,12 +375,15 @@ class PontoApuracaoService
         $domingo = $dow === 7;
         $descanso = $domingo || $feriado;
 
+        // o dia que só existe pela batida, com todas desconsideradas, é dia sem escala
+        $soDaBatida = $escala && $escala->motivo === PontoDiaService::MOTIVO_BATIDA && !$validas;
+
         // situação e carga sugerida
         $carga = 0;
         if ($afastamento || ($abonoDia && !$validas)) {
             $dia['situacao'] = 'afastado';
             $dia['descricao'] = $afastamento ?: $abonoDia;
-        } elseif ($escala && $escala->tipo === 'T') {
+        } elseif ($escala && $escala->tipo === 'T' && !$soDaBatida) {
             $dia['situacao'] = 'trabalho';
             $carga = $cargaDiaria;
         } elseif ($escala && $escala->tipo === 'F') {
