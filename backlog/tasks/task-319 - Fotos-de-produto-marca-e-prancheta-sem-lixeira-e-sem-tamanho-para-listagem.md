@@ -1,13 +1,14 @@
 ---
 id: TASK-319
-title: 'Fotos de produto, marca e prancheta sem lixeira e sem tamanho para listagem'
+title: Fotos de produto e prancheta sem lixeira e sem tamanho para listagem
 status: To Do
 assignee: []
 created_date: '2026-12-13 01:22'
+updated_date: '2026-12-20 23:10'
 labels:
   - estoque
 dependencies: []
-priority: low
+priority: high
 type: feature
 ordinal: 330000
 ---
@@ -26,5 +27,18 @@ Levantamento no dev (12/12/2026): tblprodutoimagem 84.243 (48.469 produtos, codi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Produto, marca, hierarquia e prancheta migram da tblimagem para a midia (MgGaleriaProduto; jpg quando uma integração pedir), sem URL de imagem montada fora do motor (ex-TASK-64) e sem a pasta e o symlink velhos
+- [ ] #1 Produto e prancheta migram da tblimagem para a midia (MgGaleriaProduto; jpg quando uma integração pedir), sem URL de imagem montada fora do motor (ex-TASK-64) e sem a pasta e o symlink velhos
+- [ ] #2 Tela do produto liga cada foto a uma ou mais variações (tblprodutoimagemprodutovariacao e a foto principal da variação), para a galeria do site trocar ao escolher a cor
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+19/12/2026: pré-requisito e primeira fase do site de pedidos que substitui o Mercos e o Woo (decisão do Fábio). Prioridade de Low para Medium. As bolinhas de cor do site usam a miniatura da foto da variação, sem campo de cor novo.
+
+19/12/2026: prioridade Medium → High, a pedido do Fábio.
+
+20/12/2026: virou a fase 6 do refatorar do cadastro de produtos (fases TASK-347 a TASK-351), a pedido do Fábio: cada foto na fase do seu cadastro. A foto da marca foi para a TASK-348; a da hierarquia (o antigo AC #3) para a TASK-349, como foto do nó. Aqui ficam produto e prancheta. Quebrado no código (20/12): o upload grava o arquivo e a tblimagem e dá 500 sem transação (imagem órfã a cada tentativa); a foto principal (tblproduto.codprodutoimagem) nunca é gravada, então reordenar não troca a capa; o SlimAdapter cai sempre no catch e grava o binário cru com nome .jpg (é ele que vai para o Woo e o Mercos).
+
+O que o site consome deste cadastro está no doc-13 (Cadastro de produto: o que o site consome); ao fechar a fase, atualizar o doc.
+<!-- SECTION:NOTES:END -->
