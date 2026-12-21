@@ -106,7 +106,7 @@ class PessoaEmailService
 
     public static function descobreEmailNfeCobranca(Pessoa $pessoa, ?PessoaEmail $email = null): void
     {
-        // Vários emails podem receber NF-e e/ou Cobrança simultaneamente.
+        // Vários emails podem receber NF-e, Cobrança e/ou Documentos simultaneamente.
         // Aqui apenas garantimos que pelo menos um email ativo tenha cada flag.
         $nfe = $pessoa->PessoaEmailS()->where('nfe', true)->whereNull('inativo')->count();
         if ($nfe == 0) {
@@ -118,6 +118,13 @@ class PessoaEmailService
         if ($cobranca == 0) {
             $first = $pessoa->PessoaEmailS()->whereNull('inativo')->first();
             $first?->update(['cobranca' => true]);
+        }
+
+        // o documento assinado vai para este (TASK-337)
+        $documento = $pessoa->PessoaEmailS()->where('documento', true)->whereNull('inativo')->count();
+        if ($documento == 0) {
+            $first = $pessoa->PessoaEmailS()->whereNull('inativo')->first();
+            $first?->update(['documento' => true]);
         }
     }
 

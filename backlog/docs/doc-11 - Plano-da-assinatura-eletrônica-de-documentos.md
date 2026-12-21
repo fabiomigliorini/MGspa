@@ -329,9 +329,17 @@ A TASK-337 fica com o acoplamento com o RH (fases 3 e 4; os cientes estão na TA
 
 **Prévias da fase 4 aprovadas** (Fábio, 21/12): no card Documentos, o aviso do termo de adesão diz também que sem ele nenhuma foto vira rosto, e o alerta do menor com o botão de emitir a autorização; na foto aberta, sem o termo, o botão de rosto desabilitado com o motivo ("Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos."), e o card Fotos sem o botão do termo; nas Integrações, a descrição do termo de adesão com o rosto e o card "Autorização do responsável legal"; no cancelar do termo de adesão assinado, o aviso em vermelho de que o rosto sai de todas as fotos e os documentos novos passam a ser no papel.
 
+**O PDF final vai por e-mail ao concluir** (Fábio, 21/12, depois de assinar o termo no celular e
+não receber nada). Concluído (no celular, quando a empresa assina por último; à mão, quando o RH
+anexa o papel), o sistema manda o arquivo assinado para os e-mails marcados "Documentos"
+(`tblpessoaemail.documento`) de cada pessoa que assinou, pela fila, depois do commit. A marca segue
+a regra da NF-e e da Cobrança: pelo menos um e-mail ativo de cada pessoa a tem (o `.sql` marcou o
+primeiro ativo de quem já tinha e-mail). O link para assinar continua indo pela mensagem copiada
+para o WhatsApp e pelo QR code; o envio no andamento e o envelope do link ficam para depois.
+
 **Depois, a pedido** (fora do MVP, Fábio, 20/12): versões por filial; autorização antes de a empresa
 assinar; pessoas numeradas e signatário a mais; PDF próprio (subir PDF, modelo PDF fixo); recusar
-com motivo; e-mail (link e PDF final); autorizados a assinar pela PJ; gravar cada abertura do link.
+com motivo; e-mail do link (o do PDF final já vai, 21/12); autorizados a assinar pela PJ; gravar cada abertura do link.
 As prévias de 20/12 desenham esses extras: ao codar a fase 1, eles ficam fora da tela.
 No MVP, cadastrar modelos e emitir e cancelar documentos é de Recursos Humanos, Gerente e
 Financeiro (e o Administrador, como em todo o sistema); o grupo por modelo fica para depois (Fábio,

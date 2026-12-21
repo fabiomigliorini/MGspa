@@ -30,6 +30,7 @@ const modelEmail = ref({
   verificacao: '',
   nfe: '',
   cobranca: '',
+  documento: '',
 })
 
 const linkEmail = (email) => {
@@ -40,7 +41,8 @@ const modalNovoEmail = async () => {
   dialogEmail.value = true
   const cobranca = sPessoa.item.PessoaEmailS.filter((email) => email.cobranca == true).length == 0
   const nfe = sPessoa.item.PessoaEmailS.filter((email) => email.nfe == true).length == 0
-  modelEmail.value = { cobranca: cobranca, nfe: nfe }
+  const documento = sPessoa.item.PessoaEmailS.filter((email) => email.documento == true).length == 0
+  modelEmail.value = { cobranca: cobranca, nfe: nfe, documento: documento }
   emailNovo.value = true
 }
 
@@ -106,7 +108,7 @@ const excluirEmail = async (codpessoaemail) => {
   })
 }
 
-const editarEmail = (codpessoaemail, email, apelido, verificacao, nfe, cobranca) => {
+const editarEmail = (codpessoaemail, email, apelido, verificacao, nfe, cobranca, documento) => {
   dialogEmail.value = true
   modelEmail.value = {
     codpessoaemail: codpessoaemail,
@@ -115,6 +117,7 @@ const editarEmail = (codpessoaemail, email, apelido, verificacao, nfe, cobranca)
     verificacao: verificacao,
     nfe: nfe,
     cobranca: cobranca,
+    documento: documento,
   }
 }
 
@@ -318,6 +321,7 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
           <MgInputFormatado outlined v-model="modelEmail.apelido" label="Apelido" />
           <q-toggle v-model="modelEmail.cobranca" label="Cobrança" />
           <q-toggle v-model="modelEmail.nfe" label="Envio de NFe" />
+          <q-toggle v-model="modelEmail.documento" label="Documentos" />
         </q-card-section>
 
         <q-separator inset />
@@ -379,6 +383,9 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
               </q-icon>
               <q-icon v-if="element.nfe" color="green" name="description" class="q-ml-xs">
                 <q-tooltip>Envio de NFe</q-tooltip>
+              </q-icon>
+              <q-icon v-if="element.documento" color="green" name="draw" class="q-ml-xs">
+                <q-tooltip>Documentos assinados</q-tooltip>
               </q-icon>
 
               <!-- INFO -->
@@ -458,6 +465,7 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
                     element.verificacao,
                     element.nfe,
                     element.cobranca,
+                    element.documento,
                   ),
                   (emailNovo = false))
                 "

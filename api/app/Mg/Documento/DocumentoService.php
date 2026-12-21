@@ -6,8 +6,10 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Mg\Colaborador\Colaborador;
+use Mg\Documento\Mail\DocumentoAssinadoMail;
 use Mg\Filial\Filial;
 use Mg\Pessoa\Pessoa;
 use Mg\Ponto\PontoAssinaturaService;
@@ -250,6 +252,7 @@ class DocumentoService
             'hasharquivo' => hash('sha256', $conteudo),
         ]);
         DocumentoAcordoService::concluiu($documento);
+        static::enviar($documento);
         return $documento;
     }
 
@@ -466,7 +469,33 @@ class DocumentoService
         }
         $documento->update(['concluido' => $agora, 'arquivo' => $caminho]);
         DocumentoAcordoService::concluiu($documento);
+        static::enviar($documento);
         return $documento;
+    }
+
+    /**
+     * Concluído, o documento vai com o arquivo assinado para o e-mail marcado "Documentos" de
+     * cada pessoa que assinou, na fila, depois do commit. Quem não tem e-mail válido marcado
+     * fica sem; a via continua no link e no Pessoas.
+     */
+    private static function enviar(Documento $documento): void
+    {
+        $emails = DB::select('
+            SELECT DISTINCT a.codpessoa, e.email
+            FROM tbldocumentoassinatura a
+            JOIN tblpessoaemail e ON e.codpessoa = a.codpessoa AND e.documento AND e.inativo IS NULL
+            WHERE a.coddocumento = :coddocumento
+        ', ['coddocumento' => $documento->coddocumento]);
+        $porPessoa = [];
+        foreach ($emails as $e) {
+            $email = trim($e->email);
+            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $porPessoa[$e->codpessoa][] = $email;
+            }
+        }
+        foreach ($porPessoa as $codpessoa => $para) {
+            Mail::to($para)->queue((new DocumentoAssinadoMail($documento->coddocumento, $codpessoa))->afterCommit());
+        }
     }
 
     /**
