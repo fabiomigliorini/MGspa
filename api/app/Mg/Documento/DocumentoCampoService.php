@@ -7,6 +7,9 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use Illuminate\Support\Facades\DB;
+use Mg\Midia\MidiaService;
+use Mg\Midia\MidiaTamanho;
+use Mg\Pessoa\PessoaMidiaService;
 
 /**
  * Os campos do cadastro no texto do modelo (TASK-337, doc-11). O editor marca cada campo
@@ -19,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  *
  * O HTML do editor passa por limpar() ao gravar o modelo e ao emitir: só as tags e os
  * atributos que o editor usa, porque a página de assinar mostra o texto como HTML.
+ *
+ * A foto do rosto é a foto principal da galeria, congelada no texto como imagem (entra no
+ * hash): no termo de adesão, a pessoa assina à mão autorizando a foto impressa.
  */
 class DocumentoCampoService
 {
@@ -33,6 +39,7 @@ class DocumentoCampoService
             'pessoa.endereco' => 'Endereço',
             'pessoa.cidade' => 'Cidade',
             'pessoa.nascimento' => 'Data de nascimento',
+            'pessoa.foto' => 'Foto do rosto',
         ],
         'Filial' => [
             'filial.razaosocial' => 'Razão social',
@@ -86,6 +93,12 @@ class DocumentoCampoService
         return str_contains((string) $html, 'data-campo="colaborador.');
     }
 
+    /** Usa a foto do rosto. */
+    public static function usaFoto(?string $html): bool
+    {
+        return str_contains((string) $html, 'data-campo="pessoa.foto"');
+    }
+
     /**
      * O colaborador ativo da pessoa na filial (o mais recente), para o documento que usa os
      * campos do colaborador e não veio de um contrato escolhido.
@@ -119,6 +132,8 @@ class DocumentoCampoService
             'pessoa.endereco' => static::endereco($pessoa),
             'pessoa.cidade' => static::cidade($pessoa),
             'pessoa.nascimento' => $pessoa->nascimento ? Carbon::parse($pessoa->nascimento)->format('d/m/Y') : null,
+            // só lê a foto se o texto usa o campo
+            'pessoa.foto' => fn () => static::foto($codpessoa),
             'filial.razaosocial' => $empresa->pessoa,
             'filial.documento' => static::documento($empresa),
             'filial.endereco' => static::endereco($empresa),
@@ -150,10 +165,19 @@ class DocumentoCampoService
         foreach ($marcas as $span) {
             $campo = $span->getAttribute('data-campo');
             $valor = $valores[$campo] ?? null;
+            if ($valor instanceof \Closure) {
+                $valor = $valor();
+            }
             if ($valor === null || trim((string) $valor) === '') {
                 $faltando[] = static::rotulo($campo);
                 // na prévia, o que falta aparece no lugar, para quem emite ver onde
                 $valor = '{' . static::rotulo($campo) . ': falta no cadastro}';
+            } elseif ($campo === 'pessoa.foto') {
+                $img = $doc->createElement('img');
+                $img->setAttribute('src', $valor);
+                $img->setAttribute('style', 'height: 30mm');
+                $span->parentNode->replaceChild($img, $span);
+                continue;
             }
             $span->parentNode->replaceChild($doc->createTextNode(trim((string) $valor)), $span);
         }
@@ -258,6 +282,20 @@ class DocumentoCampoService
             FROM tblcolaborador c
             WHERE c.codcolaborador = :codcolaborador
         ', ['codcolaborador' => $codcolaborador, 'data' => $data->toDateString()]);
+    }
+
+    /** A foto principal, em JPEG, pronta para o texto; nula sem foto. */
+    private static function foto(int $codpessoa): ?string
+    {
+        $pm = PessoaMidiaService::fotoPrincipal($codpessoa);
+        if (!$pm) {
+            return null;
+        }
+        $imagem = imagecreatefromwebp(MidiaService::arquivoTamanho($pm->Midia, MidiaTamanho::CARD));
+        abort_unless($imagem, 422, 'Não consegui abrir a foto principal da pessoa.');
+        ob_start();
+        imagejpeg($imagem, null, 85);
+        return 'data:image/jpeg;base64,' . base64_encode(ob_get_clean());
     }
 
     private static function pessoa(int $codpessoa): object

@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 import MgGaleria from '@components/midia/MgGaleria.vue'
-import { MODELO, assinaturaDoRosto } from '@components/midia/rosto'
+import { MODELO, lerRosto } from '@components/midia/rosto'
 
 // Galeria de fotos da pessoa (TASK-82), com vida própria: recebe só o codpessoa e faz tudo pela
 // API (v1/pessoa/{codpessoa}/midia): lista, sobe, gira ou corta, marca a principal, ordena e
@@ -102,26 +102,6 @@ const incluir = (blob) =>
   })
 
 // ===== Rosto =====
-
-// A assinatura do rosto da foto pela Human, ou o motivo de não ser rosto
-async function lerRosto(blob) {
-  let r
-  try {
-    const bitmap = await createImageBitmap(blob)
-    try {
-      r = await assinaturaDoRosto(bitmap)
-    } finally {
-      bitmap.close()
-    }
-  } catch {
-    return { motivo: 'Não consegui carregar o reconhecimento de rosto.' }
-  }
-  if (r.rostos === 0) return { motivo: 'Não achei rosto nesta foto.' }
-  if (r.rostos > 1)
-    return { motivo: `A foto tem ${r.rostos} rostos: o rosto precisa estar sozinho.` }
-  if (!r.assinatura) return { motivo: 'Não consegui ler o rosto desta foto.' }
-  return { assinatura: r.assinatura }
-}
 
 async function marcarRosto(img) {
   conferindo.value = true

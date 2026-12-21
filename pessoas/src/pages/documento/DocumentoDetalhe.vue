@@ -7,6 +7,7 @@ import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { formataData, formataHora, formataTimestamp, formataCodigo } from '@components/formatters'
+import { MODELO, lerRosto } from '@components/midia/rosto'
 import {
   documentoStore,
   copiarMensagemAssinatura,
@@ -16,7 +17,9 @@ import {
 } from 'src/stores/documento'
 
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
-// congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado.
+// congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado. No termo
+// de adesão, anexar lê o rosto da foto impressa, que vira o rosto da pessoa; sem conseguir ler,
+// o papel entra do mesmo jeito e avisa para marcar o rosto na galeria.
 
 const $q = useQuasar()
 const route = useRoute()
@@ -50,6 +53,7 @@ const qr = ref(null)
 
 const seletor = ref(null)
 const arquivoPapel = ref(null)
+const conferindo = ref(false)
 
 const escolherPapel = () => seletor.value.pickFiles()
 
@@ -63,7 +67,34 @@ const anexarPapel = (f) => {
       '. Confira o papel antes: anexado, o documento conclui e o arquivo não se troca. ' +
       'Se estiver errado, cancele e emita outro.',
     cancel: true,
-  }).onOk(() => sDocumento.anexarPapel(coddocumento.value, f))
+  }).onOk(async () => {
+    const termo = documento.value.integracao === 'termo-adesao'
+    const comFoto = pessoas.value.find((a) => 'foto' in a)
+    let rosto = null
+    let motivo = null
+    if (termo && comFoto) {
+      if (comFoto.foto) {
+        conferindo.value = true
+        try {
+          const r = await lerRosto(comFoto.foto)
+          if (r.assinatura) rosto = { assinatura: r.assinatura, modelo: MODELO }
+          else motivo = r.motivo
+        } finally {
+          conferindo.value = false
+        }
+      } else {
+        motivo = 'A foto impressa saiu da galeria.'
+      }
+    }
+    const ok = await sDocumento.anexarPapel(coddocumento.value, f, rosto)
+    if (ok && motivo) {
+      $q.notify({
+        color: 'orange-9',
+        message: `Papel anexado, mas a foto não virou rosto. ${motivo} Marque o rosto no card Fotos da pessoa.`,
+        timeout: 10000,
+      })
+    }
+  })
 }
 
 const copiarHashPapel = () =>
@@ -296,7 +327,7 @@ onMounted(carregar)
                           size="sm"
                           color="grey-7"
                           icon="upload_file"
-                          :loading="salvando"
+                          :loading="salvando || conferindo"
                           @click="escolherPapel()"
                         >
                           <q-tooltip>Anexar o papel assinado</q-tooltip>

@@ -153,8 +153,17 @@ class DocumentoService
         ] + $preenchido;
     }
 
-    public static function emitir(int $codfilial, int $coddocumentomodelo, int $codpessoa, ?int $codcolaborador = null): Documento
-    {
+    /**
+     * @param int|null $codpessoamidia no termo de adesão, a foto principal que a tela da pessoa
+     *                                 conferiu e que sai impressa no papel
+     */
+    public static function emitir(
+        int $codfilial,
+        int $coddocumentomodelo,
+        int $codpessoa,
+        ?int $codcolaborador = null,
+        ?int $codpessoamidia = null
+    ): Documento {
         $previa = static::previa($codfilial, $coddocumentomodelo, $codpessoa, $codcolaborador);
 
         // o termo de adesão e a autorização do responsável são um só por pessoa; o acordo 5x2,
@@ -166,6 +175,10 @@ class DocumentoService
             DocumentoIntegracaoService::AUTORIZACAO_RESPONSAVEL,
         ], true)) {
             DocumentoIntegracaoService::recusaSegundo($integracao, $codpessoa);
+        }
+        $termo = $integracao === DocumentoIntegracaoService::TERMO_ADESAO;
+        if ($termo) {
+            DocumentoIntegracaoService::recusaTermoSemFoto($coddocumentomodelo, $codpessoa, $codpessoamidia);
         }
         if ($integracao === DocumentoIntegracaoService::ACORDO_5X2) {
             DocumentoAcordoService::recusa($previa['codcolaborador']);
@@ -194,6 +207,7 @@ class DocumentoService
             'codpessoa' => $codpessoa,
             'papel' => $previa['papel'],
             'token' => $previa['papel'] ? null : (string) Str::uuid(),
+            'codpessoamidia' => $termo ? $codpessoamidia : null,
         ]);
         if (!$previa['papel']) {
             DocumentoAssinatura::create([
@@ -215,8 +229,9 @@ class DocumentoService
      * O RH anexa o papel assinado e digitalizado (foto ou PDF): a assinatura à mão está feita
      * e o documento conclui. O sistema confia em quem anexou e não confere a letra; grava quem
      * anexou e quando e o hash do arquivo. O arquivo não se troca: errou, cancela e emite outro.
+     * No termo de adesão, a foto impressa vira o rosto, com a assinatura que a tela leu dela.
      */
-    public static function anexarPapel(Documento $documento, UploadedFile $arquivo): Documento
+    public static function anexarPapel(Documento $documento, UploadedFile $arquivo, ?array $rosto = null): Documento
     {
         $documento = Documento::lockForUpdate()->findOrFail($documento->coddocumento);
         $situacao = static::situacao($documento);
@@ -252,6 +267,7 @@ class DocumentoService
             'hasharquivo' => hash('sha256', $conteudo),
         ]);
         DocumentoAcordoService::concluiu($documento);
+        DocumentoIntegracaoService::rostoDoTermo($documento, $rosto);
         static::enviar($documento);
         return $documento;
     }

@@ -329,6 +329,27 @@ A TASK-337 fica com o acoplamento com o RH (fases 3 e 4; os cientes estão na TA
 
 **Prévias da fase 4 aprovadas** (Fábio, 21/12): no card Documentos, o aviso do termo de adesão diz também que sem ele nenhuma foto vira rosto, e o alerta do menor com o botão de emitir a autorização; na foto aberta, sem o termo, o botão de rosto desabilitado com o motivo ("Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos."), e o card Fotos sem o botão do termo; nas Integrações, a descrição do termo de adesão com o rosto e o card "Autorização do responsável legal"; no cancelar do termo de adesão assinado, o aviso em vermelho de que o rosto sai de todas as fotos e os documentos novos passam a ser no papel.
 
+**Fase 4: a foto do rosto vai impressa no termo de adesão e vira o rosto ao anexar o papel**
+(Fábio, 21/12). A pessoa assina à mão junto da foto e confirma que ela é do rosto dela: a letra
+prova o papel, o papel prova a foto e a foto confere cada selfie. Antes, o RH marcava qualquer foto
+da galeria como rosto, sem a pessoa confirmar. O termo imprime a foto principal da galeria,
+congelada no texto do documento (entra no hash); sem foto principal, ou sem um rosto legível nela,
+o termo não sai e diz para tirar a foto antes. A assinatura numérica do rosto só se calcula no
+navegador (a Human): o botão do card Documentos confere o rosto antes de emitir, a assinatura do
+documento guarda qual foto saiu no papel (`tbldocumentoassinatura.codpessoamidia`) e, ao anexar o
+papel, a tela do documento lê o rosto dessa foto e ela vira o rosto, sem guardar a assinatura do
+rosto em duas tabelas. Se não conseguir ler, o papel entra do mesmo jeito e a tela avisa para marcar
+o rosto na galeria. O termo só se emite pelo card: o Emitir genérico recusa e diz isso. A galeria
+continua podendo marcar mais fotos como rosto; trocar a foto de referência é emitir um termo novo.
+Na produção, só 7 dos 83 colaboradores ativos têm foto: o RH fotografa antes de emitir. A tela de
+emitir o termo em lote foi descartada (Fábio, 21/12): fica o botão do card Documentos da pessoa.
+
+**Documento à mão numa página só, e a foto onde o texto a cita** (Fábio, 21/12, prévia aprovada).
+Assim o RH fotografa o papel assinado com o celular e anexa uma foto só. O PDF de documento à mão
+sai com letra 9 e margens de 1,2 a 1,5 cm; o termo de adesão cabe numa página com folga de 1,5 cm.
+A foto é um campo novo do editor, "Foto do rosto" (`pessoa.foto`), e no termo fica dentro do quadro
+destacado, logo abaixo da frase que a autoriza (anexo A), não junto da assinatura.
+
 **O PDF final vai por e-mail ao concluir** (Fábio, 21/12, depois de assinar o termo no celular e
 não receber nada). Concluído (no celular, quando a empresa assina por último; à mão, quando o RH
 anexa o papel), o sistema manda o arquivo assinado para os e-mails marcados "Documentos"
@@ -410,6 +431,9 @@ funcionalidade nova"):
   a autorização genérica, sem finalidade (art. 8º, § 4º). O item 2 aceita outros meios de assinar;
   saíram os 60 dias da foto do ponto e o "em PDF" da cópia.
 - Não é parecer de advogado: antes de imprimir em série, vale a leitura do advogado da empresa.
+- A foto (Fábio, 21/12): a frase autoriza a foto impressa logo abaixo dela como a referência do
+  rosto, o que amarra a foto à assinatura à mão; "outras fotos… para as mesmas finalidades" deixa a
+  galeria marcar mais fotos sem termo novo, dentro da finalidade já consentida (art. 9º, § 2º).
 - Menor de 18 anos: o termo não muda; o menor não consente sozinho (LGPD, art. 14; Código Civil,
   arts. 3º e 4º), então a tela da pessoa alerta quem é menor e o RH emite um documento à parte para
   o responsável legal assinar (Fábio, 21/12).
@@ -437,6 +461,8 @@ funcionalidade nova"):
 > | **Cláusula destacada: uso do meu rosto (dado biométrico)** |
 > |---|
 > | 6. Autorizo {fornecedora} e as empresas a que ela preste serviço pelo sistema a usar as fotos do meu rosto do meu cadastro para: a) confirmar que sou eu sempre que o sistema pedir a minha identificação ou a minha assinatura, para evitar fraude, por exemplo ao assinar um documento, comprar ou autorizar uma compra, bater o ponto ou aprovar uma operação; b) me identificar, mostrando a foto do meu cadastro para quem me atende. |
+> | A foto abaixo é do meu rosto e autorizo o seu uso como a referência do meu cadastro para essas finalidades. Outras fotos do meu rosto podem entrar no cadastro depois, para as mesmas finalidades. |
+> | {foto do rosto} |
 > | Para conferir, o sistema transforma a foto numa assinatura numérica do rosto, compara com o rosto na câmera e pode pedir gestos, como piscar ou virar o rosto, para mostrar que sou uma pessoa de verdade. A foto da câmera só fica guardada quando serve de prova, como na página de evidências de um documento que assinei. |
 > | Os dados do meu rosto ficam no sistema só para essas finalidades, pelo tempo necessário a elas ou que a lei exigir, e não são vendidos nem repassados a ninguém de fora, salvo quando a lei ou a Justiça exigir. |
 > | Se eu retirar este termo, a assinatura do meu rosto é apagada e as fotos deixam de confirmar a minha identidade, mas podem continuar no cadastro para me identificar, se eu não pedir para apagá-las. Aí confirmo a minha identidade de outra forma (no ponto, com usuário e senha). |

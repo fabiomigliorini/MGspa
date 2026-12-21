@@ -6,6 +6,9 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Midia\MidiaService;
+use Mg\Midia\MidiaTamanho;
+use Mg\Pessoa\PessoaMidiaService;
 use Mg\Usuario\Autorizador;
 
 /** Os documentos emitidos (TASK-337, doc-11), no app Pessoas. */
@@ -19,9 +22,15 @@ class DocumentoController extends Controller
         Autorizador::autoriza(static::GRUPOS);
         $filtro = $request->only(['situacao', 'codfilial', 'coddocumentomodelo', 'codpessoa', 'de', 'ate']);
         $ret = ['data' => DocumentoService::listar($filtro)];
-        // no card Documentos da pessoa: a idade, para o alerta do menor de 18 anos
+        // no card Documentos da pessoa: a idade, para o alerta do menor de 18 anos, e a foto
+        // principal, que o termo de adesão imprime e a tela confere se tem rosto antes de emitir
         if (!empty($filtro['codpessoa'])) {
             $ret['idade'] = DocumentoIntegracaoService::idade((int) $filtro['codpessoa']);
+            $foto = PessoaMidiaService::fotoPrincipal((int) $filtro['codpessoa']);
+            $ret['foto'] = $foto ? [
+                'codpessoamidia' => $foto->codpessoamidia,
+                'url' => MidiaService::url($foto->Midia, MidiaTamanho::DETALHE),
+            ] : null;
         }
         return response()->json($ret);
     }
@@ -83,7 +92,8 @@ class DocumentoController extends Controller
         return new DocumentoResource(static::carregar($coddocumento));
     }
 
-    // O RH anexa o papel assinado à mão e digitalizado: conclui o documento
+    // O RH anexa o papel assinado à mão e digitalizado: conclui o documento. No termo de adesão,
+    // vem junto a assinatura do rosto que a tela leu da foto impressa (rosto, em JSON)
     public function anexarPapel(int $coddocumento, Request $request)
     {
         Autorizador::autoriza(static::GRUPOS);
@@ -97,9 +107,11 @@ class DocumentoController extends Controller
                 'arquivo.max' => 'O arquivo tem no máximo 20 MB.',
             ]
         );
+        $rosto = $request->rosto ? json_decode($request->rosto, true) : null;
         DB::transaction(fn () => DocumentoService::anexarPapel(
             Documento::findOrFail($coddocumento),
-            $request->file('arquivo')
+            $request->file('arquivo'),
+            is_array($rosto) ? $rosto : null
         ));
         return new DocumentoResource(static::carregar($coddocumento));
     }
@@ -108,8 +120,14 @@ class DocumentoController extends Controller
     public function termoAdesao(Request $request)
     {
         Autorizador::autoriza(static::GRUPOS);
-        $request->validate(['codpessoa' => 'required|integer'], ['codpessoa.required' => 'Informe a pessoa.']);
-        $documento = DB::transaction(fn () => DocumentoIntegracaoService::emitirTermo((int) $request->codpessoa));
+        $request->validate(
+            ['codpessoa' => 'required|integer', 'codpessoamidia' => 'nullable|integer'],
+            ['codpessoa.required' => 'Informe a pessoa.']
+        );
+        $documento = DB::transaction(fn () => DocumentoIntegracaoService::emitirTermo(
+            (int) $request->codpessoa,
+            $request->codpessoamidia ? (int) $request->codpessoamidia : null
+        ));
         return new DocumentoResource(static::carregar($documento->coddocumento));
     }
 

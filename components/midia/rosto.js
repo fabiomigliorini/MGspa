@@ -127,6 +127,38 @@ export async function assinaturaDoRosto(entrada) {
   }
 }
 
+// A assinatura do rosto de uma foto (arquivo ou o endereço dela), ou o motivo de não ser rosto:
+// devolve { assinatura } ou { motivo }. A galeria, ao marcar o rosto, e o termo de adesão, ao
+// emitir e ao anexar o papel (TASK-337), leem a foto por aqui.
+export async function lerRosto(foto) {
+  let blob = foto
+  if (typeof foto === 'string') {
+    try {
+      const ret = await fetch(foto)
+      blob = ret.ok ? await ret.blob() : null
+    } catch {
+      blob = null
+    }
+    if (!blob) return { motivo: 'Não consegui abrir a foto para conferir o rosto.' }
+  }
+  let r
+  try {
+    const bitmap = await createImageBitmap(blob)
+    try {
+      r = await assinaturaDoRosto(bitmap)
+    } finally {
+      bitmap.close()
+    }
+  } catch {
+    return { motivo: 'Não consegui carregar o reconhecimento de rosto.' }
+  }
+  if (r.rostos === 0) return { motivo: 'Não achei rosto nesta foto.' }
+  if (r.rostos > 1)
+    return { motivo: `A foto tem ${r.rostos} rostos: o rosto precisa estar sozinho.` }
+  if (!r.assinatura) return { motivo: 'Não consegui ler o rosto desta foto.' }
+  return { assinatura: r.assinatura }
+}
+
 // Só as medidas, sem a assinatura: o detect leve dos gestos do desafio (TASK-320).
 // devolve { rostos, medidas }: medidas só quando há exatamente um rosto.
 export async function medirRosto(entrada) {

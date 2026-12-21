@@ -16,6 +16,11 @@
   .falta { color: #e65100; font-weight: bold; }
   .cancelado { color: #c62828; font-weight: bold; font-size: 11pt; }
   .hash { font-family: monospace; font-size: 8pt; }
+@if ($papel)
+  /* à mão: numa página só, para fotografar o papel assinado com o celular */
+  body { font-size: 9pt; line-height: 1.3; }
+  p, div { margin: 0 0 1.2mm 0; }
+@endif
 </style>
 </head>
 <body>

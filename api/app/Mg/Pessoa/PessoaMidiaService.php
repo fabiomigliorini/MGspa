@@ -225,6 +225,17 @@ class PessoaMidiaService
      * O avatar, para o MgAvatarPessoa: as URLs prontas (ou nulas, sem foto),
      * a fantasia para a inicial e se e' fisica, para o icone.
      */
+    /** A foto principal da galeria, se está ativa (fora da lixeira). */
+    public static function fotoPrincipal(int $codpessoa): ?PessoaMidia
+    {
+        $pessoa = Pessoa::find($codpessoa);
+        if (empty($pessoa?->codpessoamidia)) {
+            return null;
+        }
+        $pm = PessoaMidia::with('Midia')->find($pessoa->codpessoamidia);
+        return $pm && $pm->Midia && empty($pm->Midia->inativo) ? $pm : null;
+    }
+
     public static function avatar(Pessoa $pessoa): array
     {
         $url = null;

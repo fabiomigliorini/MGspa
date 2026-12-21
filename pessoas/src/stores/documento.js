@@ -173,12 +173,14 @@ export const documentoStore = defineStore('documento', {
     },
 
     // À mão: o RH anexa o papel assinado e digitalizado, e o documento conclui
-    async anexarPapel(coddocumento, arquivo) {
+    // no termo de adesão, rosto = { assinatura, modelo } da foto impressa, que vira o rosto
+    async anexarPapel(coddocumento, arquivo, rosto = null) {
       if (this.salvando) return false
       this.salvando = true
       try {
         const dados = new FormData()
         dados.append('arquivo', arquivo)
+        if (rosto) dados.append('rosto', JSON.stringify(rosto))
         const ret = await api.post('v1/documento/' + coddocumento + '/papel', dados, {
           headers: { 'Content-Type': 'multipart/form-data' },
           timeout: 60000,
@@ -200,19 +202,23 @@ export const documentoStore = defineStore('documento', {
     async documentosDaPessoa(codpessoa) {
       try {
         const ret = await api.get('v1/documento', { params: { codpessoa } })
-        return { documentos: ret.data.data, idade: ret.data.idade ?? null }
+        return {
+          documentos: ret.data.data,
+          idade: ret.data.idade ?? null,
+          foto: ret.data.foto ?? null,
+        }
       } catch (error) {
         notificaErro(error, 'Erro ao carregar os documentos')
         return null
       }
     },
 
-    // O termo de adesão, com o modelo das integrações
-    async emitirTermo(codpessoa) {
+    // O termo de adesão, com o modelo das integrações e a foto principal, que a tela conferiu
+    async emitirTermo(codpessoa, codpessoamidia) {
       if (this.salvando) return null
       this.salvando = true
       try {
-        const ret = await api.post('v1/documento/termo-adesao', { codpessoa })
+        const ret = await api.post('v1/documento/termo-adesao', { codpessoa, codpessoamidia })
         this.documento = ret.data.data
         notificaOk('Termo de adesão emitido')
         return this.documento

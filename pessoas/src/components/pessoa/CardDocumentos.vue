@@ -4,11 +4,14 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { formataData } from '@components/formatters'
+import { lerRosto } from '@components/midia/rosto'
+import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 import { documentoStore, COR_SITUACAO, ICONE_SITUACAO } from 'src/stores/documento'
 
 // Os documentos que a pessoa assina (TASK-337, doc-11) e o termo de adesão: quem não assinou
 // ganha o aviso e o botão de emitir o termo, pela FDF, com o modelo das integrações. O termo traz
-// o uso do rosto: sem ele, nenhuma foto vira rosto. O menor de 18 anos (pela data de nascimento)
+// o uso do rosto: sem ele, nenhuma foto vira rosto. Ele imprime a foto principal, e o botão confere
+// antes, com a Human, que ela tem um rosto só e legível; sem foto, o botão fica desabilitado. O menor de 18 anos (pela data de nascimento)
 // ganha o alerta e o botão de emitir a autorização do responsável legal, até ela estar assinada.
 // É só alerta: não bloqueia o termo nem o rosto.
 
@@ -20,9 +23,15 @@ const $q = useQuasar()
 const router = useRouter()
 const sDocumento = documentoStore()
 const { salvando } = storeToRefs(sDocumento)
+const avatar = useAvatarPessoaStore()
 
 const documentos = ref([])
 const idade = ref(null)
+// a foto principal: { codpessoamidia, url }
+const foto = ref(null)
+const conferindo = ref(false)
+
+const SEM_FOTO = 'Sem foto no cadastro: tire a foto no card Fotos antes de emitir o termo'
 
 const MAIORIDADE = 18
 
@@ -50,10 +59,22 @@ const legenda = (d) => {
 const emitirTermo = () => {
   $q.dialog({
     title: 'Emitir o termo de adesão',
-    message: 'O termo sai pela FDF, para a pessoa assinar à mão, no papel.',
+    message:
+      'O termo sai pela FDF, com a foto principal, para a pessoa assinar à mão, no papel. ' +
+      'Assinado, essa foto vira o rosto dela.',
     cancel: true,
   }).onOk(async () => {
-    const documento = await sDocumento.emitirTermo(props.codpessoa)
+    conferindo.value = true
+    try {
+      const r = await lerRosto(foto.value.url)
+      if (r.motivo) {
+        $q.notify({ color: 'red-5', message: r.motivo + ' Troque a foto principal no card Fotos.' })
+        return
+      }
+    } finally {
+      conferindo.value = false
+    }
+    const documento = await sDocumento.emitirTermo(props.codpessoa, foto.value.codpessoamidia)
     if (documento) {
       router.push({ name: 'documento', params: { coddocumento: documento.coddocumento } })
     }
@@ -78,9 +99,12 @@ const carregar = async () => {
   const ret = await sDocumento.documentosDaPessoa(props.codpessoa)
   documentos.value = ret?.documentos || []
   idade.value = ret?.idade ?? null
+  foto.value = ret?.foto ?? null
 }
 
 watch(() => props.codpessoa, carregar)
+// a galeria mudou a foto principal (ou a primeira foto chegou): o botão do termo acompanha
+watch(() => avatar.pessoas[props.codpessoa]?.dados?.url?.card, carregar)
 onMounted(carregar)
 </script>
 
@@ -89,19 +113,21 @@ onMounted(carregar)
     <q-item-label header class="row items-center no-wrap">
       Documentos
       <q-space />
-      <q-btn
-        v-if="!termos.length"
-        flat
-        dense
-        round
-        size="sm"
-        color="grey-7"
-        icon="history_edu"
-        :loading="salvando"
-        @click="emitirTermo()"
-      >
-        <q-tooltip>Emitir o termo de adesão</q-tooltip>
-      </q-btn>
+      <!-- o span leva o tooltip: o botão desabilitado não recebe o mouse -->
+      <span v-if="!termos.length">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          icon="history_edu"
+          :disable="!foto"
+          :loading="salvando || conferindo"
+          @click="emitirTermo()"
+        />
+        <q-tooltip>{{ foto ? 'Emitir o termo de adesão' : SEM_FOTO }}</q-tooltip>
+      </span>
     </q-item-label>
     <q-list separator>
       <q-item v-if="!assinouTermo">

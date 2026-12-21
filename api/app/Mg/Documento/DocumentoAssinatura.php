@@ -5,6 +5,7 @@ namespace Mg\Documento;
 use Mg\Filial\Filial;
 use Mg\MgModel;
 use Mg\Pessoa\Pessoa;
+use Mg\Pessoa\PessoaMidia;
 use Mg\Rosto\RostoConfirmacao;
 use Mg\Usuario\Usuario;
 
@@ -12,6 +13,8 @@ use Mg\Usuario\Usuario;
  * Quem assina o documento (TASK-337, doc-11): uma pessoa, que assina no celular pelo link
  * (token) com o desenho e a selfie, ou uma filial, que assina por último com o certificado A1.
  * Papel: a pessoa assina à mão e o RH anexa o papel digitalizado (codusuariopapel, assinado).
+ * No termo de adesão, codpessoamidia é a foto do rosto impressa no papel, que vira o rosto ao
+ * anexar.
  */
 class DocumentoAssinatura extends MgModel
 {
@@ -31,6 +34,7 @@ class DocumentoAssinatura extends MgModel
         'aparelho',
         'papel',
         'codusuariopapel',
+        'codpessoamidia',
     ];
 
     // o token é a senha do link: só sai onde a tela precisa montar o link
@@ -48,6 +52,7 @@ class DocumentoAssinatura extends MgModel
         'assinado' => 'datetime',
         'papel' => 'boolean',
         'codusuariopapel' => 'integer',
+        'codpessoamidia' => 'integer',
         'criacao' => 'datetime',
         'alteracao' => 'datetime',
         'codusuariocriacao' => 'integer',
@@ -78,5 +83,11 @@ class DocumentoAssinatura extends MgModel
     public function UsuarioPapel()
     {
         return $this->belongsTo(Usuario::class, 'codusuariopapel', 'codusuario');
+    }
+
+    // a foto do rosto impressa no termo de adesão
+    public function PessoaMidia()
+    {
+        return $this->belongsTo(PessoaMidia::class, 'codpessoamidia', 'codpessoamidia');
     }
 }

@@ -19,6 +19,10 @@ use Mg\Ponto\PontoAejService;
  * cancelado, de qualquer modelo. O menor de 18 anos ganha o alerta e a autorização do
  * responsável, que é só alerta: não bloqueia o termo nem o rosto.
  *
+ * O termo imprime a foto principal da galeria, onde o texto a autoriza: a tela da pessoa confere
+ * antes que ela tem um rosto legível, a assinatura guarda qual foto saiu no papel e, ao anexar o
+ * papel assinado, essa foto vira o rosto (rostoDoTermo).
+ *
  * O documento guarda a integração que atendeu na emissão (tbldocumento.integracao): trocar o
  * modelo da integração depois não tira o termo de quem já assinou.
  */
@@ -186,6 +190,50 @@ class DocumentoIntegracaoService
         });
     }
 
+    /**
+     * O termo de adesão sai com a foto do rosto: o modelo precisa do campo "Foto do rosto", e a
+     * foto é a principal que a tela da pessoa conferiu (só ela confere o rosto, no navegador).
+     */
+    public static function recusaTermoSemFoto(int $coddocumentomodelo, int $codpessoa, ?int $codpessoamidia): void
+    {
+        abort_unless(
+            DocumentoCampoService::usaFoto(DocumentoModelo::findOrFail($coddocumentomodelo)->texto),
+            422,
+            'O modelo do termo de adesão não tem o campo "Foto do rosto": inclua o campo no texto do modelo.'
+        );
+        $principal = PessoaMidiaService::fotoPrincipal($codpessoa);
+        abort_unless($principal, 422, 'Sem foto no cadastro: tire a foto no card Fotos antes de emitir o termo.');
+        abort_unless(
+            $codpessoamidia,
+            422,
+            'O termo de adesão se emite no card Documentos da pessoa, que confere o rosto da foto principal.'
+        );
+        abort_unless(
+            $principal->codpessoamidia === $codpessoamidia,
+            409,
+            'A foto principal da pessoa mudou: abra a tela dela de novo e emita o termo.'
+        );
+    }
+
+    /**
+     * Anexado o papel do termo de adesão: a foto impressa nele vira o rosto, com a assinatura do
+     * rosto que a tela leu dela. Sem a assinatura, ou se a foto saiu da galeria, o papel conclui
+     * do mesmo jeito e o rosto se marca depois na galeria.
+     */
+    public static function rostoDoTermo(Documento $documento, ?array $rosto): bool
+    {
+        if ($documento->integracao !== static::TERMO_ADESAO || empty($rosto['assinatura'])) {
+            return false;
+        }
+        $a = $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->first();
+        $pm = $a?->PessoaMidia;
+        if (!$pm || !$pm->Midia || $pm->Midia->inativo || !$pm->Pessoa->fisica) {
+            return false;
+        }
+        PessoaMidiaService::marcarRosto($pm, $rosto['assinatura'], (string) $rosto['modelo']);
+        return true;
+    }
+
     /** A idade da pessoa hoje, pela data de nascimento do cadastro; nula sem ela. */
     public static function idade(int $codpessoa): ?int
     {
@@ -216,7 +264,7 @@ class DocumentoIntegracaoService
      * A tela da pessoa emite o termo de adesão: o modelo marcado nas integrações, pela filial
      * desenvolvedora (a FDF, a fornecedora do sistema).
      */
-    public static function emitirTermo(int $codpessoa): Documento
+    public static function emitirTermo(int $codpessoa, ?int $codpessoamidia): Documento
     {
         $coddocumentomodelo = static::modelo(static::TERMO_ADESAO);
         abort_unless(
@@ -224,7 +272,13 @@ class DocumentoIntegracaoService
             422,
             'Falta escolher o modelo do termo de adesão em Integrações dos documentos.'
         );
-        return DocumentoService::emitir(PontoAejService::FILIAL_DESENVOLVEDORA, $coddocumentomodelo, $codpessoa);
+        return DocumentoService::emitir(
+            PontoAejService::FILIAL_DESENVOLVEDORA,
+            $coddocumentomodelo,
+            $codpessoa,
+            null,
+            $codpessoamidia
+        );
     }
 
     /**

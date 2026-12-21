@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-19 22:30'
-updated_date: '2026-12-21 16:13'
+updated_date: '2026-12-21 16:54'
 labels:
   - pessoas
 dependencies: []
@@ -28,6 +28,7 @@ Muita coisa vai ser assinada no sistema: o acordo de jornada 5x2 e banco de hora
 - [x] #4 Fase 3: acordo de jornada 5x2 e banco de horas vira modelo, com os campos do RH (admissão, cargo) e o empregador do colaborador
 - [ ] #5 Fase 4: cientes da escala e do ponto (TASK-341), o termo da LGPD e a escolha do feriado trabalhado (TASK-334) passam a ser documentos do módulo
 - [x] #6 Documento concluído vai sozinho, com o PDF assinado em anexo, para o e-mail marcado Documentos de cada pessoa que assinou
+- [x] #7 Termo de adesão numa página, com a foto principal impressa onde o texto a autoriza; sem foto não emite, e ao anexar o papel a foto vira o rosto
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -65,4 +66,5 @@ Testado de ponta a ponta (21/12) com a pessoa do Fábio (224) virando menor e co
 Selfie no PDF (21/12, pedido do Fábio): quem assina no celular com rosto no cadastro também tem a selfie guardada (`RostoConfirmacaoService::conferir`, só na operação documento) e ela sai na página de evidências ao lado da semelhança; a página de assinar sempre manda a foto. Testado assinando no celular (documento 23, desfeito).
 
 E-mail do PDF final (21/12, pedido do Fábio): concluído, o documento vai com o arquivo assinado para os e-mails marcados "Documentos" de cada pessoa que assinou (`DocumentoService::enviar`, `DocumentoAssinadoMail`, na fila, `afterCommit`), no celular e no papel. A marca nova é `tblpessoaemail.documento` (`api/database/pessoa_email_documento.sql`, rodado no dev), com o toggle e o ícone no card E-mails do Pessoas e a mesma regra da NF-e e da Cobrança (pelo menos um e-mail ativo marcado). Testado assinando no celular (documento 24, desfeito): o worker mandou para o e-mail marcado da pessoa 224.
+Termo com a foto (21/12, pedido do Fábio, doc-11): campo novo "Foto do rosto" (`pessoa.foto`, a foto principal congelada no texto como JPEG), no termo logo abaixo da frase que a autoriza; documento à mão numa página (letra 9, margens de 1,2 a 1,5 cm). O botão do card Documentos fica desabilitado sem foto, com o motivo, e confere o rosto com a Human antes de emitir; a API recusa o termo sem o campo no modelo, sem foto, fora do card e com foto que não é a principal. A assinatura guarda a foto impressa (`tbldocumentoassinatura.codpessoamidia`, `api/database/documento_termo_foto.sql`, rodado no dev) e, ao anexar o papel, a tela lê o rosto dela e ela vira o rosto (`DocumentoIntegracaoService::rostoDoTermo`); sem conseguir ler, o papel entra e avisa. O `lerRosto` saiu da galeria para `components/midia/rosto.js`. No dev, o modelo 11 ganhou a frase e o campo. Testado (21/12) com a pessoa 224 e o termo 25 cancelado por alguns minutos: Luiz sem foto com o botão desabilitado e o motivo; as recusas da API; emitir pelo card (documento 27, PDF de uma página com a foto); anexar o papel e a foto 9 virando rosto; cancelar tirando o rosto; anexar sem a assinatura do rosto concluindo sem marcar (documento 28). Tudo desfeito e conferido com o backup (documentos 27 e 28 apagados, fotos, termo 25 e marcas de e-mail restaurados).
 <!-- SECTION:NOTES:END -->

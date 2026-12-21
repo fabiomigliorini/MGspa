@@ -24,13 +24,15 @@ class DocumentoPdfService
         if (!is_dir($tempDir)) {
             @mkdir($tempDir, 0775, true);
         }
+        // à mão, numa página só, para o RH fotografar o papel assinado com o celular (doc-11)
+        $papel = DocumentoService::papel($documento);
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
             'format' => 'A4',
-            'margin_left' => 20,
-            'margin_right' => 20,
-            'margin_top' => 20,
-            'margin_bottom' => 20,
+            'margin_left' => $papel ? 15 : 20,
+            'margin_right' => $papel ? 15 : 20,
+            'margin_top' => $papel ? 12 : 20,
+            'margin_bottom' => $papel ? 12 : 20,
             'default_font' => 'dejavusans',
             'tempDir' => $tempDir,
         ]);
@@ -42,7 +44,7 @@ class DocumentoPdfService
             'assinaturas' => static::assinaturas($documento, $conclusao),
             'conclusao' => $conclusao,
             'cancelado' => (bool) $documento->cancelado,
-            'papel' => DocumentoService::papel($documento),
+            'papel' => $papel,
         ])->render());
         return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
