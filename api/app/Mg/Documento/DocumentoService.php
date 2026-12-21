@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Mg\Colaborador\Colaborador;
 use Mg\Filial\Filial;
 use Mg\Pessoa\Pessoa;
 use Mg\Ponto\PontoAssinaturaService;
@@ -112,37 +113,65 @@ class DocumentoService
      * faltar campo no cadastro, o Emitir fica desabilitado com o que falta. No celular, sem o
      * termo de adesão concluído, a tela avisa e o documento sai (semtermo).
      *
-     * @return array{titulo: string, pessoa: string, papel: bool, semtermo: bool, texto: string, faltando: string[]}
+     * O documento de um contrato (o acordo 5x2) usa o colaborador que veio ou, no modelo com
+     * campo do colaborador, o colaborador ativo da pessoa na filial.
+     *
+     * @return array{titulo: string, pessoa: string, papel: bool, semtermo: bool, codcolaborador: ?int, texto: string, faltando: string[]}
      */
-    public static function previa(int $codfilial, int $coddocumentomodelo, int $codpessoa): array
+    public static function previa(int $codfilial, int $coddocumentomodelo, int $codpessoa, ?int $codcolaborador = null): array
     {
         $modelo = DocumentoModelo::findOrFail($coddocumentomodelo);
         abort_if((bool) $modelo->inativo, 422, 'O modelo está inativo.');
-        $valores = DocumentoCampoService::valores($codpessoa, $codfilial, Carbon::today());
+        $usaColaborador = DocumentoCampoService::usaColaborador($modelo->texto);
+        if ($codcolaborador) {
+            $colaborador = Colaborador::findOrFail($codcolaborador);
+            abort_unless(
+                (int) $colaborador->codpessoa === $codpessoa && (int) $colaborador->codfilial === $codfilial,
+                422,
+                'O colaborador não é desta pessoa nesta filial.'
+            );
+        } elseif ($usaColaborador) {
+            $codcolaborador = DocumentoCampoService::colaboradorAtivo($codpessoa, $codfilial);
+        }
+        $valores = DocumentoCampoService::valores($codpessoa, $codfilial, Carbon::today(), $codcolaborador);
         $preenchido = DocumentoCampoService::preencher($modelo->texto, $valores);
+        if ($usaColaborador && !$codcolaborador) {
+            // sem o colaborador, os campos dele faltam todos pela mesma razão
+            $preenchido['faltando'] = array_merge(
+                ['Colaborador (a pessoa não trabalha nesta filial)'],
+                array_values(array_filter($preenchido['faltando'], fn ($f) => !str_starts_with($f, 'Colaborador:')))
+            );
+        }
         return [
             'titulo' => $modelo->documentomodelo,
             'pessoa' => Pessoa::findOrFail($codpessoa)->pessoa,
             'papel' => $modelo->papel,
             'semtermo' => !$modelo->papel && !DocumentoIntegracaoService::temTermo($codpessoa),
+            'codcolaborador' => $codcolaborador,
         ] + $preenchido;
     }
 
-    public static function emitir(int $codfilial, int $coddocumentomodelo, int $codpessoa): Documento
+    public static function emitir(int $codfilial, int $coddocumentomodelo, int $codpessoa, ?int $codcolaborador = null): Documento
     {
-        $previa = static::previa($codfilial, $coddocumentomodelo, $codpessoa);
+        $previa = static::previa($codfilial, $coddocumentomodelo, $codpessoa, $codcolaborador);
+
+        // o termo de adesão é um só por pessoa; o acordo 5x2, um só por colaborador (o
+        // pendente ou o assinado), e só para o CLT que bate ponto. Vem antes do cadastro:
+        // não adianta corrigir o cadastro de quem não pode receber o documento
+        $integracao = DocumentoIntegracaoService::doModelo($coddocumentomodelo);
+        if ($integracao === DocumentoIntegracaoService::TERMO_ADESAO) {
+            DocumentoIntegracaoService::recusaSegundoTermo($codpessoa);
+        }
+        if ($integracao === DocumentoIntegracaoService::ACORDO_5X2) {
+            DocumentoAcordoService::recusa($previa['codcolaborador']);
+        }
+
         abort_if(
             !empty($previa['faltando']),
             422,
             'Falta no cadastro: ' . implode(', ', $previa['faltando']) . '. Corrija o cadastro e emita de novo.'
         );
         abort_if(trim(strip_tags($previa['texto'])) === '', 422, 'O modelo não tem texto.');
-
-        // o termo de adesão é um só por pessoa: o pendente ou o assinado
-        $integracao = DocumentoIntegracaoService::doModelo($coddocumentomodelo);
-        if ($integracao === DocumentoIntegracaoService::TERMO_ADESAO) {
-            DocumentoIntegracaoService::recusaSegundoTermo($codpessoa);
-        }
 
         $documento = Documento::create([
             'coddocumentomodelo' => $coddocumentomodelo,
@@ -151,6 +180,7 @@ class DocumentoService
             'texto' => $previa['texto'],
             'hash' => hash('sha256', $previa['texto']),
             'integracao' => $integracao,
+            'codcolaborador' => $previa['codcolaborador'],
         ]);
         // à mão: só a pessoa, sem link; no celular: a pessoa pelo link e a filial por último
         DocumentoAssinatura::create([
@@ -216,6 +246,7 @@ class DocumentoService
             'arquivo' => $caminho,
             'hasharquivo' => hash('sha256', $conteudo),
         ]);
+        DocumentoAcordoService::concluiu($documento);
         return $documento;
     }
 
@@ -240,10 +271,52 @@ class DocumentoService
     /** O link de assinar da pessoa: a página no app do cliente (o atendimento). */
     public static function link(DocumentoAssinatura $assinatura): ?string
     {
-        if (!$assinatura->token) {
-            return null;
-        }
-        return rtrim((string) config('mg.apps.atendimento'), '/') . '/documento/' . $assinatura->token;
+        return $assinatura->token ? static::linkDoToken($assinatura->token) : null;
+    }
+
+    public static function linkDoToken(string $token): string
+    {
+        return rtrim((string) config('mg.apps.atendimento'), '/') . '/documento/' . $token;
+    }
+
+    // -----------------------------------------------------------------
+    // Meus documentos: quem entra com o próprio usuário vê o que assina
+    // -----------------------------------------------------------------
+
+    /**
+     * Os documentos em que a pessoa assina, sem os cancelados: o link nos que faltam ela
+     * assinar no celular.
+     */
+    public static function meus(int $codpessoa): array
+    {
+        $lista = DB::select('
+            SELECT d.coddocumento, d.titulo, d.criacao, d.concluido, f.filial,
+                a.papel, a.assinado, a.token
+            FROM tbldocumento d
+            JOIN tbldocumentoassinatura a ON a.coddocumento = d.coddocumento AND a.codpessoa = :codpessoa
+            JOIN tblfilial f ON f.codfilial = d.codfilial
+            WHERE d.cancelado IS NULL
+            ORDER BY d.concluido IS NOT NULL, d.criacao DESC, d.coddocumento DESC
+            LIMIT 300
+        ', ['codpessoa' => $codpessoa]);
+        return array_map(fn ($r) => [
+            'coddocumento' => (int) $r->coddocumento,
+            'titulo' => $r->titulo,
+            'criacao' => $r->criacao,
+            'concluido' => $r->concluido,
+            'filial' => $r->filial,
+            'papel' => (bool) $r->papel,
+            'assinado' => $r->assinado,
+            'link' => !$r->concluido && !$r->assinado && $r->token ? static::linkDoToken($r->token) : null,
+        ], $lista);
+    }
+
+    /** A pessoa assina o documento (para baixar o PDF em Meus documentos). */
+    public static function assina(Documento $documento, int $codpessoa): bool
+    {
+        return DocumentoAssinatura::where('coddocumento', $documento->coddocumento)
+            ->where('codpessoa', $codpessoa)
+            ->exists();
     }
 
     /** O QR code do link, para a pessoa ler na loja com o celular dela. */
@@ -388,6 +461,7 @@ class DocumentoService
             $a->update(['assinado' => $agora]);
         }
         $documento->update(['concluido' => $agora, 'arquivo' => $caminho]);
+        DocumentoAcordoService::concluiu($documento);
         return $documento;
     }
 

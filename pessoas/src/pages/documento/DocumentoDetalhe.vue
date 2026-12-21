@@ -7,7 +7,13 @@ import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { formataData, formataHora, formataTimestamp, formataCodigo } from '@components/formatters'
-import { documentoStore, COR_SITUACAO, ICONE_SITUACAO, ROTULO_SITUACAO } from 'src/stores/documento'
+import {
+  documentoStore,
+  copiarMensagemAssinatura,
+  COR_SITUACAO,
+  ICONE_SITUACAO,
+  ROTULO_SITUACAO,
+} from 'src/stores/documento'
 
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
 // congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado.
@@ -36,23 +42,7 @@ const legendaSituacao = computed(() => {
 
 // --- QUEM ASSINA ---
 
-const copiarMensagem = (a) => {
-  const nome = a.nome.split(' ')[0]
-  const texto =
-    'Olá, ' +
-    nome +
-    '! Segue o documento "' +
-    documento.value.titulo +
-    '" para você ler e assinar pelo celular:\n' +
-    a.link
-  copyToClipboard(texto).then(() =>
-    Notify.create({
-      type: 'positive',
-      color: 'green-5',
-      message: 'Mensagem copiada. Cole no WhatsApp.',
-    }),
-  )
-}
+const copiarMensagem = (a) => copiarMensagemAssinatura(a.nome, documento.value.titulo, a.link)
 
 const qr = ref(null)
 

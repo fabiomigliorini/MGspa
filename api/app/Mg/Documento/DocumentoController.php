@@ -4,6 +4,7 @@ namespace Mg\Documento;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Usuario\Autorizador;
 
@@ -111,6 +112,29 @@ class DocumentoController extends Controller
     {
         Autorizador::autoriza(static::GRUPOS);
         $documento = Documento::findOrFail($coddocumento);
+        return response(DocumentoService::pdf($documento), 200, [
+            'Content-Type' => DocumentoService::mime($documento),
+            'Content-Disposition' => 'inline; filename="' . DocumentoService::nomeArquivo($documento) . '"',
+        ]);
+    }
+
+    // Meus documentos: qualquer usuário, os documentos em que a pessoa dele assina
+    public function meus()
+    {
+        $codpessoa = Auth::user()->codpessoa ?? null;
+        abort_unless($codpessoa, 422, 'Seu usuário não está ligado a uma pessoa no cadastro. Fale com o RH.');
+        return response()->json(['data' => DocumentoService::meus((int) $codpessoa)]);
+    }
+
+    public function meuPdf(int $coddocumento)
+    {
+        $documento = Documento::findOrFail($coddocumento);
+        $codpessoa = Auth::user()->codpessoa ?? null;
+        abort_unless(
+            $codpessoa && !$documento->cancelado && DocumentoService::assina($documento, (int) $codpessoa),
+            403,
+            'Este documento não é seu.'
+        );
         return response(DocumentoService::pdf($documento), 200, [
             'Content-Type' => DocumentoService::mime($documento),
             'Content-Disposition' => 'inline; filename="' . DocumentoService::nomeArquivo($documento) . '"',

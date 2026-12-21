@@ -20,6 +20,7 @@ import CardAfastamentos from 'components/escala/CardAfastamentos.vue'
 import CardAtestados from 'components/ponto/CardAtestados.vue'
 import CardGestacoes from 'components/ponto/CardGestacoes.vue'
 import CardBancoHoras from 'components/ponto/CardBancoHoras.vue'
+import ItemAcordoColaborador from 'components/pessoa/ItemAcordoColaborador.vue'
 
 const $q = useQuasar()
 const sColaborador = colaboradorStore()
@@ -592,6 +593,17 @@ watch(
             <q-item-label caption>Contratação / Rescisão</q-item-label>
           </q-item-section>
         </q-item>
+        <item-acordo-colaborador
+          :key="
+            [
+              colaborador.vinculo,
+              colaborador.bateponto,
+              colaborador.bancohoras,
+              colaborador.rescisao,
+            ].join()
+          "
+          :codcolaborador="colaborador.codcolaborador"
+        />
         <q-item class="col-xs-12 col-sm-6" v-if="colaborador.experiencia">
           <q-item-section avatar>
             <q-icon name="update" color="grey-6" />

@@ -1157,6 +1157,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('campos', "{$c}@campos");
         Route::get('previa', "{$c}@previa");
         Route::post('termo-adesao', "{$c}@termoAdesao");
+        // Meus documentos: qualquer usuário, o que a pessoa dele assina
+        Route::get('meus', "{$c}@meus");
+        Route::get('meus/{coddocumento}/pdf', "{$c}@meuPdf")->whereNumber('coddocumento');
+        // o acordo 5x2: a tela "Acordo 5x2" e o card do colaborador
+        $a = '\\Mg\\Documento\\DocumentoAcordoController';
+        Route::get('acordo-5x2', "{$a}@index");
+        Route::post('acordo-5x2', "{$a}@store");
+        Route::get('acordo-5x2/{codcolaborador}', "{$a}@show")->whereNumber('codcolaborador');
         Route::prefix('{coddocumento}')->whereNumber('coddocumento')->group(function () use ($c) {
             Route::get('/', "{$c}@show");
             Route::post('cancelamento', "{$c}@cancelar");

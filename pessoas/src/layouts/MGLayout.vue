@@ -66,6 +66,12 @@ const menuGroups = computed(() => {
           color: 'deep-purple-6',
           to: { name: 'minhaEscala' },
         },
+        {
+          label: 'Meus documentos',
+          icon: 'draw',
+          color: 'deep-purple-6',
+          to: { name: 'meusDocumentos' },
+        },
       ],
     },
     {
@@ -222,6 +228,13 @@ const menuGroups = computed(() => {
           icon: 'hub',
           color: 'blue-grey-7',
           to: { name: 'documentoIntegracoes' },
+          hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
+        },
+        {
+          label: 'Acordo 5x2',
+          icon: 'handshake',
+          color: 'blue-grey-7',
+          to: { name: 'documentoAcordo' },
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro']),
         },
       ],

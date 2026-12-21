@@ -339,6 +339,18 @@ const routes = [
         name: 'documentoIntegracoes',
         component: () => import('pages/documento/DocumentoIntegracoes.vue'),
       },
+      {
+        // Os CLT que batem ponto e a situação do acordo 5x2 de cada um
+        path: '/documento/acordo-5x2',
+        name: 'documentoAcordo',
+        component: () => import('pages/documento/AcordoLista.vue'),
+      },
+      {
+        // Os documentos que a pessoa do usuário logado assina (qualquer usuário autenticado)
+        path: '/meus-documentos',
+        name: 'meusDocumentos',
+        component: () => import('pages/documento/MeusDocumentos.vue'),
+      },
 
       // RH — Metas & Variáveis (admin)
       {

@@ -8,8 +8,9 @@ use Mg\Ponto\PontoAejService;
 
 /**
  * As integrações dos documentos (TASK-337, doc-11): cada tela que emite documento acha o
- * modelo dela pela tela "Integrações dos documentos". Agora só o termo de adesão, que a tela
- * da pessoa emite; a escala e o acordo 5x2 entram aqui quando chegarem.
+ * modelo dela pela tela "Integrações dos documentos". O termo de adesão, que a tela da pessoa
+ * emite, e o acordo 5x2 (DocumentoAcordoService), que o card do colaborador e a tela "Acordo
+ * 5x2" emitem; a escala entra aqui quando chegar.
  *
  * O documento guarda a integração que atendeu na emissão (tbldocumento.integracao): trocar o
  * modelo da integração depois não tira o termo de quem já assinou.
@@ -17,6 +18,7 @@ use Mg\Ponto\PontoAejService;
 class DocumentoIntegracaoService
 {
     const TERMO_ADESAO = 'termo-adesao';
+    const ACORDO_5X2 = 'acordo-5x2';
 
     /** As integrações que o sistema conhece; papel: o modelo tem de ser assinado à mão. */
     const INTEGRACOES = [
@@ -24,6 +26,11 @@ class DocumentoIntegracaoService
             'nome' => 'Termo de adesão',
             'descricao' => 'Na tela da pessoa: o botão "Emitir o termo de adesão" e o aviso de quem não assinou. O termo sai pela FDF, a fornecedora do sistema.',
             'papel' => true,
+        ],
+        self::ACORDO_5X2 => [
+            'nome' => 'Acordo 5x2 e banco de horas',
+            'descricao' => 'No card do colaborador e na tela "Acordo 5x2". Sai pela filial do colaborador, só para o CLT que bate ponto. Assinado, liga o "Tem acordo de banco de horas" do colaborador.',
+            'papel' => false,
         ],
     ];
 

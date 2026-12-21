@@ -2,6 +2,7 @@
 
 namespace Mg\Documento;
 
+use Mg\Colaborador\Colaborador;
 use Mg\Filial\Filial;
 use Mg\MgModel;
 use Mg\Usuario\Usuario;
@@ -11,7 +12,8 @@ use Mg\Usuario\Usuario;
  * hash, a filial e quem assina. Concluído quando todos assinaram e a filial assinou por último
  * com o certificado; o PDF final fica guardado (arquivo). Cancelado guarda o motivo.
  * À mão: o arquivo é o papel assinado e digitalizado, com o hash (hasharquivo). Integração: a
- * que o documento atende (o termo de adesão), congelada na emissão.
+ * que o documento atende (o termo de adesão), congelada na emissão. Colaborador: o contrato do
+ * documento (o acordo 5x2), de onde vêm a admissão e o cargo do texto.
  */
 class Documento extends MgModel
 {
@@ -31,6 +33,7 @@ class Documento extends MgModel
         'arquivo',
         'hasharquivo',
         'integracao',
+        'codcolaborador',
     ];
 
     // o caminho do PDF no servidor não sai em resposta nenhuma
@@ -42,6 +45,7 @@ class Documento extends MgModel
         'coddocumento' => 'integer',
         'coddocumentomodelo' => 'integer',
         'codfilial' => 'integer',
+        'codcolaborador' => 'integer',
         'cancelado' => 'datetime',
         'codusuariocancelamento' => 'integer',
         'concluido' => 'datetime',
@@ -59,6 +63,11 @@ class Documento extends MgModel
     public function Filial()
     {
         return $this->belongsTo(Filial::class, 'codfilial', 'codfilial');
+    }
+
+    public function Colaborador()
+    {
+        return $this->belongsTo(Colaborador::class, 'codcolaborador', 'codcolaborador');
     }
 
     public function UsuarioCancelamento()

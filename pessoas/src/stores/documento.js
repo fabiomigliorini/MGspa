@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { Notify } from 'quasar'
+import { copyToClipboard, Notify } from 'quasar'
 import { api } from 'src/services/api'
 import { extrairErro } from 'src/utils/rhFormatters'
 
@@ -36,6 +36,21 @@ const lerErroBlob = async (error) => {
   return error
 }
 
+// A mensagem com o link de assinar, para colar no WhatsApp: no detalhe, no card e na lista
+export const copiarMensagemAssinatura = (nome, titulo, link) => {
+  const texto =
+    'Olá, ' +
+    nome.split(' ')[0] +
+    '! Segue o documento "' +
+    titulo +
+    '" para você ler e assinar pelo celular:\n' +
+    link
+  copyToClipboard(texto).then(() => notificaOk('Mensagem copiada. Cole no WhatsApp.'))
+}
+
+// À mão, o papel assinado sai como foi anexado (foto ou PDF)
+const EXTENSAO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
 export const documentoStore = defineStore('documento', {
   state: () => ({
     documentos: [],
@@ -52,6 +67,8 @@ export const documentoStore = defineStore('documento', {
     modelo: null,
     campos: [],
     integracoes: [],
+    acordos: [],
+    filtroAcordo: { situacao: null, codfilial: null },
     carregando: false,
     salvando: false,
   }),
@@ -204,6 +221,93 @@ export const documentoStore = defineStore('documento', {
         return null
       } finally {
         this.salvando = false
+      }
+    },
+
+    // Um documento sem mexer no que a tela de detalhe mostra: o QR code do card e da lista
+    async buscarDocumento(coddocumento) {
+      try {
+        const ret = await api.get('v1/documento/' + coddocumento)
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar o documento')
+        return null
+      }
+    },
+
+    // --- ACORDO 5X2 ---
+
+    // Os CLT que batem ponto, com a situação do acordo de cada um
+    async carregarAcordos() {
+      this.carregando = true
+      try {
+        const ret = await api.get('v1/documento/acordo-5x2', { params: this.filtroAcordo })
+        this.acordos = ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar os acordos')
+      } finally {
+        this.carregando = false
+      }
+    },
+
+    // O acordo de um colaborador, para o card dele
+    async acordoDoColaborador(codcolaborador) {
+      try {
+        const ret = await api.get('v1/documento/acordo-5x2/' + codcolaborador)
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar o acordo 5x2')
+        return null
+      }
+    },
+
+    // Emite para cada um; o que não pode volta com o erro e não segura os outros
+    async emitirAcordos(codcolaboradores) {
+      if (this.salvando) return null
+      this.salvando = true
+      try {
+        const ret = await api.post(
+          'v1/documento/acordo-5x2',
+          { codcolaborador: codcolaboradores },
+          { timeout: 120000 },
+        )
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao emitir o acordo 5x2')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // --- MEUS DOCUMENTOS ---
+
+    // Os documentos em que a pessoa do usuário logado assina
+    async meusDocumentos() {
+      try {
+        const ret = await api.get('v1/documento/meus')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao carregar os seus documentos')
+        return null
+      }
+    },
+
+    async baixarMeuPdf(documento) {
+      try {
+        const ret = await api.get('v1/documento/meus/' + documento.coddocumento + '/pdf', {
+          responseType: 'blob',
+          timeout: 60000,
+        })
+        const tipo = ret.headers['content-type'] || 'application/pdf'
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(new Blob([ret.data], { type: tipo }))
+        a.download =
+          documento.titulo + ' ' + documento.coddocumento + '.' + (EXTENSAO[tipo] || 'pdf')
+        a.click()
+        URL.revokeObjectURL(a.href)
+      } catch (error) {
+        notificaErro(await lerErroBlob(error), 'Erro ao baixar o documento')
       }
     },
 

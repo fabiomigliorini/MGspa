@@ -6,7 +6,8 @@ import MgSelect from '@components/MgSelect.vue'
 import { documentoStore } from 'src/stores/documento'
 
 // Integrações dos documentos (TASK-337, doc-11): o modelo que cada tela do sistema usa para
-// emitir o documento dela. Agora só o termo de adesão, emitido na tela da pessoa.
+// emitir o documento dela: o termo de adesão, na tela da pessoa, e o acordo 5x2, no card do
+// colaborador e na tela do acordo.
 
 const sDocumento = documentoStore()
 const { integracoes, modelos, salvando } = storeToRefs(sDocumento)

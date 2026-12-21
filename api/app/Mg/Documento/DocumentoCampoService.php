@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
  * como <span data-campo="pessoa.nome">; a emissão troca a marca pelo valor do cadastro, sem
  * deixar corrigir ali: falta no cadastro, a emissão recusa e diz o que falta.
  *
- * No MVP, as fontes são a pessoa que assina, a filial e o próprio documento. Cada processo
- * que acoplar depois (o RH, o negócio) registra os campos dele aqui.
+ * As fontes são a pessoa que assina, a filial, o colaborador (o contrato do documento: o
+ * acordo 5x2) e o próprio documento. Cada processo que acoplar depois registra os campos
+ * dele aqui.
  *
  * O HTML do editor passa por limpar() ao gravar o modelo e ao emitir: só as tags e os
  * atributos que o editor usa, porque a página de assinar mostra o texto como HTML.
@@ -37,6 +38,10 @@ class DocumentoCampoService
             'filial.documento' => 'CNPJ ou CPF',
             'filial.endereco' => 'Endereço',
             'filial.cidade' => 'Cidade',
+        ],
+        'Colaborador' => [
+            'colaborador.admissao' => 'Admissão',
+            'colaborador.cargo' => 'Cargo',
         ],
         'Documento' => [
             'documento.data' => 'Data da emissão',
@@ -74,13 +79,35 @@ class DocumentoCampoService
         return $campo;
     }
 
+    /** O modelo usa algum campo do colaborador: o documento é de um contrato. */
+    public static function usaColaborador(?string $html): bool
+    {
+        return str_contains((string) $html, 'data-campo="colaborador.');
+    }
+
+    /**
+     * O colaborador ativo da pessoa na filial (o mais recente), para o documento que usa os
+     * campos do colaborador e não veio de um contrato escolhido.
+     */
+    public static function colaboradorAtivo(int $codpessoa, int $codfilial): ?int
+    {
+        $c = DB::selectOne('
+            SELECT codcolaborador FROM tblcolaborador
+            WHERE codpessoa = :codpessoa AND codfilial = :codfilial AND rescisao IS NULL
+            ORDER BY contratacao DESC, codcolaborador DESC
+            LIMIT 1
+        ', ['codpessoa' => $codpessoa, 'codfilial' => $codfilial]);
+        return $c?->codcolaborador;
+    }
+
     /** Os valores do cadastro: nulo quando o cadastro não tem. */
-    public static function valores(int $codpessoa, int $codfilial, Carbon $data): array
+    public static function valores(int $codpessoa, int $codfilial, Carbon $data, ?int $codcolaborador = null): array
     {
         $pessoa = static::pessoa($codpessoa);
         $filial = DB::selectOne('SELECT codpessoa FROM tblfilial WHERE codfilial = :codfilial', ['codfilial' => $codfilial]);
         abort_unless($filial, 422, 'Filial não encontrada.');
         $empresa = static::pessoa((int) $filial->codpessoa);
+        $colaborador = $codcolaborador ? static::colaborador($codcolaborador, $data) : null;
 
         return [
             'pessoa.nome' => $pessoa->pessoa,
@@ -94,6 +121,10 @@ class DocumentoCampoService
             'filial.documento' => static::documento($empresa),
             'filial.endereco' => static::endereco($empresa),
             'filial.cidade' => static::cidade($empresa),
+            'colaborador.admissao' => $colaborador?->contratacao
+                ? Carbon::parse($colaborador->contratacao)->format('d/m/Y')
+                : null,
+            'colaborador.cargo' => $colaborador?->cargo,
             'documento.data' => $data->translatedFormat('j \d\e F \d\e Y'),
         ];
     }
@@ -207,6 +238,24 @@ class DocumentoCampoService
             $ret .= $doc->saveHTML($filho);
         }
         return $ret;
+    }
+
+    /** A admissão e o cargo na data da emissão (o cargo que estava valendo). */
+    private static function colaborador(int $codcolaborador, Carbon $data): ?object
+    {
+        return DB::selectOne('
+            SELECT c.contratacao,
+                (SELECT ca.cargo
+                   FROM tblcolaboradorcargo cc
+                   JOIN tblcargo ca ON ca.codcargo = cc.codcargo
+                  WHERE cc.codcolaborador = c.codcolaborador
+                    AND cc.inicio <= :data
+                    AND (cc.fim IS NULL OR cc.fim >= :data)
+                  ORDER BY cc.inicio DESC
+                  LIMIT 1) AS cargo
+            FROM tblcolaborador c
+            WHERE c.codcolaborador = :codcolaborador
+        ', ['codcolaborador' => $codcolaborador, 'data' => $data->toDateString()]);
     }
 
     private static function pessoa(int $codpessoa): object
