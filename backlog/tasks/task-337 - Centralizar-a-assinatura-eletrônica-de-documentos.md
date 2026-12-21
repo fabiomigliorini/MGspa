@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-19 22:30'
-updated_date: '2026-12-21 21:23'
+updated_date: '2026-12-21 22:03'
 labels:
   - pessoas
 dependencies: []
@@ -76,4 +76,6 @@ Rosto = uma foto só (21/12, Fábio, doc-11): o rosto é a foto impressa no term
 Acordo 5x2, revisão do texto (21/12, continuação, doc-11 anexo B): o fecho diz como cada parte assina (empregadora com o A1 ICP-Brasil, art. 10, § 1º, da MP 2.200-2/2001; empregado(a) por assinatura eletrônica com foto do rosto, § 2º); a Cláusula Sétima é só o art. 59 entre aspas, sem a nota de redação (o § 2º é da MP 2.164-41/2001), e o texto dela está inteiro no doc-11; o colaborador sem gênero ('{nome}, CPF nº {cpf}'); o preâmbulo define 'doravante EMPREGADORA' e 'doravante EMPREGADO(A)'. Aplicado no modelo 12 do dev.
 
 Teste do acordo com o texto revisto (21/12, dev, numa transação desfeita; os documentos 43 a 64 não ficaram): lista com os 87; emitir em lote para 11 colaboradores, um com e um sem a carteira de cada empregador (Migliorini 101 a 105, FDF 201, Vitorio 401 e 402), todos emitidos, inclusive os 3 sem carteira; texto conferido (preâmbulo com EMPREGADORA/EMPREGADO(A) e CPF, sem carteira, fecho com § 1º e § 2º, Cláusula Sétima sem a nota, hash); prévia em PDF de cada um; concluir um deles com o A1 da Migliorini (PAdES válido no pdfsig) ligando o banco de horas; termo de adesão (documento 30) continua numa página. Corrigido no teste: o endereço da empregadora saía sem a cidade (o modelo 12 ganhou o campo Cidade; doc-11 anexo B) e o PDF justificado espaçava as letras da linha ('P e l o  p r e s e n t e'): o mPDF agora estica só os espaços entre as palavras (jSWord = 1 no DocumentoPdfService), em todos os documentos.
+
+Acordo 5x2 (21/12): EMPREGADOR(A) no lugar de EMPREGADORA, porque o Vitorio Migliorini é pessoa física; nas cláusulas, 'o(a) empregador(a)' (Primeira, d; Quinta; fecho). Modelo 12 do dev e doc-11 anexo B. Testado de novo emitindo para os 11 e concluindo um com o A1 (transação desfeita).
 <!-- SECTION:NOTES:END -->

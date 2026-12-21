@@ -492,7 +492,7 @@ repositório). Aqui com os campos do modelo.
 > **ACORDO INDIVIDUAL DE JORNADA 5x2 E BANCO DE HORAS**
 >
 > Pelo presente instrumento, {empresa}, {CNPJ ou CPF} nº {documento}, com endereço para
-> notificação na {endereço}, {cidade}, doravante EMPREGADORA, e, de outro lado, {nome}, CPF nº
+> notificação na {endereço}, {cidade}, doravante EMPREGADOR(A), e, de outro lado, {nome}, CPF nº
 > {cpf}, doravante EMPREGADO(A), com contrato individual de trabalho firmado em {admissão}, nos
 > termos do artigo 59 e parágrafos da CLT e das cláusulas 23ª e 24ª da Convenção Coletiva de
 > Trabalho 2025/2027 (registro no MTE nº MT000345/2025) e do seu Segundo Termo Aditivo 2026,
@@ -508,7 +508,7 @@ repositório). Aqui com os campos do modelo.
 > de repouso semanal, criado pela Emenda Constitucional nº 141/2026, poderá ser concedido em outra
 > data do mesmo mês, com no mínimo 1 (um) dia de repouso a cada 6 (seis) dias seguidos de
 > trabalho, nos termos da convenção coletiva vigente; (d) os horários de entrada, intervalo e
-> saída e os dias de repouso são os da escala de trabalho, definida pela empregadora e divulgada
+> saída e os dias de repouso são os da escala de trabalho, definida pelo(a) empregador(a) e divulgada
 > no prazo e nos termos da convenção coletiva vigente, da qual o(a) empregado(a) toma ciência; (e)
 > total de horas trabalhadas na semana: 42 (quarenta e duas) horas até 15/12/2027 e 40 (quarenta)
 > horas a partir de 16/12/2027.
@@ -532,7 +532,7 @@ repositório). Aqui com os campos do modelo.
 >
 > **Cláusula Quinta** – O saldo de horas a favor do(a) empregado(a) no fim de cada período será
 > pago como hora extra, com o adicional de 60% (sessenta por cento) da cláusula 8ª da Convenção
-> Coletiva. O saldo negativo no fim do período poderá, a critério da empregadora, ser descontado
+> Coletiva. O saldo negativo no fim do período poderá, a critério do(a) empregador(a), ser descontado
 > na folha de pagamento ou transferido para o período seguinte. Na rescisão do contrato, o saldo a
 > favor do(a) empregado(a) será pago com o mesmo adicional, calculado sobre a remuneração na data
 > da rescisão (art. 59, § 3º, da CLT e cláusula 24ª, alínea G, da Convenção Coletiva), e o saldo
@@ -562,7 +562,7 @@ repositório). Aqui com os campos do modelo.
 > acumulado até 15/12/2026 será compensado ou pago nas condições e no prazo do acordo anterior e
 > da cláusula 24ª da Convenção Coletiva (cláusula 7ª, § 1º, do Segundo Termo Aditivo 2026).
 >
-> E, por estarem de comum acordo, as partes assinam eletronicamente o presente: a empregadora com
+> E, por estarem de comum acordo, as partes assinam eletronicamente o presente: o(a) empregador(a) com
 > certificado digital ICP-Brasil (art. 10, § 1º, da MP nº 2.200-2/2001) e o(a) empregado(a) por
 > assinatura eletrônica com foto do rosto (art. 10, § 2º). A data e a hora de cada assinatura
 > constam da página de evidências.
@@ -596,9 +596,10 @@ repositório). Aqui com os campos do modelo.
   2.164-41/2001. O texto da cláusula agora está inteiro aqui, para o modelo da produção.
 - **O colaborador sem gênero no preâmbulo** (Fábio, 21/12): "{nome}, CPF nº {cpf}", no lugar de
   "inscrito no CPF sob nº", que ficava no masculino para todos.
-- **O preâmbulo diz quem é quem** (Fábio, 21/12): "doravante EMPREGADORA" e "doravante
-  EMPREGADO(A)", os nomes que as cláusulas usam.
-- **O endereço da empregadora leva a cidade** (teste de 21/12). No sistema o campo Endereço é
+- **O preâmbulo diz quem é quem** (Fábio, 21/12): "doravante EMPREGADOR(A)" e "doravante
+  EMPREGADO(A)", os nomes que as cláusulas usam. EMPREGADOR(A), e "o(a) empregador(a)" nas
+  cláusulas, porque o Vitorio Migliorini (filiais 401 e 402) é pessoa física.
+- **O endereço do(a) empregador(a) leva a cidade** (teste de 21/12). No sistema o campo Endereço é
   rua, número, complemento e bairro, e a cidade é outro campo (`filial.cidade`, "Sinop/MT"); o
   modelo só tinha o Endereço, e o acordo saía sem a cidade. O modelo 12 do dev ganhou a Cidade.
 
