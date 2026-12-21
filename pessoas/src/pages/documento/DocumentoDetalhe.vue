@@ -19,7 +19,7 @@ import {
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
 // congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado. No termo
 // de adesão, anexar lê o rosto da foto impressa, que vira o rosto da pessoa; sem conseguir ler,
-// o papel entra do mesmo jeito e avisa para marcar o rosto na galeria.
+// o papel não entra e avisa para tentar de novo (a galeria não marca rosto).
 
 const $q = useQuasar()
 const route = useRoute()
@@ -68,32 +68,23 @@ const anexarPapel = (f) => {
       'Se estiver errado, cancele e emita outro.',
     cancel: true,
   }).onOk(async () => {
-    const termo = documento.value.integracao === 'termo-adesao'
-    const comFoto = pessoas.value.find((a) => 'foto' in a)
+    // o termo sem a foto (emitido antes dela) vai sem o rosto, e a API diz o que fazer
+    const foto = pessoas.value.find((a) => a.foto)?.foto
     let rosto = null
-    let motivo = null
-    if (termo && comFoto) {
-      if (comFoto.foto) {
-        conferindo.value = true
-        try {
-          const r = await lerRosto(comFoto.foto)
-          if (r.assinatura) rosto = { assinatura: r.assinatura, modelo: MODELO }
-          else motivo = r.motivo
-        } finally {
-          conferindo.value = false
+    if (documento.value.integracao === 'termo-adesao' && foto) {
+      conferindo.value = true
+      try {
+        const r = await lerRosto(foto)
+        if (r.motivo) {
+          $q.notify({ color: 'red-5', message: `${r.motivo} Tente anexar de novo.` })
+          return
         }
-      } else {
-        motivo = 'A foto impressa saiu da galeria.'
+        rosto = { assinatura: r.assinatura, modelo: MODELO }
+      } finally {
+        conferindo.value = false
       }
     }
-    const ok = await sDocumento.anexarPapel(coddocumento.value, f, rosto)
-    if (ok && motivo) {
-      $q.notify({
-        color: 'orange-9',
-        message: `Papel anexado, mas a foto não virou rosto. ${motivo} Marque o rosto no card Fotos da pessoa.`,
-        timeout: 10000,
-      })
-    }
+    await sDocumento.anexarPapel(coddocumento.value, f, rosto)
   })
 }
 
@@ -525,8 +516,8 @@ onMounted(carregar)
             v-if="documento?.integracao === 'termo-adesao' && documento?.situacao === 'concluido'"
             class="text-red-8 q-mb-md"
           >
-            É o termo de adesão assinado: cancelado, o rosto sai de todas as fotos da pessoa, e os
-            documentos novos dela passam a ser no papel.
+            É o termo de adesão assinado: cancelado, a foto dele deixa de ser o rosto da pessoa, e
+            os documentos novos dela passam a ser no papel.
           </div>
           <div class="text-caption text-grey-7 q-mb-md">
             <template v-if="documento?.papel">

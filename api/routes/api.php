@@ -1112,8 +1112,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/principal', '\Mg\Pessoa\PessoaMidiaController@principal');
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/substituir', '\Mg\Pessoa\PessoaMidiaController@substituir');
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/inativo', '\Mg\Pessoa\PessoaMidiaController@inativar');
-    Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@rosto');
-    Route::delete('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@desmarcarRosto');
 
     // Confirmar com selfie as operações delicadas (TASK-320): pedir e acompanhar, logado;
     // o desafio e a conferência, pelo código do QR code, sem login

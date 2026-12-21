@@ -14,14 +14,14 @@ use Mg\Ponto\PontoAejService;
  * responsável legal, que a tela da pessoa emite, e o acordo 5x2 (DocumentoAcordoService), que o
  * card do colaborador e a tela "Acordo 5x2" emitem; a escala entra aqui quando chegar.
  *
- * O termo de adesão traz o uso do rosto (fase 4): com ele assinado, as fotos da pessoa podem
- * virar rosto; cancelado, o rosto sai de todas elas. Vale qualquer termo assinado e não
- * cancelado, de qualquer modelo. O menor de 18 anos ganha o alerta e a autorização do
- * responsável, que é só alerta: não bloqueia o termo nem o rosto.
- *
- * O termo imprime a foto principal da galeria, onde o texto a autoriza: a tela da pessoa confere
- * antes que ela tem um rosto legível, a assinatura guarda qual foto saiu no papel e, ao anexar o
- * papel assinado, essa foto vira o rosto (rostoDoTermo).
+ * O termo de adesão traz o uso do rosto (fase 4), e o rosto é uma foto só: a principal da
+ * galeria, impressa no termo onde o texto a autoriza. A tela da pessoa confere antes que ela tem
+ * um rosto legível, a assinatura guarda qual foto saiu no papel e, ao anexar o papel assinado,
+ * essa foto vira o rosto (rostoDoTermo); sem conseguir ler o rosto, o anexo é recusado para
+ * tentar de novo. Enquanto o termo vale (pendente ou assinado), a foto dele não se exclui, gira
+ * nem corta (fotoDoTermo); cancelado, o rosto sai e a foto volta a ser comum. Trocar o rosto é
+ * cancelar o termo e emitir outro com a foto nova. O menor de 18 anos ganha o alerta e a
+ * autorização do responsável, que é só alerta: não bloqueia o termo nem o rosto.
  *
  * O documento guarda a integração que atendeu na emissão (tbldocumento.integracao): trocar o
  * modelo da integração depois não tira o termo de quem já assinou.
@@ -216,22 +216,37 @@ class DocumentoIntegracaoService
     }
 
     /**
-     * Anexado o papel do termo de adesão: a foto impressa nele vira o rosto, com a assinatura do
-     * rosto que a tela leu dela. Sem a assinatura, ou se a foto saiu da galeria, o papel conclui
-     * do mesmo jeito e o rosto se marca depois na galeria.
+     * O papel do termo de adesão só entra com o rosto da foto impressa, que a tela leu dela: o
+     * rosto não se marca em outro lugar. Confere antes de guardar o arquivo.
      */
-    public static function rostoDoTermo(Documento $documento, ?array $rosto): bool
+    public static function recusaPapelSemRosto(Documento $documento, ?array $rosto): void
     {
-        if ($documento->integracao !== static::TERMO_ADESAO || empty($rosto['assinatura'])) {
-            return false;
+        if ($documento->integracao !== static::TERMO_ADESAO) {
+            return;
         }
-        $a = $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->first();
-        $pm = $a?->PessoaMidia;
-        if (!$pm || !$pm->Midia || $pm->Midia->inativo || !$pm->Pessoa->fisica) {
-            return false;
+        abort_unless(
+            $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->exists(),
+            422,
+            'Este termo saiu sem a foto do rosto: cancele e emita outro, que sai com a foto.'
+        );
+        abort_if(
+            empty($rosto['assinatura']) || empty($rosto['modelo']),
+            422,
+            'Não consegui ler o rosto da foto do termo: tente anexar de novo.'
+        );
+    }
+
+    /**
+     * Anexado o papel do termo de adesão (recusaPapelSemRosto já conferiu): a foto impressa nele
+     * vira o rosto, com a assinatura do rosto que a tela leu dela.
+     */
+    public static function rostoDoTermo(Documento $documento, ?array $rosto): void
+    {
+        if ($documento->integracao !== static::TERMO_ADESAO) {
+            return;
         }
+        $pm = $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->first()->PessoaMidia;
         PessoaMidiaService::marcarRosto($pm, $rosto['assinatura'], (string) $rosto['modelo']);
-        return true;
     }
 
     /** A idade da pessoa hoje, pela data de nascimento do cadastro; nula sem ela. */
@@ -239,6 +254,21 @@ class DocumentoIntegracaoService
     {
         $nascimento = Pessoa::findOrFail($codpessoa)->nascimento;
         return $nascimento ? Carbon::parse($nascimento)->age : null;
+    }
+
+    /**
+     * A foto impressa no termo de adesão que vale para a pessoa (pendente ou assinado), ou nula:
+     * enquanto o termo vale, ela não se exclui, gira nem corta.
+     */
+    public static function fotoDoTermo(int $codpessoa): ?int
+    {
+        $termo = static::termo($codpessoa);
+        if (!$termo) {
+            return null;
+        }
+        return DocumentoAssinatura::where('coddocumento', $termo->coddocumento)
+            ->where('codpessoa', $codpessoa)
+            ->value('codpessoamidia');
     }
 
     /**

@@ -4,18 +4,16 @@ import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 import MgGaleria from '@components/midia/MgGaleria.vue'
-import { MODELO, lerRosto } from '@components/midia/rosto'
 
 // Galeria de fotos da pessoa (TASK-82), com vida própria: recebe só o codpessoa e faz tudo pela
 // API (v1/pessoa/{codpessoa}/midia): lista, sobe, gira ou corta, marca a principal, ordena e
 // exclui. Quem pode mexer a API responde em `pode` (RH se a pessoa tem colaborador, senão
 // Financeiro); ver, todo usuário logado. A principal é o avatar: depois de mexer, avisa o
 // avatarPessoaStore, e todo MgAvatarPessoa da pessoa se atualiza.
-// Rosto (só pessoa física): o botão de rosto na janela da foto marca ou desmarca. Marcar pede o
-// termo de adesão assinado, que traz o uso do rosto (TASK-337, doc-11): sem ele, o botão fica
-// desabilitado com o motivo, e o termo se emite no card Documentos da pessoa. A Human confere que
-// a foto tem um rosto só, gerando aqui a assinatura do rosto que a API guarda. Girar ou cortar uma
-// foto de rosto recalcula a assinatura na foto nova.
+// Rosto (só pessoa física): é uma foto só, a impressa no termo de adesão, que vira rosto ao anexar
+// o papel assinado (TASK-337, doc-11). A galeria não marca: o botão de rosto fica desabilitado,
+// com o motivo. Enquanto o termo vale, a foto dele vem com `trava` da API e não se exclui, gira
+// nem corta.
 // Os slots `marca` e `acoes` do MgGaleria continuam abertos para quem usa.
 const props = defineProps({
   codpessoa: { type: [Number, String], required: true },
@@ -29,12 +27,8 @@ const imagens = ref([])
 const pode = ref(false)
 const carregando = ref(false)
 const fisica = ref(false)
-// o termo de adesão assinado: sem ele, nenhuma foto vira rosto
-const termo = ref(false)
-const conferindo = ref(false)
 
-const SEM_TERMO =
-  'Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos.'
+const SO_TERMO = 'Só a foto impressa no termo de adesão vira rosto, ao anexar o papel assinado.'
 
 // Sem o multipart, o Content-Type json padrão da instância faz o axios converter o FormData em
 // JSON e a foto não chega. E upload de foto no celular passa fácil dos 15 s do padrão.
@@ -49,6 +43,7 @@ function aplicar(ret) {
     url: r.url,
     principal: r.principal,
     rosto: r.rosto,
+    trava: r.trava,
     largura: r.largura,
     altura: r.altura,
     bytes: r.bytes,
@@ -56,7 +51,6 @@ function aplicar(ret) {
   }))
   pode.value = !!ret.data.pode
   fisica.value = !!ret.data.fisica
-  termo.value = !!ret.data.termo
 }
 
 async function carregar() {
@@ -101,66 +95,10 @@ const incluir = (blob) =>
     sucesso: 'Foto incluída.',
   })
 
-// ===== Rosto =====
-
-async function marcarRosto(img) {
-  conferindo.value = true
-  try {
-    let blob = null
-    try {
-      const ret = await fetch(img.url.full)
-      if (ret.ok) blob = await ret.blob()
-    } catch {
-      blob = null
-    }
-    if (!blob) {
-      $q.notify({ color: 'red-5', message: 'Não consegui abrir a foto para conferir o rosto.' })
-      return
-    }
-    const r = await lerRosto(blob)
-    if (r.motivo) {
-      $q.notify({ color: 'red-5', message: r.motivo })
-      return
-    }
-    await chamar(api.post(url(`/${img.id}/rosto`), { assinatura: r.assinatura, modelo: MODELO }), {
-      sucesso: 'Foto marcada como rosto.',
-      mudaAvatar: false,
-    }).catch(() => null)
-  } finally {
-    conferindo.value = false
-  }
-}
-
-function alternarRosto(img) {
-  if (conferindo.value) return
-  if (img.rosto) {
-    chamar(api.delete(url(`/${img.id}/rosto`)), {
-      sucesso: 'A foto não é mais rosto.',
-      mudaAvatar: false,
-    }).catch(() => null)
-    return
-  }
-  if (!termo.value) return
-  marcarRosto(img)
-}
-
-// Girar ou cortar uma foto de rosto: a foto nova vai com a assinatura recalculada; se ela não
-// tem um rosto só, é salva assim mesmo e deixa de ser rosto, com o aviso.
-async function substituir(img, blob) {
-  const fd = formulario(blob)
-  let motivo = null
-  if (img.rosto) {
-    const r = await lerRosto(blob)
-    if (r.assinatura)
-      fd.append('rosto', JSON.stringify({ assinatura: r.assinatura, modelo: MODELO }))
-    else motivo = r.motivo
-  }
-  await chamar(api.post(url(`/${img.id}/substituir`), fd, UPLOAD), {
-    sucesso: motivo ? null : 'Foto salva.',
+const substituir = (img, blob) =>
+  chamar(api.post(url(`/${img.id}/substituir`), formulario(blob), UPLOAD), {
+    sucesso: 'Foto salva.',
   })
-  if (motivo)
-    $q.notify({ color: 'red-5', message: `Foto salva, mas deixou de ser rosto. ${motivo}` })
-}
 
 const principal = (img) => chamar(api.post(url(`/${img.id}/principal`)))
 
@@ -203,13 +141,11 @@ defineExpose({
           size="sm"
           :color="imagem.rosto ? 'primary' : 'grey-7'"
           icon="face"
-          :loading="conferindo"
-          :disable="!imagem.rosto && !termo"
-          @click="alternarRosto(imagem)"
+          disable
         />
-        <q-tooltip>
-          {{ imagem.rosto ? 'É rosto: tocar desmarca' : termo ? 'Marcar como rosto' : SEM_TERMO }}
-        </q-tooltip>
+        <q-tooltip>{{
+          imagem.rosto ? 'É o rosto: a foto do termo de adesão' : SO_TERMO
+        }}</q-tooltip>
       </span>
       <q-icon v-else-if="imagem.rosto" name="face" color="primary" size="sm">
         <q-tooltip>É rosto</q-tooltip>

@@ -61,7 +61,8 @@ const emitirTermo = () => {
     title: 'Emitir o termo de adesão',
     message:
       'O termo sai pela FDF, com a foto principal, para a pessoa assinar à mão, no papel. ' +
-      'Assinado, essa foto vira o rosto dela.',
+      'Assinado, essa foto vira o rosto dela. Enquanto o termo valer, a foto não se exclui, ' +
+      'gira nem corta.',
     cancel: true,
   }).onOk(async () => {
     conferindo.value = true

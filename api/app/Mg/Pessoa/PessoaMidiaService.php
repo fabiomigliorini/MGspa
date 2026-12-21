@@ -20,9 +20,11 @@ use Mg\Usuario\Autorizador;
  *  - girar ou cortar grava uma imagem nova no lugar da velha, que vai para a
  *    lixeira;
  *  - excluir a pessoa nunca e' impedido pelas fotos: elas vao para a lixeira;
- *  - rosto (so pessoa fisica, com o termo de adesao assinado): a foto guarda a
- *    assinatura do rosto que a Human gerou no navegador; na lixeira continua
- *    com ela, mas nao autentica; girar ou cortar recalcula na foto nova.
+ *  - rosto (so pessoa fisica): uma foto so, a impressa no termo de adesao, que
+ *    vira rosto quando o papel assinado e' anexado, com a assinatura do rosto
+ *    que a Human gerou no navegador (TASK-337, doc-11). A galeria nao marca
+ *    rosto. Enquanto o termo vale (pendente ou assinado), a foto dele nao se
+ *    exclui, gira nem corta; cancelado o termo, o rosto sai.
  */
 class PessoaMidiaService
 {
@@ -79,11 +81,27 @@ class PessoaMidiaService
     }
 
     /**
+     * A foto impressa no termo de adesao que vale nao se exclui, gira nem corta: a
+     * do papel ficaria diferente da galeria. Para trocar, cancela o termo.
+     */
+    public static function recusaFotoDoTermo(PessoaMidia $pm): void
+    {
+        abort_if(
+            DocumentoIntegracaoService::fotoDoTermo($pm->codpessoa) === $pm->codpessoamidia,
+            422,
+            static::FOTO_DO_TERMO
+        );
+    }
+
+    const FOTO_DO_TERMO = 'É a foto impressa no termo de adesão: para trocar, cancele o termo e emita outro com a foto nova.';
+
+    /**
      * Girar ou cortar: a imagem salva nunca muda, entao a editada e' uma
      * imagem nova, na posicao da velha. A velha vai para a lixeira.
      */
-    public static function substituir(PessoaMidia $velha, string $arquivo, ?array $rosto = null): PessoaMidia
+    public static function substituir(PessoaMidia $velha, string $arquivo): PessoaMidia
     {
+        static::recusaFotoDoTermo($velha);
         $pessoa = $velha->Pessoa;
         $midia = MidiaService::criar($arquivo, static::tipo($pessoa));
         $nova = PessoaMidia::create([
@@ -93,11 +111,6 @@ class PessoaMidiaService
         ]);
         if ($pessoa->codpessoamidia == $velha->codpessoamidia) {
             static::principal($pessoa, $nova);
-        }
-        // a velha era rosto: a nova fica rosto com a assinatura recalculada
-        // pelo navegador; sem ela (a foto nova nao tem um rosto so), nao fica
-        if (!is_null($velha->assinaturarosto) && $rosto) {
-            static::marcarRosto($nova, $rosto['assinatura'] ?? [], $rosto['modelo'] ?? '');
         }
         MidiaService::excluir($velha->Midia);
         return $nova;
@@ -124,8 +137,9 @@ class PessoaMidiaService
     }
 
     /**
-     * Marca a foto como rosto: so pessoa fisica, com o termo de adesao assinado (o uso do
-     * rosto esta nele, doc-11).
+     * Marca a foto como rosto, ao anexar o papel do termo de adesao (DocumentoIntegracaoService::
+     * rostoDoTermo): so pessoa fisica, com o termo assinado (o uso do rosto esta nele, doc-11). O
+     * rosto e' uma foto so: sai das outras antes (o indice unico tambem garante).
      */
     public static function marcarRosto(PessoaMidia $pm, array $assinatura, string $modelo): void
     {
@@ -136,15 +150,12 @@ class PessoaMidiaService
         if (!DocumentoIntegracaoService::temTermo($pessoa->codpessoa)) {
             abort(422, 'Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos.');
         }
+        $vetor = static::assinaturaPg($assinatura, $modelo);
+        static::tirarRostos($pessoa->codpessoa);
         $pm->update([
-            'assinaturarosto' => static::assinaturaPg($assinatura, $modelo),
+            'assinaturarosto' => $vetor,
             'modelorosto' => $modelo,
         ]);
-    }
-
-    public static function desmarcarRosto(PessoaMidia $pm): void
-    {
-        $pm->update(['assinaturarosto' => null, 'modelorosto' => null]);
     }
 
     /**
@@ -170,6 +181,7 @@ class PessoaMidiaService
      */
     public static function excluir(PessoaMidia $pm): void
     {
+        static::recusaFotoDoTermo($pm);
         $pessoa = $pm->Pessoa;
         MidiaService::excluir($pm->Midia);
         if ($pessoa->codpessoamidia == $pm->codpessoamidia) {

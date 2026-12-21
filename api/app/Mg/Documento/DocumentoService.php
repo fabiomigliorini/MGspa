@@ -229,7 +229,8 @@ class DocumentoService
      * O RH anexa o papel assinado e digitalizado (foto ou PDF): a assinatura à mão está feita
      * e o documento conclui. O sistema confia em quem anexou e não confere a letra; grava quem
      * anexou e quando e o hash do arquivo. O arquivo não se troca: errou, cancela e emite outro.
-     * No termo de adesão, a foto impressa vira o rosto, com a assinatura que a tela leu dela.
+     * No termo de adesão, a foto impressa vira o rosto, com a assinatura que a tela leu dela;
+     * sem ela, o papel não entra.
      */
     public static function anexarPapel(Documento $documento, UploadedFile $arquivo, ?array $rosto = null): Documento
     {
@@ -246,6 +247,7 @@ class DocumentoService
             ->whereNull('assinado')
             ->get();
         abort_if($assinaturas->isEmpty(), 422, 'Este documento é assinado no celular, não no papel.');
+        DocumentoIntegracaoService::recusaPapelSemRosto($documento, $rosto);
 
         $extensao = static::EXTENSOES[$arquivo->getMimeType()] ?? null;
         abort_unless($extensao, 422, 'Anexe uma foto (JPG ou PNG) ou um PDF.');

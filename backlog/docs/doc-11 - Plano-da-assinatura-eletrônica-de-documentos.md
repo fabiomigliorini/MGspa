@@ -338,9 +338,15 @@ o termo não sai e diz para tirar a foto antes. A assinatura numérica do rosto 
 navegador (a Human): o botão do card Documentos confere o rosto antes de emitir, a assinatura do
 documento guarda qual foto saiu no papel (`tbldocumentoassinatura.codpessoamidia`) e, ao anexar o
 papel, a tela do documento lê o rosto dessa foto e ela vira o rosto, sem guardar a assinatura do
-rosto em duas tabelas. Se não conseguir ler, o papel entra do mesmo jeito e a tela avisa para marcar
-o rosto na galeria. O termo só se emite pelo card: o Emitir genérico recusa e diz isso. A galeria
-continua podendo marcar mais fotos como rosto; trocar a foto de referência é emitir um termo novo.
+rosto em duas tabelas. O termo só se emite pelo card: o Emitir genérico recusa e diz isso.
+**O rosto é uma foto só, a impressa no termo** (Fábio, 21/12). A galeria não marca nem desmarca
+rosto: o botão fica desabilitado, com o motivo. O índice único `uk_tblpessoamidia_rosto` garante
+uma por pessoa (`api/database/pessoa_midia_rosto_unico.sql`, que antes tira o rosto das fotos
+marcadas à mão). Se a tela não conseguir ler o rosto ao anexar o papel, o papel não entra e ela pede
+para tentar de novo. Enquanto o termo vale, pendente ou assinado, a foto dele não se exclui, gira
+nem corta, com o motivo no botão; trocar o rosto é cancelar o termo e emitir outro com a foto nova.
+As permissões não mudaram: documento continua com RH, Gerente e Financeiro, e foto de colaborador
+só com o RH.
 Na produção, só 7 dos 83 colaboradores ativos têm foto: o RH fotografa antes de emitir. A tela de
 emitir o termo em lote foi descartada (Fábio, 21/12): fica o botão do card Documentos da pessoa.
 
@@ -432,8 +438,10 @@ funcionalidade nova"):
   saíram os 60 dias da foto do ponto e o "em PDF" da cópia.
 - Não é parecer de advogado: antes de imprimir em série, vale a leitura do advogado da empresa.
 - A foto (Fábio, 21/12): a frase autoriza a foto impressa logo abaixo dela como a referência do
-  rosto, o que amarra a foto à assinatura à mão; "outras fotos… para as mesmas finalidades" deixa a
-  galeria marcar mais fotos sem termo novo, dentro da finalidade já consentida (art. 9º, § 2º).
+  rosto, o que amarra a foto à assinatura à mão. A referência é uma foto só: trocar é assinar um
+  termo novo, com a foto nova. Assim o consentimento para o dado biométrico fica específico (art.
+  11, I) e o que confere cada selfie é a foto que a pessoa viu e assinou junto. As outras fotos do
+  cadastro continuam só no item b, para mostrar a quem atende, sem conferência de rosto.
 - Menor de 18 anos: o termo não muda; o menor não consente sozinho (LGPD, art. 14; Código Civil,
   arts. 3º e 4º), então a tela da pessoa alerta quem é menor e o RH emite um documento à parte para
   o responsável legal assinar (Fábio, 21/12).
@@ -461,7 +469,7 @@ funcionalidade nova"):
 > | **Cláusula destacada: uso do meu rosto (dado biométrico)** |
 > |---|
 > | 6. Autorizo {fornecedora} e as empresas a que ela preste serviço pelo sistema a usar as fotos do meu rosto do meu cadastro para: a) confirmar que sou eu sempre que o sistema pedir a minha identificação ou a minha assinatura, para evitar fraude, por exemplo ao assinar um documento, comprar ou autorizar uma compra, bater o ponto ou aprovar uma operação; b) me identificar, mostrando a foto do meu cadastro para quem me atende. |
-> | A foto abaixo é do meu rosto e autorizo o seu uso como a referência do meu cadastro para essas finalidades. Outras fotos do meu rosto podem entrar no cadastro depois, para as mesmas finalidades. |
+> | A foto abaixo é do meu rosto e autorizo o seu uso como a referência do meu cadastro para essas finalidades. Para trocar a foto de referência, assino um termo novo. |
 > | {foto do rosto} |
 > | Para conferir, o sistema transforma a foto numa assinatura numérica do rosto, compara com o rosto na câmera e pode pedir gestos, como piscar ou virar o rosto, para mostrar que sou uma pessoa de verdade. A foto da câmera só fica guardada quando serve de prova, como na página de evidências de um documento que assinei. |
 > | Os dados do meu rosto ficam no sistema só para essas finalidades, pelo tempo necessário a elas ou que a lei exigir, e não são vendidos nem repassados a ninguém de fora, salvo quando a lei ou a Justiça exigir. |

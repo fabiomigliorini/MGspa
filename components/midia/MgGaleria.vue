@@ -14,7 +14,9 @@ import { temCamera } from '@components/midia/camera'
 // permissão. O componente do contexto (MgGaleriaPessoa) passa as fotos, o `podeEditar` e as
 // funções que falam com a API; cada uma devolve uma Promise, e a galeria só fecha o editor ou a
 // janela quando ela resolve (no erro, quem chamou avisa e a galeria fica como estava).
-// Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao }
+// Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao,
+// trava }. `trava` é o motivo de a foto não poder ser girada, cortada nem excluída: com ele, os
+// botões ficam desabilitados e o motivo vai no tooltip.
 // Slots, com { imagem }: `marca` (ícone no canto da miniatura, ao lado da estrela) e `acoes` (na
 // janela da foto, ao lado da estrela, como o rosto; recebe também `podeEditar`). E `cabecalho`
 // (botão a mais no título do card, antes do +).
@@ -329,33 +331,34 @@ defineExpose({ abrirPrincipal, adicionar })
         </q-icon>
         <slot name="acoes" :imagem="aberta" :pode-editar="podeEditar" />
         <template v-if="podeEditar">
-          <q-btn
-            v-if="substituir"
-            flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="crop_rotate"
-            :loading="buscandoFull"
-            :disable="salvando"
-            @click="girarOuCortar"
-          >
-            <q-tooltip>Girar ou cortar</q-tooltip>
-          </q-btn>
-          <q-btn
-            v-if="excluir"
-            flat
-            dense
-            round
-            size="sm"
-            color="grey-7"
-            icon="delete"
-            :disable="salvando"
-            @click="confirmarExcluir"
-          >
-            <q-tooltip>Excluir</q-tooltip>
-          </q-btn>
+          <!-- o span leva o tooltip: o botão desabilitado não recebe o mouse -->
+          <span v-if="substituir">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="crop_rotate"
+              :loading="buscandoFull"
+              :disable="salvando || !!aberta.trava"
+              @click="girarOuCortar"
+            />
+            <q-tooltip>{{ aberta.trava || 'Girar ou cortar' }}</q-tooltip>
+          </span>
+          <span v-if="excluir">
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="delete"
+              :disable="salvando || !!aberta.trava"
+              @click="confirmarExcluir"
+            />
+            <q-tooltip>{{ aberta.trava || 'Excluir' }}</q-tooltip>
+          </span>
         </template>
       </q-item-label>
       <q-separator inset />
