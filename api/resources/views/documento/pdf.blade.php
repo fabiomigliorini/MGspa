@@ -59,7 +59,7 @@
               @if ($a->ip)<div class="cinza">IP {{ $a->ip }}</div>@endif
               @if ($a->aparelho)<div class="cinza">Aparelho: {{ $a->aparelho }}</div>@endif
               @if ($a->semelhanca !== null)
-                <div>Selfie com prova de vida conferida com o rosto do cadastro (semelhança {{ number_format($a->semelhanca, 4, ',', '.') }}).</div>
+                <div>Selfie com prova de vida conferida com o rosto do cadastro (semelhança {{ number_format($a->semelhanca, 4, ',', '.') }}){{ $a->foto ? ', guardada ao lado' : '' }}.</div>
               @elseif ($a->foto)
                 <div>Selfie com prova de vida, guardada ao lado (sem rosto no cadastro para conferir).</div>
               @endif

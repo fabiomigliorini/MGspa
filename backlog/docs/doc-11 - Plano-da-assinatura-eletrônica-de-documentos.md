@@ -104,8 +104,10 @@ documento do módulo), TASK-336 (RH não consegue corrigir as contas do dia no p
   entra depois (Fábio, 20/12). **Mudou em 20/12: as telas internas ficam no app Pessoas, sem app
   `documentos` novo** (Fábio: "vamos fazer no Pessoas mesmo").
 - **Prova de que é a pessoa:** a selfie com prova de vida é comparada com a foto marcada como rosto
-  na galeria da pessoa. Sem rosto marcado (o cliente, por exemplo), a selfie fica guardada como
-  prova.
+  na galeria da pessoa. Sem rosto marcado (o cliente, por exemplo), não há com o que comparar. Com
+  ou sem rosto, a selfie fica guardada e sai na página de evidências do PDF (Fábio, 21/12; antes,
+  só sem rosto). A foto do cadastro não entra em cada documento: numa contestação, a selfie do
+  documento se compara com a foto do cadastro, que fica na galeria (e na lixeira, se excluída).
 - **Acesso ao documento: QR code ou link.** Na loja, quem atende mostra o QR code e a pessoa lê
   com o celular dela; à distância, o link. O QR code é o mesmo link do e-mail, desenhado, e vale
   como ele (Fábio, 20/12; antes era "vale uma vez só, por pouco tempo"). O link não expira: serve para assinar enquanto o documento está pendente e, depois, para ver a situação e

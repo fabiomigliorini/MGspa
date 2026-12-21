@@ -17,8 +17,8 @@ import {
 const props = defineProps({
   codigo: { type: String, required: true },
   gestos: { type: Array, required: true },
-  // manda junto a foto do fim do desafio: quem assina documento sem rosto marcado na galeria
-  // não tem com o que comparar, e a selfie fica guardada no PDF (TASK-337)
+  // manda junto a foto do fim do desafio: quem assina documento guarda a selfie no PDF, como
+  // prova, com ou sem rosto marcado na galeria (TASK-337)
   foto: { type: Boolean, default: false },
 })
 const emit = defineEmits(['confirmou', 'vencido'])

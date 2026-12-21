@@ -286,7 +286,7 @@ onMounted(carregar)
             v-else
             :codigo="selfie.codigo"
             :gestos="selfie.gestos"
-            :foto="selfie.semrosto"
+            foto
             @confirmou="assinar()"
             @vencido="pedirSelfie()"
           />

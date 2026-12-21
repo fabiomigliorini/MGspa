@@ -27,7 +27,8 @@ use SimpleSoftwareIO\QrCode\Generator;
  *    daquela pessoa naquela operação. O celular não precisa estar logado.
  *  - Conferida, a confirmação vale 10 minutos para o mesmo usuário, só no login que
  *    pediu (o token do aparelho).
- *  - Guarda só o resultado (quem, quando, a operação e a semelhança), sem a foto.
+ *  - Guarda o resultado (quem, quando, a operação e a semelhança). A foto, só ao
+ *    assinar documento: a selfie vai para a página de evidências do PDF (doc-11).
  *  - Sem rosto marcado (ou sem o termo de adesão), cada operação decide o caminho;
  *    no ciente, assina só com o desenho.
  */
@@ -37,8 +38,9 @@ class RostoConfirmacaoService
     const OPERACOES = ['escala-ciente', 'ponto-ciente', 'documento'];
 
     /**
-     * Assinar documento (TASK-337): quem assina não tem usuário. Sem rosto marcado (o
-     * cliente), faz os gestos do mesmo jeito e a selfie fica guardada como prova.
+     * Assinar documento (TASK-337): quem assina não tem usuário. A selfie fica guardada
+     * como prova, com ou sem rosto marcado; sem ele (o cliente), faz os gestos do mesmo
+     * jeito e não há com o que comparar.
      */
     const OPERACAO_DOCUMENTO = 'documento';
 
@@ -273,6 +275,8 @@ class RostoConfirmacaoService
             $c->update([
                 'confirmado' => Carbon::now(),
                 'semelhanca' => round($semelhanca, 4),
+                // no documento, a selfie conferida também vai para o PDF (doc-11)
+                'foto' => $c->operacao === static::OPERACAO_DOCUMENTO ? static::guardarFoto($c, $foto) : null,
                 'aparelho' => $aparelho ? mb_substr($aparelho, 0, 500) : null,
                 'ip' => $ip,
             ]);
