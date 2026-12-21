@@ -6,6 +6,8 @@ import Cropper from 'cropperjs'
 // de endireitar), zoom e proporção quadrada ou livre, com o Cropper.js v2. Base da midia: não sabe de API. Recebe o arquivo (o escolhido no
 // aparelho ou o full de uma foto salva) e devolve a foto já cortada em `salvar(blob)`; quem
 // chama sobe e fecha. A API guarda só a cortada: o que ficou fora do corte não volta.
+// Abre na proporção de `proporcaoInicial` (o papel assinado abre na livre) e com o corte cobrindo
+// `cobertura` da foto (o papel abre com a foto inteira, para cortar as bordas).
 // O app que usa precisa do `cropperjs` no package.json e do alias no quasar.config.js.
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -14,12 +16,14 @@ const props = defineProps({
   salvando: { type: Boolean, default: false },
   // lado maior da foto que sai; a API ainda aplica o teto do tipo
   maxLado: { type: Number, default: 2048 },
+  proporcaoInicial: { type: String, default: 'quadrada' },
+  cobertura: { type: Number, default: 0.8 },
 })
 
 const emit = defineEmits(['update:modelValue', 'salvar'])
 
 const area = ref(null)
-const proporcao = ref('quadrada')
+const proporcao = ref(props.proporcaoInicial)
 const opcoesProporcao = [
   { label: 'Quadrada', value: 'quadrada' },
   { label: 'Livre', value: 'livre' },
@@ -28,13 +32,13 @@ const opcoesProporcao = [
 let cropper = null
 let src = null
 
-// o template padrão do Cropper.js, sem inclinar (skew) e com o corte cobrindo 80%
-const TEMPLATE =
+// o template padrão do Cropper.js, sem inclinar (skew) e com o corte cobrindo `cobertura`
+const template = (cobertura) =>
   '<cropper-canvas background style="height: 100%">' +
   '<cropper-image rotatable scalable translatable></cropper-image>' +
   '<cropper-shade hidden></cropper-shade>' +
   '<cropper-handle action="select" plain></cropper-handle>' +
-  '<cropper-selection initial-coverage="0.8" movable resizable>' +
+  `<cropper-selection initial-coverage="${cobertura}" movable resizable>` +
   '<cropper-grid role="grid" bordered covered></cropper-grid>' +
   '<cropper-crosshair centered></cropper-crosshair>' +
   '<cropper-handle action="move" theme-color="rgba(255, 255, 255, 0.35)"></cropper-handle>' +
@@ -62,7 +66,7 @@ function montar() {
   src = URL.createObjectURL(props.arquivo)
   const img = new Image()
   img.src = src
-  cropper = new Cropper(img, { container: area.value, template: TEMPLATE })
+  cropper = new Cropper(img, { container: area.value, template: template(props.cobertura) })
   aplicarProporcao()
 }
 

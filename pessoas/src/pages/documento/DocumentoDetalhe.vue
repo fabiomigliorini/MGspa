@@ -6,6 +6,7 @@ import { storeToRefs } from 'pinia'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
+import MgUpload from '@components/midia/MgUpload.vue'
 import { formataData, formataHora, formataTimestamp, formataCodigo } from '@components/formatters'
 import { MODELO, lerRosto } from '@components/midia/rosto'
 import {
@@ -17,9 +18,10 @@ import {
 } from 'src/stores/documento'
 
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
-// congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado. No termo
-// de adesão, anexar lê o rosto da foto impressa, que vira o rosto da pessoa; sem conseguir ler,
-// o papel não entra e avisa para tentar de novo (a galeria não marca rosto).
+// congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado; a foto do
+// papel passa antes pelo editor da galeria, para cortar as bordas e endireitar (o PDF vai
+// direto). No termo de adesão, anexar lê o rosto da foto impressa, que vira o rosto da pessoa;
+// sem conseguir ler, o papel não entra e avisa para tentar de novo (a galeria não marca rosto).
 
 const $q = useQuasar()
 const route = useRoute()
@@ -57,9 +59,22 @@ const conferindo = ref(false)
 
 const escolherPapel = () => seletor.value.pickFiles()
 
-const anexarPapel = (f) => {
+// a foto abre no editor, que fica aberto até o papel entrar: cancelar a confirmação volta ao corte
+const editorPapel = ref(false)
+const fotoPapel = ref(null)
+
+const papelEscolhido = (f) => {
   arquivoPapel.value = null
   if (!f) return
+  if (!f.type.startsWith('image/')) return anexarPapel(f)
+  fotoPapel.value = f
+  editorPapel.value = true
+}
+
+const papelCortado = (blob) =>
+  anexarPapel(new File([blob], fotoPapel.value.name, { type: blob.type }))
+
+const anexarPapel = (f) => {
   $q.dialog({
     title: 'Anexar o papel assinado',
     message:
@@ -84,7 +99,7 @@ const anexarPapel = (f) => {
         conferindo.value = false
       }
     }
-    await sDocumento.anexarPapel(coddocumento.value, f, rosto)
+    if (await sDocumento.anexarPapel(coddocumento.value, f, rosto)) editorPapel.value = false
   })
 }
 
@@ -480,7 +495,16 @@ onMounted(carregar)
     v-model="arquivoPapel"
     accept=".pdf,.jpg,.jpeg,.png"
     class="hidden"
-    @update:model-value="anexarPapel"
+    @update:model-value="papelEscolhido"
+  />
+  <MgUpload
+    v-model="editorPapel"
+    :arquivo="fotoPapel"
+    titulo="Papel assinado"
+    proporcao-inicial="livre"
+    :cobertura="1"
+    :salvando="salvando || conferindo"
+    @salvar="papelCortado"
   />
 
   <!-- QR CODE -->
