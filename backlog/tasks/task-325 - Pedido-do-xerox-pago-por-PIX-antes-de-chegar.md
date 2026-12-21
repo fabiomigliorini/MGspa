@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-15 15:48'
+updated_date: '2026-12-21 09:47'
 labels:
   - negocios
 dependencies:
@@ -30,3 +30,14 @@ Decisões (14/12/2026):
 - Desistência: antes de imprimir, o cliente cancela pela página do pedido e o PIX é devolvido pela API do PIX do Safra. Depois de impresso, não cancela mais: o pedido fica guardado na loja até ele vir. Hoje nenhuma integração de PIX (BB, Safra, Sicredi) pede devolução pela API; o sistema só registra a devolução que chega (PixDevolucao). A devolução pelo Safra entra nesta task.
 - Devolução nas APIs (pesquisa de 15/12/2026): o BB (API v2) e o Sicredi documentam a devolução. O Safra não tem manual público, mas segue o padrão do Banco Central (PUT /pix/{e2eid}/devolucao/{id}, escopo pix.write, que a credencial da FDF tem). Decisão do Fábio: considerar resolvido nos três bancos e conferir nos testes. O sistema já guarda o e2eid (tblpix), e a tblpixdevolucao tem os campos do padrão.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Quem paga o pedido no PIX pelo app tem 5% de desconto, mostrado como desconto do app
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Estudo de preço das cópias (20/12/2026, Fábio): o desconto do PIX é só de quem paga pelo app (no balcão não tem), 5% sobre o pedido, e soma com a milhagem de 5% de quem pede pelo app (TASK-354).
+<!-- SECTION:NOTES:END -->
