@@ -91,8 +91,7 @@ class RelogioPontoController extends Controller
     {
         RelogioPontoService::autoriza();
         set_time_limit(300);
-        $ligadas = DB::transaction(fn() => RelogioPontoService::religar());
-        return response()->json(['data' => ['ligadas' => $ligadas]]);
+        return response()->json(['data' => DB::transaction(fn() => RelogioPontoService::religar())]);
     }
 
     /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */

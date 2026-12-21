@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-21 17:06'
-updated_date: '2026-12-21 17:08'
+updated_date: '2026-12-21 21:18'
 labels:
   - pessoas
 dependencies: []
@@ -26,6 +26,7 @@ Botão na tela Relógios de Ponto que varre todos os relógios e liga ao ponto a
 <!-- AC:BEGIN -->
 - [x] #1 Botão na tela Relógios de Ponto, só para o RH, que liga ao ponto as batidas sem colaborador que agora casam pelo PIS ou pelo Número do ponto, de todos os relógios
 - [x] #2 Avisa quantas batidas foram ligadas
+- [x] #3 O botão fica no card Sem colaborador e avisa também quantas batidas continuam com erro desde o início do ponto
 <!-- AC:END -->
 
 ## Implementation Notes

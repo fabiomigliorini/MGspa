@@ -469,16 +469,19 @@ class RelogioPontoService
      * casam com alguém, porque o RH corrigiu o PIS ou preencheu o Número do ponto depois
      * (TASK-357). É o que a importação faz com a batida nova: a do relógio por PIS vai para
      * o dia de quem tinha o PIS no dia, desde o início do ponto, e a do Secullum, para o de
-     * quem tem o número. Devolve quantas batidas foram ligadas.
+     * quem tem o número. Devolve, desde o início do ponto, quantas batidas foram ligadas e
+     * quantas continuam sem colaborador.
      */
-    public static function religar(): int
+    public static function religar(): array
     {
+        $virada = (int) PontoApuracaoService::VIRADA;
         $semDia = fn() => (int) DB::selectOne("
-            SELECT count(*) AS n FROM tblbatida WHERE origem = 'O' AND codpontodia IS NULL
-        ")->n;
+            SELECT count(*) AS n FROM tblbatida
+            WHERE origem = 'O' AND codpontodia IS NULL
+              AND (batida - interval '{$virada} minutes')::date >= :inicio
+        ", ['inicio' => PontoService::INICIO])->n;
         $antes = $semDia();
 
-        $virada = (int) PontoApuracaoService::VIRADA;
         $pares = [];
         foreach (DB::select("
             SELECT DISTINCT b.pis, (b.batida - interval '{$virada} minutes')::date AS dia
@@ -495,7 +498,8 @@ class RelogioPontoService
         foreach (RelogioPonto::whereIn('modelo', static::POR_ARQUIVO)->get() as $relogio) {
             static::casarNumeroPonto($relogio);
         }
-        return $antes - $semDia();
+        $restam = $semDia();
+        return ['ligadas' => $antes - $restam, 'restam' => $restam, 'desde' => PontoService::INICIO];
     }
 
     /**

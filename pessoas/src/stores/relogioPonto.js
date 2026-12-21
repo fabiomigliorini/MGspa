@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 import { extrairErro } from 'src/utils/rhFormatters'
+import { formataData } from '@components/formatters'
 
 // Relógios de ponto e batidas importadas (TASK-307). Cada ação devolve o que o
 // servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
@@ -106,14 +107,20 @@ export const relogioPontoStore = defineStore('relogioPonto', {
           {},
           { timeout: TIMEOUT_IMPORTACAO },
         )
-        const n = ret.data.data.ligadas
-        notificaOk(
-          n === 0
-            ? 'Nenhuma batida sem colaborador casou com o cadastro'
-            : n === 1
-              ? '1 batida foi para o ponto do colaborador'
-              : `${n} batidas foram para o ponto dos colaboradores`,
-        )
+        const { ligadas, restam, desde } = ret.data.data
+        const resolvidas =
+          ligadas === 0
+            ? 'Nenhuma batida resolvida'
+            : ligadas === 1
+              ? '1 batida resolvida'
+              : `${ligadas} batidas resolvidas`
+        const sobraram =
+          restam === 0
+            ? 'nenhuma ficou com erro'
+            : restam === 1
+              ? 'sobrou 1 com erro'
+              : `sobraram ${restam} com erro`
+        notificaOk(`${resolvidas}; ${sobraram} desde ${formataData(desde, 0)}`)
         return ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao ligar as batidas sem colaborador')

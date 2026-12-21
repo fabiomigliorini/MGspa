@@ -174,20 +174,6 @@ onMounted(carregar)
             >
               <q-tooltip>AFD dos dispositivos</q-tooltip>
             </q-btn>
-            <q-btn
-              flat
-              dense
-              round
-              size="sm"
-              color="grey-7"
-              icon="person_search"
-              :loading="sRelogio.salvando"
-              @click="religar()"
-            >
-              <q-tooltip>
-                Batidas sem colaborador: ligar as que agora casam pelo PIS ou pelo número do ponto
-              </q-tooltip>
-            </q-btn>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
               <q-tooltip>Novo relógio</q-tooltip>
             </q-btn>
@@ -215,7 +201,20 @@ onMounted(carregar)
                 </q-card>
               </div>
               <div class="col-xs-6 col-sm-3">
-                <q-card bordered flat class="q-py-sm text-center full-height">
+                <q-card bordered flat class="q-py-sm text-center full-height relative-position">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="sync_problem"
+                    class="absolute-top-right q-ma-xs"
+                    :loading="sRelogio.salvando"
+                    @click="religar()"
+                  >
+                    <q-tooltip>Reprocessar batidas com erro</q-tooltip>
+                  </q-btn>
                   <div class="text-caption text-grey-7">Sem colaborador</div>
                   <div class="text-h6" :class="dados.resumo.semcolaborador ? 'text-orange-8' : ''">
                     {{ dados.resumo.semcolaborador }}
