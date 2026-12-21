@@ -7,6 +7,7 @@ use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Mg\Cidade\Cidade;
 use Mg\Cidade\CidadeService;
 use Mg\Cidade\Estado;
@@ -398,6 +399,10 @@ class PessoaService
             unset($data['titulosecao']);
         }
 
+        if (!empty($data['pispasep'])) {
+            static::conferePis($pessoa, $data['pispasep']);
+        }
+
         // Remove campos de crédito/cliente se o usuário não é Financeiro
         if (!Autorizador::pode(['Financeiro', 'Recursos Humanos'])) {
             unset($data['credito']);
@@ -438,6 +443,34 @@ class PessoaService
         $pessoa->fill($data);
         $pessoa->save();
         return $pessoa;
+    }
+
+    /**
+     * Recusa o PIS com o dígito errado ou que já está em outra pessoa (TASK-356): o ponto acha o
+     * dono da batida pelo PIS, e com ele repetido as batidas de um caem no ponto do outro.
+     * Confere em todo salvamento que leva o PIS, não só quando ele muda.
+     */
+    public static function conferePis(Pessoa $pessoa, $pispasep): void
+    {
+        $pis = numeroLimpo((string) $pispasep);
+        $formatado = formataPorMascara($pis, '###.#####.##-#');
+        if (!pisValido($pis)) {
+            throw ValidationException::withMessages([
+                'pispasep' => "O PIS {$formatado} está com o dígito verificador errado.",
+            ]);
+        }
+        $outra = DB::selectOne('
+            SELECT codpessoa, fantasia FROM tblpessoa
+            WHERE pispasep = :pis AND codpessoa <> :codpessoa
+            ORDER BY codpessoa
+            LIMIT 1
+        ', ['pis' => (int) $pis, 'codpessoa' => $pessoa->codpessoa]);
+        if ($outra) {
+            $codigo = formataCodigo($outra->codpessoa);
+            throw ValidationException::withMessages([
+                'pispasep' => "O PIS {$formatado} já está no cadastro de {$outra->fantasia} ({$codigo}).",
+            ]);
+        }
     }
 
     public static function buscaSigla($codcidade)

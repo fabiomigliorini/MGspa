@@ -712,6 +712,29 @@ if (!function_exists('cnpjValido')) {
     }
 }
 
+if (!function_exists('pisValido')) {
+    // PIS/PASEP/NIT: 11 dígitos, o último é módulo 11 dos 10 primeiros com pesos 3,2,9,8,7,6,5,4,3,2.
+    function pisValido($pis)
+    {
+        $pis = numeroLimpo((string) $pis);
+        if ($pis === '' || strlen($pis) > 11) {
+            return false;
+        }
+        $pis = str_pad($pis, 11, '0', STR_PAD_LEFT);
+        if (preg_match('/^(\d)\1{10}$/', $pis)) {
+            return false;
+        }
+        $pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+        $soma = 0;
+        for ($i = 0; $i < 10; $i++) {
+            $soma += (int) $pis[$i] * $pesos[$i];
+        }
+        $resto = $soma % 11;
+        $digito = ($resto < 2) ? 0 : 11 - $resto;
+        return (int) $pis[10] === $digito;
+    }
+}
+
 if (!function_exists('cnpjCpfValido')) {
     function cnpjCpfValido($documento)
     {

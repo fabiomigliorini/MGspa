@@ -4,7 +4,9 @@ import { ref } from 'vue'
 
 export const pessoaStore = defineStore('pessoa', {
   persist: {
-    paths: [
+    // no persistedstate 4 a opção é `pick`: o antigo `paths` é ignorado e gravava o store
+    // inteiro, e a pessoa aberta antes voltava na tela da próxima (TASK-356)
+    pick: [
       'arrPessoas',
       'filtroPesquisa',
       'urlRetorno',

@@ -16,6 +16,7 @@ import {
   formataCodigo,
 } from '@components/formatters'
 import { verificaIdade } from '@components/utils/datas'
+import { isPisValido } from '@components/validador'
 import { useAuthStore } from 'stores/index'
 import SelectGrupoEconomico from '@components/MgSelectGrupoEconomico.vue'
 import SelectCidade from '@components/MgSelectCidade.vue'
@@ -167,7 +168,9 @@ const editarDetalhes = async () => {
     pai: sPessoa.item.pai,
     mae: sPessoa.item.mae,
     codcidadenascimento: sPessoa.item.codcidadenascimento,
-    pispasep: sPessoa.item.pispasep,
+    pispasep: sPessoa.item.pispasep
+      ? String(sPessoa.item.pispasep).padStart(11, '0')
+      : sPessoa.item.pispasep,
     tituloeleitor: sPessoa.item.tituloeleitor,
     titulozona: sPessoa.item.titulozona
       ? String(sPessoa.item.titulozona).padStart(3, '0')
@@ -406,6 +409,7 @@ const salvarDetalhes = async () => {
                   label="PIS/PASEP"
                   mask="###.#####.##-#"
                   unmasked-value
+                  :rules="[(val) => !val || isPisValido(val) || 'PIS inválido']"
                 />
                 <MgInput
                   class="col-md-4 col-sm-3 col-xs-12"

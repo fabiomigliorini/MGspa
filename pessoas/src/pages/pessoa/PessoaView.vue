@@ -37,7 +37,12 @@ const usoCredito = computed(() => {
   return Math.round(((Number(sPessoa.item.aberto?.saldo) || 0) / credito) * 100)
 })
 
+// a pessoa aberta antes sai da tela antes de carregar a outra: sem isso o Editar abria com os
+// dados dela e o Salvar gravava na nova (TASK-356)
 function carregarPessoa(id) {
+  if (sPessoa.item && String(sPessoa.item.codpessoa) !== String(id)) {
+    sPessoa.item = null
+  }
   sPessoa.get(id)
 }
 

@@ -52,6 +52,18 @@ export function isCnpjCpfValido(v) {
   return false
 }
 
+// PIS/PASEP/NIT: 11 dígitos, o último é módulo 11 dos 10 primeiros com pesos
+// 3,2,9,8,7,6,5,4,3,2. A mesma conta do pisValido() do MgHelpers (TASK-356).
+export function isPisValido(pis) {
+  const d = String(pis ?? '').replace(/\D/g, '')
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false
+
+  const pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+  const soma = pesos.reduce((s, peso, i) => s + Number(d[i]) * peso, 0)
+  const resto = soma % 11
+  return (resto < 2 ? 0 : 11 - resto) === Number(d[10])
+}
+
 // tipo 1 = fixo (10 dígitos com DDD), 2 = celular (11) — mesmos tipos de
 // tblpessoatelefone e de mascaraTelefone() em formatters.js.
 export function isTelefoneValido(telefone, tipo) {
