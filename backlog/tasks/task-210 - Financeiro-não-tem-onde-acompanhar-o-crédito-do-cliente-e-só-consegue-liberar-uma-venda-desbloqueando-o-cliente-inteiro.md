@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-10 20:17'
-updated_date: '2026-11-24 04:29'
+updated_date: '2026-12-21 22:52'
 labels:
   - contas
 dependencies: []
@@ -36,4 +36,11 @@ A decidir: autorização cai se o valor a prazo da venda mudar depois de autoriz
 - [ ] #5 O F3 do caixa aceita a venda autorizada mesmo com crédito bloqueado ou estourado; a autorização vale só para aquela venda
 - [ ] #6 A regra de crédito fica num lugar só no backend
 - [x] #7 No resumo da pessoa, o card do limite de crédito mostra num círculo quanto % do limite o em aberto já usa (vermelho acima de 100%)
+- [x] #8 O RH (grupo Recursos Humanos) edita limite, bloqueio e tolerância do cliente no card Dados do Cliente e Crédito, como o Financeiro
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+21/12/2026 — RH sem o lápis do card Dados do Cliente e Crédito: o CardCliente.vue mostrava o botão de editar e o campo Limite de Crédito só para o grupo Financeiro, enquanto o backend já aceitava Financeiro ou Recursos Humanos (PessoaService::update e PessoaResource::permissaoFinanceiro). Passou despercebido porque quase todo o RH também está no Financeiro; o usuário que entrou no RH em 28/09 sem o Financeiro ficou sem o botão. Agora o v-if usa os mesmos dois grupos do backend; dentro da janela a conferência saiu, porque só abre quem tem o lápis.
+<!-- SECTION:NOTES:END -->

@@ -109,7 +109,7 @@ const fecharRelatorio = () => {
         icon="edit"
         size="sm"
         color="grey-7"
-        v-if="user.temPermissao('Financeiro')"
+        v-if="user.temAlgumaPermissao(['Financeiro', 'Recursos Humanos'])"
         @click="editarCliente()"
       />
       <q-btn flat round dense icon="list" size="sm" color="grey-7" @click="abrirTitulosContas">
@@ -248,7 +248,7 @@ const fecharRelatorio = () => {
           <q-toggle outlined v-model="modelEditar.creditobloqueado" label="Crédito Bloqueado" />
 
           <div class="row" v-if="!modelEditar.creditobloqueado">
-            <div class="col-9" v-if="user.temPermissao('Financeiro')">
+            <div class="col-9">
               <MgInputValor
                 v-model="modelEditar.credito"
                 label="Limite de Crédito"
@@ -256,7 +256,7 @@ const fecharRelatorio = () => {
                 class="q-pr-md"
               />
             </div>
-            <div :class="user.temPermissao('Financeiro') ? 'col-3' : 'col-9 q-pr-md'">
+            <div class="col-3">
               <MgInputValor
                 v-model="modelEditar.toleranciaatraso"
                 :decimals="0"
