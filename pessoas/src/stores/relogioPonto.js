@@ -96,7 +96,7 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
-    // Os AFD do Secullum e o arquivo do celular, juntos (TASK-86). Sem o multipart, o Content-Type
+    // Os arquivos gerados no Secullum (TASK-86). Sem o multipart, o Content-Type
     // json padrão da instância faz o axios converter o FormData em JSON e os arquivos não chegam.
     async importarArquivos(codrelogioponto, arquivos) {
       this.salvando = true
@@ -111,7 +111,7 @@ export const relogioPontoStore = defineStore('relogioPonto', {
         notificaOk(
           `${r.lidas} batidas nos arquivos, ${r.novas} novas` +
             (r.manuais ? `, ${r.manuais} manuais ignoradas` : '') +
-            (r.repetidas ? `, ${r.repetidas} do celular já vieram pelo equipamento` : ''),
+            (r.repetidas ? `, ${r.repetidas} já importadas pelo AFD` : ''),
         )
         return r
       } catch (error) {

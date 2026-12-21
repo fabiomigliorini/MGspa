@@ -14,21 +14,18 @@ use Mg\Usuario\Autorizador;
  * cadastro de empregados (tipo 5), e mostra o dia cruzado com o colaborador
  * (pelo PIS) e a escala. A importação agendada lê todos os relógios ativos.
  * O relógio lido por arquivo (TASK-86, o Secullum Ponto Virtual) não conversa
- * pela rede: o RH sobe os AFD gerados no Secullum e o arquivo do celular (lerArquivos).
+ * pela rede: o RH sobe os arquivos gerados no Secullum (lerArquivos).
  */
 class RelogioPontoService
 {
     /** modelo => nome. Cada modelo da rede tem o seu driver em driver(). */
     const MODELOS = [
         'henry_superfacil' => 'Henry SuperFácil',
-        'secullum_arquivo' => 'Secullum (arquivo AFD)',
+        'secullum_arquivo' => 'Secullum (arquivo)',
     ];
 
-    /** Os modelos sem conversa pela rede: o RH sobe o arquivo AFD (TASK-86). */
+    /** Os modelos sem conversa pela rede: o RH sobe os arquivos gerados no Secullum (TASK-86). */
     const POR_ARQUIVO = ['secullum_arquivo'];
-
-    /** Os arquivos que o Secullum pede juntos: um por equipamento virtual (Centro e André Maggi). */
-    const ARQUIVOS_SECULLUM = 2;
 
     /** A leitura agendada volta estes NSR antes do último gravado. */
     const SOBREPOSICAO_NSR = 100;
@@ -46,7 +43,7 @@ class RelogioPontoService
     public static function driver(RelogioPonto $relogio)
     {
         if (static::porArquivo($relogio->modelo)) {
-            throw new Exception("O relógio {$relogio->relogioponto} não se lê pela rede: importe o arquivo AFD.");
+            throw new Exception("O relógio {$relogio->relogioponto} não se lê pela rede: importe os arquivos do Secullum.");
         }
         return match ($relogio->modelo) {
             'henry_superfacil' => new HenrySuperFacil($relogio),
@@ -147,21 +144,22 @@ class RelogioPontoService
     }
 
     /**
-     * Os arquivos que o RH gerou no Secullum (TASK-86), todos no mesmo relógio: o Secullum
-     * numera os equipamentos numa sequência só (NSR). No lugar do PIS vem o número do
-     * colaborador no ponto (tblcolaborador.numeroponto): a batida cai no colaborador em gravar().
+     * Os arquivos que o RH gerou no Secullum (TASK-86), na Exportação de batidas com o layout
+     * próprio (campos de tamanho fixo, Tipo "Todas"): o de cada equipamento virtual (Centro e
+     * André Maggi) e o do celular, quantos vierem, todos no mesmo relógio. A linha é a da batida
+     * do AFD com o NSR zerado e, no fim, o Manual|App:
+     *   0000000003 DDMMAAAA HHMM número (12) [M, A ou em branco]
+     * No lugar do PIS vem o número do colaborador no ponto (tblcolaborador.numeroponto): a batida
+     * cai no colaborador em gravar(). A incluída à mão no Secullum (M) fica de fora; no nosso
+     * sistema, quem inclui dá o motivo.
      *
-     * Os AFD (com cabeçalho, leiaute da Portaria 1510), um por equipamento virtual, vêm
-     * juntos e do mesmo período: com um só, o relógio contaria como lido sem as batidas
-     * do outro, e a folga de quem bateu lá viraria tirada. Arquivo de equipamento repetido
-     * (NSR nos dois) recusa. O NSR é único no relógio: os mesmos arquivos de novo não
-     * duplicam (gravar), e NSR já gravado com outra hora ou outro número recusa tudo.
+     * Sem NSR, a batida é única pela pessoa e o minuto (a chave do tblbatida, com o NSR 0): a
+     * que vem em dois arquivos entra uma vez, os mesmos arquivos de novo não duplicam, e a que
+     * já veio por um AFD importado antes (com NSR) fica de fora.
      *
-     * Sem buraco: o período dos AFD começa no dia da última importação ou antes. A leitura
-     * vale até a geração do arquivo ou o fim do período, o que vier antes, no mais antigo.
-     *
-     * O arquivo do celular (lerCelular) vem junto, se tiver: a batida feita fora dos
-     * equipamentos não sai no AFD do Secullum. Ele não muda até quando o relógio foi lido.
+     * Sem cabeçalho, o arquivo não diz o período nem quando foi gerado. Sem buraco: a primeira
+     * batida é do dia da última importação ou antes. A leitura vale até a última batida que
+     * veio, para o arquivo antigo não marcar como lidos os dias que não vieram nele.
      *
      * $arquivos = [['nome' => ..., 'conteudo' => ...], ...]
      */
@@ -174,155 +172,65 @@ class RelogioPontoService
             throw new Exception("O relógio {$relogio->relogioponto} é lido pela rede, não por arquivo.");
         }
 
-        // o AFD começa pelo cabeçalho (tipo 1); o arquivo do celular, não
-        $equipamentos = [];
-        $celulares = [];
-        foreach ($arquivos as $a) {
-            $a['conteudo'] = preg_replace('/^\xEF\xBB\xBF/', '', $a['conteudo']);
-            if (preg_match('/^\d{9}1/', ltrim($a['conteudo']))) {
-                $equipamentos[] = $a;
-            } else {
-                $celulares[] = $a;
+        // a mesma pessoa no mesmo minuto entra uma vez, ainda que venha em dois arquivos
+        $lidas = [];
+        $manuais = 0;
+        foreach ($arquivos as ['nome' => $nome, 'conteudo' => $conteudo]) {
+            $lido = static::lerLayoutSecullum($nome, $conteudo);
+            $manuais += $lido['manuais'];
+            foreach ($lido['batidas'] as $b) {
+                $lidas[$b['batida'] . '|' . (int) $b['pis']] ??= $b;
             }
         }
-        if (count($equipamentos) < static::ARQUIVOS_SECULLUM) {
-            throw new Exception('Suba juntos os AFD dos ' . static::ARQUIVOS_SECULLUM
-                . ' equipamentos do Secullum, do mesmo período: com um só, as batidas do outro ficariam'
-                . ' de fora. Nada foi gravado.');
+        if (!$lidas) {
+            throw new Exception('Os arquivos não trazem nenhuma batida'
+                . ($manuais ? ' fora as incluídas à mão no Secullum' : '') . '. Nada foi gravado.');
         }
+        $horas = array_column($lidas, 'batida');
+        $primeira = Carbon::parse(min($horas));
+        $ultima = Carbon::parse(max($horas));
 
-        $cab = null;
-        $primeiro = null;
-        $ate = null;
-        $batidas = [];
-        $empregados = [];
-        $porNsr = [];      // NSR => batida e número
-        $arquivoDoNsr = [];  // NSR => nome do arquivo
-        foreach ($equipamentos as ['nome' => $nome, 'conteudo' => $conteudo]) {
-            try {
-                $c = static::cabecalhoAfd($conteudo);
-                $afd = static::lerAfd($conteudo);
-            } catch (Exception $e) {
-                throw new Exception("{$nome}: {$e->getMessage()}");
-            }
-            if ($cab && ($c['inicio']->ne($cab['inicio']) || $c['fim']->ne($cab['fim']))) {
-                throw new Exception("Os arquivos são de períodos diferentes ({$primeiro}: " . static::periodo($cab)
-                    . "; {$nome}: " . static::periodo($c) . '). Gere todos com o mesmo período. Nada foi gravado.');
-            }
-            $cab ??= $c;
-            $primeiro ??= $nome;
-
-            foreach ($afd['batidas'] as $b) {
-                $nsr = $b['nsr'];
-                if (isset($arquivoDoNsr[$nsr]) && $arquivoDoNsr[$nsr] !== $nome) {
-                    throw new Exception("Os arquivos {$arquivoDoNsr[$nsr]} e {$nome} são do mesmo equipamento"
-                        . " (o NSR {$nsr} está nos dois). Suba um arquivo de cada equipamento. Nada foi gravado.");
-                }
-                $chave = $b['batida'] . '|' . (int) $b['pis'];
-                if (isset($porNsr[$nsr]) && $porNsr[$nsr] !== $chave) {
-                    throw new Exception("{$nome}: o NSR {$nsr} vem mais de uma vez, com batidas diferentes."
-                        . ' Nada foi gravado.');
-                }
-                $arquivoDoNsr[$nsr] = $nome;
-                $porNsr[$nsr] = $chave;
-                $batidas[] = $b;
-            }
-            array_push($empregados, ...$afd['empregados']);
-
-            // a leitura deste arquivo vale até a geração ou o fim do período; vale a do mais antigo
-            $fim = $c['fim']->copy()->addDay()->startOfDay();
-            $esta = $c['geracao']->lt($fim) ? $c['geracao'] : $fim;
-            $ate = $ate && $ate->lt($esta) ? $ate : $esta;
-        }
-
-        if ($relogio->ultimaleitura && $cab['inicio']->gt($relogio->ultimaleitura->copy()->startOfDay())) {
-            throw new Exception('Os arquivos começam em ' . $cab['inicio']->format('d/m/Y')
+        if ($relogio->ultimaleitura
+            && $primeira->copy()->startOfDay()->gt($relogio->ultimaleitura->copy()->startOfDay())) {
+            throw new Exception('Os arquivos começam em ' . $primeira->format('d/m/Y')
                 . ', e a última importação foi até ' . $relogio->ultimaleitura->format('d/m/Y H:i')
                 . '. Gere os arquivos a partir de ' . $relogio->ultimaleitura->format('d/m/Y')
                 . ', para não ficar dia sem batida. Nada foi gravado.');
         }
 
-        // o NSR já gravado no relógio tem que ser a mesma batida
-        foreach (array_chunk(array_keys($porNsr), 1000) as $lote) {
-            $gravadas = DB::select('
-                SELECT nsr, batida, pis FROM tblbatida
-                WHERE codrelogioponto = ? AND nsr IN (' . implode(',', array_map('intval', $lote)) . ')
-            ', [$relogio->codrelogioponto]);
-            foreach ($gravadas as $g) {
-                $batida = Carbon::parse($g->batida);
-                if ($porNsr[(int) $g->nsr] !== $batida->format('Y-m-d H:i:s') . '|' . (int) $g->pis) {
-                    throw new Exception("{$arquivoDoNsr[(int) $g->nsr]}: o NSR {$g->nsr} já foi importado com outra"
-                        . ' batida (' . $batida->format('d/m/Y H:i') . ', número ' . (int) $g->pis . ').'
-                        . ' Nada foi gravado.');
-                }
-            }
+        // a batida que já veio por um AFD importado antes (com NSR) fica de fora
+        $pises = implode(',', array_unique(array_map(fn($b) => (int) $b['pis'], $lidas)));
+        $vistas = [];
+        foreach (DB::select("
+            SELECT batida, pis FROM tblbatida
+            WHERE codrelogioponto = ? AND nsr > 0 AND batida BETWEEN ? AND ? AND pis IN ({$pises})
+        ", [$relogio->codrelogioponto, $primeira->toDateTimeString(), $ultima->toDateTimeString()]) as $g) {
+            $vistas[Carbon::parse($g->batida)->format('Y-m-d H:i:s') . '|' . (int) $g->pis] = true;
         }
-
-        // o celular, depois dos AFD: a batida que já veio pelo equipamento (mesma pessoa, mesmo
-        // minuto), neste envio ou antes, fica de fora; quem bate no equipamento virtual e foi
-        // selecionado por engano no Secullum não fica com a batida duas vezes
-        $vistas = array_fill_keys(array_values($porNsr), true);
-        $celular = [];
-        $manuais = 0;
-        foreach ($celulares as ['nome' => $nome, 'conteudo' => $conteudo]) {
-            $lido = static::lerCelular($nome, $conteudo, $cab);
-            $manuais += $lido['manuais'];
-            array_push($celular, ...$lido['batidas']);
-        }
-        if ($celular) {
-            $pises = implode(',', array_unique(array_map(fn($b) => (int) $b['pis'], $celular)));
-            foreach (DB::select("
-                SELECT batida, pis FROM tblbatida
-                WHERE codrelogioponto = ? AND nsr > 0 AND batida >= ? AND batida < ? AND pis IN ({$pises})
-            ", [
-                $relogio->codrelogioponto,
-                $cab['inicio']->toDateString(),
-                $cab['fim']->copy()->addDay()->toDateString(),
-            ]) as $g) {
-                $vistas[Carbon::parse($g->batida)->format('Y-m-d H:i:s') . '|' . (int) $g->pis] = true;
-            }
-        }
-        $repetidas = 0;
-        $doCelular = [];
-        foreach ($celular as $b) {
-            $chave = $b['batida'] . '|' . (int) $b['pis'];
-            if (isset($vistas[$chave])) {
-                $repetidas++;
-                continue;
-            }
-            if (!isset($doCelular[$chave])) {
-                $doCelular[$chave] = $b;
-            }
-        }
+        $batidas = array_values(array_diff_key($lidas, $vistas));
 
         return [
-            'batidas' => array_merge($batidas, array_values($doCelular)),
-            'empregados' => $empregados,
-            'ate' => $ate->format('Y-m-d H:i:s'),
+            'batidas' => $batidas,
+            'empregados' => [],
+            'ate' => $ultima->format('Y-m-d H:i:s'),
             'manuais' => $manuais,
-            'repetidas' => $repetidas,
+            'repetidas' => count($lidas) - count($batidas),
         ];
     }
 
-    /**
-     * O arquivo do celular (TASK-86): as batidas feitas fora dos equipamentos do Secullum,
-     * exportadas num layout próprio com a linha da batida igual à do AFD. Não tem NSR (vem
-     * 000000000): a batida é única pela pessoa e o minuto, pela chave do tblbatida. A última
-     * posição é o Manual|App: a batida incluída à mão no Secullum (M) fica de fora; no nosso
-     * sistema, quem inclui dá o motivo. Sem cabeçalho, as batidas ficam no período dos AFD.
-     *   000000000 3 DDMMAAAA HHMM número (12) [M ou A]
-     */
-    private static function lerCelular(string $nome, string $conteudo, array $cab): array
+    /** Uma linha por batida, no layout da Exportação de batidas do Secullum (lerArquivos). */
+    private static function lerLayoutSecullum(string $nome, string $conteudo): array
     {
         $batidas = [];
         $manuais = 0;
+        $conteudo = preg_replace('/^\xEF\xBB\xBF/', '', $conteudo);
         foreach (preg_split('/\r\n|\n|\r/', $conteudo) as $linha) {
             $linha = rtrim($linha);
             if ($linha === '') {
                 continue;
             }
             if (!preg_match('/^0{9}3(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{12})([MA]?)$/', $linha, $m)) {
-                throw new Exception("{$nome}: não é um AFD (não começa com o cabeçalho) nem o arquivo do celular"
+                throw new Exception("{$nome}: não está no layout da exportação de batidas do Secullum"
                     . ' (por exemplo: "' . mb_substr($linha, 0, 60) . '"). Nada foi gravado.');
             }
             [, $dia, $mes, $ano, $hora, $minuto, $pis, $marca] = $m;
@@ -333,43 +241,9 @@ class RelogioPontoService
                 $manuais++;
                 continue;
             }
-            $data = "{$ano}-{$mes}-{$dia}";
-            if ($data < $cab['inicio']->toDateString() || $data > $cab['fim']->toDateString()) {
-                throw new Exception("{$nome}: a batida de {$dia}/{$mes}/{$ano} {$hora}:{$minuto} está fora do período"
-                    . ' dos AFD (' . static::periodo($cab) . '). Gere todos com o mesmo período. Nada foi gravado.');
-            }
-            $batidas[] = ['nsr' => 0, 'batida' => "{$data} {$hora}:{$minuto}:00", 'pis' => $pis];
+            $batidas[] = ['nsr' => 0, 'batida' => "{$ano}-{$mes}-{$dia} {$hora}:{$minuto}:00", 'pis' => $pis];
         }
         return ['batidas' => $batidas, 'manuais' => $manuais];
-    }
-
-    private static function periodo(array $cab): string
-    {
-        return $cab['inicio']->format('d/m/Y') . ' a ' . $cab['fim']->format('d/m/Y');
-    }
-
-    /**
-     * Do cabeçalho do AFD (tipo 1, o primeiro registro), o período do arquivo e
-     * quando ele foi gerado. Os campos do fim são fixos: data inicial, data final,
-     * data e hora da geração (DDMMAAAA, DDMMAAAA, DDMMAAAA, HHMM).
-     */
-    private static function cabecalhoAfd(string $afd): array
-    {
-        $primeira = trim(preg_split('/\r\n|\n|\r/', ltrim($afd), 2)[0]);
-        if (!preg_match('/^\d{9}1.*(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})$/s',
-            $primeira, $m)) {
-            throw new Exception('O arquivo não começa com o cabeçalho do AFD. Nada foi gravado.');
-        }
-        [, $d1, $m1, $a1, $d2, $m2, $a2, $d3, $m3, $a3, $hora, $minuto] = $m;
-        if (!checkdate((int) $m1, (int) $d1, (int) $a1) || !checkdate((int) $m2, (int) $d2, (int) $a2)
-            || !checkdate((int) $m3, (int) $d3, (int) $a3) || $hora > 23 || $minuto > 59) {
-            throw new Exception('O cabeçalho do AFD traz uma data inválida. Nada foi gravado.');
-        }
-        return [
-            'inicio' => Carbon::create((int) $a1, (int) $m1, (int) $d1)->startOfDay(),
-            'fim' => Carbon::create((int) $a2, (int) $m2, (int) $d2)->startOfDay(),
-            'geracao' => Carbon::create((int) $a3, (int) $m3, (int) $d3, (int) $hora, (int) $minuto),
-        ];
     }
 
     /**

@@ -86,7 +86,7 @@ class RelogioPontoController extends Controller
         return response()->json(['data' => $ret]);
     }
 
-    /** Os arquivos AFD gerados no Secullum, juntos (TASK-86): só no relógio lido por arquivo. */
+    /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */
     public function importarArquivo(Request $request, int $codrelogioponto)
     {
         RelogioPontoService::autoriza();
@@ -114,7 +114,7 @@ class RelogioPontoController extends Controller
             DB::rollBack();
             throw $e;
         }
-        // do arquivo do celular: as manuais e as que já vieram pelo equipamento ficaram de fora
+        // ficaram de fora as incluídas à mão no Secullum e as que já tinham vindo por um AFD
         $ret['manuais'] = $batidas['manuais'];
         $ret['repetidas'] = $batidas['repetidas'];
         return response()->json(['data' => $ret]);

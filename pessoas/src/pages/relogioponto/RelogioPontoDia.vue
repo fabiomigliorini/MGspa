@@ -22,7 +22,7 @@ import DialogAfdRepp from 'components/ponto/DialogAfdRepp.vue'
 // Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
 // pessoa, com a escala do dia ao lado para conferir a folga. A importação também
 // roda sozinha a cada 15 minutos; o relógio inativo fica no fim, apagado. O Secullum
-// (TASK-86) não se lê pela rede: o RH sobe os arquivos AFD, e a batida vem com o número
+// (TASK-86) não se lê pela rede: o RH sobe os arquivos dele, e a batida vem com o número
 // do colaborador no ponto no lugar do PIS.
 
 const route = useRoute()

@@ -3,10 +3,9 @@ import { ref, watch } from 'vue'
 import { formataData, formataTimestamp } from '@components/formatters'
 import { relogioPontoStore } from 'stores/relogioPonto'
 
-// Importa os arquivos gerados no Secullum (TASK-86), no relógio lido por arquivo: o AFD
-// de cada equipamento virtual (Centro e André Maggi), juntos e do mesmo período, que
-// começa no dia da última importação ou antes, e o arquivo do celular, se tiver, no mesmo
-// período. Os mesmos arquivos de novo não duplicam.
+// Importa os arquivos gerados no Secullum (TASK-86), no relógio lido por arquivo: o de cada
+// equipamento virtual (Centro e André Maggi) e o do celular, no layout da exportação de
+// batidas, a partir do dia da última importação. Os mesmos arquivos de novo não duplicam.
 
 const props = defineProps({
   relogio: { type: Object, default: null },
@@ -55,7 +54,7 @@ const importar = async () => {
             multiple
             label="Arquivos"
             accept=".txt"
-            hint="O AFD do Centro e do André Maggi e o do celular, do mesmo período"
+            hint="O do Centro, o do André Maggi e o do celular"
             autofocus
             :rules="[obrigatorio]"
           >

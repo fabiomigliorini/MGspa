@@ -7,7 +7,7 @@ import { relogioPontoStore } from 'stores/relogioPonto'
 
 // Cadastro do relógio de ponto (TASK-307): criar e alterar no mesmo formulário.
 // Na alteração a senha vem em branco; em branco, fica a gravada. O relógio lido por
-// arquivo (TASK-86, o Secullum) não tem endereço, usuário nem senha: o RH sobe o AFD.
+// arquivo (TASK-86, o Secullum) não tem endereço, usuário nem senha: o RH sobe os arquivos.
 
 const props = defineProps({
   relogio: { type: Object, default: null },
@@ -19,7 +19,7 @@ const sRelogio = relogioPontoStore()
 
 const MODELOS = [
   { value: 'henry_superfacil', label: 'Henry SuperFácil' },
-  { value: 'secullum_arquivo', label: 'Secullum (arquivo AFD)' },
+  { value: 'secullum_arquivo', label: 'Secullum (arquivo)' },
 ]
 
 const model = ref({})
@@ -83,7 +83,7 @@ const salvar = async () => {
                 label="Modelo"
                 emit-value
                 map-options
-                :hint="porArquivo ? 'Sem rede: o RH sobe o arquivo AFD gerado no Secullum' : ''"
+                :hint="porArquivo ? 'Sem rede: o RH sobe os arquivos gerados no Secullum' : ''"
                 :rules="[obrigatorio]"
               />
             </div>
