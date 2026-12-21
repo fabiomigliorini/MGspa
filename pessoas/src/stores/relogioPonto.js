@@ -96,6 +96,33 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
+    // As batidas sem colaborador de todos os relógios que agora casam pelo PIS ou pelo
+    // Número do ponto, depois de o RH corrigir o cadastro (TASK-357)
+    async religar() {
+      this.salvando = true
+      try {
+        const ret = await api.post(
+          'v1/relogio-ponto/religacao',
+          {},
+          { timeout: TIMEOUT_IMPORTACAO },
+        )
+        const n = ret.data.data.ligadas
+        notificaOk(
+          n === 0
+            ? 'Nenhuma batida sem colaborador casou com o cadastro'
+            : n === 1
+              ? '1 batida foi para o ponto do colaborador'
+              : `${n} batidas foram para o ponto dos colaboradores`,
+        )
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao ligar as batidas sem colaborador')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
     // Os arquivos gerados no Secullum (TASK-86). Sem o multipart, o Content-Type
     // json padrão da instância faz o axios converter o FormData em JSON e os arquivos não chegam.
     async importarArquivos(codrelogioponto, arquivos) {

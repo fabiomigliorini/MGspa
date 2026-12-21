@@ -465,6 +465,40 @@ class RelogioPontoService
     }
 
     /**
+     * Liga ao ponto as batidas de todos os relógios que chegaram sem colaborador e agora
+     * casam com alguém, porque o RH corrigiu o PIS ou preencheu o Número do ponto depois
+     * (TASK-357). É o que a importação faz com a batida nova: a do relógio por PIS vai para
+     * o dia de quem tinha o PIS no dia, desde o início do ponto, e a do Secullum, para o de
+     * quem tem o número. Devolve quantas batidas foram ligadas.
+     */
+    public static function religar(): int
+    {
+        $semDia = fn() => (int) DB::selectOne("
+            SELECT count(*) AS n FROM tblbatida WHERE origem = 'O' AND codpontodia IS NULL
+        ")->n;
+        $antes = $semDia();
+
+        $virada = (int) PontoApuracaoService::VIRADA;
+        $pares = [];
+        foreach (DB::select("
+            SELECT DISTINCT b.pis, (b.batida - interval '{$virada} minutes')::date AS dia
+            FROM tblbatida b
+            JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
+            WHERE b.origem = 'O' AND b.codpontodia IS NULL AND b.pis IS NOT NULL
+              AND r.modelo NOT IN ('" . implode("', '", static::POR_ARQUIVO) . "')
+              AND (b.batida - interval '{$virada} minutes')::date >= :inicio
+        ", ['inicio' => PontoService::INICIO]) as $b) {
+            $pares[(string) $b->pis][$b->dia] = true;
+        }
+        static::diasDasBatidas($pares);
+
+        foreach (RelogioPonto::whereIn('modelo', static::POR_ARQUIVO)->get() as $relogio) {
+            static::casarNumeroPonto($relogio);
+        }
+        return $antes - $semDia();
+    }
+
+    /**
      * De que NSR a importação agendada (relogio-ponto:importar) lê o relógio: um
      * pouco antes do último gravado (SOBREPOSICAO_NSR), porque o relógio pode
      * perder o último registro e usar o NSR de novo; o que já está gravado não

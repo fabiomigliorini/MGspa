@@ -86,6 +86,15 @@ class RelogioPontoController extends Controller
         return response()->json(['data' => $ret]);
     }
 
+    /** As batidas sem colaborador que agora casam com alguém vão para o ponto (TASK-357). */
+    public function religar()
+    {
+        RelogioPontoService::autoriza();
+        set_time_limit(300);
+        $ligadas = DB::transaction(fn() => RelogioPontoService::religar());
+        return response()->json(['data' => ['ligadas' => $ligadas]]);
+    }
+
     /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */
     public function importarArquivo(Request $request, int $codrelogioponto)
     {

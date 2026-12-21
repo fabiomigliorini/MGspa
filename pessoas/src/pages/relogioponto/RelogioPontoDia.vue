@@ -139,6 +139,11 @@ const ativarRelogio = async (r) => {
   if (await sRelogio.ativar(r.codrelogioponto)) carregar()
 }
 
+// As batidas sem colaborador de todos os relógios que agora casam com o cadastro (TASK-357)
+const religar = async () => {
+  if (await sRelogio.religar()) carregar()
+}
+
 watch(data, carregar)
 onMounted(carregar)
 </script>
@@ -168,6 +173,20 @@ onMounted(carregar)
               @click="dialogAfd = true"
             >
               <q-tooltip>AFD dos dispositivos</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="person_search"
+              :loading="sRelogio.salvando"
+              @click="religar()"
+            >
+              <q-tooltip>
+                Batidas sem colaborador: ligar as que agora casam pelo PIS ou pelo número do ponto
+              </q-tooltip>
             </q-btn>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
               <q-tooltip>Novo relógio</q-tooltip>

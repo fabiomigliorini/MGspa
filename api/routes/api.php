@@ -1726,6 +1726,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::prefix('relogio-ponto')->group(function () {
         $c = '\\Mg\\Ponto\\RelogioPontoController';
         Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
+        // as batidas sem colaborador que casam depois de o RH corrigir o cadastro (TASK-357)
+        Route::post('religacao', "{$c}@religar");
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');
