@@ -6,8 +6,8 @@ import MgSelect from '@components/MgSelect.vue'
 import { documentoStore } from 'src/stores/documento'
 
 // Integrações dos documentos (TASK-337, doc-11): o modelo que cada tela do sistema usa para
-// emitir o documento dela: o termo de adesão, na tela da pessoa, e o acordo 5x2, no card do
-// colaborador e na tela do acordo.
+// emitir o documento dela: o termo de adesão e a autorização do responsável, na tela da pessoa, e
+// o acordo 5x2, no card do colaborador e na tela do acordo. Um modelo serve a uma integração só.
 
 const sDocumento = documentoStore()
 const { integracoes, modelos, salvando } = storeToRefs(sDocumento)
@@ -19,8 +19,15 @@ const alteradas = computed(() =>
   integracoes.value.filter((i) => form.value[i.integracao] !== i.coddocumentomodelo),
 )
 
-// a integração assinada à mão só aceita modelo à mão: o outro aparece desabilitado
-const indisponivel = (i, m) => i.papel && !m.papel
+// o motivo de o modelo não servir à integração, ou nulo: a integração assinada à mão só aceita
+// modelo à mão, e o modelo marcado em outra integração não serve; aparece desabilitado com o motivo
+const motivo = (i, m) => {
+  if (i.papel && !m.papel) return `Assinado no celular: ${i.nome} se assina à mão`
+  const outra = integracoes.value.find(
+    (o) => o.integracao !== i.integracao && form.value[o.integracao] === m.coddocumentomodelo,
+  )
+  return outra ? `Já está em ${outra.nome}` : null
+}
 
 const salvar = async () => {
   for (const i of alteradas.value) {
@@ -62,7 +69,7 @@ onMounted(async () => {
                 :options="modelos"
                 option-value="coddocumentomodelo"
                 option-label="documentomodelo"
-                :option-disable="(m) => indisponivel(i, m)"
+                :option-disable="(m) => !!motivo(i, m)"
                 label="Modelo"
                 emit-value
                 map-options
@@ -72,8 +79,8 @@ onMounted(async () => {
                   <q-item v-bind="scope.itemProps">
                     <q-item-section>
                       <q-item-label>{{ scope.opt.documentomodelo }}</q-item-label>
-                      <q-item-label v-if="indisponivel(i, scope.opt)" caption>
-                        Assinado no celular: o {{ i.nome.toLowerCase() }} é assinado à mão
+                      <q-item-label v-if="motivo(i, scope.opt)" caption>
+                        {{ motivo(i, scope.opt) }}
                       </q-item-label>
                     </q-item-section>
                   </q-item>

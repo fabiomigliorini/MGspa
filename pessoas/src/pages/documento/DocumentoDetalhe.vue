@@ -489,6 +489,14 @@ onMounted(carregar)
         <q-item-label header class="text-h6">Cancelar o documento</q-item-label>
         <q-separator inset />
         <q-card-section class="col scroll">
+          <!-- o termo de adesão traz o uso do rosto (TASK-337, fase 4) -->
+          <div
+            v-if="documento?.integracao === 'termo-adesao' && documento?.situacao === 'concluido'"
+            class="text-red-8 q-mb-md"
+          >
+            É o termo de adesão assinado: cancelado, o rosto sai de todas as fotos da pessoa, e os
+            documentos novos dela passam a ser no papel.
+          </div>
           <div class="text-caption text-grey-7 q-mb-md">
             <template v-if="documento?.papel">
               O papel não é mais anexado. O documento fica na lista, como cancelado, com o motivo.

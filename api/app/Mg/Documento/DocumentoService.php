@@ -155,12 +155,15 @@ class DocumentoService
     {
         $previa = static::previa($codfilial, $coddocumentomodelo, $codpessoa, $codcolaborador);
 
-        // o termo de adesão é um só por pessoa; o acordo 5x2, um só por colaborador (o
-        // pendente ou o assinado), e só para o CLT que bate ponto. Vem antes do cadastro:
-        // não adianta corrigir o cadastro de quem não pode receber o documento
+        // o termo de adesão e a autorização do responsável são um só por pessoa; o acordo 5x2,
+        // um só por colaborador (o pendente ou o assinado), e só para o CLT que bate ponto. Vem
+        // antes do cadastro: não adianta corrigir o cadastro de quem não pode receber o documento
         $integracao = DocumentoIntegracaoService::doModelo($coddocumentomodelo);
-        if ($integracao === DocumentoIntegracaoService::TERMO_ADESAO) {
-            DocumentoIntegracaoService::recusaSegundoTermo($codpessoa);
+        if (in_array($integracao, [
+            DocumentoIntegracaoService::TERMO_ADESAO,
+            DocumentoIntegracaoService::AUTORIZACAO_RESPONSAVEL,
+        ], true)) {
+            DocumentoIntegracaoService::recusaSegundo($integracao, $codpessoa);
         }
         if ($integracao === DocumentoIntegracaoService::ACORDO_5X2) {
             DocumentoAcordoService::recusa($previa['codcolaborador']);
@@ -265,6 +268,7 @@ class DocumentoService
             'codusuariocancelamento' => Auth::user()->codusuario ?? null,
             'motivocancelamento' => trim($motivo),
         ]);
+        DocumentoIntegracaoService::cancelou($documento);
         return $documento;
     }
 

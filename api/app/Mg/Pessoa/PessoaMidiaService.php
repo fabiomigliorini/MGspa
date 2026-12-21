@@ -2,6 +2,7 @@
 
 namespace Mg\Pessoa;
 
+use Mg\Documento\DocumentoIntegracaoService;
 use Mg\Midia\Midia;
 use Mg\Midia\MidiaService;
 use Mg\Midia\MidiaTamanho;
@@ -19,7 +20,7 @@ use Mg\Usuario\Autorizador;
  *  - girar ou cortar grava uma imagem nova no lugar da velha, que vai para a
  *    lixeira;
  *  - excluir a pessoa nunca e' impedido pelas fotos: elas vao para a lixeira;
- *  - rosto (so pessoa fisica, com o termo da LGPD assinado): a foto guarda a
+ *  - rosto (so pessoa fisica, com o termo de adesao assinado): a foto guarda a
  *    assinatura do rosto que a Human gerou no navegador; na lixeira continua
  *    com ela, mas nao autentica; girar ou cortar recalcula na foto nova.
  */
@@ -123,7 +124,8 @@ class PessoaMidiaService
     }
 
     /**
-     * Marca a foto como rosto: so pessoa fisica, com o termo da LGPD assinado.
+     * Marca a foto como rosto: so pessoa fisica, com o termo de adesao assinado (o uso do
+     * rosto esta nele, doc-11).
      */
     public static function marcarRosto(PessoaMidia $pm, array $assinatura, string $modelo): void
     {
@@ -131,8 +133,8 @@ class PessoaMidiaService
         if (!$pessoa->fisica) {
             abort(422, 'Rosto é só para pessoa física.');
         }
-        if (!PessoaConsentimentoService::ativo($pessoa)) {
-            abort(422, 'A pessoa ainda não assinou o termo do rosto.');
+        if (!DocumentoIntegracaoService::temTermo($pessoa->codpessoa)) {
+            abort(422, 'Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos.');
         }
         $pm->update([
             'assinaturarosto' => static::assinaturaPg($assinatura, $modelo),
@@ -143,6 +145,17 @@ class PessoaMidiaService
     public static function desmarcarRosto(PessoaMidia $pm): void
     {
         $pm->update(['assinaturarosto' => null, 'modelorosto' => null]);
+    }
+
+    /**
+     * Sem o termo de adesao: nenhuma foto da pessoa (nem as da lixeira) continua como rosto.
+     * As fotos ficam na galeria, como fotos comuns.
+     */
+    public static function tirarRostos(int $codpessoa): void
+    {
+        PessoaMidia::where('codpessoa', $codpessoa)
+            ->whereNotNull('assinaturarosto')
+            ->update(['assinaturarosto' => null, 'modelorosto' => null]);
     }
 
     public static function principal(Pessoa $pessoa, ?PessoaMidia $pm): Pessoa

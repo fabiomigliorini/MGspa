@@ -1115,12 +1115,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@rosto');
     Route::delete('pessoa/{codpessoa}/midia/{codpessoamidia}/rosto', '\Mg\Pessoa\PessoaMidiaController@desmarcarRosto');
 
-    // Termo da LGPD do rosto (TASK-82)
-    Route::get('pessoa/{codpessoa}/consentimento', '\Mg\Pessoa\PessoaConsentimentoController@show');
-    Route::post('pessoa/{codpessoa}/consentimento', '\Mg\Pessoa\PessoaConsentimentoController@store');
-    Route::post('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/retirada', '\Mg\Pessoa\PessoaConsentimentoController@retirada');
-    Route::get('pessoa/{codpessoa}/consentimento/{codpessoaconsentimento}/pdf', '\Mg\Pessoa\PessoaConsentimentoController@pdf');
-
     // Confirmar com selfie as operações delicadas (TASK-320): pedir e acompanhar, logado;
     // o desafio e a conferência, pelo código do QR code, sem login
     Route::prefix('rosto/confirmacao')->group(function () {
@@ -1144,7 +1138,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('{coddocumentomodelo}/inativo', "{$c}@inativar")->whereNumber('coddocumentomodelo');
         Route::delete('{coddocumentomodelo}/inativo', "{$c}@ativar")->whereNumber('coddocumentomodelo');
     });
-    // o modelo que cada integração usa (o termo de adesão, na tela da pessoa)
+    // o modelo que cada integração usa (o termo de adesão e a autorização do responsável, na
+    // tela da pessoa; o acordo 5x2)
     Route::prefix('documento-integracao')->group(function () {
         $c = '\\Mg\\Documento\\DocumentoIntegracaoController';
         Route::get('/', "{$c}@index");
@@ -1157,6 +1152,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('campos', "{$c}@campos");
         Route::get('previa', "{$c}@previa");
         Route::post('termo-adesao', "{$c}@termoAdesao");
+        Route::post('autorizacao-responsavel', "{$c}@autorizacaoResponsavel");
         // Meus documentos: qualquer usuário, o que a pessoa dele assina
         Route::get('meus', "{$c}@meus");
         Route::get('meus/{coddocumento}/pdf', "{$c}@meuPdf")->whereNumber('coddocumento');

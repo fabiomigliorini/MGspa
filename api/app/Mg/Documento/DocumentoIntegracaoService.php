@@ -2,15 +2,22 @@
 
 namespace Mg\Documento;
 
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Mg\Pessoa\Pessoa;
+use Mg\Pessoa\PessoaMidiaService;
 use Mg\Ponto\PontoAejService;
 
 /**
  * As integrações dos documentos (TASK-337, doc-11): cada tela que emite documento acha o
- * modelo dela pela tela "Integrações dos documentos". O termo de adesão, que a tela da pessoa
- * emite, e o acordo 5x2 (DocumentoAcordoService), que o card do colaborador e a tela "Acordo
- * 5x2" emitem; a escala entra aqui quando chegar.
+ * modelo dela pela tela "Integrações dos documentos". O termo de adesão e a autorização do
+ * responsável legal, que a tela da pessoa emite, e o acordo 5x2 (DocumentoAcordoService), que o
+ * card do colaborador e a tela "Acordo 5x2" emitem; a escala entra aqui quando chegar.
+ *
+ * O termo de adesão traz o uso do rosto (fase 4): com ele assinado, as fotos da pessoa podem
+ * virar rosto; cancelado, o rosto sai de todas elas. Vale qualquer termo assinado e não
+ * cancelado, de qualquer modelo. O menor de 18 anos ganha o alerta e a autorização do
+ * responsável, que é só alerta: não bloqueia o termo nem o rosto.
  *
  * O documento guarda a integração que atendeu na emissão (tbldocumento.integracao): trocar o
  * modelo da integração depois não tira o termo de quem já assinou.
@@ -18,13 +25,22 @@ use Mg\Ponto\PontoAejService;
 class DocumentoIntegracaoService
 {
     const TERMO_ADESAO = 'termo-adesao';
+    const AUTORIZACAO_RESPONSAVEL = 'autorizacao-responsavel';
     const ACORDO_5X2 = 'acordo-5x2';
+
+    /** A idade em que a pessoa deixa de precisar da autorização do responsável. */
+    const MAIORIDADE = 18;
 
     /** As integrações que o sistema conhece; papel: o modelo tem de ser assinado à mão. */
     const INTEGRACOES = [
         self::TERMO_ADESAO => [
             'nome' => 'Termo de adesão',
-            'descricao' => 'Na tela da pessoa: o botão "Emitir o termo de adesão" e o aviso de quem não assinou. O termo sai pela FDF, a fornecedora do sistema.',
+            'descricao' => 'Na tela da pessoa: o botão "Emitir o termo de adesão" e o aviso de quem não assinou. O termo sai pela FDF, a fornecedora do sistema. Assinado, a pessoa assina no celular e as fotos dela podem virar rosto; cancelado, o rosto sai de todas elas.',
+            'papel' => true,
+        ],
+        self::AUTORIZACAO_RESPONSAVEL => [
+            'nome' => 'Autorização do responsável legal',
+            'descricao' => 'Na tela da pessoa menor de 18 anos: o alerta e o botão de emitir. Sai pela FDF, para o responsável legal assinar à mão, no papel, junto com o termo de adesão do menor.',
             'papel' => true,
         ],
         self::ACORDO_5X2 => [
@@ -55,7 +71,7 @@ class DocumentoIntegracaoService
         return $ret;
     }
 
-    /** Marca o modelo da integração. O termo de adesão é assinado à mão. */
+    /** Marca o modelo da integração: à mão, se a integração pede, e de nenhuma outra integração. */
     public static function salvar(string $integracao, int $coddocumentomodelo): DocumentoIntegracao
     {
         $i = static::INTEGRACOES[$integracao] ?? null;
@@ -65,7 +81,16 @@ class DocumentoIntegracaoService
         abort_if(
             $i['papel'] && !$modelo->papel,
             422,
-            "O {$i['nome']} é assinado à mão: escolha um modelo que a pessoa assina à mão, no papel."
+            "{$i['nome']} se assina à mão: escolha um modelo que a pessoa assina à mão, no papel."
+        );
+        // o documento acha a integração pelo modelo (doModelo): um modelo serve a uma só
+        $outra = DocumentoIntegracao::where('coddocumentomodelo', $coddocumentomodelo)
+            ->where('integracao', '<>', $integracao)
+            ->value('integracao');
+        abort_if(
+            (bool) $outra,
+            422,
+            'Este modelo já está em ' . (static::INTEGRACOES[$outra]['nome'] ?? $outra) . ': cada integração usa um modelo próprio.'
         );
         $linha = DocumentoIntegracao::firstOrNew(['integracao' => $integracao]);
         $linha->coddocumentomodelo = $coddocumentomodelo;
@@ -96,8 +121,8 @@ class DocumentoIntegracaoService
             ->all();
     }
 
-    /** O termo de adesão da pessoa que vale: o concluído ou, sem ele, o pendente. */
-    public static function termo(int $codpessoa): ?object
+    /** O documento da integração que vale para a pessoa: o concluído ou, sem ele, o pendente. */
+    public static function daPessoa(string $integracao, int $codpessoa): ?object
     {
         return DB::selectOne('
             SELECT d.coddocumento, d.concluido
@@ -110,7 +135,13 @@ class DocumentoIntegracaoService
               )
             ORDER BY d.concluido IS NULL, d.criacao DESC
             LIMIT 1
-        ', ['integracao' => static::TERMO_ADESAO, 'codpessoa' => $codpessoa]);
+        ', ['integracao' => $integracao, 'codpessoa' => $codpessoa]);
+    }
+
+    /** O termo de adesão da pessoa que vale: o concluído ou, sem ele, o pendente. */
+    public static function termo(int $codpessoa): ?object
+    {
+        return static::daPessoa(static::TERMO_ADESAO, $codpessoa);
     }
 
     /** A pessoa já assinou o termo de adesão (concluído, não cancelado). */
@@ -119,20 +150,66 @@ class DocumentoIntegracaoService
         return (bool) static::termo($codpessoa)?->concluido;
     }
 
-    /** Quem já tem o termo de adesão, pendente ou assinado, não ganha outro. */
-    public static function recusaSegundoTermo(int $codpessoa): void
+    /**
+     * O trecho de SQL que diz se a pessoa da coluna tem o termo de adesão assinado (concluído e
+     * não cancelado): é o que deixa o rosto dela valer, no ponto e na selfie.
+     */
+    public static function sqlTemTermo(string $colunaCodpessoa): string
     {
-        $termo = static::termo($codpessoa);
-        if (!$termo) {
+        return "EXISTS (
+                SELECT 1 FROM tbldocumento td
+                JOIN tbldocumentoassinatura ta ON ta.coddocumento = td.coddocumento
+                WHERE td.integracao = '" . static::TERMO_ADESAO . "'
+                  AND td.concluido IS NOT NULL
+                  AND td.cancelado IS NULL
+                  AND ta.codpessoa = {$colunaCodpessoa}
+              )";
+    }
+
+    /**
+     * Quem já tem o termo de adesão ou a autorização do responsável, pendente ou assinado, não
+     * ganha outro.
+     */
+    public static function recusaSegundo(string $integracao, int $codpessoa): void
+    {
+        $doc = static::daPessoa($integracao, $codpessoa);
+        if (!$doc) {
             return;
         }
         $pessoa = Pessoa::findOrFail($codpessoa)->pessoa;
-        abort(
-            409,
-            $termo->concluido
-                ? "{$pessoa} já assinou o termo de adesão."
-                : "{$pessoa} já tem o termo de adesão emitido, esperando o papel assinado."
-        );
+        $termo = $integracao === static::TERMO_ADESAO;
+        abort(409, match (true) {
+            $termo && $doc->concluido => "{$pessoa} já assinou o termo de adesão.",
+            $termo => "{$pessoa} já tem o termo de adesão emitido, esperando o papel assinado.",
+            (bool) $doc->concluido => "{$pessoa} já tem a autorização do responsável assinada.",
+            default => "{$pessoa} já tem a autorização do responsável emitida, esperando o papel assinado.",
+        });
+    }
+
+    /** A idade da pessoa hoje, pela data de nascimento do cadastro; nula sem ela. */
+    public static function idade(int $codpessoa): ?int
+    {
+        $nascimento = Pessoa::findOrFail($codpessoa)->nascimento;
+        return $nascimento ? Carbon::parse($nascimento)->age : null;
+    }
+
+    /**
+     * Cancelou um documento: se era o termo de adesão e a pessoa ficou sem termo assinado, o
+     * rosto sai de todas as fotos dela, que continuam na galeria como fotos comuns.
+     */
+    public static function cancelou(Documento $documento): void
+    {
+        if ($documento->integracao !== static::TERMO_ADESAO) {
+            return;
+        }
+        $documento->DocumentoAssinaturaS()
+            ->whereNotNull('codpessoa')
+            ->pluck('codpessoa')
+            ->each(function ($codpessoa) {
+                if (!static::temTermo($codpessoa)) {
+                    PessoaMidiaService::tirarRostos($codpessoa);
+                }
+            });
     }
 
     /**
@@ -147,6 +224,24 @@ class DocumentoIntegracaoService
             422,
             'Falta escolher o modelo do termo de adesão em Integrações dos documentos.'
         );
+        return DocumentoService::emitir(PontoAejService::FILIAL_DESENVOLVEDORA, $coddocumentomodelo, $codpessoa);
+    }
+
+    /**
+     * A tela da pessoa menor de 18 anos emite a autorização do responsável legal: o modelo das
+     * integrações, pela FDF, como o termo; o responsável preenche e assina à mão.
+     */
+    public static function emitirAutorizacao(int $codpessoa): Documento
+    {
+        $coddocumentomodelo = static::modelo(static::AUTORIZACAO_RESPONSAVEL);
+        abort_unless(
+            $coddocumentomodelo,
+            422,
+            'Falta escolher o modelo da autorização do responsável em Integrações dos documentos.'
+        );
+        $idade = static::idade($codpessoa);
+        abort_if($idade === null, 422, 'Falta a data de nascimento no cadastro da pessoa.');
+        abort_if($idade >= static::MAIORIDADE, 422, 'A pessoa não é menor de idade.');
         return DocumentoService::emitir(PontoAejService::FILIAL_DESENVOLVEDORA, $coddocumentomodelo, $codpessoa);
     }
 }

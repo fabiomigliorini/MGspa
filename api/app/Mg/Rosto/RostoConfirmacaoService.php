@@ -6,7 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Mg\Pessoa\PessoaConsentimentoService;
+use Mg\Documento\DocumentoIntegracaoService;
 use Mg\Pessoa\PessoaMidiaService;
 use Mg\Ponto\PontoAparelhoService;
 use SimpleSoftwareIO\QrCode\Generator;
@@ -19,7 +19,7 @@ use SimpleSoftwareIO\QrCode\Generator;
  *  - O servidor sorteia 2 gestos, em ordem (piscar, virar para a esquerda, para a
  *    direita, levantar a cabeça); a Human confere cada um no navegador e manda a
  *    assinatura do rosto, que aqui se compara com os rostos da galeria da pessoa
- *    (tblpessoamidia.assinaturarosto), com o termo da LGPD em vigor. A régua é a
+ *    (tblpessoamidia.assinaturarosto), com o termo de adesão assinado. A régua é a
  *    mesma do ponto. Limite conhecido: quem chama a API direto dizendo que cumpriu
  *    os gestos passa; a conferência dos quadros no servidor fica para depois.
  *  - A câmera é a do próprio aparelho ou, sem câmera, a de qualquer celular que leia
@@ -28,7 +28,7 @@ use SimpleSoftwareIO\QrCode\Generator;
  *  - Conferida, a confirmação vale 10 minutos para o mesmo usuário, só no login que
  *    pediu (o token do aparelho).
  *  - Guarda só o resultado (quem, quando, a operação e a semelhança), sem a foto.
- *  - Sem rosto marcado (ou sem o termo em vigor), cada operação decide o caminho;
+ *  - Sem rosto marcado (ou sem o termo de adesão), cada operação decide o caminho;
  *    no ciente, assina só com o desenho.
  */
 class RostoConfirmacaoService
@@ -72,32 +72,31 @@ class RostoConfirmacaoService
 
     /**
      * A pessoa tem rosto que confere: foto marcada como rosto, fora da lixeira, e o
-     * termo da LGPD da versão em vigor assinado e não retirado.
+     * termo de adesão assinado e não cancelado (o uso do rosto está nele, doc-11).
      */
     public static function temRosto(?int $codpessoa): bool
     {
         if (!$codpessoa) {
             return false;
         }
-        return (bool) DB::selectOne('
+        $termo = DocumentoIntegracaoService::sqlTemTermo('pm.codpessoa');
+        return (bool) DB::selectOne("
             SELECT 1 AS tem
             FROM tblpessoamidia pm
             JOIN tblmidia m ON m.codmidia = pm.codmidia AND m.inativo IS NULL
             WHERE pm.codpessoa = :codpessoa
               AND pm.assinaturarosto IS NOT NULL
-              AND EXISTS (
-                SELECT 1 FROM tblpessoaconsentimento pc
-                WHERE pc.codpessoa = pm.codpessoa AND pc.retirada IS NULL AND pc.versao = :versao
-              )
+              AND {$termo}
             LIMIT 1
-        ', ['codpessoa' => $codpessoa, 'versao' => PessoaConsentimentoService::VERSAO]);
+        ", ['codpessoa' => $codpessoa]);
     }
 
     /** O quanto o rosto parece com o mais parecido da galeria da pessoa (cosseno), ou nulo. */
     public static function semelhanca(int $codpessoa, array $assinatura, string $modelo): ?float
     {
         $vetor = PessoaMidiaService::assinaturaPg($assinatura, $modelo);
-        $reg = DB::selectOne('
+        $termo = DocumentoIntegracaoService::sqlTemTermo('pm.codpessoa');
+        $reg = DB::selectOne("
             SELECT MAX(s.semelhanca) AS semelhanca
             FROM tblpessoamidia pm
             JOIN tblmidia m ON m.codmidia = pm.codmidia AND m.inativo IS NULL
@@ -108,15 +107,11 @@ class RostoConfirmacaoService
             WHERE pm.codpessoa = :codpessoa
               AND pm.assinaturarosto IS NOT NULL
               AND pm.modelorosto = :modelo
-              AND EXISTS (
-                SELECT 1 FROM tblpessoaconsentimento pc
-                WHERE pc.codpessoa = pm.codpessoa AND pc.retirada IS NULL AND pc.versao = :versao
-              )
-        ', [
+              AND {$termo}
+        ", [
             'q' => $vetor,
             'codpessoa' => $codpessoa,
             'modelo' => $modelo,
-            'versao' => PessoaConsentimentoService::VERSAO,
         ]);
         return isset($reg->semelhanca) ? (float) $reg->semelhanca : null;
     }

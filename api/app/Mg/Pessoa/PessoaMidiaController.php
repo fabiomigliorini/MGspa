@@ -4,6 +4,7 @@ namespace Mg\Pessoa;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Mg\Documento\DocumentoIntegracaoService;
 use Mg\MgController;
 
 /**
@@ -22,9 +23,9 @@ class PessoaMidiaController extends MgController
         return PessoaMidiaResource::collection(PessoaMidiaService::galeria($pessoa))
             ->additional([
                 'pode' => PessoaMidiaService::pode($pessoa),
-                // rosto: so pessoa fisica, e marcar pede o termo da LGPD assinado
+                // rosto: so pessoa fisica, e marcar pede o termo de adesao assinado
                 'fisica' => (bool) $pessoa->fisica,
-                'codpessoaconsentimento' => PessoaConsentimentoService::ativo($pessoa)?->codpessoaconsentimento,
+                'termo' => DocumentoIntegracaoService::temTermo($pessoa->codpessoa),
             ]);
     }
 

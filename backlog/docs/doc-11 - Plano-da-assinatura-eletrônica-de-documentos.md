@@ -313,6 +313,20 @@ A TASK-337 fica com o acoplamento com o RH (fases 3 e 4; os cientes estão na TA
 
 **Prévias da fase 3 aprovadas** (Fábio, 20/12): o card "Acordo 5x2 e banco de horas" nas Integrações; no card do colaborador, o item do acordo (não emitido, em vermelho, com o botão de emitir; pendente, com copiar a mensagem e o QR code; assinado) e a faixa vermelha quando a marcação e o acordo não batem; a tela "Acordo 5x2" no menu Documentos, com os CLT que batem ponto, filtro por situação e filial, marcação nos sem acordo, o emitir para os marcados com a confirmação que avisa quem não tem o termo, e o aviso da marcação que não bate; "Meus documentos", com o "Assinar" nos que faltam e o baixar nos assinados. Um acordo por colaborador (o pendente ou o assinado); para quem não é CLT ou não bate ponto, o botão aparece desabilitado com o motivo; o editor ganha a fonte "Colaborador" (admissão e cargo).
 
+**Fase 4: o termo do rosto entra no termo de adesão** (Fábio, 21/12; antes eram dois termos, o da LGPD assinado no celular com a selfie). Um documento só: o termo de adesão (anexo A) ganha a cláusula destacada do uso do rosto (LGPD, art. 8º, § 1º, e art. 11, I) e continua assinado à mão, no papel. Assinado, a pessoa assina no celular e pode ter foto de rosto; sem ele, ou cancelado, nenhuma das duas coisas. Como a adesão já pede a selfie em toda assinatura (item 2), não existe adesão sem o rosto. Todos assinam o termo novo no papel, inclusive o cliente do balcão que só quer comprar com o rosto.
+
+**Fase 4: vale qualquer termo de adesão assinado** (Fábio, 21/12; antes, para o termo da LGPD, valia só o do modelo atual). Ter o termo é ter um termo de adesão assinado e não cancelado, de qualquer modelo, como o card Documentos já conta. Trocar o modelo nas Integrações vale para quem assinar dali em diante; se a mudança pedir o aceite de quem já assinou (um uso novo do rosto, por exemplo), o RH cancela e emite de novo para essas pessoas.
+
+**Fase 4: retirar é cancelar o termo de adesão** (Fábio, 20/12; revisto em 21/12). Não há botão Retirar à parte: é cancelar o termo assinado, com o motivo, no detalhe do documento, como qualquer documento do módulo. Cancelado o termo, o rosto sai de todas as fotos da pessoa, que continuam na galeria como fotos comuns, e os documentos novos dela passam a ser no papel (item 5 do anexo A).
+
+**Fase 4: o termo se emite no card Documentos da pessoa** (Fábio, 20/12; revisto em 21/12, antes era na galeria). É o botão do termo de adesão que já existe, pela FDF. A galeria de fotos perde o botão do termo e só recusa marcar a foto como rosto sem o termo de adesão assinado, dizendo para emitir no card Documentos.
+
+**Fase 4: a tabela do termo antigo sai** (Fábio, 20/12). A `tblpessoaconsentimento` e o código do termo antigo saem (o `.sql` de remoção fica em `api/database`). Os 5 que assinaram a versão 1 na produção (12 a 14/12) assinam o termo de adesão no papel, como já teriam de assinar a versão 2.
+
+**Fase 4: o menor de idade ganha o alerta e a autorização do responsável** (Fábio, 21/12). O menor não consente sozinho (LGPD, art. 14; Código Civil, arts. 3º e 4º). No card Documentos, quem tem nascimento (`tblpessoa.nascimento`) de menos de 18 anos ganha o alerta vermelho "Menor de idade: falta a autorização do responsável", com o botão de emitir, até a autorização estar assinada. É só alerta: não bloqueia o termo nem o rosto; sem nascimento no cadastro não há como saber, e não alerta. A autorização (anexo C) é uma integração nova, "Autorização do responsável legal", assinada à mão: sai pela FDF, em nome do menor, com linhas em branco para o responsável preencher e assinar.
+
+**Prévias da fase 4 aprovadas** (Fábio, 21/12): no card Documentos, o aviso do termo de adesão diz também que sem ele nenhuma foto vira rosto, e o alerta do menor com o botão de emitir a autorização; na foto aberta, sem o termo, o botão de rosto desabilitado com o motivo ("Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos."), e o card Fotos sem o botão do termo; nas Integrações, a descrição do termo de adesão com o rosto e o card "Autorização do responsável legal"; no cancelar do termo de adesão assinado, o aviso em vermelho de que o rosto sai de todas as fotos e os documentos novos passam a ser no papel.
+
 **Depois, a pedido** (fora do MVP, Fábio, 20/12): versões por filial; autorização antes de a empresa
 assinar; pessoas numeradas e signatário a mais; PDF próprio (subir PDF, modelo PDF fixo); recusar
 com motivo; e-mail (link e PDF final); autorizados a assinar pela PJ; gravar cada abertura do link.
@@ -331,8 +345,9 @@ melhorando (Fábio, 20/12).
 
 1. Em que fase entra a migração dos cientes e do termo da LGPD. Fica para depois do processo
    simples pronto (decisão 10).
-2. Termo da LGPD: hoje quem assina nem sempre tem usuário (desenho na tela do RH). Como fica no
-   módulo. Fica para o acoplamento (decisão 10).
+2. ~~Termo da LGPD: hoje quem assina nem sempre tem usuário (desenho na tela do RH). Como fica no
+   módulo.~~ Decidido: entra no termo de adesão, como cláusula destacada, assinado à mão (Fábio,
+   21/12; em 20/12 tinha ficado no celular, com o desenho e a selfie).
 3. Ciente da escala: um documento por semana publicada e por alteração, como é hoje? Fica para o
    acoplamento (decisão 10).
 4. ~~Termo de adesão em papel: data em branco ou impressa.~~ Decidido: impressa, a da emissão.
@@ -353,33 +368,71 @@ melhorando (Fábio, 20/12).
 11. ~~Até quando vale o link mandado por e-mail.~~ Decidido: enquanto o documento existir
     (processo simples).
 
-## Anexo A: termo de adesão à assinatura eletrônica (texto aprovado em 20/12)
+## Anexo A: termo de adesão à assinatura eletrônica e ao uso do rosto (texto revisto em 21/12)
 
 Genérico: serve para qualquer pessoa (cliente, fornecedor, parceiro, colaborador…). É uma adesão
 ao sistema: "confio no sistema e reconheço como válido tudo o que for assinado nele", em nome da
 empresa que fornece o sistema, valendo com ela e com qualquer empresa a que ela preste serviço
-pelo sistema; empresa nova não pede termo novo. Só a pessoa assina, à mão. Substitui o texto de
-19/12 (só colaborador, uma empresa, usuário, senha e RH) e o de 20/12 com a lista das três
-empresas. {fornecedora} = FDF Serviços Administrativos Ltda-EPP, CNPJ 09.652.450/0001-33
-(Fábio, 20/12). {sistema} = MGsis (Fábio, 20/12).
+pelo sistema; empresa nova não pede termo novo. Só a pessoa assina, à mão, uma vez, no fim.
+Substitui o texto de 19/12 (só colaborador, uma empresa, usuário, senha e RH), o de 20/12 com a
+lista das três empresas e o de 20/12 sem o rosto. {fornecedora} = FDF Serviços Administrativos
+Ltda-EPP, CNPJ 09.652.450/0001-33 (Fábio, 20/12). {sistema} = MGsis (Fábio, 20/12).
 
-> **Termo de adesão à assinatura eletrônica**
+A cláusula 6 é a do rosto (Fábio, 21/12): o termo da LGPD versão 2 (TASK-320), num quadro
+destacado das outras cláusulas (LGPD, art. 8º, § 1º, e art. 11, I). Autoriza a {fornecedora} e as
+empresas que ela atende pelo sistema, como o item 1, e não mais a filial do colaborador ou de quem
+emite.
+
+Revisão de 21/12 (análise pedida pelo Fábio, "legal e genérico, para não refazer quando entrar
+funcionalidade nova"):
+
+- O que podia anular o consentimento (LGPD, art. 9º, § 1º): a frase "a imagem não é guardada" não
+  batia com o sistema, que guarda a selfie na página de evidências de quem assina documento sem
+  rosto marcado (`RostoConfirmacaoService::conferir`).
+- O que faltava informar: o tempo de guarda, os direitos do art. 18 e que retirar é de graça
+  (art. 8º, § 5º, e art. 9º).
+- Saiu "e as versões novas desses documentos" do item 1: lida como aceitar mudança sem assinar,
+  é abusiva (CDC, art. 51, XIII; CLT, art. 468) e não acrescentava nada.
+- O termo diz que é opcional: o consentimento de empregado só se sustenta com alternativa sem
+  prejuízo (o ponto com usuário e senha).
+- Genérico: o rosto tem uma finalidade só, confirmar que é a pessoa para evitar fraude, com as
+  operações como exemplo. Uso novo dentro dela não pede aceite novo (art. 9º, § 2º); a lei só proíbe
+  a autorização genérica, sem finalidade (art. 8º, § 4º). O item 2 aceita outros meios de assinar;
+  saíram os 60 dias da foto do ponto e o "em PDF" da cópia.
+- Não é parecer de advogado: antes de imprimir em série, vale a leitura do advogado da empresa.
+- Menor de 18 anos: o termo não muda; o menor não consente sozinho (LGPD, art. 14; Código Civil,
+  arts. 3º e 4º), então a tela da pessoa alerta quem é menor e o RH emite um documento à parte para
+  o responsável legal assinar (Fábio, 21/12).
+
+> **Termo de adesão à assinatura eletrônica e ao uso do rosto**
 >
 > Eu, {nome}, CPF {cpf}, declaro que:
 >
 > 1. Confio no sistema {sistema}, fornecido por {fornecedora}, {CNPJ}, e reconheço como válido
 >    tudo o que eu assinar eletronicamente nele, com ela ou com qualquer empresa a que ela preste
->    serviço pelo sistema, e as versões novas desses documentos. Essas assinaturas têm o mesmo
->    valor da minha assinatura à mão (MP nº 2.200-2/2001, art. 10, § 2º).
-> 2. Assino pelos meios que o sistema oferecer, sempre confirmando com a foto do meu rosto
->    (selfie). O sistema registra a data e a hora, o aparelho e o endereço de internet (IP) de
->    cada assinatura, e guarda o documento exatamente como foi assinado.
+>    serviço pelo sistema. Essas assinaturas têm o mesmo valor da minha assinatura à mão (MP nº
+>    2.200-2/2001, art. 10, § 2º).
+> 2. Assino pelos meios que o sistema oferecer, como o desenho da assinatura e a foto do meu rosto
+>    na hora (selfie). O sistema registra a data e a hora, o aparelho e o endereço de internet (IP)
+>    de cada assinatura, e guarda o documento exatamente como foi assinado.
 > 3. Os meios de assinar são pessoais: não os empresto a ninguém. Se eu desconfiar que outra
 >    pessoa assinou por mim, aviso {fornecedora} na hora.
-> 4. Recebo uma cópia em PDF de cada documento que assinar no sistema e posso pedir outra à
->    empresa do documento quando quiser.
-> 5. Posso retirar esta adesão avisando {fornecedora}. A partir daí, assino os documentos novos
->    em papel, e o que já assinei no sistema continua valendo.
+> 4. Recebo uma cópia de cada documento que assinar no sistema e posso pedir outra à empresa do
+>    documento quando quiser.
+> 5. Este termo é opcional. Posso retirá-lo quando quiser, de graça, avisando {fornecedora} ou
+>    qualquer empresa atendida por ela pelo sistema. A partir daí, assino os documentos novos em
+>    papel, o meu rosto deixa de ser usado (cláusula 6) e o que já assinei no sistema continua
+>    valendo.
+>
+> | **Cláusula destacada: uso do meu rosto (dado biométrico)** |
+> |---|
+> | 6. Autorizo {fornecedora} e as empresas a que ela preste serviço pelo sistema a usar as fotos do meu rosto do meu cadastro para: a) confirmar que sou eu sempre que o sistema pedir a minha identificação ou a minha assinatura, para evitar fraude, por exemplo ao assinar um documento, comprar ou autorizar uma compra, bater o ponto ou aprovar uma operação; b) me identificar, mostrando a foto do meu cadastro para quem me atende. |
+> | Para conferir, o sistema transforma a foto numa assinatura numérica do rosto, compara com o rosto na câmera e pode pedir gestos, como piscar ou virar o rosto, para mostrar que sou uma pessoa de verdade. A foto da câmera só fica guardada quando serve de prova, como na página de evidências de um documento que assinei. |
+> | Os dados do meu rosto ficam no sistema só para essas finalidades, pelo tempo necessário a elas ou que a lei exigir, e não são vendidos nem repassados a ninguém de fora, salvo quando a lei ou a Justiça exigir. |
+> | Se eu retirar este termo, a assinatura do meu rosto é apagada e as fotos deixam de confirmar a minha identidade, mas podem continuar no cadastro para me identificar, se eu não pedir para apagá-las. Aí confirmo a minha identidade de outra forma (no ponto, com usuário e senha). |
+> | Posso pedir de graça, a {fornecedora} ou a qualquer dessas empresas, para ver, corrigir ou apagar os meus dados, e os outros direitos do art. 18 da LGPD. |
+> | A foto tirada na batida do ponto como prova da batida segue as regras do ponto e não depende deste termo. |
+> | Este termo substitui o que eu tiver assinado antes sobre o uso do meu rosto. |
 >
 > {cidade da filial}, {data da emissão}
 >
@@ -470,3 +523,33 @@ repositório). Aqui com os campos do modelo.
 - Menor de 18 e gestante: o acordo não fala nada. O RH decide quem tem banco; o ponto só avisa
   (TASK-336, critérios #4 e #5).
 - Sem cláusula de revogação geral; sem testemunhas.
+
+## Anexo C: autorização do responsável legal (texto aprovado em 21/12)
+
+Para a pessoa menor de 18 anos (fase 4). Sai pela FDF, em nome do menor; o responsável preenche à
+mão o nome, o CPF e o parentesco e assina. Só remete ao termo de adesão (anexo A), sem repetir as
+regras: mudar o termo não pede autorização nova. {nascimento} é o campo "Data de nascimento" da
+pessoa.
+
+> **Autorização do responsável legal**
+>
+> Eu, ______________________________________, CPF ____________________, responsável legal por
+> {nome}, CPF {cpf}, nascido(a) em {nascimento}, na condição de ____________________ (mãe, pai,
+> tutor ou guardião), declaro que li o termo de adesão à assinatura eletrônica e ao uso do rosto de
+> {nome} e:
+>
+> 1. Autorizo {nome} a aderir à assinatura eletrônica no sistema {sistema}, fornecido por
+>    {fornecedora}, {CNPJ}, como está no termo de adesão, e confirmo, como responsável, a
+>    assinatura dele(a) naquele termo.
+> 2. Dou o meu consentimento, como responsável, para o uso das fotos do rosto de {nome} descrito na
+>    cláusula 6 do termo, com as mesmas finalidades, regras e direitos (LGPD, art. 14).
+> 3. Posso retirar esta autorização quando quiser, de graça, avisando {fornecedora} ou qualquer
+>    empresa atendida por ela pelo sistema. A partir daí, vale para {nome} o que o termo diz para
+>    quem o retira.
+> 4. Esta autorização vale até {nome} completar 18 anos; a partir daí, vale só o termo assinado
+>    por ele(a).
+>
+> {cidade da filial}, {data da emissão}
+>
+> ______________________________
+> Assinatura do responsável legal

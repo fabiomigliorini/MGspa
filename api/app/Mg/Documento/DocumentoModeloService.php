@@ -35,7 +35,8 @@ class DocumentoModeloService
         abort_if(
             !$dados['papel'] && $exigem,
             422,
-            'O ' . implode(' e o ', $exigem) . ' usa este modelo e é assinado à mão: escolha outro modelo em Integrações dos documentos antes.'
+            'Este modelo está em ' . implode(' e em ', $exigem) . (count($exigem) > 1 ? ', que se assinam' : ', que se assina')
+                . ' à mão: escolha outro modelo em Integrações dos documentos antes.'
         );
         $modelo->update([
             'documentomodelo' => trim($dados['documentomodelo']),

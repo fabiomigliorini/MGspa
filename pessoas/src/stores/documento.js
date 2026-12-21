@@ -196,11 +196,11 @@ export const documentoStore = defineStore('documento', {
 
     // --- NA TELA DA PESSOA ---
 
-    // Os documentos que a pessoa assina, de qualquer situação
+    // Os documentos que a pessoa assina, de qualquer situação, e a idade dela (o alerta do menor)
     async documentosDaPessoa(codpessoa) {
       try {
         const ret = await api.get('v1/documento', { params: { codpessoa } })
-        return ret.data.data
+        return { documentos: ret.data.data, idade: ret.data.idade ?? null }
       } catch (error) {
         notificaErro(error, 'Erro ao carregar os documentos')
         return null
@@ -218,6 +218,23 @@ export const documentoStore = defineStore('documento', {
         return this.documento
       } catch (error) {
         notificaErro(error, 'Erro ao emitir o termo de adesão')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // A autorização do responsável legal, para a pessoa menor de idade
+    async emitirAutorizacao(codpessoa) {
+      if (this.salvando) return null
+      this.salvando = true
+      try {
+        const ret = await api.post('v1/documento/autorizacao-responsavel', { codpessoa })
+        this.documento = ret.data.data
+        notificaOk('Autorização do responsável emitida')
+        return this.documento
+      } catch (error) {
+        notificaErro(error, 'Erro ao emitir a autorização do responsável')
         return null
       } finally {
         this.salvando = false

@@ -32,6 +32,7 @@ class DocumentoCampoService
             'pessoa.seriectps' => 'Série da carteira de trabalho',
             'pessoa.endereco' => 'Endereço',
             'pessoa.cidade' => 'Cidade',
+            'pessoa.nascimento' => 'Data de nascimento',
         ],
         'Filial' => [
             'filial.razaosocial' => 'Razão social',
@@ -117,6 +118,7 @@ class DocumentoCampoService
             'pessoa.seriectps' => $pessoa->seriectps,
             'pessoa.endereco' => static::endereco($pessoa),
             'pessoa.cidade' => static::cidade($pessoa),
+            'pessoa.nascimento' => $pessoa->nascimento ? Carbon::parse($pessoa->nascimento)->format('d/m/Y') : null,
             'filial.razaosocial' => $empresa->pessoa,
             'filial.documento' => static::documento($empresa),
             'filial.endereco' => static::endereco($empresa),
@@ -261,7 +263,7 @@ class DocumentoCampoService
     private static function pessoa(int $codpessoa): object
     {
         $p = DB::selectOne('
-            SELECT p.pessoa, p.fisica, p.cnpj, p.rg, p.ctps, p.seriectps,
+            SELECT p.pessoa, p.fisica, p.cnpj, p.rg, p.ctps, p.seriectps, p.nascimento,
                    p.endereco, p.numero, p.complemento, p.bairro, p.cep,
                    c.cidade, e.sigla AS uf
             FROM tblpessoa p

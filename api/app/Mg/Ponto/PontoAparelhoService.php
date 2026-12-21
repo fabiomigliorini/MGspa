@@ -13,7 +13,7 @@ use Mg\Midia\MidiaTamanho;
 use Mg\Midia\MidiaTipo;
 use Mg\Ocorrencia\OcorrenciaService;
 use Mg\Pdv\Pdv;
-use Mg\Pessoa\PessoaConsentimentoService;
+use Mg\Documento\DocumentoIntegracaoService;
 use Mg\Ponto\Mail\ComprovantePontoMail;
 use Mg\Usuario\Usuario;
 
@@ -78,14 +78,15 @@ class PontoAparelhoService
 
     /**
      * Compara com os rostos dos colaboradores contratados hoje que batem ponto, com o
-     * termo da LGPD em vigor (a versão atual: quem só assinou a anterior bate com
-     * usuário e senha, TASK-320) e a foto fora da lixeira. Um por pessoa, o mais parecido
-     * primeiro. Com $codpessoa, só os rostos dela.
+     * termo de adesão assinado (o uso do rosto está nele; sem ele, bate com usuário e
+     * senha, doc-11) e a foto fora da lixeira. Um por pessoa, o mais parecido primeiro.
+     * Com $codpessoa, só os rostos dela.
      */
     private static function comparar(array $assinatura, string $modelo, ?int $codpessoa = null): array
     {
         $vetor = static::vetor($assinatura);
-        $params = ['q' => $vetor, 'modelo' => $modelo, 'versao' => PessoaConsentimentoService::VERSAO];
+        $params = ['q' => $vetor, 'modelo' => $modelo];
+        $termo = DocumentoIntegracaoService::sqlTemTermo('p.codpessoa');
         $filtro = '';
         if ($codpessoa) {
             $filtro = 'AND p.codpessoa = :codpessoa';
@@ -106,10 +107,7 @@ class PontoAparelhoService
             WHERE c.bateponto
               AND c.contratacao <= current_date
               AND (c.rescisao IS NULL OR c.rescisao >= current_date)
-              AND EXISTS (
-                SELECT 1 FROM tblpessoaconsentimento pc
-                WHERE pc.codpessoa = p.codpessoa AND pc.retirada IS NULL AND pc.versao = :versao
-              )
+              AND {$termo}
               {$filtro}
             ORDER BY p.codpessoa, s.semelhanca DESC, c.codcolaborador DESC
         ", $params);

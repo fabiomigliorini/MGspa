@@ -225,7 +225,11 @@ watch(
                   class="col-12"
                   v-if="user.temAlgumaPermissao(['Recursos Humanos', 'Gerente', 'Financeiro'])"
                 >
-                  <card-documentos :codpessoa="sPessoa.item.codpessoa" />
+                  <!-- a data de nascimento muda o alerta do menor: o card carrega de novo -->
+                  <card-documentos
+                    :codpessoa="sPessoa.item.codpessoa"
+                    :key="sPessoa.item.nascimento"
+                  />
                 </div>
 
                 <!-- CONTA -->

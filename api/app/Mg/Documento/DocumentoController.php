@@ -18,7 +18,12 @@ class DocumentoController extends Controller
     {
         Autorizador::autoriza(static::GRUPOS);
         $filtro = $request->only(['situacao', 'codfilial', 'coddocumentomodelo', 'codpessoa', 'de', 'ate']);
-        return response()->json(['data' => DocumentoService::listar($filtro)]);
+        $ret = ['data' => DocumentoService::listar($filtro)];
+        // no card Documentos da pessoa: a idade, para o alerta do menor de 18 anos
+        if (!empty($filtro['codpessoa'])) {
+            $ret['idade'] = DocumentoIntegracaoService::idade((int) $filtro['codpessoa']);
+        }
+        return response()->json($ret);
     }
 
     // Os campos do cadastro que o editor do modelo insere no texto
@@ -105,6 +110,15 @@ class DocumentoController extends Controller
         Autorizador::autoriza(static::GRUPOS);
         $request->validate(['codpessoa' => 'required|integer'], ['codpessoa.required' => 'Informe a pessoa.']);
         $documento = DB::transaction(fn () => DocumentoIntegracaoService::emitirTermo((int) $request->codpessoa));
+        return new DocumentoResource(static::carregar($documento->coddocumento));
+    }
+
+    // A tela da pessoa menor de idade emite a autorização do responsável legal
+    public function autorizacaoResponsavel(Request $request)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        $request->validate(['codpessoa' => 'required|integer'], ['codpessoa.required' => 'Informe a pessoa.']);
+        $documento = DB::transaction(fn () => DocumentoIntegracaoService::emitirAutorizacao((int) $request->codpessoa));
         return new DocumentoResource(static::carregar($documento->coddocumento));
     }
 

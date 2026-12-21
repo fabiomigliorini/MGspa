@@ -1,8 +1,8 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
 
-// Quadro da assinatura desenhada com o dedo: cientes da escala e do ponto (doc-10) e o termo da
-// LGPD do rosto (TASK-82).
+// Quadro da assinatura desenhada com o dedo: cientes da escala e do ponto (doc-10) e os
+// documentos assinados no celular (TASK-337).
 // O pai lê a assinatura em SVG com svg(); vazio diz se já tem traço.
 //
 // girado: o quadro ocupa a janela de tela cheia desenhada de lado (90 graus no sentido do

@@ -4,7 +4,6 @@ import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 import MgGaleria from '@components/midia/MgGaleria.vue'
-import MgTermoRosto from '@components/midia/MgTermoRosto.vue'
 import { MODELO, assinaturaDoRosto } from '@components/midia/rosto'
 
 // Galeria de fotos da pessoa (TASK-82), com vida própria: recebe só o codpessoa e faz tudo pela
@@ -13,9 +12,10 @@ import { MODELO, assinaturaDoRosto } from '@components/midia/rosto'
 // Financeiro); ver, todo usuário logado. A principal é o avatar: depois de mexer, avisa o
 // avatarPessoaStore, e todo MgAvatarPessoa da pessoa se atualiza.
 // Rosto (só pessoa física): o botão de rosto na janela da foto marca ou desmarca. Marcar pede o
-// termo da LGPD assinado (sem ele, o termo abre antes) e a Human confere que a foto tem um rosto
-// só, gerando aqui a assinatura do rosto que a API guarda. Girar ou cortar uma foto de rosto
-// recalcula a assinatura na foto nova. O termo também abre pelo botão no título do card.
+// termo de adesão assinado, que traz o uso do rosto (TASK-337, doc-11): sem ele, o botão fica
+// desabilitado com o motivo, e o termo se emite no card Documentos da pessoa. A Human confere que
+// a foto tem um rosto só, gerando aqui a assinatura do rosto que a API guarda. Girar ou cortar uma
+// foto de rosto recalcula a assinatura na foto nova.
 // Os slots `marca` e `acoes` do MgGaleria continuam abertos para quem usa.
 const props = defineProps({
   codpessoa: { type: [Number, String], required: true },
@@ -29,11 +29,12 @@ const imagens = ref([])
 const pode = ref(false)
 const carregando = ref(false)
 const fisica = ref(false)
-const codpessoaconsentimento = ref(null)
+// o termo de adesão assinado: sem ele, nenhuma foto vira rosto
 const termo = ref(false)
 const conferindo = ref(false)
-// a foto que esperava o termo ser assinado para virar rosto
-let esperandoTermo = null
+
+const SEM_TERMO =
+  'Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos.'
 
 // Sem o multipart, o Content-Type json padrão da instância faz o axios converter o FormData em
 // JSON e a foto não chega. E upload de foto no celular passa fácil dos 15 s do padrão.
@@ -55,7 +56,7 @@ function aplicar(ret) {
   }))
   pode.value = !!ret.data.pode
   fisica.value = !!ret.data.fisica
-  codpessoaconsentimento.value = ret.data.codpessoaconsentimento || null
+  termo.value = !!ret.data.termo
 }
 
 async function carregar() {
@@ -159,29 +160,8 @@ function alternarRosto(img) {
     }).catch(() => null)
     return
   }
-  if (!codpessoaconsentimento.value) {
-    esperandoTermo = img
-    termo.value = true
-    return
-  }
+  if (!termo.value) return
   marcarRosto(img)
-}
-
-function termoAssinou(ativo) {
-  codpessoaconsentimento.value = ativo?.codpessoaconsentimento || null
-  const img = esperandoTermo
-  esperandoTermo = null
-  if (img && codpessoaconsentimento.value) marcarRosto(img)
-}
-
-function termoFechou(aberto) {
-  if (!aberto) esperandoTermo = null
-}
-
-// sem o termo, as fotos deixaram de ser rosto: a galeria vem de novo
-function termoRetirou() {
-  codpessoaconsentimento.value = null
-  carregar()
 }
 
 // Girar ou cortar uma foto de rosto: a foto nova vai com a assinatura recalculada; se ela não
@@ -227,20 +207,6 @@ defineExpose({
     :ordenar="ordenar"
     :excluir="excluir"
   >
-    <template #cabecalho>
-      <q-btn
-        v-if="fisica"
-        flat
-        dense
-        round
-        size="sm"
-        color="grey-7"
-        icon="policy"
-        @click="termo = true"
-      >
-        <q-tooltip>Termo do rosto (LGPD)</q-tooltip>
-      </q-btn>
-    </template>
     <template #marca="{ imagem }">
       <q-avatar v-if="imagem.rosto" size="22px" color="white" text-color="primary" icon="face">
         <q-tooltip>Rosto</q-tooltip>
@@ -248,31 +214,27 @@ defineExpose({
       <slot name="marca" :imagem="imagem" />
     </template>
     <template #acoes="{ imagem }">
-      <q-btn
-        v-if="fisica && pode"
-        flat
-        dense
-        round
-        size="sm"
-        :color="imagem.rosto ? 'primary' : 'grey-7'"
-        icon="face"
-        :loading="conferindo"
-        @click="alternarRosto(imagem)"
-      >
-        <q-tooltip>{{ imagem.rosto ? 'É rosto: tocar desmarca' : 'Marcar como rosto' }}</q-tooltip>
-      </q-btn>
+      <!-- o span leva o tooltip: o botão desabilitado não recebe o mouse -->
+      <span v-if="fisica && pode">
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          :color="imagem.rosto ? 'primary' : 'grey-7'"
+          icon="face"
+          :loading="conferindo"
+          :disable="!imagem.rosto && !termo"
+          @click="alternarRosto(imagem)"
+        />
+        <q-tooltip>
+          {{ imagem.rosto ? 'É rosto: tocar desmarca' : termo ? 'Marcar como rosto' : SEM_TERMO }}
+        </q-tooltip>
+      </span>
       <q-icon v-else-if="imagem.rosto" name="face" color="primary" size="sm">
         <q-tooltip>É rosto</q-tooltip>
       </q-icon>
       <slot name="acoes" :imagem="imagem" />
     </template>
   </MgGaleria>
-
-  <MgTermoRosto
-    v-model="termo"
-    :codpessoa="codpessoa"
-    @assinou="termoAssinou"
-    @retirou="termoRetirou"
-    @update:model-value="termoFechou"
-  />
 </template>
