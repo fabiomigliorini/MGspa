@@ -192,7 +192,8 @@ class DocumentoIntegracaoService
 
     /**
      * O termo de adesão sai com a foto do rosto: o modelo precisa do campo "Foto do rosto", e a
-     * foto é a principal que a tela da pessoa conferiu (só ela confere o rosto, no navegador).
+     * foto é a principal, em 3:4, que a tela da pessoa conferiu (só ela confere o rosto, no
+     * navegador).
      */
     public static function recusaTermoSemFoto(int $coddocumentomodelo, int $codpessoa, ?int $codpessoamidia): void
     {
@@ -203,6 +204,11 @@ class DocumentoIntegracaoService
         );
         $principal = PessoaMidiaService::fotoPrincipal($codpessoa);
         abort_unless($principal, 422, 'Sem foto no cadastro: tire a foto no card Fotos antes de emitir o termo.');
+        abort_unless(
+            PessoaMidiaService::retrato($principal->Midia),
+            422,
+            'A foto principal precisa ser 3:4: corte ou tire outra no card Fotos antes de emitir o termo.'
+        );
         abort_unless(
             $codpessoamidia,
             422,

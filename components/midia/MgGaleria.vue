@@ -10,22 +10,27 @@ import { temCamera } from '@components/midia/camera'
 
 // Galeria de fotos (TASK-82): o card com a grade de arrastar, a janela da foto (principal,
 // girar ou cortar, excluir) e o editor para a foto nova. O Adicionar foto abre a câmera, com o
-// Carregar foto para escolher um arquivo; sem câmera no aparelho, vai direto para o arquivo. Base da midia: não sabe de API nem de
-// permissão. O componente do contexto (MgGaleriaPessoa) passa as fotos, o `podeEditar` e as
-// funções que falam com a API; cada uma devolve uma Promise, e a galeria só fecha o editor ou a
-// janela quando ela resolve (no erro, quem chamou avisa e a galeria fica como estava).
+// Carregar foto para escolher um arquivo; sem câmera no aparelho, vai direto para o arquivo. No
+// celular e no tablet, abre direto a câmera do próprio aparelho, que tira a foto inteira, de pé e
+// com foco e flash (a embutida tira um quadro do vídeo deitado); a foto vai para o editor.
+// Base da midia: não sabe de API nem de permissão. O componente do contexto (MgGaleriaPessoa)
+// passa as fotos, o `podeEditar` e as funções que falam com a API; cada uma devolve uma Promise,
+// e a galeria só fecha o editor ou a janela quando ela resolve (no erro, quem chamou avisa e a
+// galeria fica como estava).
 // Cada foto: { id, url: { thumb, card, detalhe, full }, principal, largura, altura, bytes, criacao,
 // trava }. `trava` é o motivo de a foto não poder ser girada, cortada nem excluída: com ele, os
 // botões ficam desabilitados e o motivo vai no tooltip.
 // Slots, com { imagem }: `marca` (ícone no canto da miniatura, ao lado da estrela) e `acoes` (na
 // janela da foto, ao lado da estrela, como o rosto; recebe também `podeEditar`). E `cabecalho`
 // (botão a mais no título do card, antes do +).
+// `retrato`: as fotos são 3:4 (pessoa física): a grade mostra em 3:4 e o editor corta só em 3:4.
 // O app que usa precisa do `sortablejs` e do `cropperjs` no package.json e do alias no
 // quasar.config.js.
 const props = defineProps({
   imagens: { type: Array, default: () => [] },
   titulo: { type: String, default: 'Fotos' },
   podeEditar: { type: Boolean, default: false },
+  retrato: { type: Boolean, default: false },
   carregando: { type: Boolean, default: false },
   incluir: { type: Function, default: null },
   substituir: { type: Function, default: null },
@@ -157,6 +162,7 @@ function confirmarExcluir() {
 
 // ===== Foto nova: câmera ou arquivo =====
 const inputArquivo = ref(null)
+const inputCameraNativa = ref(null)
 const camera = ref(false)
 // sabido antes do clique: a escolha de arquivo só abre dentro do clique, sem esperar nada
 const aparelhoTemCamera = ref(false)
@@ -166,7 +172,8 @@ onMounted(async () => {
 })
 
 function adicionar() {
-  if (aparelhoTemCamera.value) camera.value = true
+  if ($q.platform.is.mobile) inputCameraNativa.value?.click()
+  else if (aparelhoTemCamera.value) camera.value = true
   else escolherArquivo()
 }
 
@@ -268,7 +275,7 @@ defineExpose({ abrirPrincipal, adicionar })
           <div v-for="(img, i) in lista" :key="img.id" class="col-4 col-sm-2">
             <q-img
               :src="img.url.card"
-              :ratio="1"
+              :ratio="retrato ? 3 / 4 : 1"
               class="rounded-borders cursor-pointer bg-grey-3"
               @click="abrir(i)"
             >
@@ -298,6 +305,15 @@ defineExpose({ abrirPrincipal, adicionar })
       ref="inputArquivo"
       type="file"
       accept="image/jpeg,image/png,image/webp"
+      class="hidden"
+      @change="arquivoEscolhido"
+    />
+    <!-- no celular: a câmera do aparelho, a de trás -->
+    <input
+      ref="inputCameraNativa"
+      type="file"
+      accept="image/*"
+      capture="environment"
       class="hidden"
       @change="arquivoEscolhido"
     />
@@ -385,6 +401,7 @@ defineExpose({ abrirPrincipal, adicionar })
     :arquivo="arquivoEditor"
     :titulo="tituloEditor"
     :salvando="salvando"
+    :proporcoes="retrato ? ['retrato'] : undefined"
     @salvar="salvarEditor"
   />
 </template>

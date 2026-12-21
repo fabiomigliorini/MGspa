@@ -233,10 +233,6 @@ class PessoaMidiaService
         }
     }
 
-    /**
-     * O avatar, para o MgAvatarPessoa: as URLs prontas (ou nulas, sem foto),
-     * a fantasia para a inicial e se e' fisica, para o icone.
-     */
     /** A foto principal da galeria, se está ativa (fora da lixeira). */
     public static function fotoPrincipal(int $codpessoa): ?PessoaMidia
     {
@@ -248,6 +244,21 @@ class PessoaMidiaService
         return $pm && $pm->Midia && empty($pm->Midia->inativo) ? $pm : null;
     }
 
+    /**
+     * A foto e' 3:4, de pe' (como a 3x4 de documento), com 1% de folga para o
+     * arredondamento dos pixels: a de pessoa fisica e' sempre assim, e o termo
+     * de adesao so' sai com a principal assim.
+     */
+    public static function retrato(Midia $midia): bool
+    {
+        return $midia->largura > 0 && $midia->altura > 0
+            && abs($midia->largura / $midia->altura - 3 / 4) <= 0.01;
+    }
+
+    /**
+     * O avatar, para o MgAvatarPessoa: as URLs prontas (ou nulas, sem foto),
+     * a fantasia para a inicial e se e' fisica, para o icone.
+     */
     public static function avatar(Pessoa $pessoa): array
     {
         $url = null;

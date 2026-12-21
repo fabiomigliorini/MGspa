@@ -11,7 +11,8 @@ import { documentoStore, COR_SITUACAO, ICONE_SITUACAO } from 'src/stores/documen
 // Os documentos que a pessoa assina (TASK-337, doc-11) e o termo de adesão: quem não assinou
 // ganha o aviso e o botão de emitir o termo, pela FDF, com o modelo das integrações. O termo traz
 // o uso do rosto: sem ele, nenhuma foto vira rosto. Ele imprime a foto principal, e o botão confere
-// antes, com a Human, que ela tem um rosto só e legível; sem foto, o botão fica desabilitado. O menor de 18 anos (pela data de nascimento)
+// antes, com a Human, que ela tem um rosto só e legível; sem foto, ou com a foto fora de 3:4, o
+// botão fica desabilitado com o motivo. O menor de 18 anos (pela data de nascimento)
 // ganha o alerta e o botão de emitir a autorização do responsável legal, até ela estar assinada.
 // É só alerta: não bloqueia o termo nem o rosto.
 
@@ -27,11 +28,17 @@ const avatar = useAvatarPessoaStore()
 
 const documentos = ref([])
 const idade = ref(null)
-// a foto principal: { codpessoamidia, url }
+// a foto principal: { codpessoamidia, url, retrato }
 const foto = ref(null)
 const conferindo = ref(false)
 
-const SEM_FOTO = 'Sem foto no cadastro: tire a foto no card Fotos antes de emitir o termo'
+// o motivo de o termo não poder sair agora, ou nulo
+const semTermo = computed(() => {
+  if (!foto.value) return 'Sem foto no cadastro: tire a foto no card Fotos antes de emitir o termo'
+  if (!foto.value.retrato)
+    return 'A foto principal precisa ser 3:4: corte ou tire outra no card Fotos antes de emitir o termo'
+  return null
+})
 
 const MAIORIDADE = 18
 
@@ -123,11 +130,11 @@ onMounted(carregar)
           size="sm"
           color="grey-7"
           icon="history_edu"
-          :disable="!foto"
+          :disable="!!semTermo"
           :loading="salvando || conferindo"
           @click="emitirTermo()"
         />
-        <q-tooltip>{{ foto ? 'Emitir o termo de adesão' : SEM_FOTO }}</q-tooltip>
+        <q-tooltip>{{ semTermo || 'Emitir o termo de adesão' }}</q-tooltip>
       </span>
     </q-item-label>
     <q-list separator>

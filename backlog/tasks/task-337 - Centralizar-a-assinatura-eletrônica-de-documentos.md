@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-19 22:30'
-updated_date: '2026-12-21 22:08'
+updated_date: '2026-12-21 22:36'
 labels:
   - pessoas
 dependencies: []
@@ -31,6 +31,7 @@ Muita coisa vai ser assinada no sistema: o acordo de jornada 5x2 e banco de hora
 - [x] #7 Termo de adesão numa página, com a foto principal impressa onde o texto a autoriza; sem foto não emite, e ao anexar o papel a foto vira o rosto
 - [x] #8 Rosto é uma foto só, a impressa no termo: a galeria não marca rosto, e a foto do termo não se exclui, gira nem corta enquanto o termo valer
 - [ ] #9 Foto do papel assinado abre no editor da galeria (livre, com a foto inteira) para cortar as bordas antes de anexar; PDF vai direto
+- [x] #10 Foto de pessoa física em 3:4: o editor corta só em 3:4, o termo só sai com a principal em 3:4 e a imprime em 3 × 4 cm, e no celular o + abre a câmera do aparelho
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -81,4 +82,6 @@ Teste do acordo com o texto revisto (21/12, dev, numa transação desfeita; os d
 Acordo 5x2 (21/12): EMPREGADOR(A) no lugar de EMPREGADORA, porque o Vitorio Migliorini é pessoa física; nas cláusulas, 'o(a) empregador(a)' (Primeira, d; Quinta; fecho). Modelo 12 do dev e doc-11 anexo B. Testado de novo emitindo para os 11 e concluindo um com o A1 (transação desfeita).
 
 Papel assinado no editor (21/12, pedido do Fábio): ao anexar o papel, a foto (JPG ou PNG) abre no MgUpload, o editor da galeria, na proporção livre e com o corte cobrindo a foto inteira (props novas proporcaoInicial e cobertura; a galeria e o avatar do grupo seguem quadrada e 80%), para cortar as bordas, girar e endireitar. Salvar leva à confirmação de sempre; o editor fica aberto até o papel entrar, e cancelar a confirmação ou falhar a leitura do rosto volta ao corte. O PDF vai direto para a confirmação. A foto sai com no máximo 2048 px no lado maior (o padrão do editor).
+
+Foto 3:4 (21/12, Fábio, doc-11): a foto de pessoa física é 3:4, como a 3x4 de documento. O `MgUpload` ganhou `proporcoes` (com uma só, a escolha some) e o `MgGaleria` o `retrato`, que o `MgGaleriaPessoa` liga na pessoa física: o editor corta só em 3:4 e a grade mostra em 3:4; logotipo e grupo econômico continuam com Quadrada e Livre. O termo só sai com a principal em 3:4 (`PessoaMidiaService::retrato`, 1% de folga; o botão do card Documentos desabilita com o motivo e a API recusa) e a imprime com 4 cm de altura (3 × 4 cm). No celular, o + do card Fotos abre direto a câmera do aparelho (`capture="environment"`) e a foto vai para o editor; no computador continua a câmera embutida. Testado (21/12) com a pessoa 224 e o termo 30 cancelado por alguns minutos: foto quadrada recusada no botão e na API; foto nova pelo editor sem escolha de proporção, saindo 351 × 468; termo 77 numa página com a foto de 30 × 40 mm; Pixel 7 emulado abrindo a câmera do aparelho e o editor 3:4. Tudo desfeito e conferido com o backup (termo 77 e foto 15 apagados; termo 30, fotos, principal e e-mail restaurados).
 <!-- SECTION:NOTES:END -->

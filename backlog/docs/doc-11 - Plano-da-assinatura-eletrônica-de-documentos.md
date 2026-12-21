@@ -347,6 +347,14 @@ para tentar de novo. Enquanto o termo vale, pendente ou assinado, a foto dele n�
 nem corta, com o motivo no botão; trocar o rosto é cancelar o termo e emitir outro com a foto nova.
 As permissões não mudaram: documento continua com RH, Gerente e Financeiro, e foto de colaborador
 só com o RH.
+**A foto de pessoa física é 3:4, como a 3x4 de documento** (Fábio, 21/12). O editor corta só em 3:4
+(logotipo e grupo econômico continuam com Quadrada e Livre), a galeria mostra as miniaturas em 3:4,
+e o termo só sai com a foto principal em 3:4: fora dela, o botão fica desabilitado com o motivo e a
+API recusa. No termo, a foto sai com 3 × 4 cm (prévia aprovada: cabe numa página). As fotos que já
+existem ficam como estão; as 3 de rosto da produção, quadradas, ficam até um termo novo. No celular,
+o + do card Fotos abre direto a câmera do aparelho (foto inteira, de pé, com foco e flash), sem o
+carregar foto; no computador continua a câmera embutida. A selfie de confirmar e de assinar continua
+embutida, por causa dos gestos.
 Na produção, só 7 dos 83 colaboradores ativos têm foto: o RH fotografa antes de emitir. A tela de
 emitir o termo em lote foi descartada (Fábio, 21/12): fica o botão do card Documentos da pessoa.
 

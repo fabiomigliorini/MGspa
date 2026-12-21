@@ -13,7 +13,8 @@ import MgGaleria from '@components/midia/MgGaleria.vue'
 // Rosto (só pessoa física): é uma foto só, a impressa no termo de adesão, que vira rosto ao anexar
 // o papel assinado (TASK-337, doc-11). A galeria não marca: o botão de rosto fica desabilitado,
 // com o motivo. Enquanto o termo vale, a foto dele vem com `trava` da API e não se exclui, gira
-// nem corta.
+// nem corta. A foto de pessoa física é 3:4, como a 3x4 de documento: a grade e o editor ficam
+// presos nela (o termo só sai com a principal em 3:4).
 // Os slots `marca` e `acoes` do MgGaleria continuam abertos para quem usa.
 const props = defineProps({
   codpessoa: { type: [Number, String], required: true },
@@ -118,6 +119,7 @@ defineExpose({
     ref="galeria"
     :imagens="imagens"
     :pode-editar="pode"
+    :retrato="fisica"
     :carregando="carregando"
     :incluir="incluir"
     :substituir="substituir"

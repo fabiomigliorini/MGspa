@@ -175,7 +175,8 @@ class DocumentoCampoService
             } elseif ($campo === 'pessoa.foto') {
                 $img = $doc->createElement('img');
                 $img->setAttribute('src', $valor);
-                $img->setAttribute('style', 'height: 30mm');
+                // 4 cm de altura: a foto 3:4 sai no tamanho da 3x4 de documento
+                $img->setAttribute('style', 'height: 40mm');
                 $span->parentNode->replaceChild($img, $span);
                 continue;
             }

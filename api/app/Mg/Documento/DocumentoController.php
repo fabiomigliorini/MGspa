@@ -30,6 +30,8 @@ class DocumentoController extends Controller
             $ret['foto'] = $foto ? [
                 'codpessoamidia' => $foto->codpessoamidia,
                 'url' => MidiaService::url($foto->Midia, MidiaTamanho::DETALHE),
+                // o termo só sai com a foto em 3:4
+                'retrato' => PessoaMidiaService::retrato($foto->Midia),
             ] : null;
         }
         return response()->json($ret);

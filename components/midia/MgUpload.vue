@@ -1,13 +1,15 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Cropper from 'cropperjs'
 
 // Editor da foto antes de subir (TASK-82): cortar, girar (90° nos botões e grau a grau na barra
-// de endireitar), zoom e proporção quadrada ou livre, com o Cropper.js v2. Base da midia: não sabe de API. Recebe o arquivo (o escolhido no
+// de endireitar), zoom e proporção (quadrada, 3:4 ou livre), com o Cropper.js v2. Base da midia: não sabe de API. Recebe o arquivo (o escolhido no
 // aparelho ou o full de uma foto salva) e devolve a foto já cortada em `salvar(blob)`; quem
 // chama sobe e fecha. A API guarda só a cortada: o que ficou fora do corte não volta.
-// Abre na proporção de `proporcaoInicial` (o papel assinado abre na livre) e com o corte cobrindo
-// `cobertura` da foto (o papel abre com a foto inteira, para cortar as bordas).
+// `proporcoes` são as que se pode escolher (com uma só, a escolha nem aparece: a foto de pessoa
+// física é sempre 3:4, como a 3x4 de documento). Abre na proporção de `proporcaoInicial` (o papel
+// assinado abre na livre) ou na primeira, e com o corte cobrindo `cobertura` da foto (o papel abre
+// com a foto inteira, para cortar as bordas).
 // O app que usa precisa do `cropperjs` no package.json e do alias no quasar.config.js.
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -16,18 +18,19 @@ const props = defineProps({
   salvando: { type: Boolean, default: false },
   // lado maior da foto que sai; a API ainda aplica o teto do tipo
   maxLado: { type: Number, default: 2048 },
-  proporcaoInicial: { type: String, default: 'quadrada' },
+  proporcoes: { type: Array, default: () => ['quadrada', 'livre'] },
+  proporcaoInicial: { type: String, default: null },
   cobertura: { type: Number, default: 0.8 },
 })
 
 const emit = defineEmits(['update:modelValue', 'salvar'])
 
 const area = ref(null)
-const proporcao = ref(props.proporcaoInicial)
-const opcoesProporcao = [
-  { label: 'Quadrada', value: 'quadrada' },
-  { label: 'Livre', value: 'livre' },
-]
+const PROPORCOES = { quadrada: ['Quadrada', 1], retrato: ['3:4', 3 / 4], livre: ['Livre', NaN] }
+const proporcao = ref(props.proporcaoInicial || props.proporcoes[0])
+const opcoesProporcao = computed(() =>
+  props.proporcoes.map((p) => ({ label: PROPORCOES[p][0], value: p })),
+)
 
 let cropper = null
 let src = null
@@ -55,14 +58,15 @@ const template = (cobertura) =>
 
 function aplicarProporcao() {
   const selecao = cropper?.getCropperSelection()
-  if (selecao) selecao.aspectRatio = proporcao.value === 'quadrada' ? 1 : NaN
+  if (selecao) selecao.aspectRatio = PROPORCOES[proporcao.value][1]
 }
 
 function montar() {
   if (!props.arquivo || !area.value) return
-  // foto nova começa reta
+  // foto nova começa reta, e na proporção inicial (quem usa pode ter mudado as proporções)
   endireitado = 0
   endireitar.value = 0
+  proporcao.value = props.proporcaoInicial || props.proporcoes[0]
   src = URL.createObjectURL(props.arquivo)
   const img = new Image()
   img.src = src
@@ -189,7 +193,12 @@ async function gerar(selecao, imagem) {
               <q-tooltip>Aumentar</q-tooltip>
             </q-btn>
           </div>
-          <q-option-group v-model="proporcao" inline :options="opcoesProporcao" />
+          <q-option-group
+            v-if="opcoesProporcao.length > 1"
+            v-model="proporcao"
+            inline
+            :options="opcoesProporcao"
+          />
         </div>
       </q-card-section>
       <q-separator inset />
