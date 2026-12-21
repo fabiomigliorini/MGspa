@@ -35,6 +35,8 @@ class DocumentoPdfService
             'margin_bottom' => $papel ? 12 : 20,
             'default_font' => 'dejavusans',
             'tempDir' => $tempDir,
+            // o texto justificado estica só os espaços entre as palavras, nunca entre as letras
+            'jSWord' => 1,
         ]);
         $mpdf->SetTitle($documento->titulo);
         $mpdf->WriteHTML(view('documento.pdf', [

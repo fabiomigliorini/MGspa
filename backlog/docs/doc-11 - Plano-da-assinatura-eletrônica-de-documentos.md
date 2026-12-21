@@ -492,10 +492,11 @@ repositório). Aqui com os campos do modelo.
 > **ACORDO INDIVIDUAL DE JORNADA 5x2 E BANCO DE HORAS**
 >
 > Pelo presente instrumento, {empresa}, {CNPJ ou CPF} nº {documento}, com endereço para
-> notificação na {endereço}, e, de outro lado, {nome}, inscrito no CPF sob nº {cpf}, portador
-> da carteira de trabalho nº {ctps}, Série {série}, com contrato individual de trabalho firmado em
-> {admissão}, nos termos do artigo 59 e parágrafos da CLT e das cláusulas 23ª e 24ª da Convenção Coletiva de Trabalho 2025/2027
-> (registro no MTE nº MT000345/2025) e do seu Segundo Termo Aditivo 2026, acordam o seguinte:
+> notificação na {endereço}, {cidade}, doravante EMPREGADORA, e, de outro lado, {nome}, CPF nº
+> {cpf}, doravante EMPREGADO(A), com contrato individual de trabalho firmado em {admissão}, nos
+> termos do artigo 59 e parágrafos da CLT e das cláusulas 23ª e 24ª da Convenção Coletiva de
+> Trabalho 2025/2027 (registro no MTE nº MT000345/2025) e do seu Segundo Termo Aditivo 2026,
+> acordam o seguinte:
 >
 > **Cláusula Primeira** – A partir de 16/12/2026, ou da data de admissão, se posterior, o(a)
 > empregado(a) cumprirá jornada normal de trabalho em escala 5x2, com 5 (cinco) dias de trabalho
@@ -541,8 +542,19 @@ repositório). Aqui com os campos do modelo.
 > pago nos termos da lei e da convenção coletiva vigente, e essas horas não entram no banco de
 > horas.
 >
-> **Cláusula Sétima** – Do fundamento legal: transcrição do art. 59, caput e §§ 2º, 3º, 5º e 6º,
-> da CLT (redação da Lei nº 13.467/2017), como está no docx.
+> **Cláusula Sétima** – Do fundamento legal: “Art. 59. A duração diária do trabalho poderá ser
+> acrescida de horas extras, em número não excedente de duas, por acordo individual, convenção
+> coletiva ou acordo coletivo de trabalho. (…) § 2º Poderá ser dispensado o acréscimo de salário
+> se, por força de acordo ou convenção coletiva de trabalho, o excesso de horas em um dia for
+> compensado pela correspondente diminuição em outro dia, de maneira que não exceda, no período
+> máximo de um ano, à soma das jornadas semanais de trabalho previstas, nem seja ultrapassado o
+> limite máximo de dez horas diárias. § 3º Na hipótese de rescisão do contrato de trabalho sem que
+> tenha havido a compensação integral da jornada extraordinária, na forma dos §§ 2º e 5º deste
+> artigo, o trabalhador terá direito ao pagamento das horas extras não compensadas, calculadas
+> sobre o valor da remuneração na data da rescisão. (…) § 5º O banco de horas de que trata o § 2º
+> deste artigo poderá ser pactuado por acordo individual escrito, desde que a compensação ocorra
+> no período máximo de seis meses. § 6º É lícito o regime de compensação de jornada estabelecido
+> por acordo individual, tácito ou escrito, para a compensação no mesmo mês.”
 >
 > **Cláusula Oitava** – O presente acordo vigorará por prazo indeterminado, é acessório ao
 > Contrato de Trabalho celebrado entre as partes e substitui, a partir da data da Cláusula
@@ -550,9 +562,10 @@ repositório). Aqui com os campos do modelo.
 > acumulado até 15/12/2026 será compensado ou pago nas condições e no prazo do acordo anterior e
 > da cláusula 24ª da Convenção Coletiva (cláusula 7ª, § 1º, do Segundo Termo Aditivo 2026).
 >
-> E, por estarem de comum acordo, as partes assinam eletronicamente o presente, nos termos do
-> art. 10, § 2º, da MP nº 2.200-2/2001. A data e a hora de cada assinatura constam da página de
-> evidências.
+> E, por estarem de comum acordo, as partes assinam eletronicamente o presente: a empregadora com
+> certificado digital ICP-Brasil (art. 10, § 1º, da MP nº 2.200-2/2001) e o(a) empregado(a) por
+> assinatura eletrônica com foto do rosto (art. 10, § 2º). A data e a hora de cada assinatura
+> constam da página de evidências.
 >
 > (Sem data nem linhas de assinatura no texto: cada um assina num dia. Decidido em 19/12.)
 
@@ -567,6 +580,27 @@ repositório). Aqui com os campos do modelo.
 - Menor de 18 e gestante: o acordo não fala nada. O RH decide quem tem banco; o ponto só avisa
   (TASK-336, critérios #4 e #5).
 - Sem cláusula de revogação geral; sem testemunhas.
+
+### Revisão de 21/12 (o texto assinado no celular)
+
+- **A carteira de trabalho saiu do preâmbulo; fica só o CPF** (Fábio, 21/12). A carteira é
+  identificada pelo CPF (art. 16 da CLT, redação da Lei 13.874/2019; a digital, desde 09/2019, é
+  o próprio CPF: 7 dígitos de número e 4 de série), e nenhuma lei pede o número dela no acordo.
+  Com o campo no texto, 17 dos 73 CLT que batem ponto na produção ficavam sem emitir por falta da
+  carteira no cadastro. No dev, o modelo 12 perdeu os campos da carteira.
+- **O fecho diz como cada parte assina** (Fábio, 21/12). A empresa assina com o A1 ICP-Brasil,
+  que é o § 1º do art. 10 da MP 2.200-2/2001 (presunção de verdade); só o colaborador assina pelo
+  § 2º (meio aceito pelas partes, o termo de adesão). Antes o texto punha as duas partes no § 2º.
+- **A Cláusula Sétima é só o artigo entre aspas** (Fábio, 21/12). Saiu a nota "(Redação dada pela
+  Lei nº 13.467, de 2017)", que atribuía à Lei 13.467 também o § 2º, cuja redação é da MP nº
+  2.164-41/2001. O texto da cláusula agora está inteiro aqui, para o modelo da produção.
+- **O colaborador sem gênero no preâmbulo** (Fábio, 21/12): "{nome}, CPF nº {cpf}", no lugar de
+  "inscrito no CPF sob nº", que ficava no masculino para todos.
+- **O preâmbulo diz quem é quem** (Fábio, 21/12): "doravante EMPREGADORA" e "doravante
+  EMPREGADO(A)", os nomes que as cláusulas usam.
+- **O endereço da empregadora leva a cidade** (teste de 21/12). No sistema o campo Endereço é
+  rua, número, complemento e bairro, e a cidade é outro campo (`filial.cidade`, "Sinop/MT"); o
+  modelo só tinha o Endereço, e o acordo saía sem a cidade. O modelo 12 do dev ganhou a Cidade.
 
 ## Anexo C: autorização do responsável legal (texto aprovado em 21/12)
 
