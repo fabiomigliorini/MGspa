@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { formataData } from '@components/formatters'
+import { motivoDesligamento } from 'src/utils/desligamento'
 
 // Colaborador desligado ou cadastro da pessoa inativo com usuário ainda ativo (TASK-99): só
 // avisa, no detalhe do usuário e no da pessoa; quem inativa é o Inativar do usuário. A regra
@@ -13,14 +13,7 @@ const props = defineProps({
   usuarios: { type: Array, default: null },
 })
 
-const motivo = computed(() => {
-  const d = props.desligamento
-  if (d?.rescisao && d?.pessoainativo) {
-    return `Colaborador desligado em ${formataData(d.rescisao)} e cadastro inativo`
-  }
-  if (d?.rescisao) return `Colaborador desligado em ${formataData(d.rescisao)}`
-  return `Cadastro da pessoa inativo desde ${formataData(d?.pessoainativo)}`
-})
+const motivo = computed(() => motivoDesligamento(props.desligamento))
 </script>
 
 <template>

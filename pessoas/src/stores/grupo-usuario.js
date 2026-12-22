@@ -22,6 +22,16 @@ export const grupoUsuarioStore = defineStore('grupo-usuario', {
       return ret
     },
 
+    // as filiais do usuário no grupo aberto (TASK-360), pela rota da janela do grupo no detalhe do
+    // usuário; sem nenhuma, ele sai do grupo. Recarrega o detalhe sem apagar a tela.
+    async usuarioFiliais(codusuario, filiais) {
+      const codgrupousuario = this.detalheGrupoUsuarios.codgrupousuario
+      await api.put('v1/usuario/' + codusuario + '/grupo/' + codgrupousuario, { filiais })
+      const ret = await api.get('v1/grupo-usuario/' + codgrupousuario)
+      this.detalheGrupoUsuarios = ret.data.data
+      this.atualizarNaLista(ret.data.data)
+    },
+
     async todosGruposUsuarios() {
       const ret = await api.get('v1/grupo-usuario/todos', {
         params: this.filtroGrupoUsuarioPesquisa,
