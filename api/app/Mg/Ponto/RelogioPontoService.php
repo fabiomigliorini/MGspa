@@ -319,12 +319,16 @@ class RelogioPontoService
      * Grava as batidas e o cadastro de empregados baixados e marca a leitura (até
      * quando o AFD foi pedido). Importar de novo o mesmo período não duplica: a
      * batida é única pelo conteúdo (NSR, hora e PIS; o relógio repete NSR), e o
-     * empregado, um por PIS, fica com o nome do registro mais novo.
+     * empregado, um por PIS, fica com o nome do registro mais novo. A batida do dia
+     * de antes do início do ponto fica de fora (TASK-342).
      */
     public static function gravar(RelogioPonto $relogio, array $afd): array
     {
         $codusuario = Auth::user()->codusuario ?? null;
-        $batidas = $afd['batidas'];
+        $inicio = PontoService::inicio();
+        $batidas = array_values(array_filter($afd['batidas'],
+            fn($b) => PontoBatidaService::diaDaBatida($b['batida']) >= $inicio));
+        $antigas = count($afd['batidas']) - count($batidas);
         $novas = 0;
         $pares = [];
         foreach (array_chunk($batidas, 500) as $lote) {
@@ -374,7 +378,8 @@ class RelogioPontoService
         $relogio->save();
 
         return [
-            'lidas' => count($batidas),
+            'lidas' => count($afd['batidas']),
+            'antigas' => $antigas,
             'novas' => $novas,
             'dias' => $dias,
             'empregados' => count($afd['empregados']),
@@ -392,7 +397,7 @@ class RelogioPontoService
         $lista = [];
         foreach ($pares as $pis => $datas) {
             foreach (array_keys($datas) as $data) {
-                if ($data < PontoService::INICIO) {
+                if ($data < PontoService::inicio()) {
                     continue;
                 }
                 $cod = DB::selectOne('
@@ -479,7 +484,7 @@ class RelogioPontoService
             SELECT count(*) AS n FROM tblbatida
             WHERE origem = 'O' AND codpontodia IS NULL
               AND (batida - interval '{$virada} minutes')::date >= :inicio
-        ", ['inicio' => PontoService::INICIO])->n;
+        ", ['inicio' => PontoService::inicio()])->n;
         $antes = $semDia();
 
         $pares = [];
@@ -490,7 +495,7 @@ class RelogioPontoService
             WHERE b.origem = 'O' AND b.codpontodia IS NULL AND b.pis IS NOT NULL
               AND r.modelo NOT IN ('" . implode("', '", static::POR_ARQUIVO) . "')
               AND (b.batida - interval '{$virada} minutes')::date >= :inicio
-        ", ['inicio' => PontoService::INICIO]) as $b) {
+        ", ['inicio' => PontoService::inicio()]) as $b) {
             $pares[(string) $b->pis][$b->dia] = true;
         }
         static::diasDasBatidas($pares);
@@ -499,7 +504,7 @@ class RelogioPontoService
             static::casarNumeroPonto($relogio);
         }
         $restam = $semDia();
-        return ['ligadas' => $antes - $restam, 'restam' => $restam, 'desde' => PontoService::INICIO];
+        return ['ligadas' => $antes - $restam, 'restam' => $restam, 'desde' => PontoService::inicio()];
     }
 
     /**

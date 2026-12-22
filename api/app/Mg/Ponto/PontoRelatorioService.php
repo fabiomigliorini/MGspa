@@ -100,7 +100,7 @@ class PontoRelatorioService
     public static function recusaPendenciasAte(int $codcolaborador, string $data): void
     {
         $fechado = PontoService::ultimoDiaFechado();
-        $ini = max(PontoService::INICIO, $fechado ? Carbon::parse($fechado)->addDay()->toDateString() : '');
+        $ini = max(PontoService::inicio(), $fechado ? Carbon::parse($fechado)->addDay()->toDateString() : '');
         if ($ini > $data) {
             return;
         }
@@ -118,7 +118,7 @@ class PontoRelatorioService
         $col = DB::selectOne('SELECT rescisao FROM tblcolaborador WHERE codcolaborador = :cod', ['cod' => $codcolaborador]);
         abort_unless($col, 404, 'Colaborador não encontrado.');
         abort_unless($col->rescisao, 422, 'O colaborador não tem rescisão.');
-        abort_if($col->rescisao < PontoService::INICIO, 422, PontoService::textoInicio());
+        abort_if($col->rescisao < PontoService::inicio(), 422, PontoService::textoInicio());
         $p = PontoService::periodoDaData($col->rescisao);
         abort_unless($p, 422, 'Não há período do RH no dia da rescisão.');
         static::recusaPendenciasAte($codcolaborador, $col->rescisao);

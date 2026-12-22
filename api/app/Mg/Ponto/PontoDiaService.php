@@ -104,7 +104,7 @@ class PontoDiaService
     private static function semanaDaUnidade(int $codunidadenegocio, string $data): ?int
     {
         $segunda = E::segunda($data)->toDateString();
-        if ($data >= PontoService::INICIO) {
+        if ($data >= PontoService::inicio()) {
             DB::insert("
                 INSERT INTO tblescalasemana (codunidadenegocio, inicio, status, publicacao, codusuariopublicacao,
                     codusuariocriacao, codusuarioalteracao)
@@ -188,7 +188,7 @@ class PontoDiaService
         if (!$codcolaboradores) {
             return 0;
         }
-        $ini = max($ini, PontoService::INICIO);
+        $ini = max($ini, PontoService::inicio());
         if (!$fechando && ($fechado = PontoService::ultimoDiaFechado()) && $fechado >= $ini) {
             $ini = Carbon::parse($fechado)->addDay()->toDateString();
         }

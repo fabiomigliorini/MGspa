@@ -86,6 +86,7 @@ export const relogioPontoStore = defineStore('relogioPonto', {
         const r = ret.data.data
         notificaOk(
           `${r.lidas} batidas lidas do relógio, ${r.novas} novas` +
+            (r.antigas ? `, ${r.antigas} de antes do início do ponto ignoradas` : '') +
             (r.empregados ? `, ${r.empregados} no cadastro de empregados` : ''),
         )
         return r
@@ -199,6 +200,7 @@ export const relogioPontoStore = defineStore('relogioPonto', {
         notificaOk(
           `${r.lidas} batidas nos arquivos, ${r.novas} novas` +
             (r.manuais ? `, ${r.manuais} manuais ignoradas` : '') +
+            (r.antigas ? `, ${r.antigas} de antes do início do ponto ignoradas` : '') +
             (r.repetidas ? `, ${r.repetidas} já importadas pelo AFD` : ''),
         )
         return r

@@ -18,10 +18,13 @@ use Mg\Escala\EscalaService as E;
 class PontoService
 {
     /**
-     * O ponto conta a partir de 14/12/2026, quando a escala começou (decidido em
-     * 12/12). Antes disso tudo fica de fora.
+     * O ponto conta a partir do PONTO_INICIO do .env (16/12/2026, decidido em 22/12).
+     * Antes disso tudo fica de fora.
      */
-    const INICIO = '2026-12-14';
+    public static function inicio(): string
+    {
+        return Carbon::parse(config('mg.ponto_inicio'))->toDateString();
+    }
 
     // ------------------------------------------------------------------
     // Período do RH
@@ -49,14 +52,14 @@ class PontoService
     public static function periodoDoPonto(int $codperiodo): object
     {
         $p = static::periodo($codperiodo);
-        abort_if($p->fim < static::INICIO, 422, static::textoInicio());
+        abort_if($p->fim < static::inicio(), 422, static::textoInicio());
         return $p;
     }
 
     /** [inicio, fim] do ponto no período, nunca antes do início do ponto. */
     public static function limites(object $p): array
     {
-        return [Carbon::parse(max($p->inicio, static::INICIO))->startOfDay(), Carbon::parse($p->fim)->startOfDay()];
+        return [Carbon::parse(max($p->inicio, static::inicio()))->startOfDay(), Carbon::parse($p->fim)->startOfDay()];
     }
 
     public static function periodoDaData(string $data): ?object
@@ -106,8 +109,8 @@ class PontoService
             'codperiodo' => (int) $p->codperiodo,
             'inicio' => $p->inicio,
             'fim' => $p->fim,
-            'inicioponto' => max($p->inicio, static::INICIO),
-            'ponto' => $p->fim >= static::INICIO,
+            'inicioponto' => max($p->inicio, static::inicio()),
+            'ponto' => $p->fim >= static::inicio(),
             'fechado' => $p->pontofechado,
             'usuariofechamento' => $p->usuariopontofechamento ?? null,
         ];
@@ -115,7 +118,7 @@ class PontoService
 
     public static function textoInicio(): string
     {
-        return 'O ponto conta a partir de ' . Carbon::parse(static::INICIO)->format('d/m/Y')
+        return 'O ponto conta a partir de ' . Carbon::parse(static::inicio())->format('d/m/Y')
             . ': antes disso fica de fora.';
     }
 
@@ -191,7 +194,7 @@ class PontoService
     /** Recusa se algum dia de [ini, fim] cai num período com o ponto fechado, ou se tudo é antes do início. */
     public static function recusaPeriodoFechado(string $ini, string $fim): void
     {
-        abort_if($fim < static::INICIO, 422, static::textoInicio());
+        abort_if($fim < static::inicio(), 422, static::textoInicio());
         $fechado = DB::selectOne('
             SELECT codperiodo FROM tblperiodo
             WHERE pontofechado IS NOT NULL AND periodoinicial <= :fim AND periodofinal >= :ini
@@ -212,7 +215,7 @@ class PontoService
      */
     public static function recusaEscalaFechada(string $data): void
     {
-        if ($data < static::INICIO) {
+        if ($data < static::inicio()) {
             return;
         }
         $fechado = DB::selectOne('
@@ -477,7 +480,7 @@ class PontoService
                 continue;
             }
             $vistos["{$cod}|{$data}"] = true;
-            if ($data >= static::INICIO && !PontoDiaService::codpontodia($cod, $data)) {
+            if ($data >= static::inicio() && !PontoDiaService::codpontodia($cod, $data)) {
                 $bate = DB::selectOne('SELECT bateponto FROM tblcolaborador WHERE codcolaborador = :cod', ['cod' => $cod]);
                 if ($bate && $bate->bateponto && PontoDiaService::criar($cod, $data, 'T', PontoDiaService::MOTIVO_BATIDA)) {
                     $criados++;

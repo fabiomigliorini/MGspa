@@ -27,7 +27,7 @@ class PontoConverterDecisoesCommand extends Command
 
     public function handle(): int
     {
-        $desde = max(PontoService::INICIO, (string) (PontoService::ultimoDiaFechado()
+        $desde = max(PontoService::inicio(), (string) (PontoService::ultimoDiaFechado()
             ? \Carbon\Carbon::parse(PontoService::ultimoDiaFechado())->addDay()->toDateString() : ''));
 
         if ($this->temColuna('tblpontodia', 'compensacao')) {

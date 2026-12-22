@@ -328,7 +328,7 @@ class PontoApuracaoService
         ];
 
         // antes do início do ponto tudo fica de fora
-        if ($data < PontoService::INICIO) {
+        if ($data < PontoService::inicio()) {
             return static::fora($dia, 'Antes do início do ponto');
         }
         // fora do contrato

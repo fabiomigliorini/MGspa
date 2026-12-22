@@ -83,6 +83,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Início do ponto (TASK-342)
+    |--------------------------------------------------------------------------
+    | O ponto conta a partir deste dia: relatório, banco de horas e apuração do
+    | 1º período começam nele, e a importação deixa de fora a batida de antes.
+    */
+    'ponto_inicio' => env('PONTO_INICIO', '2026-12-16'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Fila de senhas do atendimento (TASK-323)
     |--------------------------------------------------------------------------
     | Meta de espera de cada fila, em minutos: o "Chamar próxima" chama a fila

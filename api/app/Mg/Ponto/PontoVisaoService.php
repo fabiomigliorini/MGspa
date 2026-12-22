@@ -21,7 +21,7 @@ class PontoVisaoService
         return PontoService::periodoJson($p) + [
             'anterior' => $ant ? (int) $ant->codperiodo : null,
             'seguinte' => $seg ? (int) $seg->codperiodo : null,
-            'anteriorfechado' => !$ant || $ant->fim < PontoService::INICIO || (bool) $ant->pontofechado,
+            'anteriorfechado' => !$ant || $ant->fim < PontoService::inicio() || (bool) $ant->pontofechado,
             'seguintefechado' => $seg ? (bool) $seg->pontofechado : false,
         ];
     }
@@ -37,7 +37,7 @@ class PontoVisaoService
         $p = PontoService::periodo($codperiodo);
         $ini = Carbon::parse($p->inicio)->startOfDay();
         $fim = Carbon::parse($p->fim)->startOfDay();
-        $ponto = $p->fim >= PontoService::INICIO;
+        $ponto = $p->fim >= PontoService::inicio();
         $iniPonto = $ponto ? PontoService::limites($p)[0] : null;
         $ap = PontoService::apuracoes([$codcolaborador], $ini, $fim)[$codcolaborador] ?? null;
         abort_unless($ap, 404, 'Colaborador não encontrado.');
@@ -50,7 +50,7 @@ class PontoVisaoService
         $ate = min($fim->toDateString(), $hoje);
         $banco = $ponto && $col->bancohoras && $ate >= $iniPonto->toDateString()
             ? PontoBancoService::bancos([$codcolaborador], $ate, $iniPonto->toDateString(),
-                $ant && $ant->fim >= PontoService::INICIO ? max($ant->inicio, PontoService::INICIO) : null)[$codcolaborador] ?? null
+                $ant && $ant->fim >= PontoService::inicio() ? max($ant->inicio, PontoService::inicio()) : null)[$codcolaborador] ?? null
             : null;
         $cargo = PontoApuracaoService::cargaNoDia($ctx['cargos'], min($fim->toDateString(), $hoje));
         $lotacao = collect(E::colaboradores($ini, $fim))->firstWhere('codcolaborador', $codcolaborador);
@@ -128,7 +128,7 @@ class PontoVisaoService
     public static function dia(int $codcolaborador, string $data, bool $ajusta): ?array
     {
         $p = PontoService::periodoDaData($data);
-        if ($data < PontoService::INICIO || !$p) {
+        if ($data < PontoService::inicio() || !$p) {
             return null;
         }
         $domingo = E::segunda($data)->addDays(6);
@@ -163,7 +163,7 @@ class PontoVisaoService
      */
     public static function diaTodos(array $colaboradores, string $data): array
     {
-        if ($data < PontoService::INICIO || $data > Carbon::today()->toDateString() || !PontoService::periodoDaData($data)) {
+        if ($data < PontoService::inicio() || $data > Carbon::today()->toDateString() || !PontoService::periodoDaData($data)) {
             return [];
         }
         $cods = array_map(fn($c) => (int) $c->codcolaborador, PontoService::filtraGerente($colaboradores));
@@ -274,7 +274,7 @@ class PontoVisaoService
         $ant = PontoService::anterior($p);
         $bancos = $comBanco && $ate >= $ini->toDateString()
             ? PontoBancoService::bancos($comBanco, $ate, $ini->toDateString(),
-                $ant && $ant->fim >= PontoService::INICIO ? max($ant->inicio, PontoService::INICIO) : null)
+                $ant && $ant->fim >= PontoService::inicio() ? max($ant->inicio, PontoService::inicio()) : null)
             : [];
 
         $colaboradores = [];

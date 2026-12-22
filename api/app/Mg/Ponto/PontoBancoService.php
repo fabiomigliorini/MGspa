@@ -72,7 +72,7 @@ class PontoBancoService
         foreach ($codcolaboradores as $cod) {
             $f = static::ultimoFechamento($cod, $ate);
             $fechamentos[$cod] = $f;
-            $desde[$cod] = $f ? Carbon::parse($f->data)->addDay()->toDateString() : PontoService::INICIO;
+            $desde[$cod] = $f ? Carbon::parse($f->data)->addDay()->toDateString() : PontoService::inicio();
         }
 
         // os dias dos períodos fechados vêm gravados (o totalizador banco do dia); os dos
@@ -95,7 +95,7 @@ class PontoBancoService
                 }
             }
         }
-        $liveIni = max(PontoService::INICIO, $fechado ? Carbon::parse($fechado)->addDay()->toDateString() : '', min($desde));
+        $liveIni = max(PontoService::inicio(), $fechado ? Carbon::parse($fechado)->addDay()->toDateString() : '', min($desde));
         if ($liveIni <= $ate) {
             $ap = PontoService::apuracoes($codcolaboradores, Carbon::parse($liveIni), Carbon::parse($ate));
             foreach ($ap as $cod => $a) {

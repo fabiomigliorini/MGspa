@@ -314,14 +314,14 @@ class PontoController extends Controller
         abort_unless(PontoService::podeAjustar($codcolaborador), 403,
             'Você só vê o ponto de quem é das unidades da sua filial.');
         $hoje = Carbon::today()->toDateString();
-        $banco = $hoje >= PontoService::INICIO
+        $banco = $hoje >= PontoService::inicio()
             ? PontoBancoService::bancos([$codcolaborador], $hoje)[$codcolaborador] ?? null
             : null;
         $p = PontoService::periodoDaData($hoje);
         return response()->json(['data' => [
             'banco' => $banco,
             'codperiodo' => $p ? (int) $p->codperiodo : null,
-            'inicioponto' => PontoService::INICIO,
+            'inicioponto' => PontoService::inicio(),
         ]]);
     }
 

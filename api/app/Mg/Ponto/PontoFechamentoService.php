@@ -25,7 +25,7 @@ class PontoFechamentoService
         abort_unless($fim->lt(Carbon::today()), 422, 'O ponto do período só fecha depois do dia ' . $fim->format('d/m') . '.');
         abort_if((bool) $p->pontofechado, 422, 'O ponto do período já está fechado.');
         $ant = PontoService::anterior($p);
-        if ($ant && $ant->fim >= PontoService::INICIO && !$ant->pontofechado) {
+        if ($ant && $ant->fim >= PontoService::inicio() && !$ant->pontofechado) {
             abort(422, 'Feche antes o ponto do período de '
                 . Carbon::parse($ant->inicio)->format('d/m') . ' a ' . Carbon::parse($ant->fim)->format('d/m') . '.');
         }
