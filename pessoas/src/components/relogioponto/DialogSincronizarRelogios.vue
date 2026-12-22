@@ -87,18 +87,7 @@ const textoNumero = (item) => {
   return `Trazer o Número Ponto ${n.valor} do relógio`
 }
 
-const opcoesNumero = (item) =>
-  item.numero.opcoes.map((o) => ({ value: o.valor, label: `${o.valor} (${juntar(o.relogios)})` }))
-
 const nomesTrocar = (item) => juntar(item.trocar.relogios.map((r) => r.relogioponto))
-
-const opcoesPis = (item) => [
-  { value: 'relogio', label: `${pis(item.pis.valor)}, o do relógio: trazer para o cadastro` },
-  {
-    value: 'cadastro',
-    label: `${pis(item.trocar.para)}, o do cadastro: trocar no ${nomesTrocar(item)}`,
-  },
-]
 
 // a troca no relógio deixa o cadastro como está
 const gravaCadastro = (item) => !vaiTrocar(item) && (vaiTrazer(item) || !!item.numero)
@@ -223,16 +212,42 @@ const sincronizar = async () => {
                   {{ item.motivo }}
                 </q-item-label>
 
+                <!-- o RH marca o PIS que vale; nenhum vem marcado -->
                 <template v-if="item.pis && item.trocar">
                   <q-item-label caption class="text-grey-9">
-                    O PIS no relógio é outro que o do cadastro; qual está certo?
+                    PIS diferente no relógio e no sistema:
                   </q-item-label>
-                  <q-option-group
-                    :model-value="item.escolhaPis"
-                    :options="opcoesPis(item)"
-                    :disable="enviando"
-                    @update:model-value="(v) => escolherPis(item, v)"
-                  />
+                  <q-item-label caption class="text-grey-9">
+                    <q-radio
+                      :model-value="item.escolhaPis"
+                      val="relogio"
+                      size="xs"
+                      style="margin-left: -7px"
+                      :disable="enviando"
+                      @update:model-value="(v) => escolherPis(item, v)"
+                    >
+                      Vale o do relógio: <span class="text-no-wrap">{{ pis(item.pis.valor) }}</span>
+                    </q-radio>
+                  </q-item-label>
+                  <q-item-label caption class="text-grey-9">
+                    <q-radio
+                      :model-value="item.escolhaPis"
+                      val="cadastro"
+                      size="xs"
+                      style="margin-left: -7px"
+                      :disable="enviando"
+                      @update:model-value="(v) => escolherPis(item, v)"
+                    >
+                      Vale o do sistema:
+                      <span class="text-no-wrap">{{ pis(item.trocar.para) }}</span>
+                    </q-radio>
+                  </q-item-label>
+                  <q-item-label v-if="vaiTrazer(item)" caption class="text-grey-9">
+                    Trazer o PIS {{ pis(item.pis.valor) }} do relógio
+                  </q-item-label>
+                  <q-item-label v-if="vaiTrocar(item)" caption class="text-grey-9">
+                    Trocar o PIS no {{ nomesTrocar(item) }} pelo {{ pis(item.trocar.para) }}
+                  </q-item-label>
                 </template>
                 <q-item-label v-else-if="item.pis" caption class="text-grey-9">
                   Trazer o PIS {{ pis(item.pis.valor) }} do relógio
@@ -251,15 +266,28 @@ const sincronizar = async () => {
                     {{ textoNumero(item) }}
                   </q-item-label>
                   <template v-else>
+                    <!-- o RH marca o Número Ponto que vale; nenhum vem marcado -->
                     <q-item-label caption class="text-grey-9">
-                      O Número Ponto é diferente em cada relógio; qual vale?
+                      Número Ponto diferente entre os relógios:
                     </q-item-label>
-                    <q-option-group
-                      :model-value="item.numero.valor"
-                      :options="opcoesNumero(item)"
-                      :disable="enviando"
-                      @update:model-value="(v) => escolherNumero(item, v)"
-                    />
+                    <q-item-label
+                      v-for="o in item.numero.opcoes"
+                      :key="o.valor"
+                      caption
+                      class="text-grey-9"
+                    >
+                      <q-radio
+                        :model-value="item.numero.valor"
+                        :val="o.valor"
+                        size="xs"
+                        style="margin-left: -7px"
+                        :disable="enviando"
+                        @update:model-value="(v) => escolherNumero(item, v)"
+                      >
+                        Vale o do {{ juntar(o.relogios) }}:
+                        <span class="text-no-wrap">{{ o.valor }}</span>
+                      </q-radio>
+                    </q-item-label>
                   </template>
                 </template>
 
