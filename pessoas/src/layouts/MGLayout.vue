@@ -82,7 +82,8 @@ const menuGroups = computed(() => {
           icon: 'admin_panel_settings',
           color: 'indigo-7',
           to: { name: 'usuarios' },
-          hide: !user.temPermissao('Administrador'),
+          // o RH tambem cuida dos usuarios (TASK-99)
+          hide: !user.temPermissao('Recursos Humanos'),
         },
         {
           label: 'Grupo Usuários',

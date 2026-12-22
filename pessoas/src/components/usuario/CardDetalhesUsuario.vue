@@ -2,7 +2,7 @@
 import MgInput from '@components/MgInput.vue'
 import { formataTimestamp, formataDataAbreviada, tempoRelativo } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter, useRoute } from 'vue-router'
 import { usuarioStore } from 'src/stores/usuario'
@@ -13,6 +13,15 @@ const router = useRouter()
 const route = useRoute()
 const sUsuario = usuarioStore()
 const user = useAuthStore()
+
+// o RH troca a senha de qualquer usuário, menos a de um Administrador (TASK-99)
+const podeTrocarSenha = computed(() => {
+  if (user.temPermissao('Administrador')) return true
+  if (!user.temPermissao('Recursos Humanos')) return false
+  return !(sUsuario.detalheUsuarios?.permissoes || []).some(
+    (g) => g.grupousuario === 'Administrador',
+  )
+})
 
 const dialogSenha = ref(false)
 const isPwd = ref(true)
@@ -121,7 +130,7 @@ const ativar = async (codusuario) => {
       Detalhes do Usuário
       <q-space />
       <q-btn
-        v-if="user.temPermissao('Administrador')"
+        v-if="user.temPermissao('Recursos Humanos')"
         flat
         round
         dense
@@ -134,7 +143,7 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <q-btn
-        v-if="user.temPermissao('Administrador')"
+        v-if="podeTrocarSenha"
         flat
         round
         dense
@@ -147,6 +156,7 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <q-btn
+        v-if="user.temPermissao('Administrador')"
         flat
         round
         dense
@@ -159,7 +169,7 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <q-btn
-        v-if="user.temPermissao('Administrador') && !sUsuario.detalheUsuarios.inativo"
+        v-if="user.temPermissao('Recursos Humanos') && !sUsuario.detalheUsuarios.inativo"
         flat
         round
         dense
@@ -172,7 +182,7 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <q-btn
-        v-if="user.temPermissao('Administrador') && sUsuario.detalheUsuarios.inativo"
+        v-if="user.temPermissao('Recursos Humanos') && sUsuario.detalheUsuarios.inativo"
         flat
         round
         dense
@@ -213,17 +223,6 @@ const ativar = async (codusuario) => {
         <q-item-section>
           <q-item-label class="ellipsis">{{ sUsuario.detalheUsuarios.filial }}</q-item-label>
           <q-item-label caption>Filial</q-item-label>
-        </q-item-section>
-      </q-item>
-
-      <!-- PORTADOR -->
-      <q-item v-if="sUsuario.detalheUsuarios.codportador" class="col-12 col-sm-6">
-        <q-item-section avatar>
-          <q-icon name="wallet" color="grey-6" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label class="ellipsis">{{ sUsuario.detalheUsuarios.portador }}</q-item-label>
-          <q-item-label caption>Portador</q-item-label>
         </q-item-section>
       </q-item>
 

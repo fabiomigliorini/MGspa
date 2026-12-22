@@ -640,6 +640,15 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::put('usuario/{id}/senha', [\Mg\Usuario\UsuarioController::class, 'alterarSenha']);
     Route::put('usuario/{id}/grupos-usuarios', [\Mg\Usuario\UsuarioController::class, 'gruposAdicionarERemover']);
     Route::post('usuario/criar', [\Mg\Usuario\UsuarioController::class, 'novoUsuario']);
+    // detalhe do usuario: a janela do grupo e o card Portadores (TASK-99)
+    Route::put('usuario/{id}/grupo/{codgrupousuario}', [\Mg\Usuario\UsuarioController::class, 'grupoFiliais'])
+        ->whereNumber(['id', 'codgrupousuario']);
+    Route::get('usuario/{codusuario}/portador', '\Mg\Portador\UsuarioPortadorController@index')
+        ->whereNumber('codusuario');
+    Route::put('usuario/{codusuario}/portador/{codportador}', '\Mg\Portador\UsuarioPortadorController@update')
+        ->whereNumber(['codusuario', 'codportador']);
+    Route::delete('usuario/{codusuario}/portador/{codportador}', '\Mg\Portador\UsuarioPortadorController@destroy')
+        ->whereNumber(['codusuario', 'codportador']);
     Route::post('usuario/{id}/inativo', [\Mg\Usuario\UsuarioController::class, 'inativar'])->name('usuario.inativar');
     Route::apiResource('usuario', \Mg\Usuario\UsuarioController::class)->parameters(['usuario' => 'id']);
 
@@ -1096,6 +1105,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::delete('pessoa/{codpessoa}', '\Mg\Pessoa\PessoaController@delete');
     Route::post('pessoa/{codpessoa}/inativo', '\Mg\Pessoa\PessoaController@inativar');
     Route::delete('pessoa/{codpessoa}/inativo', '\Mg\Pessoa\PessoaController@ativar');
+    // usuario gerado pelo RH na tela da pessoa fisica (TASK-99)
+    Route::get('pessoa/{codpessoa}/usuario/sugestao', '\Mg\Usuario\PessoaUsuarioController@sugestao')
+        ->whereNumber('codpessoa');
+    Route::post('pessoa/{codpessoa}/usuario', '\Mg\Usuario\PessoaUsuarioController@store')
+        ->whereNumber('codpessoa');
     Route::post('pessoa/{codpessoa}/transferir-mercos-id', '\Mg\Pessoa\PessoaController@transferirMercosId');
     Route::post('pessoa/{codpessoa}/anexo', '\Mg\Pessoa\PessoaAnexoController@upload');
     Route::get('pessoa/{codpessoa}/anexo', '\Mg\Pessoa\PessoaAnexoController@index');

@@ -4,7 +4,9 @@ import { useRoute } from 'vue-router'
 import { usuarioStore } from 'src/stores/usuario'
 import { useAuthStore } from 'src/stores'
 import CardDetalhesUsuario from 'components/usuario/CardDetalhesUsuario.vue'
-import CardPermissoesUsuario from 'components/usuario/CardPermissoesUsuario.vue'
+import CardGruposUsuario from 'components/usuario/CardGruposUsuario.vue'
+import CardPortadoresUsuario from 'components/usuario/CardPortadoresUsuario.vue'
+import AvisoDesligamento from 'components/usuario/AvisoDesligamento.vue'
 import MGLayout from 'layouts/MGLayout.vue'
 import NaoAutorizado from 'components/NaoAutorizado.vue'
 
@@ -41,7 +43,7 @@ watch(
       <q-btn flat dense round :to="{ name: 'usuarios' }" icon="arrow_back" aria-label="Voltar" />
     </template>
 
-    <template #content v-if="user.temPermissao('Administrador')">
+    <template #content v-if="user.temPermissao('Recursos Humanos')">
       <q-page>
         <div
           v-if="sUsuario.detalheUsuarios"
@@ -64,13 +66,24 @@ watch(
             </div>
           </div>
 
+          <!-- Desligado ou inativo com usuário ativo: só avisa (TASK-99) -->
+          <AvisoDesligamento
+            v-if="sUsuario.detalheUsuarios.desligamento && !sUsuario.detalheUsuarios.inativo"
+            :desligamento="sUsuario.detalheUsuarios.desligamento"
+            class="q-mb-md"
+          />
+
           <div class="row q-col-gutter-md">
             <div class="col-xs-12 col-md-8">
               <card-detalhes-usuario />
             </div>
 
             <div class="col-xs-12 col-md-4">
-              <card-permissoes-usuario />
+              <card-grupos-usuario class="q-mb-md" />
+              <card-portadores-usuario
+                v-if="sUsuario.detalheUsuarios.codusuario"
+                :codusuario="sUsuario.detalheUsuarios.codusuario"
+              />
             </div>
           </div>
         </div>

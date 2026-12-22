@@ -132,18 +132,6 @@ onMounted(async () => {
                   </q-item-section>
                 </q-item>
 
-                <q-item v-if="sUsuario.detalheUsuarios.codportador">
-                  <q-item-section avatar>
-                    <q-icon color="primary" name="wallet" size="xs" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis text-caption">
-                      {{ sUsuario.detalheUsuarios.portador }}
-                    </q-item-label>
-                    <q-item-label caption>Portador</q-item-label>
-                  </q-item-section>
-                </q-item>
-
                 <q-item v-if="sUsuario.detalheUsuarios.ultimoacesso">
                   <q-item-section avatar>
                     <q-icon color="primary" name="login" size="xs" />

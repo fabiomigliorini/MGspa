@@ -10,6 +10,8 @@ class GrupoUsuarioController extends MgController
 {
     public function index(Request $request)
     {
+        // a janela do grupo no usuario lista os grupos: o RH tambem (TASK-99)
+        Autorizador::autoriza(UsuarioController::GRUPOS);
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = GrupoUsuarioService::pesquisar($filter, $sort, $fields);
         $res = $qry->paginate()->appends($request->all());
@@ -19,6 +21,7 @@ class GrupoUsuarioController extends MgController
 
     public function store(Request $request)
     {
+        Autorizador::autoriza([]);
         $request->validate([
             'grupousuario' => ['required', 'unique:tblgrupousuario', 'min:2'],
         ], [
@@ -36,12 +39,14 @@ class GrupoUsuarioController extends MgController
 
     public function show(Request $request, $id)
     {
+        Autorizador::autoriza([]);
         $model = GrupoUsuarioService::detalhes($id);
         return new GrupoUsuarioResource($model);
     }
 
     public function update(Request $request, $id)
     {
+        Autorizador::autoriza([]);
         $model = GrupoUsuario::findOrFail($id);
 
         $request->validate([
@@ -63,6 +68,7 @@ class GrupoUsuarioController extends MgController
 
     public function destroy($id)
     {
+        Autorizador::autoriza([]);
         $model = GrupoUsuario::findOrFail($id);
         // A FK é CASCADE: excluir levaria junto os usuários do grupo sem avisar
         if ($model->GrupoUsuarioUsuarioS()->exists()) {
@@ -92,6 +98,7 @@ class GrupoUsuarioController extends MgController
 
     public function ativar(Request $request, $id)
     {
+        Autorizador::autoriza([]);
         $model = GrupoUsuario::findOrFail($id);
         $model = GrupoUsuarioService::ativar($model);
 
@@ -100,6 +107,7 @@ class GrupoUsuarioController extends MgController
 
     public function inativar(Request $request, $id)
     {
+        Autorizador::autoriza([]);
         $model = GrupoUsuario::findOrFail($id);
         $model = GrupoUsuarioService::inativar($model);
 

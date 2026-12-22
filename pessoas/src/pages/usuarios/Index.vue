@@ -2,7 +2,7 @@
   <MGLayout drawer>
     <template #tituloPagina>Usuários</template>
 
-    <template #content v-if="user.temPermissao('Administrador')">
+    <template #content v-if="user.temPermissao('Recursos Humanos')">
       <q-page>
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <!-- Loading inicial -->
@@ -87,7 +87,7 @@
       <nao-autorizado />
     </template>
 
-    <template #drawer v-if="user.temPermissao('Administrador')">
+    <template #drawer v-if="user.temPermissao('Recursos Humanos')">
       <div class="q-pa-none q-pt-sm">
         <q-card flat>
           <q-list>

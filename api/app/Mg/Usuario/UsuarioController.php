@@ -5,6 +5,7 @@ namespace Mg\Usuario;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -12,8 +13,13 @@ use Mg\MgController;
 
 class UsuarioController extends MgController
 {
+    // Usuários e os grupos deles são do Administrador e do RH (TASK-99). O Administrador
+    // sempre passa no Autorizador; o grupo Administrador só ele dá ou tira (UsuarioService).
+    const GRUPOS = ['Recursos Humanos'];
+
     public function index(Request $request)
     {
+        Autorizador::autoriza(static::GRUPOS);
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = UsuarioService::pesquisar($filter, $sort, $fields)
             ->with(['Pessoa:codpessoa,pessoa', 'GrupoUsuarioUsuarioS.GrupoUsuario:codgrupousuario,grupousuario']);
@@ -24,6 +30,7 @@ class UsuarioController extends MgController
 
     public function store(Request $request)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $request->validate([
             'usuario' => ['required', 'unique:tblusuario', 'min:2'],
         ], [
@@ -41,18 +48,24 @@ class UsuarioController extends MgController
 
     public function show(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $model = Usuario::findOrFail($id);
         return response()->json($model, 200);
     }
 
     public function detalhes($id)
     {
+        // o próprio usuário vê o seu (a página Meu perfil)
+        if ((int) $id !== (int) Auth::user()?->codusuario) {
+            Autorizador::autoriza(static::GRUPOS);
+        }
         $model = UsuarioService::detalhes($id);
         return new UsuarioResource($model);
     }
 
     public function update(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $model = Usuario::findOrFail($id);
 
         $request->validate([
@@ -75,6 +88,7 @@ class UsuarioController extends MgController
 
     public function destroy($id)
     {
+        Autorizador::autoriza([]);
         $model = Usuario::findOrFail($id);
         $model->delete();
 
@@ -100,6 +114,7 @@ class UsuarioController extends MgController
 
     public function ativar(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $model = Usuario::findOrFail($id);
         $model = UsuarioService::ativar($model);
 
@@ -108,6 +123,7 @@ class UsuarioController extends MgController
 
     public function inativar(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $model = Usuario::findOrFail($id);
         $model = UsuarioService::inativar($model);
 
@@ -116,6 +132,7 @@ class UsuarioController extends MgController
 
     public function grupos(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $model = Usuario::findOrFail($id);
 
         $grupos_usuario = [];
@@ -128,6 +145,8 @@ class UsuarioController extends MgController
 
     public function gruposAdicionar(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
+        UsuarioService::confereGrupoAdministrador((int) $request->get('codgrupousuario'));
         $model = Usuario::findOrFail($id);
         $grupo_usuario = false;
         if (!$model->GrupoUsuarioUsuarioS()
@@ -146,6 +165,8 @@ class UsuarioController extends MgController
 
     public function gruposRemover(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
+        UsuarioService::confereGrupoAdministrador((int) $request->get('codgrupousuario'));
         $model = Usuario::findOrFail($id);
         $model->GrupoUsuarioUsuarioS()
             ->where('codgrupousuario', $request->get('codgrupousuario'))
@@ -171,13 +192,29 @@ class UsuarioController extends MgController
 
     public function gruposAdicionarERemover(Request $request, $id)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $usuario = Usuario::findOrFail($id);
         $usuario = UsuarioService::updateUsuario($usuario, $request->all());
         return new UsuarioResource($usuario);
     }
 
+    // A janela do grupo no detalhe do usuário: as filiais dele no grupo, de uma vez (TASK-99)
+    public function grupoFiliais(UsuarioGrupoRequest $request, $id, $codgrupousuario)
+    {
+        Autorizador::autoriza(static::GRUPOS);
+        $usuario = Usuario::findOrFail($id);
+        GrupoUsuario::findOrFail($codgrupousuario);
+        $usuario = DB::transaction(fn () => UsuarioService::definirFiliaisDoGrupo(
+            $usuario,
+            (int) $codgrupousuario,
+            $request->filiais
+        ));
+        return new UsuarioResource($usuario->fresh());
+    }
+
     public function novoUsuario(Request $request)
     {
+        Autorizador::autoriza(static::GRUPOS);
         $request->validate([
             'usuario' => ['required', 'unique:tblusuario', 'min:2'],
             'senha' => ['required', 'min:6'],
@@ -217,11 +254,12 @@ class UsuarioController extends MgController
     }
 
     /**
-     * Um administrador altera a senha de outro usuário (não exige a senha antiga).
+     * O Administrador ou o RH altera a senha de outro usuário (não exige a senha antiga);
+     * a de um Administrador, só outro Administrador.
      */
     public function alterarSenha(Request $request, $id)
     {
-        Autorizador::autoriza([]);
+        Autorizador::autoriza(static::GRUPOS);
 
         $request->validate([
             'senha' => ['required', 'min:6', 'same:senha_confirmacao'],
@@ -234,6 +272,7 @@ class UsuarioController extends MgController
         ]);
 
         $usuario = Usuario::findOrFail($id);
+        UsuarioService::confereTrocaDeSenha($usuario);
         UsuarioService::definirSenha($usuario, $request->senha);
 
         return response()->json(['message' => 'Senha alterada com sucesso!'], 200);

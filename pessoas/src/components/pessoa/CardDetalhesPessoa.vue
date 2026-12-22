@@ -29,6 +29,7 @@ import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import SelectEstadoCivil from '@components/MgSelectEstadoCivil.vue'
 import SelectEtnia from '@components/MgSelectEtnia.vue'
 import SelectGrauInstrucao from '@components/MgSelectGrauInstrucao.vue'
+import DialogGerarUsuario from 'components/pessoa/DialogGerarUsuario.vue'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -65,6 +66,11 @@ const ufNfe = computed(() => {
 
 const DialogDetalhes = ref(false)
 const DialogMercos = ref(false)
+const DialogUsuario = ref(false)
+
+const usuarioGerado = (usuario) => {
+  sPessoa.item.UsuarioS = [{ codusuario: usuario.codusuario, usuario: usuario.usuario }]
+}
 const modelPessoa = ref({})
 const mercosTransferir = ref({ mercosid: null, codpessoanova: null })
 
@@ -550,6 +556,13 @@ const salvarDetalhes = async () => {
     </q-card>
   </q-dialog>
 
+  <DialogGerarUsuario
+    v-if="sPessoa.item?.codpessoa"
+    v-model="DialogUsuario"
+    :codpessoa="sPessoa.item.codpessoa"
+    @gerado="usuarioGerado"
+  />
+
   <!-- CARD PRINCIPAL -->
   <q-card bordered flat>
     <q-item-label header class="row items-center no-wrap">
@@ -664,6 +677,35 @@ const salvarDetalhes = async () => {
             />
           </q-item-label>
           <q-item-label caption>Usuário</q-item-label>
+        </q-item-section>
+      </q-item>
+      <q-item
+        class="col-xs-12 col-sm-6"
+        v-if="
+          sPessoa.item.fisica &&
+          !sPessoa.item.UsuarioS?.length &&
+          user.temPermissao('Recursos Humanos')
+        "
+      >
+        <q-item-section avatar>
+          <q-icon name="account_circle" color="grey-6" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>Sem usuário</q-item-label>
+          <q-item-label caption>Usuário</q-item-label>
+        </q-item-section>
+        <q-item-section side>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="primary"
+            icon="add"
+            @click="DialogUsuario = true"
+          >
+            <q-tooltip>Gerar usuário</q-tooltip>
+          </q-btn>
         </q-item-section>
       </q-item>
       <q-item class="col-xs-12 col-sm-6">

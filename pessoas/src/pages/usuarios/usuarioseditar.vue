@@ -47,7 +47,7 @@ watch(
       />
     </template>
 
-    <template #content v-if="user.temPermissao('Administrador')">
+    <template #content v-if="user.temPermissao('Recursos Humanos')">
       <div style="max-width: 1280px; margin: auto; min-height: 100vh">
         <div class="row q-pa-md">
           <div class="col-12" v-if="sUsuario.detalheUsuarios">

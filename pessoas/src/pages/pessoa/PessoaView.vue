@@ -17,6 +17,7 @@ import CardArquivos from 'components/pessoa/CardArquivos.vue'
 import CardRegistroSpc from 'components/pessoa/CardRegistroSpc.vue'
 import CardCertidoes from 'components/pessoa/CardCertidoes.vue'
 import CardDocumentos from 'components/pessoa/CardDocumentos.vue'
+import AvisoDesligamento from 'components/usuario/AvisoDesligamento.vue'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import MgGaleriaPessoa from '@components/midia/MgGaleriaPessoa.vue'
@@ -26,6 +27,8 @@ import { verificaPassadoFuturo } from '@components/utils/datas'
 const route = useRoute()
 const sPessoa = pessoaStore()
 const user = useAuthStore()
+
+const usuariosAtivos = computed(() => (sPessoa.item?.UsuarioS || []).filter((u) => !u.inativo))
 
 // o avatar do cabeçalho abre a principal na janela da galeria (sem foto, escolhe uma)
 const galeria = ref(null)
@@ -92,6 +95,18 @@ watch(
               </div>
             </div>
           </div>
+
+          <!-- Desligado ou inativo com usuário ativo: só avisa o RH (TASK-99) -->
+          <AvisoDesligamento
+            v-if="
+              user.temPermissao('Recursos Humanos') &&
+              sPessoa.item.desligamento &&
+              usuariosAtivos.length
+            "
+            :desligamento="sPessoa.item.desligamento"
+            :usuarios="usuariosAtivos"
+            class="q-mb-md"
+          />
 
           <!-- Resumo do cliente (financeiro) -->
           <div v-if="sPessoa.item.permissaoFinanceiro" class="row q-col-gutter-md q-mb-md">

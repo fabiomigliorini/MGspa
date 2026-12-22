@@ -79,5 +79,47 @@ export const usuarioStore = defineStore('usuario', {
       this.usuarios.push(ret.data.data)
       return ret
     },
+
+    // detalhe do usuário: a janela do grupo e o card Portadores (TASK-99)
+    async grupoFiliais(codusuario, codgrupousuario, filiais) {
+      const ret = await api.put('v1/usuario/' + codusuario + '/grupo/' + codgrupousuario, {
+        filiais,
+      })
+      this.detalheUsuarios = ret.data.data
+      return ret.data.data
+    },
+
+    // as ativas e as inativas: o usuário que ainda está no grupo numa filial inativa não a perde
+    // ao salvar a janela do grupo
+    async filiaisDoGrupo() {
+      const ret = await api.get('v1/select/filial', { params: { inativos: true } })
+      return ret.data
+    },
+
+    async portadores(codusuario) {
+      const ret = await api.get('v1/usuario/' + codusuario + '/portador')
+      return ret.data.data
+    },
+
+    async portadorPapel(codusuario, codportador, papel) {
+      const ret = await api.put('v1/usuario/' + codusuario + '/portador/' + codportador, { papel })
+      return ret.data.data
+    },
+
+    async portadorTirar(codusuario, codportador) {
+      const ret = await api.delete('v1/usuario/' + codusuario + '/portador/' + codportador)
+      return ret.data.data
+    },
+
+    // usuário gerado pelo RH na tela da pessoa física (TASK-99)
+    async sugestaoDaPessoa(codpessoa) {
+      const ret = await api.get('v1/pessoa/' + codpessoa + '/usuario/sugestao')
+      return ret.data.data
+    },
+
+    async gerarDaPessoa(codpessoa, model) {
+      const ret = await api.post('v1/pessoa/' + codpessoa + '/usuario', model)
+      return ret.data.data
+    },
   },
 })

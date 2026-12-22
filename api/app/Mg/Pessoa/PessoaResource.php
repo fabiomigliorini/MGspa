@@ -74,7 +74,9 @@ class PessoaResource extends JsonResource
         $ret['DependenteResponsavelS'] = DependenteResource::collection(
             $this->DependeteResponsavelS()->orderBy('coddependente', 'desc')->get()
         );
-        $ret['UsuarioS'] = $this->UsuarioS()->orderBy('usuario')->get(['codusuario', 'usuario']);
+        $ret['UsuarioS'] = $this->UsuarioS()->orderBy('usuario')->get(['codusuario', 'usuario', 'inativo']);
+        // colaborador desligado ou cadastro inativo com usuario ainda ativo: aviso (TASK-99)
+        $ret['desligamento'] = \Mg\Usuario\UsuarioService::desligamento($this->resource);
 
         // Cartões (Benefício/Corporativo) — dados sensíveis, só para RH.
         // Cada cartão traz a própria filial/empresa (eager-load evita N+1).

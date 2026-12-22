@@ -15,6 +15,8 @@ class UsuarioResource extends JsonResource
         if ($this->codpessoa) {
             $ret['Pessoa'] = new PessoaResource($this->Pessoa);
         }
+        // colaborador desligado ou cadastro da pessoa inativo: aviso se o usuario segue ativo (TASK-99)
+        $ret['desligamento'] = $this->Pessoa ? UsuarioService::desligamento($this->Pessoa) : null;
 
         $ret['portador'] = $this->Portador->portador ?? null;
 
