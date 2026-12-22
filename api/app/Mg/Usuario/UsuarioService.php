@@ -171,6 +171,46 @@ class UsuarioService extends MgService
         ];
     }
 
+    /**
+     * O destino fica com os mesmos grupos, filiais e papéis nos portadores da origem,
+     * substituindo o que tinha (o copiar permissões do detalhe do usuário, TASK-99). Valem as
+     * mesmas travas de sempre: o grupo Administrador só um Administrador dá ou tira, e o papel
+     * no portador só o gestor dele altera. O que ficou como estava por isso volta como aviso.
+     */
+    public static function copiarPermissoes(Usuario $origem, Usuario $destino): array
+    {
+        $avisos = [];
+        $codadmin = static::codgrupoAdministrador();
+
+        $permissoes = [];
+        foreach ($destino->GrupoUsuarioUsuarioS()->get() as $guu) {
+            $permissoes[$guu->codgrupousuario][$guu->codfilial] = false;
+        }
+        foreach ($origem->GrupoUsuarioUsuarioS()->get() as $guu) {
+            $permissoes[$guu->codgrupousuario][$guu->codfilial] = true;
+        }
+
+        if (isset($permissoes[$codadmin]) && !Autorizador::pode([])) {
+            $atuais = $destino->GrupoUsuarioUsuarioS()->where('codgrupousuario', $codadmin)->count();
+            $marcadas = count(array_filter($permissoes[$codadmin]));
+            if ($atuais !== $marcadas || in_array(false, $permissoes[$codadmin], true)) {
+                $avisos[] = 'O grupo Administrador ficou como estava: só um Administrador dá ou tira.';
+            }
+            unset($permissoes[$codadmin]);
+        }
+
+        if (static::atualizaPermissoes($destino, $permissoes)) {
+            $destino->touch();
+        }
+
+        $pulados = \Mg\Portador\PortadorUsuarioService::copiar($origem->codusuario, $destino->codusuario);
+        if ($pulados) {
+            $avisos[] = 'Ficaram como estavam, porque só o gestor altera: ' . implode(', ', $pulados) . '.';
+        }
+
+        return $avisos;
+    }
+
     public static function codgrupoAdministrador(): ?int
     {
         static $cod = null;
@@ -250,6 +290,13 @@ class UsuarioService extends MgService
             abort(422, "{$pessoa->fantasia} já tem o usuário {$existente->usuario}"
                 . ($existente->inativo ? ', inativo: reative pelo cadastro do usuário.' : '.'));
         }
+        // gerar aqui criaria na hora o usuário ativo de desligado que o aviso aponta
+        $desligamento = static::desligamento($pessoa);
+        if ($desligamento) {
+            abort(422, $desligamento['rescisao']
+                ? "{$pessoa->fantasia} foi desligado(a): não se gera usuário."
+                : "Cadastro de {$pessoa->fantasia} inativo: reative a pessoa para gerar o usuário.");
+        }
     }
 
     public static function sugestaoDaPessoa(Pessoa $pessoa): array
@@ -284,7 +331,10 @@ class UsuarioService extends MgService
         }
         $primeiro = array_shift($palavras);
         $candidatos = [$primeiro];
-        foreach (array_reverse($palavras) as $sobrenome) {
+        // Junior, Filho, Neto e Sobrinho não são sobrenome: joao.goncalves, e não joao.junior
+        $sufixos = ['junior', 'jr', 'filho', 'neto', 'sobrinho'];
+        $sobrenomes = array_filter($palavras, fn ($p) => !in_array($p, $sufixos, true));
+        foreach (array_reverse($sobrenomes) as $sobrenome) {
             $candidatos[] = "{$primeiro}.{$sobrenome}";
         }
         foreach ($candidatos as $candidato) {

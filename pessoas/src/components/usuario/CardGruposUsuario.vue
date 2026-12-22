@@ -4,6 +4,7 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import { usuarioStore } from 'src/stores/usuario'
 import { useAuthStore } from 'src/stores'
 import DialogUsuarioGrupo from 'components/usuario/DialogUsuarioGrupo.vue'
+import DialogCopiarPermissoes from 'components/usuario/DialogCopiarPermissoes.vue'
 
 // Os grupos do usuário e as filiais de cada um (TASK-99): o lápis abre a janela do grupo e o +
 // acrescenta. O grupo Administrador só um Administrador dá ou tira.
@@ -12,6 +13,7 @@ const sUsuario = usuarioStore()
 const user = useAuthStore()
 
 const dialog = ref(false)
+const dialogCopiar = ref(false)
 const codgrupousuario = ref(null)
 
 const podeAlterar = (grupo) =>
@@ -28,6 +30,18 @@ const abrir = (cod) => {
     <q-item-label header class="row items-center no-wrap">
       Grupos
       <q-space />
+      <q-btn
+        v-if="user.temPermissao('Recursos Humanos')"
+        flat
+        dense
+        round
+        size="sm"
+        color="grey-7"
+        icon="content_copy"
+        @click="dialogCopiar = true"
+      >
+        <q-tooltip>Copiar grupos e portadores de outro usuário</q-tooltip>
+      </q-btn>
       <q-btn
         v-if="user.temPermissao('Recursos Humanos')"
         flat
@@ -81,4 +95,5 @@ const abrir = (cod) => {
   </q-card>
 
   <DialogUsuarioGrupo v-model="dialog" :codgrupousuario="codgrupousuario" />
+  <DialogCopiarPermissoes v-model="dialogCopiar" />
 </template>

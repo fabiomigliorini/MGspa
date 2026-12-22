@@ -643,6 +643,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // detalhe do usuario: a janela do grupo e o card Portadores (TASK-99)
     Route::put('usuario/{id}/grupo/{codgrupousuario}', [\Mg\Usuario\UsuarioController::class, 'grupoFiliais'])
         ->whereNumber(['id', 'codgrupousuario']);
+    Route::post('usuario/{id}/permissoes/copia', [\Mg\Usuario\UsuarioController::class, 'copiarPermissoes'])
+        ->whereNumber('id');
     Route::get('usuario/{codusuario}/portador', '\Mg\Portador\UsuarioPortadorController@index')
         ->whereNumber('codusuario');
     Route::put('usuario/{codusuario}/portador/{codportador}', '\Mg\Portador\UsuarioPortadorController@update')

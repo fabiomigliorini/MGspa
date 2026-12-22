@@ -59,21 +59,17 @@ const routes = [
         name: 'usuariosview',
         component: () => import('pages/usuarios/usuariosview.vue'),
       },
+      // editar e novo usuário moram em janela, no detalhe e na lista (TASK-99)
       {
         path: '/usuarios/:codusuario/editar',
-        name: 'usuariosedit',
-        component: () => import('pages/usuarios/usuarioseditar.vue'),
+        redirect: (to) => '/usuarios/' + to.params.codusuario,
       },
       {
         path: '/perfil',
         name: 'perfil',
         component: () => import('pages/usuarios/perfil.vue'),
       },
-      {
-        path: '/usuarios/novo',
-        name: 'usuarionovo',
-        component: () => import('pages/usuarios/novo.vue'),
-      },
+      { path: '/usuarios/novo', redirect: '/usuarios' },
 
       // Lixeira de fotos: as excluídas de todas as pessoas, só o Administrador (TASK-82)
       {

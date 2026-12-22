@@ -5,6 +5,8 @@ export const usuarioStore = defineStore('usuario', {
   state: () => ({
     usuarios: [],
     detalheUsuarios: [],
+    // a cópia de permissões muda os portadores: o card Portadores recarrega quando isto muda
+    portadoresAlterados: 0,
     filtroUsuarioPesquisa: {
       usuario: null,
       page: 1,
@@ -87,6 +89,17 @@ export const usuarioStore = defineStore('usuario', {
       })
       this.detalheUsuarios = ret.data.data
       return ret.data.data
+    },
+
+    // copia de outro usuário os grupos, as filiais e os portadores, substituindo; devolve os avisos
+    // do que ficou como estava (grupo Administrador, portador de que não é gestor)
+    async copiarPermissoes(codusuario, codusuarioorigem) {
+      const ret = await api.post('v1/usuario/' + codusuario + '/permissoes/copia', {
+        codusuarioorigem,
+      })
+      this.detalheUsuarios = ret.data.data
+      this.portadoresAlterados++
+      return ret.data.meta?.avisos || []
     },
 
     // as ativas e as inativas: o usuário que ainda está no grupo numa filial inativa não a perde

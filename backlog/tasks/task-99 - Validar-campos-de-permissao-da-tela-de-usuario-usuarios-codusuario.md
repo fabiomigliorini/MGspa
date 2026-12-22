@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-16 12:16'
-updated_date: '2026-12-21 23:40'
+updated_date: '2026-12-22 00:58'
 labels:
   - pessoas
 dependencies: []
@@ -66,4 +66,9 @@ Decisões de 21/12/2026 (gerar usuário pela tela da pessoa, juntado nesta task 
 - 21/12/2026, pedido do Fábio: aviso (faixa laranja) no detalhe do usuário e no da pessoa quando o colaborador foi desligado (todas as rescisões até hoje) ou o cadastro da pessoa está inativo e o usuário continua ativo. Só avisa; quem inativa é o botão Inativar do usuário. Na produção em 21/12: 7 usuários ativos com a pessoa inativa e 6 de colaborador desligado.
 
 - Critério 6 implementado: UsuarioService::desligamento (regra única), devolvido em UsuarioResource e PessoaResource (UsuarioS agora traz o inativo); componente AvisoDesligamento no detalhe do usuário (usuário ativo) e no da pessoa (só para o RH, com o link dos usuários ativos).
+
+- 21/12/2026, pedidos do Fábio depois do commit 4c36af43b (na árvore, aguardando validação): o formulário de criar/editar usuário virou janela (DialogUsuario): o lápis do card Detalhes edita e o + da lista cria. As páginas /usuarios/novo e /usuarios/{id}/editar saíram e redirecionam. Os cards Grupos e Portadores ganharam espaço entre eles.
+- 21/12/2026: botão Copiar no card Grupos (DialogCopiarPermissoes, POST usuario/{id}/permissoes/copia). Decisão do Fábio: copia grupos com as filiais e portadores com o papel de outro usuário, substituindo os que o usuário tem. O grupo Administrador e os portadores em que quem copia não é gestor ficam como estão, com aviso.
+
+- 21/12/2026, teste com prints a pedido do Fábio (na árvore, aguardando validação). Passou: copiar como Administrador (a edjane ficou igual ao gustavo; o banco foi restaurado depois), copiar como RH (o grupo Administrador e os portadores sem gestor ficaram de fora, com aviso), copiar do próprio usuário é recusado, as faixas de desligado nas duas telas, os redirecionamentos de /usuarios/novo e /editar, e a API com rollback (gerar, criar, editar, copiar, grupo Administrador, senha de Administrador, excluir, portador sem gestor, lista sem RH). Corrigido: (1) gerar usuário para pessoa inativa ou desligada criava na hora o caso do aviso: a API recusa e o + fica desabilitado com o motivo; (2) a sugestão de usuário pulava para o Junior (joao.junior): Junior, Filho, Neto e Sobrinho não contam como sobrenome; (3) criar pela lista aceitava usuário de 2 letras e com maiúscula, e na edição um nome repetido dava erro 500: UsuarioRequest com as regras da tela; (4) a regra do nome (4 a 20, minúsculas) vale só quando o nome muda, porque edi e eva existem com 3 letras; (5) a janela de usuário tinha os campos colados (Filial no Senha): grade row q-col-gutter-md e hide-bottom-space.
 <!-- SECTION:NOTES:END -->

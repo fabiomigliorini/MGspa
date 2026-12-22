@@ -25,7 +25,7 @@ const salvando = ref(false)
 
 const opcoesSenha = computed(() => senhas.value.map((s) => ({ label: s, value: s })))
 
-// as mesmas regras do cadastro do usuário (components/usuario/FormUsuario.vue)
+// as mesmas regras do cadastro do usuário (components/usuario/DialogUsuario.vue)
 const usuarioValido = (v) => {
   if (String(v ?? '').length < 4) return 'No mínimo 4 caracteres!'
   if (!/^[a-z0-9_.]+$/.test(v)) return 'Somente letras minúsculas, números, ponto e sublinhado!'

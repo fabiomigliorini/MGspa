@@ -42,6 +42,41 @@ class PortadorUsuarioService
         );
     }
 
+    /**
+     * O destino fica com os mesmos papéis da origem, substituindo (a cópia de permissões do
+     * detalhe do usuário, TASK-99). Só mexe nos portadores em que quem está logado é gestor
+     * (ou Administrador); devolve os nomes dos que ficaram como estavam por isso.
+     */
+    public static function copiar(int $codusuarioorigem, int $codusuariodestino): array
+    {
+        $origem = PortadorUsuario::where('codusuario', $codusuarioorigem)->pluck('papel', 'codportador');
+        $destino = PortadorUsuario::where('codusuario', $codusuariodestino)->pluck('papel', 'codportador');
+        $pulados = [];
+        foreach ($origem->keys()->merge($destino->keys())->unique() as $codportador) {
+            $papel = $origem[$codportador] ?? null;
+            if ($papel === ($destino[$codportador] ?? null)) {
+                continue;
+            }
+            if (!PortadorAutorizador::pode($codportador, PortadorUsuario::PAPEL_GESTOR)) {
+                $pulados[] = Portador::find($codportador)->portador ?? "#{$codportador}";
+                continue;
+            }
+            if ($papel) {
+                PortadorUsuario::updateOrCreate(
+                    ['codportador' => $codportador, 'codusuario' => $codusuariodestino],
+                    ['papel' => $papel]
+                );
+            } else {
+                PortadorUsuario::where('codportador', $codportador)
+                    ->where('codusuario', $codusuariodestino)
+                    ->get()
+                    ->each->delete();
+            }
+        }
+        PortadorAutorizador::esquecer();
+        return $pulados;
+    }
+
     public static function tirar(Portador $portador, int $codusuario): void
     {
         PortadorAutorizador::autorizar($portador, PortadorUsuario::PAPEL_GESTOR, 'Usuários');

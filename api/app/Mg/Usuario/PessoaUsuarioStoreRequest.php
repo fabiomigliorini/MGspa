@@ -17,7 +17,7 @@ class PessoaUsuarioStoreRequest extends FormRequest
         // A pessoa vem da rota; quem confere que e' fisica e ainda nao tem usuario e' o
         // UsuarioService::confereGerarDaPessoa.
         return [
-            // as mesmas regras do cadastro do usuario (components/usuario/FormUsuario.vue)
+            // as mesmas regras do cadastro do usuario (components/usuario/DialogUsuario.vue)
             'usuario' => [
                 'required',
                 'string',

@@ -602,12 +602,5 @@ export const pessoaStore = defineStore('pessoa', {
       })
       return ret
     },
-
-    async buscaPessoasSelectUsuario(model) {
-      const ret = await api.get('v1/pessoa', {
-        params: model,
-      })
-      return ret
-    },
   },
 })

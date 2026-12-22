@@ -79,11 +79,16 @@ watch(
             </div>
 
             <div class="col-xs-12 col-md-4">
-              <card-grupos-usuario class="q-mb-md" />
-              <card-portadores-usuario
-                v-if="sUsuario.detalheUsuarios.codusuario"
-                :codusuario="sUsuario.detalheUsuarios.codusuario"
-              />
+              <!-- os cards têm a janela junto (duas raízes): a margem vai na div -->
+              <div class="q-mb-md">
+                <card-grupos-usuario />
+              </div>
+              <div>
+                <card-portadores-usuario
+                  v-if="sUsuario.detalheUsuarios.codusuario"
+                  :codusuario="sUsuario.detalheUsuarios.codusuario"
+                />
+              </div>
             </div>
           </div>
         </div>

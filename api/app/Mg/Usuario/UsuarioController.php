@@ -190,7 +190,7 @@ class UsuarioController extends MgController
         ]);
     }
 
-    public function gruposAdicionarERemover(Request $request, $id)
+    public function gruposAdicionarERemover(UsuarioRequest $request, $id)
     {
         Autorizador::autoriza(static::GRUPOS);
         $usuario = Usuario::findOrFail($id);
@@ -212,13 +212,19 @@ class UsuarioController extends MgController
         return new UsuarioResource($usuario->fresh());
     }
 
-    public function novoUsuario(Request $request)
+    // Copiar de outro usuário os grupos, as filiais e os portadores, substituindo (TASK-99)
+    public function copiarPermissoes(UsuarioCopiarRequest $request, $id)
     {
         Autorizador::autoriza(static::GRUPOS);
-        $request->validate([
-            'usuario' => ['required', 'unique:tblusuario', 'min:2'],
-            'senha' => ['required', 'min:6'],
-        ]);
+        $destino = Usuario::findOrFail($id);
+        $origem = Usuario::findOrFail($request->codusuarioorigem);
+        $avisos = DB::transaction(fn () => UsuarioService::copiarPermissoes($origem, $destino));
+        return (new UsuarioResource($destino->fresh()))->additional(['meta' => ['avisos' => $avisos]]);
+    }
+
+    public function novoUsuario(UsuarioRequest $request)
+    {
+        Autorizador::autoriza(static::GRUPOS);
         $usuario = UsuarioService::create($request->all());
         return new UsuarioResource($usuario);
     }

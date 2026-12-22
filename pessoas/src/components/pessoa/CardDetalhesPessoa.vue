@@ -693,6 +693,12 @@ const salvarDetalhes = async () => {
         <q-item-section>
           <q-item-label>Sem usuário</q-item-label>
           <q-item-label caption>Usuário</q-item-label>
+          <q-item-label caption v-if="sPessoa.item.desligamento" class="text-orange-9">
+            <template v-if="sPessoa.item.desligamento.rescisao">
+              Colaborador desligado, não gera usuário
+            </template>
+            <template v-else>Cadastro inativo, reative para gerar</template>
+          </q-item-label>
         </q-item-section>
         <q-item-section side>
           <q-btn
@@ -702,6 +708,7 @@ const salvarDetalhes = async () => {
             size="sm"
             color="primary"
             icon="add"
+            :disable="!!sPessoa.item.desligamento"
             @click="DialogUsuario = true"
           >
             <q-tooltip>Gerar usuário</q-tooltip>

@@ -37,7 +37,7 @@ const carregar = async () => {
   }
 }
 
-watch(() => props.codusuario, carregar, { immediate: true })
+watch([() => props.codusuario, () => sUsuario.portadoresAlterados], carregar, { immediate: true })
 
 const abrir = (linha) => {
   portador.value = linha

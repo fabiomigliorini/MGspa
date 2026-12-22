@@ -4,13 +4,13 @@ import { formataTimestamp, formataDataAbreviada, tempoRelativo } from '@componen
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { usuarioStore } from 'src/stores/usuario'
 import { useAuthStore } from 'src/stores'
+import DialogUsuario from 'components/usuario/DialogUsuario.vue'
 
 const $q = useQuasar()
 const router = useRouter()
-const route = useRoute()
 const sUsuario = usuarioStore()
 const user = useAuthStore()
 
@@ -23,6 +23,7 @@ const podeTrocarSenha = computed(() => {
   )
 })
 
+const dialogEditar = ref(false)
 const dialogSenha = ref(false)
 const isPwd = ref(true)
 const modelSenha = ref({ senha: '', senha_confirmacao: '' })
@@ -137,7 +138,7 @@ const ativar = async (codusuario) => {
         size="sm"
         color="grey-7"
         icon="edit"
-        :to="`/usuarios/${route.params.codusuario}/editar`"
+        @click="dialogEditar = true"
       >
         <q-tooltip>Editar</q-tooltip>
       </q-btn>
@@ -254,6 +255,12 @@ const ativar = async (codusuario) => {
       </q-item>
     </q-list>
   </q-card>
+
+  <DialogUsuario
+    v-if="sUsuario.detalheUsuarios?.codusuario"
+    v-model="dialogEditar"
+    :codusuario="sUsuario.detalheUsuarios.codusuario"
+  />
 
   <!-- Dialog Alterar Senha (admin) -->
   <q-dialog v-model="dialogSenha">

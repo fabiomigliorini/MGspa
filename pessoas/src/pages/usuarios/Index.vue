@@ -76,10 +76,12 @@
         </div>
 
         <q-page-sticky position="bottom-right" :offset="[18, 18]">
-          <q-btn fab icon="add" color="primary" :to="{ name: 'usuarionovo' }">
+          <q-btn fab icon="add" color="primary" @click="dialogNovo = true">
             <q-tooltip anchor="center left" self="center right">Novo Usuário</q-tooltip>
           </q-btn>
         </q-page-sticky>
+
+        <DialogUsuario v-model="dialogNovo" />
       </q-page>
     </template>
 
@@ -145,6 +147,7 @@ import { useQuasar, debounce } from 'quasar'
 // 4. Imports de componentes
 import MGLayout from 'layouts/MGLayout.vue'
 import NaoAutorizado from 'components/NaoAutorizado.vue'
+import DialogUsuario from 'components/usuario/DialogUsuario.vue'
 
 // 5. Instâncias
 const sUsuario = usuarioStore()
@@ -153,6 +156,7 @@ const $q = useQuasar()
 
 // 6. Refs
 const loading = ref(true)
+const dialogNovo = ref(false)
 
 // 7. Funções
 const buscarUsuarios = debounce(async () => {
