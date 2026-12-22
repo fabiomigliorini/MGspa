@@ -19,7 +19,7 @@ class PortadorUsuarioService
               from tblportadorusuario pu
               join tblportador p on p.codportador = pu.codportador
              where pu.codusuario = :codusuario
-             order by position(pu.papel in 'GOD'), p.portador
+             order by position(pu.papel in 'GOD'), p.portador collate \"pt-BR-x-icu\"
         ", ['codusuario' => $codusuario]);
 
         return array_map(fn ($l) => [

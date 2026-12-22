@@ -172,6 +172,78 @@ class UsuarioService extends MgService
     }
 
     /**
+     * Os cards do topo do detalhe do usuário (TASK-99): o cargo do colaborador (a contratação
+     * mais recente da pessoa), o último acesso e em quantos dos últimos 30 dias acessou, a criação
+     * e a última vez que ganhou grupo, filial ou portador.
+     *
+     * O acesso vem dos tokens do login (oauth_access_tokens): o tblusuario.ultimoacesso parou de
+     * ser gravado e só entra para quem não logou desde então. Grupo ou portador tirado não deixa
+     * data, porque a linha é apagada.
+     */
+    public static function resumo(Usuario $usuario): array
+    {
+        $cargo = DB::selectOne('
+            select ca.cargo, f.filial, c.contratacao, c.rescisao
+              from tblcolaborador c
+              left join tblfilial f on f.codfilial = c.codfilial
+              left join lateral (
+                    select cc.codcargo
+                      from tblcolaboradorcargo cc
+                     where cc.codcolaborador = c.codcolaborador
+                     order by cc.fim desc nulls first, cc.inicio desc
+                     limit 1
+                   ) cc on true
+              left join tblcargo ca on ca.codcargo = cc.codcargo
+             where c.codpessoa = :codpessoa
+             order by c.contratacao desc nulls last
+             limit 1
+        ', ['codpessoa' => $usuario->codpessoa ?? 0]);
+
+        $ret = DB::selectOne('
+            select greatest(
+                       (select max(t.created_at) from oauth_access_tokens t where t.user_id = u.codusuario),
+                       u.ultimoacesso
+                   ) as ultimoacesso,
+                   (select count(distinct t.created_at::date)
+                      from oauth_access_tokens t
+                     where t.user_id = u.codusuario
+                       and t.created_at >= current_date - 29) as diasacesso,
+                   u.criacao,
+                   uc.usuario as usuariocriacao,
+                   (select max(x.quando) from (
+                        select greatest(g.criacao, g.alteracao) as quando
+                          from tblgrupousuariousuario g
+                         where g.codusuario = u.codusuario
+                        union all
+                        select greatest(p.criacao, p.alteracao)
+                          from tblportadorusuario p
+                         where p.codusuario = u.codusuario
+                   ) x) as permissoes,
+                   (exists (select 1 from tblgrupousuariousuario g where g.codusuario = u.codusuario)
+                    or exists (select 1 from tblportadorusuario p where p.codusuario = u.codusuario)
+                   ) as tempermissao
+              from tblusuario u
+              left join tblusuario uc on uc.codusuario = u.codusuariocriacao
+             where u.codusuario = :codusuario
+        ', ['codusuario' => $usuario->codusuario]);
+
+        return [
+            'cargo' => $cargo?->cargo,
+            'filial' => $cargo?->filial,
+            'contratacao' => $cargo?->contratacao,
+            'rescisao' => $cargo?->rescisao,
+            'colaborador' => (bool) $cargo,
+            'ultimoacesso' => $ret->ultimoacesso,
+            'diasacesso' => (int) $ret->diasacesso,
+            'criacao' => $ret->criacao,
+            'usuariocriacao' => $ret->usuariocriacao,
+            'permissoes' => $ret->permissoes,
+            // as ligações antigas de grupo não têm data: tem grupo, mas a data fica vazia
+            'tempermissao' => (bool) $ret->tempermissao,
+        ];
+    }
+
+    /**
      * O destino fica com os mesmos grupos, filiais e papéis nos portadores da origem,
      * substituindo o que tinha (o copiar permissões do detalhe do usuário, TASK-99). Valem as
      * mesmas travas de sempre: o grupo Administrador só um Administrador dá ou tira, e o papel
@@ -290,12 +362,10 @@ class UsuarioService extends MgService
             abort(422, "{$pessoa->fantasia} já tem o usuário {$existente->usuario}"
                 . ($existente->inativo ? ', inativo: reative pelo cadastro do usuário.' : '.'));
         }
-        // gerar aqui criaria na hora o usuário ativo de desligado que o aviso aponta
-        $desligamento = static::desligamento($pessoa);
-        if ($desligamento) {
-            abort(422, $desligamento['rescisao']
-                ? "{$pessoa->fantasia} foi desligado(a): não se gera usuário."
-                : "Cadastro de {$pessoa->fantasia} inativo: reative a pessoa para gerar o usuário.");
+        // cadastro inativo não ganha usuário; o colaborador desligado ganha, porque pode voltar
+        // como diarista ou acessar como cliente
+        if ($pessoa->inativo) {
+            abort(422, "Cadastro de {$pessoa->fantasia} inativo: reative a pessoa para gerar o usuário.");
         }
     }
 

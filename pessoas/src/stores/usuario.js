@@ -5,6 +5,8 @@ export const usuarioStore = defineStore('usuario', {
   state: () => ({
     usuarios: [],
     detalheUsuarios: [],
+    // os cards do topo do detalhe: cargo, acessos, criação e a última mudança de permissão
+    resumo: null,
     // a cópia de permissões muda os portadores: o card Portadores recarrega quando isto muda
     portadoresAlterados: 0,
     filtroUsuarioPesquisa: {
@@ -20,6 +22,12 @@ export const usuarioStore = defineStore('usuario', {
     async getUsuario(codusuario) {
       const ret = await api.get('v1/usuario/' + codusuario + '/detalhes')
       this.detalheUsuarios = ret.data.data
+      return ret
+    },
+
+    async getResumo(codusuario) {
+      const ret = await api.get('v1/usuario/' + codusuario + '/resumo')
+      this.resumo = ret.data.data
       return ret
     },
 
@@ -73,6 +81,8 @@ export const usuarioStore = defineStore('usuario', {
 
     async putUsuario(model) {
       const ret = await api.put('v1/usuario/' + model.codusuario + '/grupos-usuarios', model)
+      // a pessoa pode ter mudado, e com ela o cargo
+      this.getResumo(model.codusuario)
       return ret
     },
 
@@ -88,6 +98,7 @@ export const usuarioStore = defineStore('usuario', {
         filiais,
       })
       this.detalheUsuarios = ret.data.data
+      this.getResumo(codusuario)
       return ret.data.data
     },
 
@@ -99,6 +110,7 @@ export const usuarioStore = defineStore('usuario', {
       })
       this.detalheUsuarios = ret.data.data
       this.portadoresAlterados++
+      this.getResumo(codusuario)
       return ret.data.meta?.avisos || []
     },
 
@@ -116,11 +128,13 @@ export const usuarioStore = defineStore('usuario', {
 
     async portadorPapel(codusuario, codportador, papel) {
       const ret = await api.put('v1/usuario/' + codusuario + '/portador/' + codportador, { papel })
+      this.getResumo(codusuario)
       return ret.data.data
     },
 
     async portadorTirar(codusuario, codportador) {
       const ret = await api.delete('v1/usuario/' + codusuario + '/portador/' + codportador)
+      this.getResumo(codusuario)
       return ret.data.data
     },
 

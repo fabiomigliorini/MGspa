@@ -63,6 +63,15 @@ class UsuarioController extends MgController
         return new UsuarioResource($model);
     }
 
+    // os cards do topo do detalhe do usuário (TASK-99); o próprio usuário vê o seu (Meu perfil)
+    public function resumo($id)
+    {
+        if ((int) $id !== (int) Auth::user()?->codusuario) {
+            Autorizador::autoriza(static::GRUPOS);
+        }
+        return ['data' => UsuarioService::resumo(Usuario::findOrFail($id))];
+    }
+
     public function update(Request $request, $id)
     {
         Autorizador::autoriza(static::GRUPOS);
@@ -104,6 +113,13 @@ class UsuarioController extends MgController
             'pessoa' => null,
             // a foto do autor e' o avatar da pessoa (midia, TASK-82): o MgAvatarPessoa busca pelo codpessoa
             'codpessoa' => $model->codpessoa,
+            // a janela do usuario (MgDialogUsuario, TASK-99): desde quando, os grupos e o link do
+            // cadastro do usuario, que so o RH e o Administrador abrem
+            'criacao' => $model->criacao?->format('Y-m-d H:i:s'),
+            'inativo' => $model->inativo?->format('Y-m-d H:i:s'),
+            'grupos' => collect(UsuarioService::gruposDoUsuario($model->codusuario))
+                ->sort(SORT_NATURAL | SORT_FLAG_CASE)->values(),
+            'podeabrir' => Autorizador::pode(static::GRUPOS),
         ];
         if (!empty($model->codpessoa)) {
             $res['pessoa'] = $model->Pessoa->pessoa ?? null;

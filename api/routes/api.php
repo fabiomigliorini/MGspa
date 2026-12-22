@@ -636,6 +636,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('usuario/{id}/grupos', [\Mg\Usuario\UsuarioController::class, 'gruposAdicionar'])->name('usuario.grupos.adicionar');
     Route::delete('usuario/{id}/grupos', [\Mg\Usuario\UsuarioController::class, 'gruposRemover'])->name('usuario.grupos.remover');
     Route::get('usuario/{id}/detalhes', [\Mg\Usuario\UsuarioController::class, 'detalhes'])->name('usuario.detalhes');
+    Route::get('usuario/{id}/resumo', [\Mg\Usuario\UsuarioController::class, 'resumo'])->whereNumber('id');
     Route::delete('usuario/{id}/inativo', [\Mg\Usuario\UsuarioController::class, 'ativar'])->name('usuario.ativar');
     Route::delete('usuario/{id}', [\Mg\Usuario\UsuarioController::class, 'destroy']);
     Route::put('usuario/senha', [\Mg\Usuario\UsuarioController::class, 'alterarMinhaSenha']);

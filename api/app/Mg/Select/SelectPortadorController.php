@@ -38,7 +38,7 @@ class SelectPortadorController extends Controller
             if (!empty($codfilial)) {
                 $sql .= ' and f.codempresa = (select codempresa from tblfilial where codfilial = :codfilial)';
             }
-            $sql .= ' ORDER BY p.portador, p.codportador LIMIT 250';
+            $sql .= ' ORDER BY p.portador collate "pt-BR-x-icu", p.codportador LIMIT 250';
             $bindings = !empty($codfilial) ? ['codfilial' => $codfilial] : [];
             return response()->json(DB::select($sql, $bindings), 200);
         }
@@ -52,11 +52,13 @@ class SelectPortadorController extends Controller
         if (!$inativos) {
             $sql .= ' and p.inativo is null ';
         }
-        // com page (campo de busca remota): 20 por pagina; sem, a lista toda (ate 250)
+        // com page (campo de busca remota): 20 por pagina; sem, a lista toda (ate 250). Ordem
+        // alfabetica sem ligar para maiuscula (pt-BR-x-icu): o en_US do banco punha "BB PCA"
+        // antes de "Barter" e de "Bb Andre Maggi"
         if ((int) $request->page > 0) {
-            $sql .= ' ORDER BY p.portador, p.codportador LIMIT 20 OFFSET ' . (((int) $request->page - 1) * 20);
+            $sql .= ' ORDER BY p.portador collate "pt-BR-x-icu", p.codportador LIMIT 20 OFFSET ' . (((int) $request->page - 1) * 20);
         } else {
-            $sql .= ' ORDER BY p.portador, p.codportador LIMIT 250';
+            $sql .= ' ORDER BY p.portador collate "pt-BR-x-icu", p.codportador LIMIT 250';
         }
         $busca = preg_replace('/\s+/', '%', trim($request->busca));
         $rows = DB::select($sql, ['busca' => "%{$busca}%"]);

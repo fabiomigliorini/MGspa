@@ -39,9 +39,10 @@ async function carregarUsuario(cod) {
 </script>
 
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { formataTimestamp } from '@components/formatters'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
+import MgDialogUsuario from '@components/MgDialogUsuario.vue'
 
 const props = defineProps({
   registro: { type: Object, default: null },
@@ -54,6 +55,15 @@ const codAlteracao = computed(() => props.registro?.codusuarioalteracao ?? null)
 
 const usuarioCriacao = computed(() => usuarioCache(codCriacao.value))
 const usuarioAlteracao = computed(() => usuarioCache(codAlteracao.value))
+
+// clicar em quem criou ou alterou abre a janela do usuário, com a foto grande (TASK-99)
+const dialogUsuario = ref(false)
+const codDialog = ref(null)
+const abrirUsuario = (cod) => {
+  if (!cod) return
+  codDialog.value = cod
+  dialogUsuario.value = true
+}
 
 watch(
   [codCriacao, codAlteracao],
@@ -70,7 +80,12 @@ watch(
     <q-popup-proxy :breakpoint="600">
       <q-card>
         <q-list separator>
-          <q-item v-if="criacao">
+          <q-item
+            v-if="criacao"
+            :clickable="!!codCriacao"
+            v-close-popup="!!codCriacao"
+            @click="abrirUsuario(codCriacao)"
+          >
             <q-item-section avatar>
               <MgAvatarPessoa
                 v-if="usuarioCriacao?.codpessoa"
@@ -91,7 +106,12 @@ watch(
               <q-item-label caption>{{ formataTimestamp(criacao) }}</q-item-label>
             </q-item-section>
           </q-item>
-          <q-item v-if="alteracao">
+          <q-item
+            v-if="alteracao"
+            :clickable="!!codAlteracao"
+            v-close-popup="!!codAlteracao"
+            @click="abrirUsuario(codAlteracao)"
+          >
             <q-item-section avatar>
               <MgAvatarPessoa
                 v-if="usuarioAlteracao?.codpessoa"
@@ -115,5 +135,7 @@ watch(
         </q-list>
       </q-card>
     </q-popup-proxy>
+    <!-- fora do popup, que fecha ao abrir a janela; dentro do botão, para ficar uma raiz só -->
+    <MgDialogUsuario v-model="dialogUsuario" :codusuario="codDialog" />
   </q-btn>
 </template>

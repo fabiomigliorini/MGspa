@@ -3,7 +3,7 @@
 // Importar como: import { ... } from '@components/formatters'
 // =====================================================================
 
-import { paraDate } from "./utils/datas.js";
+import { paraDate, hoje, somaDias } from "./utils/datas.js";
 
 // ---------- Números / Moeda ----------
 
@@ -112,6 +112,19 @@ export function formataTimestamp(data, digitosAno = 4, segundos = false) {
   const base = formataData(d, digitosAno);
   const hora = formataHora(d, segundos);
   return `${base} ${hora}`;
+}
+
+// Data recente com a hora: "hoje 14:35" | "ontem 14:35"; antes disso, a data (formataData).
+// Data sem hora ("YYYY-MM-DD") fica só "hoje" | "ontem".
+export function formataDataRecente(data, digitosAno = 4) {
+  if (!data) return "";
+  const d = parseLocalDate(data);
+  if (!d) return "";
+  const dia = formataDataIso(d);
+  const hora = /^\d{4}-\d{2}-\d{2}$/.test(String(data)) ? "" : ` ${formataHora(d)}`;
+  if (dia === hoje()) return `hoje${hora}`;
+  if (dia === somaDias(hoje(), -1)) return `ontem${hora}`;
+  return formataData(d, digitosAno);
 }
 
 // Hora: HH:mm [:ss]

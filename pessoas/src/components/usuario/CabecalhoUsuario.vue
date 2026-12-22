@@ -1,13 +1,16 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
-import { formataTimestamp, formataDataAbreviada, tempoRelativo } from '@components/formatters'
+import { tempoRelativo } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
+import MgDialogUsuario from '@components/MgDialogUsuario.vue'
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { usuarioStore } from 'src/stores/usuario'
 import { useAuthStore } from 'src/stores'
 import DialogUsuario from 'components/usuario/DialogUsuario.vue'
+import DialogMinhaSenha from 'components/usuario/DialogMinhaSenha.vue'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -23,6 +26,17 @@ const podeTrocarSenha = computed(() => {
   )
 })
 
+// o próprio usuário (Meu perfil ou o seu detalhe) troca a senha com a senha antiga
+const proprio = computed(
+  () =>
+    !!sUsuario.detalheUsuarios?.codusuario &&
+    sUsuario.detalheUsuarios.codusuario === user.usuario?.codusuario,
+)
+const dialogMinhaSenha = ref(false)
+
+// clicar na foto abre a janela do usuário, com a foto grande
+const dialogFoto = ref(false)
+
 const dialogEditar = ref(false)
 const dialogSenha = ref(false)
 const isPwd = ref(true)
@@ -36,6 +50,14 @@ const abrirAlterarSenha = () => {
   modelSenha.value = { senha: '', senha_confirmacao: '' }
   isPwd.value = true
   dialogSenha.value = true
+}
+
+const trocarSenha = () => {
+  if (proprio.value) {
+    dialogMinhaSenha.value = true
+    return
+  }
+  abrirAlterarSenha()
 }
 
 const salvarSenha = async () => {
@@ -126,15 +148,60 @@ const ativar = async (codusuario) => {
 </script>
 
 <template>
-  <q-card bordered flat v-if="sUsuario.detalheUsuarios">
-    <q-item-label header class="row items-center no-wrap">
-      Detalhes do Usuário
-      <q-space />
+  <!-- Cabeçalho do detalhe do usuário (doc-9): identificação à esquerda, ações à direita -->
+  <div v-if="sUsuario.detalheUsuarios?.codusuario" class="row items-center q-mb-md">
+    <div class="col-12 col-sm row items-center no-wrap">
+      <!-- a foto da pessoa, do tamanho da tela da pessoa; sem pessoa, a inicial do usuário -->
+      <MgAvatarPessoa
+        v-if="sUsuario.detalheUsuarios.codpessoa"
+        :codpessoa="sUsuario.detalheUsuarios.codpessoa"
+        :size="$q.screen.lt.sm ? '72px' : '96px'"
+        class="cursor-pointer"
+        @click="dialogFoto = true"
+      />
+      <q-avatar
+        v-else
+        color="grey-8"
+        text-color="white"
+        :size="$q.screen.lt.sm ? '72px' : '96px'"
+        class="cursor-pointer"
+        @click="dialogFoto = true"
+      >
+        {{ sUsuario.detalheUsuarios.usuario?.slice(0, 1)?.toUpperCase() }}
+      </q-avatar>
+      <div class="col q-ml-md overflow-hidden">
+        <div class="text-h5 ellipsis">{{ sUsuario.detalheUsuarios.usuario }}</div>
+        <div class="text-caption text-grey-7 ellipsis">
+          <q-badge v-if="sUsuario.detalheUsuarios.inativo" color="orange-7" label="Inativo" />
+          <q-badge v-else color="positive" label="Ativo" />
+          <template v-if="sUsuario.detalheUsuarios.inativo">
+            · inativo {{ tempoRelativo(sUsuario.detalheUsuarios.inativo) }}
+          </template>
+          <template v-if="sUsuario.detalheUsuarios.codpessoa">
+            ·
+            <router-link
+              :to="'/pessoa/' + sUsuario.detalheUsuarios.codpessoa"
+              class="text-primary"
+              style="text-decoration: none"
+            >
+              {{ sUsuario.detalheUsuarios.Pessoa?.pessoa }}
+            </router-link>
+          </template>
+          <template v-if="sUsuario.detalheUsuarios.filial">
+            · {{ sUsuario.detalheUsuarios.filial }}
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
+      <MgInfoCriacao :registro="sUsuario.detalheUsuarios" />
+
       <q-btn
         v-if="user.temPermissao('Recursos Humanos')"
         flat
-        round
         dense
+        round
         size="sm"
         color="grey-7"
         icon="edit"
@@ -144,36 +211,23 @@ const ativar = async (codusuario) => {
       </q-btn>
 
       <q-btn
-        v-if="podeTrocarSenha"
+        v-if="proprio || podeTrocarSenha"
         flat
-        round
         dense
+        round
         size="sm"
         color="grey-7"
         icon="vpn_key"
-        @click="abrirAlterarSenha"
+        @click="trocarSenha"
       >
         <q-tooltip>Alterar senha</q-tooltip>
       </q-btn>
 
       <q-btn
-        v-if="user.temPermissao('Administrador')"
-        flat
-        round
-        dense
-        size="sm"
-        color="grey-7"
-        icon="delete"
-        @click="excluir(sUsuario.detalheUsuarios.codusuario)"
-      >
-        <q-tooltip>Excluir</q-tooltip>
-      </q-btn>
-
-      <q-btn
         v-if="user.temPermissao('Recursos Humanos') && !sUsuario.detalheUsuarios.inativo"
         flat
-        round
         dense
+        round
         size="sm"
         color="grey-7"
         icon="pause"
@@ -185,8 +239,8 @@ const ativar = async (codusuario) => {
       <q-btn
         v-if="user.temPermissao('Recursos Humanos') && sUsuario.detalheUsuarios.inativo"
         flat
-        round
         dense
+        round
         size="sm"
         color="grey-7"
         icon="play_arrow"
@@ -195,66 +249,28 @@ const ativar = async (codusuario) => {
         <q-tooltip>Ativar</q-tooltip>
       </q-btn>
 
-      <MgInfoCriacao :registro="sUsuario.detalheUsuarios" />
-    </q-item-label>
-
-    <q-list class="row">
-      <!-- PESSOA -->
-      <q-item
-        v-if="sUsuario.detalheUsuarios.codpessoa"
-        class="col-12 col-sm-6"
-        :to="'/pessoa/' + sUsuario.detalheUsuarios.codpessoa"
+      <q-btn
+        v-if="user.temPermissao('Administrador')"
+        flat
+        dense
+        round
+        size="sm"
+        color="grey-7"
+        icon="delete"
+        @click="excluir(sUsuario.detalheUsuarios.codusuario)"
       >
-        <q-item-section avatar>
-          <q-icon name="badge" color="grey-6" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label class="ellipsis">
-            {{ sUsuario.detalheUsuarios.Pessoa?.pessoa }}
-          </q-item-label>
-          <q-item-label caption>Pessoa</q-item-label>
-        </q-item-section>
-      </q-item>
+        <q-tooltip>Excluir</q-tooltip>
+      </q-btn>
+    </div>
+  </div>
 
-      <!-- FILIAL -->
-      <q-item v-if="sUsuario.detalheUsuarios.codfilial" class="col-12 col-sm-6">
-        <q-item-section avatar>
-          <q-icon name="corporate_fare" color="grey-6" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label class="ellipsis">{{ sUsuario.detalheUsuarios.filial }}</q-item-label>
-          <q-item-label caption>Filial</q-item-label>
-        </q-item-section>
-      </q-item>
+  <DialogMinhaSenha v-model="dialogMinhaSenha" />
 
-      <!-- ÚLTIMO ACESSO -->
-      <q-item v-if="sUsuario.detalheUsuarios.ultimoacesso" class="col-12 col-sm-6">
-        <q-item-section avatar>
-          <q-icon name="login" color="grey-6" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label class="ellipsis">
-            {{ formataDataAbreviada(sUsuario.detalheUsuarios.ultimoacesso, 4) }}
-            - {{ tempoRelativo(sUsuario.detalheUsuarios.ultimoacesso) }}
-          </q-item-label>
-          <q-item-label caption>Último acesso</q-item-label>
-        </q-item-section>
-      </q-item>
-
-      <!-- DATA INATIVAÇÃO -->
-      <q-item v-if="sUsuario.detalheUsuarios.inativo" class="col-12 col-sm-6">
-        <q-item-section avatar>
-          <q-icon name="event_busy" color="grey-6" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label class="ellipsis">
-            {{ formataTimestamp(sUsuario.detalheUsuarios.inativo) }}
-          </q-item-label>
-          <q-item-label caption>Data de inativação</q-item-label>
-        </q-item-section>
-      </q-item>
-    </q-list>
-  </q-card>
+  <MgDialogUsuario
+    v-if="sUsuario.detalheUsuarios?.codusuario"
+    v-model="dialogFoto"
+    :codusuario="sUsuario.detalheUsuarios.codusuario"
+  />
 
   <DialogUsuario
     v-if="sUsuario.detalheUsuarios?.codusuario"
