@@ -12,6 +12,7 @@ use Mg\Colaborador\Colaborador;
 use Mg\Filial\Setor;
 use Mg\Rh\Periodo;
 use Mg\Titulo\Titulo;
+use Mg\Ponto\RelogioPontoAmarracaoService;
 
 class PeriodoColaborador extends MgModel
 {
@@ -47,6 +48,23 @@ class PeriodoColaborador extends MgModel
         'valortotal' => 'float'
     ];
 
+
+    /**
+     * Setor gravado em outra unidade: o colaborador ganha os relógios de ponto dela
+     * (TASK-359). Vale para as três portas: incluir no período, mudar o setor e copiar
+     * o período (essa não muda a unidade).
+     */
+    protected static function booted()
+    {
+        static::created(function (PeriodoColaborador $pc) {
+            RelogioPontoAmarracaoService::setorGravado($pc, null, true);
+        });
+        static::updated(function (PeriodoColaborador $pc) {
+            if ($pc->wasChanged('codsetor')) {
+                RelogioPontoAmarracaoService::setorGravado($pc, $pc->getOriginal('codsetor'), false);
+            }
+        });
+    }
 
     // Chaves Estrangeiras
     public function Colaborador()

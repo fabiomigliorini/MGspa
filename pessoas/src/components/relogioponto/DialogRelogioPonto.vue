@@ -8,6 +8,7 @@ import { relogioPontoStore } from 'stores/relogioPonto'
 // Cadastro do relógio de ponto (TASK-307): criar e alterar no mesmo formulário.
 // Na alteração a senha vem em branco; em branco, fica a gravada. O relógio lido por
 // arquivo (TASK-86, o Secullum) não tem endereço, usuário nem senha: o RH sobe os arquivos.
+// As unidades que batem nele (TASK-359): quem entra numa delas ganha este relógio.
 
 const props = defineProps({
   relogio: { type: Object, default: null },
@@ -38,8 +39,9 @@ watch(dialog, (aberto) => {
         endereco: r.endereco,
         usuario: r.usuario,
         senha: null,
+        unidades: r.unidades || [],
       }
-    : { modelo: 'henry_superfacil' }
+    : { modelo: 'henry_superfacil', unidades: [] }
 })
 
 const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
@@ -114,6 +116,14 @@ const salvar = async () => {
                 autocomplete="new-password"
                 :hint="alterando ? 'Em branco, fica a atual' : ''"
                 :rules="[senhaObrigatoria]"
+              />
+            </div>
+            <div v-if="!porArquivo" class="col-12">
+              <MgSelectUnidadeNegocio
+                v-model="model.unidades"
+                multiple
+                label="Unidades que batem aqui"
+                hint="Quem entra numa dessas unidades ganha este relógio"
               />
             </div>
           </div>

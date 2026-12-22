@@ -6,11 +6,13 @@ import MgSelect from '@components/MgSelect.vue'
 // ===== Padrão LOCAL (entidade < 100 registros) =====
 // Carrega TUDO uma vez de v1/select/unidade-negocio, cacheia (lista + byId no store
 // compartilhado) e filtra no FRONT ao digitar. clearable é opcional (default false).
+// Com `multiple`, o v-model é a lista de códigos e as escolhidas aparecem em chips.
 const props = defineProps({
-  modelValue: { type: [Number, String], default: null },
+  modelValue: { type: [Number, String, Array], default: null },
   label: { type: String, default: 'Unidade de Negócio' },
   clearable: { type: Boolean, default: false },
   inativos: { type: Boolean, default: false },
+  multiple: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'select'])
 
@@ -49,6 +51,10 @@ function filtrar(val, update) {
 }
 
 function onUpdate(v) {
+  if (props.multiple) {
+    emit('update:modelValue', Array.isArray(v) ? v : [])
+    return
+  }
   emit('update:modelValue', v)
   emit('select', (opcoes.value || []).find((o) => o.value === v) || null)
 }
@@ -61,9 +67,11 @@ onMounted(() => carregar())
     :model-value="modelValue"
     :options="opcoes"
     :label="label"
+    :multiple="multiple"
+    :use-chips="multiple"
     use-input
-    fill-input
-    hide-selected
+    :fill-input="!multiple"
+    :hide-selected="!multiple"
     input-debounce="100"
     outlined
     :clearable="clearable"
@@ -78,7 +86,7 @@ onMounted(() => carregar())
       <q-item><q-item-section class="text-grey-6">Nenhum registro</q-item-section></q-item>
     </template>
     <template #option="scope">
-      <q-item v-bind="scope.itemProps">
+      <q-item v-bind="scope.itemProps" :class="multiple && scope.selected ? 'bg-blue-1' : ''">
         <q-item-section>
           <q-item-label :class="scope.opt.inativo ? 'text-strike text-grey-6' : ''">
             {{ scope.opt.label }}

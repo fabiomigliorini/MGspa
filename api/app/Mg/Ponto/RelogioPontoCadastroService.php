@@ -16,7 +16,8 @@ use Mg\Pessoa\PessoaService;
  * - trazer do relógio para o cadastro o PIS (pela Referência) e o Número Ponto (pelo
  *   PIS), que é o número do Secullum;
  * - gravar o Número Ponto padrão de quem não está em relógio nenhum;
- * - mandar ao relógio quem é ativo, bate ponto e não está nele.
+ * - mandar ao relógio quem é ativo, bate ponto e não está nele, só aos relógios em que
+ *   ele bate (TASK-359); quem bate ponto e não tem relógio aparece com o motivo.
  * Ninguém sai do relógio: o SuperFácil não tem inativar, e o Excluir dele vai pela
  * posição na lista, que muda. Ele também não troca o PIS de uma ficha.
  */
@@ -54,7 +55,7 @@ class RelogioPontoCadastroService
     {
         return DB::select('
             SELECT DISTINCT ON (c.codpessoa)
-                c.codcolaborador, c.codpessoa, c.numeroponto, c.bateponto,
+                c.codcolaborador, c.codpessoa, c.numeroponto, c.bateponto, c.rescisao,
                 p.pessoa, p.pispasep, f.filial
             FROM tblcolaborador c
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
@@ -97,9 +98,15 @@ class RelogioPontoCadastroService
         }
         $falhou = count($listas) < count($relogios);
 
+        // os relógios em que cada um bate (TASK-359)
+        $meus = [];
+        foreach (DB::select('SELECT codcolaborador, codrelogioponto FROM tblcolaboradorrelogioponto') as $cr) {
+            $meus[$cr->codcolaborador][] = (int) $cr->codrelogioponto;
+        }
+
         $itens = [];
         foreach (static::ativos() as $c) {
-            $item = static::linha($c, $listas, $falhou);
+            $item = static::linha($c, $listas, $falhou, $meus[$c->codcolaborador] ?? []);
             if ($item) {
                 $itens[] = $item;
             }
@@ -125,9 +132,20 @@ class RelogioPontoCadastroService
         return ['relogios' => $relogios, 'itens' => $itens];
     }
 
-    /** A linha de uma pessoa, ou null se não falta nada. */
-    private static function linha(object $c, array $listas, bool $falhou): ?array
+    /**
+     * A linha de uma pessoa, ou null se não falta nada. O PIS e o Número Ponto se
+     * procuram em todos os relógios; trocar o PIS e mandar, só nos relógios dela.
+     */
+    private static function linha(object $c, array $listas, bool $falhou, array $meus): ?array
     {
+        // sem relógio, não há o que fazer nos relógios; quem está saindo nem aparece
+        if (!$meus) {
+            return $c->bateponto && !$c->rescisao
+                ? static::item($c, ['motivo' => 'Sem relógio no cadastro'])
+                : null;
+        }
+        $minhas = array_intersect_key($listas, array_flip($meus));
+
         $pis = static::numero($c->pispasep);
         $numero = static::numero($c->numeroponto);
         $pisRelogio = null;
@@ -154,12 +172,16 @@ class RelogioPontoCadastroService
                 $valor = (string) array_key_first($achados);
                 $nomes = array_column($achados[$valor]['relogios'], 'relogioponto');
                 $valido = pisValido(str_pad($valor, 11, '0', STR_PAD_LEFT));
-                if ($pis !== null && pisValido(str_pad($pis, 11, '0', STR_PAD_LEFT))) {
+                $nos = array_values(array_filter(
+                    $achados[$valor]['relogios'],
+                    fn($r) => in_array($r['codrelogioponto'], $meus)
+                ));
+                if ($pis !== null && pisValido(str_pad($pis, 11, '0', STR_PAD_LEFT)) && $nos) {
                     $trocar = [
                         'de' => $valor,
                         'para' => $pis,
                         'valido' => $valido,
-                        'relogios' => $achados[$valor]['relogios'],
+                        'relogios' => $nos,
                     ];
                     $decidir = true;
                 }
@@ -215,7 +237,7 @@ class RelogioPontoCadastroService
         // relógio que ainda faltar aparece na volta da sincronização.
         $incluir = [];
         if ($c->bateponto && $pisFinal !== null && $numeroFinal !== null && !($pisRelogio && $decidir) && !$trocar) {
-            foreach ($listas as $l) {
+            foreach ($minhas as $l) {
                 if (isset($l['pis'][$pisFinal])) {
                     continue;
                 }
@@ -240,19 +262,31 @@ class RelogioPontoCadastroService
             }
         }
 
-        return [
-            'codcolaborador' => $c->codcolaborador,
-            'codpessoa' => $c->codpessoa,
-            'pessoa' => $c->pessoa,
-            'filial' => $c->filial,
-            'pispasep' => $c->pispasep,
-            'numeroponto' => $c->numeroponto,
+        return static::item($c, [
             'pis' => $pisRelogio,
             'trocar' => $trocar,
             'numero' => $numeroNovo,
             'incluir' => $incluir,
             'avisos' => $avisos,
             'motivo' => $motivo,
+        ]);
+    }
+
+    private static function item(object $c, array $dados): array
+    {
+        return $dados + [
+            'codcolaborador' => $c->codcolaborador,
+            'codpessoa' => $c->codpessoa,
+            'pessoa' => $c->pessoa,
+            'filial' => $c->filial,
+            'pispasep' => $c->pispasep,
+            'numeroponto' => $c->numeroponto,
+            'pis' => null,
+            'trocar' => null,
+            'numero' => null,
+            'incluir' => [],
+            'avisos' => [],
+            'motivo' => null,
         ];
     }
 

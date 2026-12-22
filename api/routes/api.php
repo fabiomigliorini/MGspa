@@ -239,6 +239,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('select/tipo-setor/{id}', [\Mg\Select\SelectTipoSetorController::class, 'show'])->whereNumber('id');
     Route::get('select/unidade-negocio', [\Mg\Select\SelectUnidadeNegocioController::class, 'index']);
     Route::get('select/unidade-negocio/{id}', [\Mg\Select\SelectUnidadeNegocioController::class, 'show'])->whereNumber('id');
+    Route::get('select/relogio-ponto', [\Mg\Select\SelectRelogioPontoController::class, 'index']);
+    Route::get('select/relogio-ponto/{id}', [\Mg\Select\SelectRelogioPontoController::class, 'show'])->whereNumber('id');
     Route::get('select/cheque-motivo-devolucao', [\Mg\Select\SelectChequeMotivoDevolucaoController::class, 'index']);
     Route::get('select/cheque-motivo-devolucao/{id}', [\Mg\Select\SelectChequeMotivoDevolucaoController::class, 'show'])->whereNumber('id');
     Route::get('select/cargo', [\Mg\Select\SelectCargoController::class, 'index']);

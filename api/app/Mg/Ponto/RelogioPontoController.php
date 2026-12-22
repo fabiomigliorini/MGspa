@@ -21,7 +21,12 @@ class RelogioPontoController extends Controller
     public function criar(RelogioPontoRequest $request)
     {
         RelogioPontoService::autoriza();
-        $relogio = RelogioPonto::create($request->validated());
+        $dados = $request->validated();
+        $relogio = DB::transaction(function () use ($dados) {
+            $relogio = RelogioPonto::create($dados);
+            static::unidades($relogio, $dados);
+            return $relogio;
+        });
         return new RelogioPontoResource($relogio->fresh());
     }
 
@@ -40,8 +45,23 @@ class RelogioPontoController extends Controller
         if (!$porArquivo && empty($dados['senha'])) {
             unset($dados['senha']);
         }
-        $relogio->fill($dados)->save();
+        DB::transaction(function () use ($relogio, $dados) {
+            $relogio->fill($dados)->save();
+            static::unidades($relogio, $dados);
+        });
         return new RelogioPontoResource($relogio->fresh());
+    }
+
+    /** As unidades que batem no relógio (TASK-359); o lido por arquivo fica sem nenhuma. */
+    private static function unidades(RelogioPonto $relogio, array $dados): void
+    {
+        if (RelogioPontoService::porArquivo($relogio->modelo)) {
+            RelogioPontoAmarracaoService::definirUnidades($relogio, []);
+            return;
+        }
+        if (array_key_exists('unidades', $dados)) {
+            RelogioPontoAmarracaoService::definirUnidades($relogio, $dados['unidades'] ?? []);
+        }
     }
 
     public function inativar(int $codrelogioponto)

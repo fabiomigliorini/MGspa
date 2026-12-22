@@ -106,4 +106,10 @@ class Colaborador extends MgModel
         return $this->hasMany(PeriodoColaborador::class, 'codcolaborador', 'codcolaborador');
     }
 
+    /** Os relógios de ponto em que ele bate (TASK-359). */
+    public function ColaboradorRelogioPontoS()
+    {
+        return $this->hasMany(\Mg\Ponto\ColaboradorRelogioPonto::class, 'codcolaborador', 'codcolaborador');
+    }
+
 }

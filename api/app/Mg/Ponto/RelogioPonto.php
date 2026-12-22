@@ -41,4 +41,12 @@ class RelogioPonto extends MgModel
     {
         return $this->belongsTo(\Mg\Filial\UnidadeNegocio::class, 'codunidadenegocio', 'codunidadenegocio');
     }
+
+    // Tabelas Filhas
+
+    /** As unidades que batem neste relógio (TASK-359). */
+    public function RelogioPontoUnidadeNegocioS()
+    {
+        return $this->hasMany(RelogioPontoUnidadeNegocio::class, 'codrelogioponto', 'codrelogioponto');
+    }
 }

@@ -21,6 +21,7 @@ import CardAtestados from 'components/ponto/CardAtestados.vue'
 import CardGestacoes from 'components/ponto/CardGestacoes.vue'
 import CardBancoHoras from 'components/ponto/CardBancoHoras.vue'
 import ItemAcordoColaborador from 'components/pessoa/ItemAcordoColaborador.vue'
+import MgSelectRelogioPonto from '@components/MgSelectRelogioPonto.vue'
 
 const $q = useQuasar()
 const sColaborador = colaboradorStore()
@@ -289,6 +290,7 @@ const editarColaborador = (
   valordiaria,
   bateponto,
   bancohoras,
+  relogios,
 ) => {
   dialogNovoColaborador.value = true
   editColaborador.value = true
@@ -307,6 +309,7 @@ const editarColaborador = (
     valordiaria,
     bateponto,
     bancohoras,
+    relogios: (relogios || []).map((r) => r.codrelogioponto),
   }
 
   if (contratacao && experiencia) {
@@ -428,6 +431,7 @@ const abrirNovoColaborador = () => {
     diasRenovacao: DIAS_EXPERIENCIA,
     bateponto: true,
     bancohoras: false,
+    relogios: [],
   }
   preencheExperiencia()
   dialogNovoColaborador.value = true
@@ -521,6 +525,7 @@ watch(
               colaborador.valordiaria,
               colaborador.bateponto,
               colaborador.bancohoras,
+              colaborador.relogios,
             )
           "
         />
@@ -643,6 +648,21 @@ watch(
               </span>
             </q-item-label>
             <q-item-label caption>Ponto / Contabilidade</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item
+          class="col-xs-12 col-sm-6"
+          v-if="colaborador.relogios?.length || (colaborador.bateponto && !colaborador.rescisao)"
+        >
+          <q-item-section avatar>
+            <q-icon name="fingerprint" color="grey-6" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label v-if="colaborador.relogios?.length">
+              {{ colaborador.relogios.map((r) => r.relogioponto).join(', ') }}
+            </q-item-label>
+            <q-item-label v-else class="text-orange-8">Nenhum</q-item-label>
+            <q-item-label caption>Relógios de ponto</q-item-label>
           </q-item-section>
         </q-item>
         <q-item class="col-xs-12 col-sm-6" v-if="colaborador.bateponto === false">
@@ -865,6 +885,15 @@ watch(
                 outlined
                 v-model="modelColaborador.numerocontabilidade"
                 label="Número Contabilidade"
+              />
+            </div>
+
+            <div v-if="!modelColaborador.rescisao" class="col-12">
+              <MgSelectRelogioPonto
+                v-model="modelColaborador.relogios"
+                multiple
+                label="Relógios em que bate ponto"
+                hint="Os da unidade entram sozinhos quando ele entra num setor dela"
               />
             </div>
 

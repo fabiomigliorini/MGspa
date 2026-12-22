@@ -7,7 +7,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Cadastro do relógio de ponto. Na alteração, senha em branco mantém a gravada.
- * O relógio lido por arquivo (TASK-86) não tem endereço, usuário nem senha.
+ * O relógio lido por arquivo (TASK-86) não tem endereço, usuário nem senha, nem
+ * unidades que batem nele (TASK-359).
  */
 class RelogioPontoRequest extends FormRequest
 {
@@ -25,6 +26,7 @@ class RelogioPontoRequest extends FormRequest
                 'modelo' => ['required', Rule::in(array_keys(RelogioPontoService::MODELOS))],
             ];
         }
+        // as unidades que batem nele (TASK-359): o lido por arquivo não recebe colaborador
         $criando = $this->route('codrelogioponto') === null;
         return [
             'relogioponto' => 'required|string|max:60',
@@ -33,6 +35,8 @@ class RelogioPontoRequest extends FormRequest
             'endereco' => 'required|string|max:100',
             'usuario' => 'required|string|max:20',
             'senha' => ($criando ? 'required' : 'nullable') . '|string|max:100',
+            'unidades' => 'nullable|array',
+            'unidades.*' => 'integer|exists:tblunidadenegocio,codunidadenegocio',
         ];
     }
 

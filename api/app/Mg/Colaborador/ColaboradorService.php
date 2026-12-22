@@ -5,6 +5,7 @@ namespace Mg\Colaborador;
 use App\Jobs\CriarFolderGoogleDriveColaboradorJob;
 use Illuminate\Support\Facades\DB;
 use Mg\Pessoa\PessoaGoogleDriveService;
+use Mg\Ponto\RelogioPontoAmarracaoService;
 use Mg\Ponto\RelogioPontoCadastroService;
 
 class ColaboradorService
@@ -35,6 +36,7 @@ class ColaboradorService
                 ]
             );
         }
+        static::relogios($colaborador, $data);
         // Pasta no Google Drive vai pra fila (redis): create() responde sem
         // esperar as chamadas externas do Drive.
         CriarFolderGoogleDriveColaboradorJob::dispatch($colaborador);
@@ -45,8 +47,24 @@ class ColaboradorService
     {
         $colaborador->fill($data);
         $colaborador->save();
+        static::relogios($colaborador, $data);
         CriarFolderGoogleDriveColaboradorJob::dispatch($colaborador);
         return $colaborador->refresh();
+    }
+
+    /**
+     * Os relógios de ponto em que ele bate (TASK-359), escolhidos no formulário.
+     * Desligado sai de todos, e o que veio do formulário não volta.
+     */
+    private static function relogios(Colaborador $colaborador, array $data): void
+    {
+        if ($colaborador->rescisao) {
+            RelogioPontoAmarracaoService::desligado($colaborador->codcolaborador);
+            return;
+        }
+        if (array_key_exists('relogios', $data)) {
+            RelogioPontoAmarracaoService::definirRelogios($colaborador->codcolaborador, (array) ($data['relogios'] ?? []));
+        }
     }
 
 
