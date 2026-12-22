@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-19 22:30'
-updated_date: '2026-12-21 22:36'
+updated_date: '2026-12-22 17:24'
 labels:
   - pessoas
 dependencies: []
@@ -30,7 +30,7 @@ Muita coisa vai ser assinada no sistema: o acordo de jornada 5x2 e banco de hora
 - [x] #6 Documento concluído vai sozinho, com o PDF assinado em anexo, para o e-mail marcado Documentos de cada pessoa que assinou
 - [x] #7 Termo de adesão numa página, com a foto principal impressa onde o texto a autoriza; sem foto não emite, e ao anexar o papel a foto vira o rosto
 - [x] #8 Rosto é uma foto só, a impressa no termo: a galeria não marca rosto, e a foto do termo não se exclui, gira nem corta enquanto o termo valer
-- [ ] #9 Foto do papel assinado abre no editor da galeria (livre, com a foto inteira) para cortar as bordas antes de anexar; PDF vai direto
+- [x] #9 Foto do papel assinado abre no editor da galeria (livre, com a foto inteira) para cortar as bordas antes de anexar; PDF vai direto
 - [x] #10 Foto de pessoa física em 3:4: o editor corta só em 3:4, o termo só sai com a principal em 3:4 e a imprime em 3 × 4 cm, e no celular o + abre a câmera do aparelho
 <!-- AC:END -->
 
