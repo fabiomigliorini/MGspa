@@ -1,3 +1,13 @@
+---
+id: doc-14
+title: Resumo da migração do MGspa-laravel para a api
+type: other
+created_date: '2026-12-22 20:50'
+---
+
+
+> Arquivado em 22/12/2026 (TASK-94). Era `api/RESUMO.md`, fora do backlog. Está desatualizado: lista como pendente o que já foi feito.
+
 # Resumo da execução — Marcos 1+3 do strangler-fig
 
 > **Status (sessão final 24/05/2026 — bulk-port + smoke test funcional):**

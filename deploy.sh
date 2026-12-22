@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Deploy do MGspa — substitui build-all.sh + reinicia-fila.sh.
+# Deploy do MGspa.
 #
 # Traz o codigo, atualiza as dependencias, recria os caches da API, builda os
 # frontends e reinicia a fila.

@@ -1,3 +1,13 @@
+---
+id: doc-17
+title: Blueprint da migração do MGLara para o estoque
+type: specification
+created_date: '2026-12-22 20:50'
+---
+
+
+> Arquivado em 22/12/2026 (TASK-94). Era `estoque/docs/BLUEPRINT_MIGRACAO_MGLARA.md`, fora do backlog. Originou as TASK-74 a 83 com premissas erradas (ver TASK-94).
+
 # Blueprint — Reformulação MGLara → estoque (Quasar)
 
 > Documento de planejamento da migração do antigo sistema **MGLara** (Laravel/Blade, MVC monolítico)

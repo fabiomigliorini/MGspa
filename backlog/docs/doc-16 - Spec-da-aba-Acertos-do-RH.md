@@ -1,3 +1,13 @@
+---
+id: doc-16
+title: Spec da aba Acertos do RH
+type: specification
+created_date: '2026-12-22 20:50'
+---
+
+
+> Arquivado em 22/12/2026 (TASK-94). Era `specs/SPEC-ACERTOS.md`, fora do backlog. Já foi implementado por inteiro.
+
 # SPEC — Aba ACERTOS (Encontro de Contas RH)
 
 ## 1. Visão Geral

@@ -1,26 +1,41 @@
 ---
 id: TASK-21
-title: Limpar endpoints de nota-fiscal nao utilizados
-status: To Do
-assignee: []
+title: 'Limpar código, endpoints e scripts sem uso'
+status: In Progress
+assignee:
+  - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-09-15 15:11'
+updated_date: '2026-12-22 20:51'
 labels:
+  - api
+  - components
   - notas
 dependencies: []
 priority: low
-type: feature
+type: chore
 ordinal: 7000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Origem: notas/todo.md — bloco pendente
+Origem: notas/todo.md — bloco pendente (endpoints de nota-fiscal sem uso). Ampliada em 22/12/2026 a pedido do Fábio: tudo o que é inútil no código — comandos artisan avulsos, classes e componentes que ninguém usa ou duplicados, scripts e documentos velhos e endpoints obsoletos. Fica a documentação do backlog. Feito por partes: cada parte testada, corrigida até rodar liso e commitada com push separado, para dar rollback fácil. Fora: o quasar/ (v1), que ainda roda em produção, e o copiar-imagens, que traz as fotos da produção para o dev.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 Scripts e documentos velhos da raiz e da api
+- [ ] #2 Comandos artisan avulsos (migração já rodada e sem uso)
+- [ ] #3 Classes PHP sem uso ou duplicadas
+- [ ] #4 Endpoints obsoletos (rota sem uso no front), a começar pelas 6 de transferência da nota-fiscal
+- [ ] #5 Componentes e arquivos do front sem uso
+- [ ] #6 Componentes duplicados entre os apps passam para @components
+<!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Conferido 15/09/2026: NAO feita. Levantamento: 6 rotas do NotaFiscalTransferenciaController sem NENHUMA referencia no repo (notas, contas, negocios, pessoas, quasar): dashboard-transferencia, gera-transferencias/{codfilial}, notas-por-emitir, notas-nao-autorizadas, notas-emitidas, notas-lancadas — e ainda declaradas 2x (api.php:688-693 e 1120-1125). As demais rotas nota-fiscal tem uso no front.
+
+Parte 1 (22/12/2026): saíram da raiz o build-all.sh e o reinicia-fila.sh (o deploy.sh faz os dois), o permissoes (apontava para laravel/, shell, start e stop, que não existem mais), o copiar-json-lio, o copiar-json-stone, o Install.md (Laravel 5.5), o README.md (MGsis, MGLara e quasar-v1) e o package-lock.json vazio. Também saíram o api/MIGRAR-CONTROLLER.md (guia da migração terminada em maio) e os README de modelo do Quasar do negocios, pessoas, contas e notas. Os 4 documentos da TASK-94 foram para backlog/docs (doc-14 a doc-17). Ficaram o Readme_docker.md (montar máquina de dev), o copiar-imagens (traz as fotos da produção), os .claude/*.md (citados pela TASK-38, TASK-185 e doc-2) e o api/scripts/smoke-*, que fica para a parte dos endpoints.
 <!-- SECTION:NOTES:END -->

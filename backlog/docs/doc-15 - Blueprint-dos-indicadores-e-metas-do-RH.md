@@ -1,3 +1,13 @@
+---
+id: doc-15
+title: Blueprint dos indicadores e metas do RH
+type: specification
+created_date: '2026-12-22 20:50'
+---
+
+
+> Arquivado em 22/12/2026 (TASK-94). Era `blueprint-rh-indicadores .md`, fora do backlog. Está desatualizado: lista como pendente o que já foi feito.
+
 # Blueprint — Módulo de Gestão de Metas & Variáveis
 
 ## MG Papelaria — ERP
