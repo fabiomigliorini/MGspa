@@ -169,6 +169,21 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
+    // Troca no relógio o PIS errado (o que a sincronização mostrou) pelo do cadastro
+    async trocarPis(codrelogioponto, codcolaborador, pis) {
+      try {
+        const ret = await api.post(
+          `v1/relogio-ponto/${codrelogioponto}/colaborador/${codcolaborador}/troca`,
+          { pis },
+          { timeout: 120000 },
+        )
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao trocar o PIS no relógio')
+        return null
+      }
+    },
+
     // Os arquivos gerados no Secullum (TASK-86). Sem o multipart, o Content-Type
     // json padrão da instância faz o axios converter o FormData em JSON e os arquivos não chegam.
     async importarArquivos(codrelogioponto, arquivos) {

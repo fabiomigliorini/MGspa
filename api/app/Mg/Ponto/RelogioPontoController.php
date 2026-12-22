@@ -130,6 +130,19 @@ class RelogioPontoController extends Controller
         return response()->json(['data' => RelogioPontoCadastroService::incluir($relogio, $colaborador)]);
     }
 
+    /** Troca no relógio o PIS errado pelo do cadastro, com a mesma Referência (TASK-358). */
+    public function trocarPis(Request $request, int $codrelogioponto, int $codcolaborador)
+    {
+        RelogioPontoService::autoriza();
+        $dados = $request->validate(['pis' => 'required|string|max:20']);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $colaborador = Colaborador::findOrFail($codcolaborador);
+        set_time_limit(120);
+        return response()->json([
+            'data' => RelogioPontoCadastroService::trocarPis($relogio, $colaborador, $dados['pis']),
+        ]);
+    }
+
     /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */
     public function importarArquivo(Request $request, int $codrelogioponto)
     {

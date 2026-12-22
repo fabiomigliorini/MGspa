@@ -1747,6 +1747,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('cadastro/{codcolaborador}', "{$c}@gravarCadastro")->whereNumber('codcolaborador');
         Route::post('{codrelogioponto}/colaborador/{codcolaborador}', "{$c}@incluirColaborador")
             ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
+        Route::post('{codrelogioponto}/colaborador/{codcolaborador}/troca', "{$c}@trocarPis")
+            ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');

@@ -67,6 +67,8 @@ class RelogioPontoCadastroService
     /**
      * O que falta fazer, uma linha por pessoa, e a situação de cada relógio. Cada linha:
      * - pis: trazer o PIS do relógio (valor, nome no relógio, relógios), ou null;
+     * - trocar: trocar no relógio o PIS da ficha pelo do cadastro (de, para, se o do
+     *   relógio é válido, relógios), ou null; com pis junto, o RH escolhe um dos dois;
      * - numero: o Número Ponto a gravar (valor escolhido, opções e se é o padrão), ou null;
      * - incluir: os relógios para onde ela vai;
      * - avisos: o que impede uma parte (Referência de outra pessoa, PIS diferente);
@@ -129,28 +131,45 @@ class RelogioPontoCadastroService
         $numeroNovo = null;
         $avisos = [];
         $decidir = false;
+        $trocar = null;
 
-        // PIS vazio ou diferente: pela Referência, o PIS que o relógio tem
+        // PIS vazio ou diferente: pela Referência, o PIS que o relógio tem. Se o do
+        // cadastro é válido, ele pode trocar o do relógio: o RH escolhe qual está certo.
         if ($numero !== null && ($pis === null || !static::emAlgum($listas, $pis))) {
             $achados = [];
             foreach ($listas as $l) {
                 if (isset($l['referencia'][$numero])) {
                     $a = $l['referencia'][$numero];
                     $achados[$a['pis']]['nome'] = $a['nome'];
-                    $achados[$a['pis']]['relogios'][] = $l['relogio']->relogioponto;
+                    $achados[$a['pis']]['relogios'][] = [
+                        'codrelogioponto' => $l['relogio']->codrelogioponto,
+                        'relogioponto' => $l['relogio']->relogioponto,
+                    ];
                 }
             }
             if (count($achados) === 1) {
                 $valor = (string) array_key_first($achados);
-                $relogiosPis = implode(', ', $achados[$valor]['relogios']);
-                if (!pisValido(str_pad($valor, 11, '0', STR_PAD_LEFT))) {
-                    $avisos[] = "No relógio com o PIS {$valor}, que é inválido ({$relogiosPis}): corrija no relógio";
-                } else {
-                    $pisRelogio = ['valor' => $valor] + $achados[$valor];
+                $nomes = array_column($achados[$valor]['relogios'], 'relogioponto');
+                $valido = pisValido(str_pad($valor, 11, '0', STR_PAD_LEFT));
+                if ($pis !== null && pisValido(str_pad($pis, 11, '0', STR_PAD_LEFT))) {
+                    $trocar = [
+                        'de' => $valor,
+                        'para' => $pis,
+                        'valido' => $valido,
+                        'relogios' => $achados[$valor]['relogios'],
+                    ];
+                    $decidir = true;
+                }
+                if ($valido) {
+                    $pisRelogio = ['valor' => $valor, 'nome' => $achados[$valor]['nome'], 'relogios' => $nomes];
                     if ($pis !== null) {
                         $decidir = true;
-                        $avisos[] = 'O PIS do cadastro é outro: confira qual está certo';
+                        if (!$trocar) {
+                            $avisos[] = 'O PIS do cadastro é outro: confira qual está certo';
+                        }
                     }
+                } elseif (!$trocar) {
+                    $avisos[] = "No relógio com o PIS {$valor}, que é inválido (" . implode(', ', $nomes) . '): corrija no relógio';
                 }
             } elseif (count($achados) > 1) {
                 $avisos[] = 'A Referência está com PIS diferentes nos relógios: confira no relógio';
@@ -189,9 +208,10 @@ class RelogioPontoCadastroService
         $numeroFinal = static::numero($numeroNovo['valor'] ?? $c->numeroponto);
 
         // Mandar a quem bate ponto e não está no relógio. PIS diferente fica parado até
-        // o RH decidir: com a Referência dele, o relógio recusa.
+        // o RH decidir: com a Referência dele, o relógio recusa. Depois da troca, o
+        // relógio que ainda faltar aparece na volta da sincronização.
         $incluir = [];
-        if ($c->bateponto && $pisFinal !== null && $numeroFinal !== null && !($pisRelogio && $decidir)) {
+        if ($c->bateponto && $pisFinal !== null && $numeroFinal !== null && !($pisRelogio && $decidir) && !$trocar) {
             foreach ($listas as $l) {
                 if (isset($l['pis'][$pisFinal])) {
                     continue;
@@ -206,7 +226,7 @@ class RelogioPontoCadastroService
         }
 
         $motivo = null;
-        if (!$pisRelogio && !$numeroNovo && !$incluir) {
+        if (!$pisRelogio && !$numeroNovo && !$incluir && !$trocar) {
             if ($avisos) {
                 $motivo = implode('; ', $avisos);
                 $avisos = [];
@@ -225,6 +245,7 @@ class RelogioPontoCadastroService
             'pispasep' => $c->pispasep,
             'numeroponto' => $c->numeroponto,
             'pis' => $pisRelogio,
+            'trocar' => $trocar,
             'numero' => $numeroNovo,
             'incluir' => $incluir,
             'avisos' => $avisos,
@@ -249,6 +270,39 @@ class RelogioPontoCadastroService
      */
     public static function incluir(RelogioPonto $relogio, Colaborador $colaborador): array
     {
+        [$pessoa, $pis, $referencia] = static::paraRelogio($colaborador);
+        try {
+            return RelogioPontoService::driver($relogio)->incluirColaborador($pessoa->pessoa, $pis, $referencia);
+        } catch (\Exception $e) {
+            abort(422, "{$pessoa->pessoa} no {$relogio->relogioponto}: {$e->getMessage()}");
+        }
+    }
+
+    /**
+     * Troca no relógio o PIS da ficha ($pisVelho, o que a sincronização mostrou) pelo
+     * PIS do cadastro, com a mesma Referência: o RH corrigiu o PIS no sistema. O
+     * relógio exclui a ficha velha e cadastra de novo; a digital se cadastra de novo.
+     */
+    public static function trocarPis(RelogioPonto $relogio, Colaborador $colaborador, string $pisVelho): array
+    {
+        [$pessoa, $pis, $referencia] = static::paraRelogio($colaborador);
+        if (!pisValido(str_pad($pis, 11, '0', STR_PAD_LEFT))) {
+            abort(422, "{$pessoa->pessoa}: o PIS do cadastro é inválido.");
+        }
+        $pisVelho = static::numero($pisVelho);
+        if ($pisVelho === null || $pisVelho === $pis) {
+            abort(422, "{$pessoa->pessoa}: o PIS a trocar no relógio tem que ser outro que o do cadastro.");
+        }
+        try {
+            return RelogioPontoService::driver($relogio)->trocarPis($pessoa->pessoa, $pisVelho, $pis, $referencia);
+        } catch (\Exception $e) {
+            abort(422, "{$pessoa->pessoa} no {$relogio->relogioponto}: {$e->getMessage()}");
+        }
+    }
+
+    /** A pessoa, o PIS e a Referência de quem vai ao relógio; recusa o que falta. */
+    private static function paraRelogio(Colaborador $colaborador): array
+    {
         $pessoa = $colaborador->Pessoa;
         if ($colaborador->rescisao && Carbon::parse($colaborador->rescisao)->lt(Carbon::today())) {
             abort(422, "{$pessoa->pessoa}: colaborador com rescisão não vai para o relógio.");
@@ -261,11 +315,7 @@ class RelogioPontoCadastroService
         if ($referencia === null) {
             abort(422, "{$pessoa->pessoa}: sem Número Ponto.");
         }
-        try {
-            return RelogioPontoService::driver($relogio)->incluirColaborador($pessoa->pessoa, $pis, $referencia);
-        } catch (\Exception $e) {
-            abort(422, "{$pessoa->pessoa} no {$relogio->relogioponto}: {$e->getMessage()}");
-        }
+        return [$pessoa, $pis, $referencia];
     }
 
     /**

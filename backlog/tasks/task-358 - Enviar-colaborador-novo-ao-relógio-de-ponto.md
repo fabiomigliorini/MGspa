@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-21 23:23'
-updated_date: '2026-12-22 00:59'
+updated_date: '2026-12-22 01:32'
 labels:
   - pessoas
 dependencies: []
@@ -30,8 +30,9 @@ Ainda não foi verificado se a página do SuperFácil aceita cadastro de emprega
 <!-- AC:BEGIN -->
 - [x] #1 Colaborador novo nasce com o Número Ponto igual ao código do colaborador com 8 dígitos, zeros à esquerda (o 325 vira 00000325), quando o RH não preencher
 - [x] #2 Tela Relógios de Ponto, botão Sincronizar com os relógios: janela com um card por relógio (cadastrados; 'tudo ok, nada pra fazer nesse relógio' ou quantos para mandar) e uma linha por pessoa dizendo tudo o que vai ser feito: trazer do relógio o PIS (pela Referência) e o Número Ponto (pelo PIS), gravar o Número Ponto padrão de quem não está em relógio nenhum e mandar ao relógio quem é ativo, bate ponto e falta nele
-- [x] #3 Quem não tem o que o RH decidir vem marcado; PIS ou Número Ponto diferente vem desmarcado, Número Ponto diferente entre relógios pede a escolha, e o que não pode ser feito (sem PIS, PIS inválido no relógio, Referência de outra pessoa) fica desabilitado com o motivo
+- [x] #3 Quem não tem o que o RH decidir vem marcado; PIS ou Número Ponto diferente vem desmarcado, Número Ponto diferente entre relógios pede a escolha, e o que não pode ser feito (sem PIS, PIS inválido no relógio de quem não tem PIS no cadastro, Referência de outra pessoa) fica desabilitado com o motivo
 - [x] #4 A sincronização manda um por um com barra de progresso; o erro de um vira aviso e segue para o próximo; no fim a janela recarrega com a lista desmarcada (o que sobrou é erro ou o que o RH deixou de fora), e o relógio sem pendência mostra 'tudo ok, nada pra fazer nesse relógio'
+- [x] #5 PIS corrigido no cadastro de quem já está no relógio: a linha pergunta qual está certo, e o do cadastro troca no relógio (exclui a ficha velha, conferindo a posição, e cadastra de novo com a mesma Referência)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -40,7 +41,7 @@ Ainda não foi verificado se a página do SuperFácil aceita cadastro de emprega
 21/12/2026, leitura nos relógios (nada gravado):
 - A página do SuperFácil tem a tela Colaborador (rep.html?pgCode=3&opType=0, 15 por página, opType=3 com lblId=página). Depósito com 292 colaboradores.
 - Inserir abre em pgCode=6&opType=3&lblId=-1; Editar em pgCode=6&opType=3&lblId=<posição na lista>. Campos: lblName (até 52), lblPis (12 dígitos), cbxVerDig (1 = verificação de digital habilitada, 0 = não), lblRegistration1 e lblRegistration2 (Referências, até 20 números). Salvar = subComp(1,6,-1): GET pgCode=6&opType=1&lblId=-1 com os campos do formulário (sendForm do scripts.js monta a query com todos os input e select).
-- Excluir é GET pgCode=3&opType=2&lblId=<posição na lista>, sem nada que confirme do lado do relógio. A posição muda (a Ester, incluída em 18/12, está na 162 de 292). O sistema nunca chama esse endereço.
+- Excluir é GET pgCode=3&opType=2&lblId=<posição na lista>, sem nada que confirme do lado do relógio. A posição muda (a Ester, incluída em 18/12, está na 162 de 292). O sistema só chama esse endereço na troca do PIS, relendo antes a página da posição para conferir que ali está o PIS velho e, depois, a lista inteira para conferir que só ele saiu.
 - O Secullum cadastrou a Ester e o Vinicius Goffi (18/12) nos 3 relógios com digital habilitada e Referência da numeração dele (21005705 e 21005706). O Vinicius Ramos tem 2100109, igual ao tblcolaborador.numeroponto dele.
 - A biometria não passa pela página: quem entra registra o dedo no próprio relógio.
 - tblrelogiopontoempregado na produção só tem os 9 cadastrados depois que a leitura começou (no dev, que leu desde o NSR 1, são 487): não serve para saber quem está no relógio. A fonte é a tela Colaborador.
@@ -52,6 +53,8 @@ Decidido pelo Fábio em 21/12/2026: urgente (High), porque o Secullum vai ser de
 Cruzamento de 21/12 (lista dos 3 relógios × produção): cada relógio tem uns 285 cadastros, ~55 ativos, ~100 rescindidos e ~135 PIS que não são de ninguém no sistema (entre eles Elizandra, Eva e Cristiane, ativas e sem PIS no cadastro). Ativos nos relógios: 43 com Número Ponto igual à Referência, 11 vazios, Ana diferente (21005698 × 21005697), Suziele com Referência diferente entre relógios (2100249 × 2100492). PIS diferente: Raimundo (12841952403 × 13164187407) e Arthur (90753698510 × 907536985100). Ativos fora de todos os relógios: Darlan, Ivair, Marcyane, Marcia, Soelie, Ademar, Gabrielly, Edi, Rudney e Gustavo. A lista de um relógio lê em 2 a 3 s.
 
 21/12/2026 20h18, teste de troca de PIS no TESTE MGSPA do Depósito (autorizado): o relógio não troca o PIS de uma ficha. O Salvar da ficha (pgCode=6&opType=1&lblId=<posição>) com PIS novo e a mesma Referência recusa com 'Matrícula já cadastrada'; com outra Referência, cria uma segunda ficha (AFD tipo 5 'I', NSR 91219) e a antiga fica. Por isso a Sincronizar só inclui quem falta, e o PIS diferente se resolve no Importar (trazer o do relógio). Ficaram dois cadastros de teste no Depósito para o Fábio ou o RH excluírem pela tela do relógio: TESTE MGSPA, PIS 010000000008, Referência 99999999 (NSR 91218), e TESTE MGSPA, PIS 010000000016, Referência 99999998 (NSR 91219).
+
+21/12/2026 21h30, troca do PIS (pedido do Fábio: o RH corrige o PIS no cadastro de quem já está no relógio e a linha só oferecia trazer de volta o errado). A linha pergunta qual está certo: o do relógio (traz para o cadastro) ou o do cadastro (troca no relógio). Com o PIS do relógio inválido (o de 12 dígitos do Secullum), a troca é a única opção. A troca exclui a ficha velha e cadastra de novo com a mesma Referência (rota POST relogio-ponto/{codrelogioponto}/colaborador/{codcolaborador}/troca, com o PIS velho no corpo); a digital se cadastra de novo; o relógio que ainda faltar aparece na volta da sincronização. Teste no Depósito pela tela, com o TESTE MGSPA no dev com o PIS 100.00000.02/4: AFD NSR 91221 'E' do 010000000008 e NSR 91222 'I' do 010000000024, Referência 99999999; o 010000000016 ficou, 294 fichas antes e depois. No Depósito ficaram, para excluir à mão: TESTE MGSPA PIS 010000000024 Referência 99999999 e TESTE MGSPA PIS 010000000016 Referência 99999998.
 
 21/12/2026, implementado (sem commit, esperando o teste):
 - Mg\Ponto\HenrySuperFacil: colaboradores() lê a tela Colaborador inteira (recusa a lista que não veio inteira); incluirColaborador() confere a lista antes (já estava; Referência de outra pessoa recusa) e depois (só diz incluído se o PIS aparecer). Pedido montado como o url_encode do scripts.js do relógio, nome em ISO-8859-1.

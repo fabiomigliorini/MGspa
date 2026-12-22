@@ -6,10 +6,11 @@ import { relogioPontoStore } from 'stores/relogioPonto'
 
 // Sincronizar com os relógios (TASK-358), no lugar do Secullum. Lê a lista de cada
 // relógio da rede e mostra, numa linha por pessoa, tudo o que falta: trazer do relógio
-// o PIS e o Número Ponto, gravar o Número Ponto padrão e mandar ao relógio. Quem não
-// tem o que o RH decidir vem marcado. Faz um por um, com a barra de progresso; o erro
-// de um vira aviso e segue. No fim, relê os relógios e a lista volta desmarcada. Ninguém
-// sai do relógio, e a digital se cadastra no próprio relógio.
+// o PIS e o Número Ponto, gravar o Número Ponto padrão, trocar no relógio o PIS que o
+// RH corrigiu no cadastro e mandar ao relógio. Quem não tem o que o RH decidir vem
+// marcado. Faz um por um, com a barra de progresso; o erro de um vira aviso e segue. No
+// fim, relê os relógios e a lista volta desmarcada. Só a troca do PIS tira do relógio,
+// e só a ficha velha; a digital se cadastra no próprio relógio.
 
 const dialog = defineModel({ type: Boolean, default: false })
 
@@ -54,7 +55,22 @@ const escolherNumero = (item, valor) => {
   item.marcado = true
 }
 
-const podeMarcar = (item) => !item.motivo && !(item.numero && !item.numero.valor)
+// PIS diferente entre o relógio e o cadastro: escolher já marca a linha
+const escolherPis = (item, valor) => {
+  item.escolhaPis = valor
+  item.marcado = true
+}
+
+// trocar no relógio o PIS da ficha pelo do cadastro (sem a opção de trazer, é a única)
+const vaiTrocar = (item) => !!item.trocar && (!item.pis || item.escolhaPis === 'cadastro')
+
+// trazer para o cadastro o PIS do relógio
+const vaiTrazer = (item) => !!item.pis && (!item.trocar || item.escolhaPis === 'relogio')
+
+const podeMarcar = (item) =>
+  !item.motivo &&
+  !(item.numero && !item.numero.valor) &&
+  !(item.pis && item.trocar && !item.escolhaPis)
 
 // 'Botânico, Depósito e Imperial'
 const juntar = (nomes) =>
@@ -74,17 +90,37 @@ const textoNumero = (item) => {
 const opcoesNumero = (item) =>
   item.numero.opcoes.map((o) => ({ value: o.valor, label: `${o.valor} (${juntar(o.relogios)})` }))
 
+const nomesTrocar = (item) => juntar(item.trocar.relogios.map((r) => r.relogioponto))
+
+const opcoesPis = (item) => [
+  { value: 'relogio', label: `${pis(item.pis.valor)}, o do relógio: trazer para o cadastro` },
+  {
+    value: 'cadastro',
+    label: `${pis(item.trocar.para)}, o do cadastro: trocar no ${nomesTrocar(item)}`,
+  },
+]
+
+// a troca no relógio deixa o cadastro como está
+const gravaCadastro = (item) => !vaiTrocar(item) && (vaiTrazer(item) || !!item.numero)
+
 const sincronizar = async () => {
   const fila = marcados.value
   enviando.value = true
   feitos.value = 0
-  total.value = fila.reduce((soma, i) => soma + (i.pis || i.numero ? 1 : 0) + i.incluir.length, 0)
+  total.value = fila.reduce(
+    (soma, i) =>
+      soma +
+      (gravaCadastro(i) ? 1 : 0) +
+      (vaiTrocar(i) ? i.trocar.relogios.length : 0) +
+      i.incluir.length,
+    0,
+  )
   let incluidos = 0
   for (const item of fila) {
-    if (item.pis || item.numero) {
+    if (gravaCadastro(item)) {
       atual.value = `${item.pessoa}: cadastro`
       const ok = await sRelogio.gravarCadastro(item.codcolaborador, {
-        pispasep: item.pis?.valor ?? null,
+        pispasep: vaiTrazer(item) ? item.pis.valor : null,
         numeroponto: item.numero?.valor ?? null,
       })
       feitos.value++
@@ -92,6 +128,14 @@ const sincronizar = async () => {
         // sem o cadastro, não vai ao relógio
         feitos.value += item.incluir.length
         continue
+      }
+    }
+    if (vaiTrocar(item)) {
+      for (const r of item.trocar.relogios) {
+        atual.value = `${item.pessoa}: PIS no ${r.relogioponto}`
+        const ret = await sRelogio.trocarPis(r.codrelogioponto, item.codcolaborador, item.trocar.de)
+        if (ret?.situacao === 'trocado') incluidos++
+        feitos.value++
       }
     }
     for (const r of item.incluir) {
@@ -179,9 +223,27 @@ const sincronizar = async () => {
                   {{ item.motivo }}
                 </q-item-label>
 
-                <q-item-label v-if="item.pis" caption class="text-grey-9">
+                <template v-if="item.pis && item.trocar">
+                  <q-item-label caption class="text-grey-9">
+                    O PIS no relógio é outro que o do cadastro; qual está certo?
+                  </q-item-label>
+                  <q-option-group
+                    :model-value="item.escolhaPis"
+                    :options="opcoesPis(item)"
+                    :disable="enviando"
+                    @update:model-value="(v) => escolherPis(item, v)"
+                  />
+                </template>
+                <q-item-label v-else-if="item.pis" caption class="text-grey-9">
                   Trazer o PIS {{ pis(item.pis.valor) }} do relógio
                   <template v-if="item.pispasep">(no cadastro: {{ pis(item.pispasep) }})</template>
+                </q-item-label>
+                <q-item-label v-else-if="item.trocar" caption class="text-grey-9">
+                  Trocar no {{ nomesTrocar(item) }} o PIS {{ pis(item.trocar.de) }}, que é inválido,
+                  pelo {{ pis(item.trocar.para) }} do cadastro
+                </q-item-label>
+                <q-item-label v-if="vaiTrocar(item)" caption class="text-orange-8">
+                  A ficha velha sai do relógio: a digital precisa ser cadastrada de novo
                 </q-item-label>
 
                 <template v-if="item.numero">

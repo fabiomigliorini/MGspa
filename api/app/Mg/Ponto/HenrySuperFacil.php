@@ -8,7 +8,8 @@ use Exception;
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
  * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data ou por NSR e sai.
- * Também cadastra o colaborador novo (TASK-358), que antes ia pelo Secullum.
+ * Também cadastra o colaborador novo e troca o PIS errado (TASK-358), que antes iam
+ * pelo Secullum.
  * O número de fabricação sai da página de Configurações: o AFD filtrado vem sem o
  * cabeçalho, e só o inteiro (3 MB, quase 1 minuto) traz o número.
  *
@@ -72,9 +73,6 @@ class HenrySuperFacil
      * se cadastra no próprio relógio. O relógio responde "Sucesso" também quando o PIS
      * já existe, sem gravar nada (visto em 21/12/2026); por isso a lista é lida antes,
      * para dizer que já estava, e depois, para confirmar que entrou.
-     * O relógio não troca o PIS de uma ficha: com PIS novo e a mesma Referência recusa
-     * ("Matrícula já cadastrada"), e com outra Referência cria uma segunda ficha. O
-     * Excluir vai pela posição na lista, que muda: nunca chamar.
      *
      * @return array ['situacao' => 'incluido'|'ja_estava', 'nome' => ..., 'referencia' => ...]
      */
@@ -85,41 +83,63 @@ class HenrySuperFacil
         return $this->sessao(function () use ($nome, $pis, $referencia) {
             $lista = $this->lerColaboradores();
             if (isset($lista[$pis])) {
-                return ['situacao' => 'ja_estava'] + $lista[$pis];
+                return ['situacao' => 'ja_estava'] + static::semPosicao($lista[$pis]);
             }
-            foreach ($lista as $outro) {
-                if ($outro['referencia'] === $referencia) {
-                    throw new Exception("A Referência {$referencia} já é de {$outro['nome']} neste relógio.");
-                }
+            return ['situacao' => 'incluido'] + $this->gravar($lista, $nome, $pis, $referencia);
+        });
+    }
+
+    /**
+     * Troca o PIS da ficha do colaborador (TASK-358), quando o RH corrigiu o PIS no
+     * cadastro. O relógio não troca o PIS de uma ficha: com PIS novo e a mesma
+     * Referência recusa ("Matrícula já cadastrada"), e com outra Referência cria uma
+     * segunda ficha. Então exclui a ficha velha e cadastra de novo, com a mesma
+     * Referência. A digital da ficha velha vai junto: se cadastra de novo no relógio.
+     * O Excluir do relógio vai pela posição na lista, que muda quando alguém entra ou
+     * sai: por isso ele só é chamado aqui, conferindo antes que naquela posição está o
+     * PIS velho e depois que só ele saiu.
+     *
+     * @return array ['situacao' => 'trocado', 'nome' => ..., 'referencia' => ...]
+     */
+    public function trocarPis(string $nome, string $pisVelho, string $pisNovo, string $referencia): array
+    {
+        $pisVelho = static::semZeros($pisVelho);
+        $pisNovo = static::semZeros($pisNovo);
+        $referencia = static::semZeros($referencia);
+        return $this->sessao(function () use ($nome, $pisVelho, $pisNovo, $referencia) {
+            $antes = $this->lerColaboradores();
+            if (isset($antes[$pisNovo])) {
+                throw new Exception("O PIS {$pisNovo} já está neste relógio, com {$antes[$pisNovo]['nome']}.");
+            }
+            $velha = $antes[$pisVelho] ?? null;
+            if (!$velha) {
+                throw new Exception("O PIS {$pisVelho} não está mais neste relógio: abra a sincronização de novo.");
+            }
+            if ($velha['referencia'] !== $referencia) {
+                throw new Exception("Neste relógio, o PIS {$pisVelho} está com a Referência {$velha['referencia']}, não com a {$referencia}.");
             }
 
-            $nome = mb_substr(trim(preg_replace('/\s+/', ' ', $nome)), 0, 52);
-            // a máscara da página: 000.00000.00/0, ou 0000.00000.00/0 com 12 dígitos
-            $digitos = str_pad($pis, 11, '0', STR_PAD_LEFT);
-            $pisFormatado = sprintf(
-                '%s.%s.%s/%s',
-                substr($digitos, 0, -8),
-                substr($digitos, -8, 5),
-                substr($digitos, -3, 2),
-                substr($digitos, -1)
-            );
-            $resposta = $this->pedido(
-                'pgCode=6&opType=1&lblId=-1'
-                . '&lblName=' . static::codifica(iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $nome))
-                . '&lblPis=' . static::codifica($pisFormatado)
-                . '&lblRegistration1=' . $referencia
-                . '&lblRegistration2=&cbxVerDig=1'
-            );
-            if (stripos($resposta, 'Sucesso') === false) {
-                $motivo = preg_match('/class="destaque">(.*?)</s', $resposta, $m) ? trim(strip_tags($m[1])) : '';
-                throw new Exception('O relógio não aceitou o cadastro' . ($motivo ? ": {$motivo}" : '.'));
+            $resposta = $this->excluir($velha['posicao'], $pisVelho);
+
+            // quem diz se saiu é a lista, não a resposta do Excluir
+            $depois = $this->lerColaboradores();
+            if (isset($depois[$pisVelho])) {
+                $motivo = static::destaque($resposta);
+                throw new Exception("O relógio não excluiu a ficha com o PIS {$pisVelho}" . ($motivo ? ": {$motivo}" : '.'));
+            }
+            $sumiram = array_diff_key($antes, $depois, [$pisVelho => true]);
+            if ($sumiram) {
+                $nomes = implode(', ', array_column($sumiram, 'nome'));
+                throw new Exception("Saíram do relógio junto com a ficha velha: {$nomes}. Mande de novo pela sincronização.");
             }
 
-            $lista = $this->lerColaboradores();
-            if (!isset($lista[$pis])) {
-                throw new Exception('O relógio respondeu que gravou, mas o colaborador não apareceu na lista dele.');
+            try {
+                return ['situacao' => 'trocado'] + $this->gravar($depois, $nome, $pisNovo, $referencia);
+            } catch (Exception $e) {
+                throw new Exception(
+                    "A ficha com o PIS {$pisVelho} saiu, mas a com o {$pisNovo} não entrou ({$e->getMessage()}). Mande de novo pela sincronização."
+                );
             }
-            return ['situacao' => 'incluido'] + $lista[$pis];
         });
     }
 
@@ -129,12 +149,73 @@ class HenrySuperFacil
      */
     public function colaboradores(): array
     {
-        return $this->sessao(fn() => $this->lerColaboradores());
+        return $this->sessao(fn() => array_map(fn($c) => static::semPosicao($c), $this->lerColaboradores()));
+    }
+
+    /**
+     * Grava a ficha nova e confere na lista que entrou. Recusa a Referência que já é de
+     * outra pessoa: o relógio recusaria ("Matrícula já cadastrada").
+     */
+    private function gravar(array $lista, string $nome, string $pis, string $referencia): array
+    {
+        foreach ($lista as $outro) {
+            if ($outro['referencia'] === $referencia) {
+                throw new Exception("A Referência {$referencia} já é de {$outro['nome']} neste relógio.");
+            }
+        }
+
+        $nome = mb_substr(trim(preg_replace('/\s+/', ' ', $nome)), 0, 52);
+        // a máscara da página: 000.00000.00/0, ou 0000.00000.00/0 com 12 dígitos
+        $digitos = str_pad($pis, 11, '0', STR_PAD_LEFT);
+        $pisFormatado = sprintf(
+            '%s.%s.%s/%s',
+            substr($digitos, 0, -8),
+            substr($digitos, -8, 5),
+            substr($digitos, -3, 2),
+            substr($digitos, -1)
+        );
+        $resposta = $this->pedido(
+            'pgCode=6&opType=1&lblId=-1'
+            . '&lblName=' . static::codifica(iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $nome))
+            . '&lblPis=' . static::codifica($pisFormatado)
+            . '&lblRegistration1=' . $referencia
+            . '&lblRegistration2=&cbxVerDig=1'
+        );
+        static::confereResposta($resposta, 'O relógio não aceitou o cadastro');
+
+        $lista = $this->lerColaboradores();
+        if (!isset($lista[$pis])) {
+            throw new Exception('O relógio respondeu que gravou, mas o colaborador não apareceu na lista dele.');
+        }
+        return static::semPosicao($lista[$pis]);
+    }
+
+    /**
+     * O Excluir da tela Colaborador, que vai pela posição. Relê a página da posição logo
+     * antes e só exclui se ali ainda está o PIS esperado. Devolve a resposta do relógio.
+     */
+    private function excluir(int $posicao, string $pis): string
+    {
+        $pagina = intdiv($posicao, 15) + 1;
+        $html = $pagina === 1
+            ? $this->get(['pgCode' => 3, 'opType' => 0, 'lblId' => 0])
+            : $this->get(['pgCode' => 3, 'opType' => 3, 'lblId' => $pagina]);
+        $naPosicao = null;
+        foreach (static::linhas($html) as $l) {
+            if ($l['posicao'] === $posicao) {
+                $naPosicao = $l['pis'];
+            }
+        }
+        if ($naPosicao !== $pis) {
+            throw new Exception('A lista do relógio mudou no meio da troca; nada foi excluído. Tente de novo.');
+        }
+        return $this->get(['pgCode' => 3, 'opType' => 2, 'lblId' => $posicao]);
     }
 
     /**
      * A tela Colaborador do relógio, página a página (15 por página). Recusa a lista
      * que não veio inteira, para não dizer que alguém não está lá sem ter lido tudo.
+     * Cada um vem com a posição na lista, que é o que o Excluir usa.
      */
     private function lerColaboradores(): array
     {
@@ -143,25 +224,58 @@ class HenrySuperFacil
         for ($pagina = 2; $pagina <= (int) ceil($total / 15); $pagina++) {
             $html .= $this->get(['pgCode' => 3, 'opType' => 3, 'lblId' => $pagina]);
         }
-        $html = mb_convert_encoding($html, 'UTF-8', 'ISO-8859-1');
-        preg_match_all(
-            '/<tr><td><a href="#" onclick="subComp\(3, 6, \d+\);">([^<]*)<\/a><\/td><td>([^<]*)<\/td><td>([^<]*)<\/td>/',
-            $html,
-            $linhas,
-            PREG_SET_ORDER
-        );
+        $linhas = static::linhas($html);
         $lista = [];
-        $texto = fn($s) => trim(html_entity_decode(str_replace('&nbsp;', ' ', strip_tags($s)), ENT_QUOTES, 'UTF-8'));
         foreach ($linhas as $l) {
-            $lista[static::semZeros($texto($l[2]))] = [
-                'nome' => $texto($l[1]),
-                'referencia' => static::semZeros($texto($l[3])),
-            ];
+            $lista[$l['pis']] = ['nome' => $l['nome'], 'referencia' => $l['referencia'], 'posicao' => $l['posicao']];
         }
         if (count($linhas) !== $total) {
             throw new Exception("O relógio mostrou {$total} colaboradores, mas só " . count($linhas) . ' foram lidos.');
         }
         return $lista;
+    }
+
+    /** As linhas da tela Colaborador: posição, nome, PIS e Referência (sem os zeros). */
+    private static function linhas(string $html): array
+    {
+        preg_match_all(
+            '/<tr><td><a href="#" onclick="subComp\(3, 6, (\d+)\);">([^<]*)<\/a><\/td><td>([^<]*)<\/td><td>([^<]*)<\/td>/',
+            mb_convert_encoding($html, 'UTF-8', 'ISO-8859-1'),
+            $achadas,
+            PREG_SET_ORDER
+        );
+        $texto = fn($s) => trim(html_entity_decode(str_replace('&nbsp;', ' ', strip_tags($s)), ENT_QUOTES, 'UTF-8'));
+        return array_map(fn($l) => [
+            'posicao' => (int) $l[1],
+            'nome' => $texto($l[2]),
+            'pis' => static::semZeros($texto($l[3])),
+            'referencia' => static::semZeros($texto($l[4])),
+        ], $achadas);
+    }
+
+    /** A posição só serve ao Excluir: não sai daqui. */
+    private static function semPosicao(array $colaborador): array
+    {
+        unset($colaborador['posicao']);
+        return $colaborador;
+    }
+
+    /** O relógio responde a página Resultado: "Sucesso" ou o motivo, em destaque. */
+    private static function confereResposta(string $resposta, string $erro): void
+    {
+        if (stripos($resposta, 'Sucesso') === false) {
+            $motivo = static::destaque($resposta);
+            throw new Exception($erro . ($motivo ? ": {$motivo}" : '.'));
+        }
+    }
+
+    /** O texto em destaque da página Resultado, ou ''. */
+    private static function destaque(string $resposta): string
+    {
+        $resposta = mb_convert_encoding($resposta, 'UTF-8', 'ISO-8859-1');
+        return preg_match('/class="destaque">(.*?)</s', $resposta, $m)
+            ? trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES, 'UTF-8'))
+            : '';
     }
 
     /** Número sem os zeros da frente, como texto ('0' se só tinha zero). */
