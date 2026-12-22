@@ -15,12 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Auto-discovery do L13 vê só app/Console/Commands/. Commands em
         // outros namespaces (Mg\Rh\*, etc.) precisam ser listados aqui.
         \Mg\Gerador\GeradorModelCommand::class,
-        \Mg\Rh\RhCargaInicialCommand::class,
         \Mg\Rh\RhReprocessarPeriodoCommand::class,
-        \Mg\Escala\EscalaUsuariosCommand::class,
         \Mg\Ponto\RelogioPontoImportarCommand::class,
         \Mg\Ponto\PontoBatidaLimparCommand::class,
-        \Mg\Ponto\PontoConverterDecisoesCommand::class,
         \Mg\Atendimento\AtendimentoArquivoApagarCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {

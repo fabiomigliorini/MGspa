@@ -66,33 +66,4 @@ class ImpressoraService extends MgService
             abort(502, "Falha ao enviar para a impressora {$impressora->descricao}. Tente de novo.");
         }
     }
-
-    // argox-* sao as de etiqueta; o resto do printers.json e' termica
-    public static function tipoPeloNome(string $impressora): string
-    {
-        return str_starts_with($impressora, 'argox') ? Impressora::TIPO_ETIQUETA : Impressora::TIPO_TERMICA;
-    }
-
-    // Le o printers.json (chave => nome) e cria as que faltam. Nao mexe nas que ja
-    // existem: o cadastro passa a ser a fonte, o arquivo e' so a carga inicial.
-    public static function importarJson(string $arquivo): array
-    {
-        $lista = json_decode(file_get_contents($arquivo), true);
-        if (!is_array($lista)) {
-            throw new \Exception("Arquivo {$arquivo} nao e' um JSON de impressoras!");
-        }
-        $criadas = [];
-        foreach ($lista as $nome => $descricao) {
-            if (empty($nome) || Impressora::where('impressora', $nome)->exists()) {
-                continue;
-            }
-            static::salvar([
-                'impressora' => $nome,
-                'descricao' => mb_substr($descricao ?: $nome, 0, 100),
-                'tipo' => static::tipoPeloNome($nome),
-            ]);
-            $criadas[] = $nome;
-        }
-        return $criadas;
-    }
 }
