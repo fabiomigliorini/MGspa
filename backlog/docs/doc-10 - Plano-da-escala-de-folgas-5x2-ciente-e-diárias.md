@@ -242,9 +242,10 @@ da fila.
 ## Telas (pessoas)
 
 **Uma tela só para gerente e RH**, uma tabela por unidade, empilhadas. **Navegação em degraus,
-sem abas**: abre no mês; tocar na semana abre a semana; tocar no dia abre a régua do dia; tocar
-na pessoa abre a janela do dia dela. A seta de voltar na barra azul sobe um degrau; as setinhas
-do título vão para o anterior e o seguinte. Cada célula mostra uma coisa só, com ⚠ só no que
+sem abas**: abre no dia de hoje (TASK-362); a trilha embaixo do título sobe para a semana e o
+mês; no mês, tocar na semana abre a semana; na semana, tocar no dia abre a régua do dia; tocar
+na pessoa abre a janela do dia dela. Sem seta de voltar na barra azul; as setinhas do título vão
+para o anterior e o seguinte. Cada célula mostra uma coisa só, com ⚠ só no que
 foge da regra.
 
 - **Mês** (`/escala/:codunidade/:codperiodo`; desde a TASK-316 o mês é o período do RH, com o

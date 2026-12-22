@@ -1,7 +1,7 @@
 <script setup>
 // Cabeçalho das telas da escala: setas para o período anterior e o seguinte,
 // o título e, à direita, as ações da tela (no celular descem para baixo).
-// Na semana e no dia, a linha de baixo do título é a trilha de volta:
+// Na semana e no dia, a linha de baixo do título é a trilha que sobe até o mês:
 // "Janeiro de 2027 › 04 a 10/01", cada parte um link.
 
 defineProps({

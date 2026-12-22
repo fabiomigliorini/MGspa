@@ -7,7 +7,8 @@ import { useRoute, useRouter } from 'vue-router'
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/semana
 //   /escala/{codunidade}/{ano}/{mes}/{dia}/dia
 //   /escala/{codunidade}/horario/{diasemana}
-// /escala sozinho abre na última unidade que a pessoa olhou neste navegador, no período de hoje.
+// /escala sozinho abre no dia de hoje, na última unidade que a pessoa olhou neste navegador
+// (TASK-362); o mês sem o período abre no período de hoje.
 //
 // pagina: 'mes', 'semana', 'dia' ou 'horario'; data: o codperiodo do mês (o período do RH,
 // TASK-316), o 'YYYY-MM-DD' da semana e do dia, ou o dia da semana (1 segunda … 6 sábado) do

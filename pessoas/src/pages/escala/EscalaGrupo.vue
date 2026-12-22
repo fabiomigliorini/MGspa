@@ -44,7 +44,7 @@ const carregar = async () => {
 const voltar = computed(() =>
   grupo.value
     ? { name: 'escalaMes', params: { codunidade: grupo.value.codunidadenegocio } }
-    : { name: 'escalaMes' },
+    : { name: 'escala' },
 )
 
 // "Depósito" já diz a unidade; "Vendas" não

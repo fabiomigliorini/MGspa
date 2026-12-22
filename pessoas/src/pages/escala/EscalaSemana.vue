@@ -53,9 +53,9 @@ const proximo = computed(() => rotaSemana(somaDias(inicio.value, 7)))
 const periodo = computed(
   () => (sPonto.periodos || []).find((p) => p.codperiodo === dados.value?.codperiodo) || null,
 )
-const voltar = computed(() => rotaMes(dados.value?.codperiodo))
+// sem seta de voltar: a trilha sobe para o mês (TASK-362)
 const trilha = computed(() => [
-  { label: textoPeriodo(periodo.value) || 'Período', to: voltar.value },
+  { label: textoPeriodo(periodo.value) || 'Período', to: rotaMes(dados.value?.codperiodo) },
 ])
 
 const carregar = () => inicio.value && sEscala.carregarSemana(inicio.value)
@@ -182,13 +182,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <MGLayout back-button>
+  <MGLayout>
     <template #tituloPagina>
       <span class="q-pl-sm">Escala de Folgas</span>
-    </template>
-
-    <template #botaoVoltar>
-      <q-btn flat dense round :to="voltar" icon="arrow_back" aria-label="Voltar" />
     </template>
 
     <template #content>

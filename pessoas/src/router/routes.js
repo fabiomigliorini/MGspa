@@ -1,3 +1,5 @@
+import { hoje } from '@components/utils/datas'
+
 const routes = [
   // ROTAS LIVRES
   {
@@ -200,11 +202,19 @@ const routes = [
         ],
       },
 
-      // Escala e ponto (doc-10, TASK-316): mês → semana → dia, sempre de uma unidade, e a
-      // do colaborador. O mês é o período do RH (tblperiodo). /escala sozinho abre na última
-      // unidade olhada, no período de hoje.
+      // Escala e ponto (doc-10, TASK-316): dia → semana → mês, sempre de uma unidade, e a
+      // do colaborador. O mês é o período do RH (tblperiodo). /escala sozinho abre no dia de
+      // hoje, na última unidade olhada (TASK-362).
       {
-        path: '/escala/:codunidade(\\d+)?/:codperiodo(\\d+)?',
+        path: '/escala',
+        name: 'escala',
+        redirect: () => {
+          const [ano, mes, dia] = hoje().split('-')
+          return { name: 'escalaDia', params: { ano, mes, dia } }
+        },
+      },
+      {
+        path: '/escala/:codunidade(\\d+)/:codperiodo(\\d+)?',
         name: 'escalaMes',
         component: () => import('pages/escala/EscalaMes.vue'),
       },
@@ -220,7 +230,8 @@ const routes = [
         component: () => import('pages/escala/EscalaSemana.vue'),
       },
       {
-        path: '/escala/:codunidade(\\d+)/:ano(\\d{4})/:mes(\\d{2})/:dia(\\d{2})/dia',
+        // sem a unidade (o /escala sozinho), a tela completa com a última olhada
+        path: '/escala/:codunidade(\\d+)?/:ano(\\d{4})/:mes(\\d{2})/:dia(\\d{2})/dia',
         name: 'escalaDia',
         component: () => import('pages/escala/EscalaDia.vue'),
       },

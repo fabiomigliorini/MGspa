@@ -113,11 +113,11 @@ const menuGroups = computed(() => {
       label: 'Recursos Humanos',
       items: [
         {
-          // escala e ponto numa entrada só, no período do RH (TASK-316)
+          // escala e ponto numa entrada só, que abre no dia de hoje (TASK-316, TASK-362)
           label: 'Escala e ponto',
           icon: 'calendar_month',
           color: 'amber-8',
-          to: { name: 'escalaMes' },
+          to: { name: 'escala' },
           hide: !user.temAlgumaPermissao(['Recursos Humanos', 'Gerente']),
         },
         {

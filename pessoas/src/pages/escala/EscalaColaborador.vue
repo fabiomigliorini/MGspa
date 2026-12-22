@@ -99,7 +99,7 @@ const voltar = computed(() => {
   const cu = Number(localStorage.getItem('escalaUnidade')) || null
   return cu && codperiodo.value
     ? { name: 'escalaMes', params: { codunidade: cu, codperiodo: codperiodo.value } }
-    : { name: 'escalaMes' }
+    : { name: 'escala' }
 })
 
 // Cargo · setor · unidade; setor e unidade às vezes têm o mesmo nome ("Renascer")

@@ -72,13 +72,16 @@ const titulo = computed(() => {
 
 const anterior = computed(() => rotaDia(somaDias(data.value, -1)))
 const proximo = computed(() => rotaDia(somaDias(data.value, 1)))
-const voltar = computed(() => rotaSemana(segundaDaSemana(data.value)))
+// sem seta de voltar: a trilha sobe para a semana e o mês (TASK-362)
 const trilha = computed(() => [
   {
     label: textoPeriodo(periodo.value) || 'Período',
     to: rotaMes(dados.value?.codperiodo),
   },
-  { label: `Semana de ${textoSemana(segundaDaSemana(data.value))}`, to: voltar.value },
+  {
+    label: `Semana de ${textoSemana(segundaDaSemana(data.value))}`,
+    to: rotaSemana(segundaDaSemana(data.value)),
+  },
 ])
 const subtitulo = computed(() =>
   [dados.value?.feriado, situacaoPonto(periodo.value)].filter(Boolean).join(' · '),
@@ -477,13 +480,9 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <MGLayout back-button>
+  <MGLayout>
     <template #tituloPagina>
       <span class="q-pl-sm">Escala e ponto</span>
-    </template>
-
-    <template #botaoVoltar>
-      <q-btn flat dense round :to="voltar" icon="arrow_back" aria-label="Voltar" />
     </template>
 
     <template #content>
