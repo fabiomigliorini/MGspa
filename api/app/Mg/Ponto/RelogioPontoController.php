@@ -5,6 +5,7 @@ namespace Mg\Ponto;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Mg\Colaborador\Colaborador;
 
 /**
  * Relógios de ponto e batidas importadas (TASK-307). Só o RH.
@@ -92,6 +93,41 @@ class RelogioPontoController extends Controller
         RelogioPontoService::autoriza();
         set_time_limit(300);
         return response()->json(['data' => DB::transaction(fn() => RelogioPontoService::religar())]);
+    }
+
+    /** O que falta fazer nos relógios e no cadastro, uma linha por pessoa (TASK-358). */
+    public function sincronizacao()
+    {
+        RelogioPontoService::autoriza();
+        set_time_limit(300);
+        return response()->json(['data' => RelogioPontoCadastroService::sincronizacao()]);
+    }
+
+    /** O PIS e o Número Ponto que a sincronização traz do relógio, ou o padrão (TASK-358). */
+    public function gravarCadastro(Request $request, int $codcolaborador)
+    {
+        RelogioPontoService::autoriza();
+        $dados = $request->validate([
+            'pispasep' => 'nullable|string|max:20',
+            'numeroponto' => 'nullable|string|max:20',
+        ]);
+        $colaborador = Colaborador::findOrFail($codcolaborador);
+        DB::transaction(fn() => RelogioPontoCadastroService::gravarCadastro(
+            $colaborador,
+            $dados['pispasep'] ?? null,
+            $dados['numeroponto'] ?? null
+        ));
+        return response()->json(['data' => ['codcolaborador' => $codcolaborador]]);
+    }
+
+    /** Um colaborador para o relógio: o "um por um" da sincronização (TASK-358). */
+    public function incluirColaborador(int $codrelogioponto, int $codcolaborador)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $colaborador = Colaborador::findOrFail($codcolaborador);
+        set_time_limit(120);
+        return response()->json(['data' => RelogioPontoCadastroService::incluir($relogio, $colaborador)]);
     }
 
     /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */

@@ -1,0 +1,252 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { Notify } from 'quasar'
+import { formataPisPasep } from '@components/formatters'
+import { relogioPontoStore } from 'stores/relogioPonto'
+
+// Sincronizar com os relógios (TASK-358), no lugar do Secullum. Lê a lista de cada
+// relógio da rede e mostra, numa linha por pessoa, tudo o que falta: trazer do relógio
+// o PIS e o Número Ponto, gravar o Número Ponto padrão e mandar ao relógio. Quem não
+// tem o que o RH decidir vem marcado. Faz um por um, com a barra de progresso; o erro
+// de um vira aviso e segue. No fim, relê os relógios e a lista volta desmarcada. Ninguém
+// sai do relógio, e a digital se cadastra no próprio relógio.
+
+const dialog = defineModel({ type: Boolean, default: false })
+
+const sRelogio = relogioPontoStore()
+
+const carregando = ref(false)
+const relogios = ref([])
+const itens = ref([])
+const enviando = ref(false)
+const feitos = ref(0)
+const total = ref(0)
+const atual = ref('')
+
+const carregar = async () => {
+  carregando.value = true
+  const ret = await sRelogio.sincronizacao()
+  carregando.value = false
+  relogios.value = ret?.relogios || []
+  itens.value = ret?.itens || []
+}
+
+watch(dialog, (aberto) => {
+  if (!aberto) return
+  feitos.value = 0
+  total.value = 0
+  relogios.value = []
+  itens.value = []
+  carregar()
+})
+
+const marcados = computed(() => itens.value.filter((i) => i.marcado))
+
+const temMarcado = computed(() => marcados.value.length > 0)
+
+const desmarcarTodos = () => {
+  itens.value.forEach((i) => (i.marcado = false))
+}
+
+// Número Ponto com mais de uma opção: escolher já marca a linha
+const escolherNumero = (item, valor) => {
+  item.numero.valor = valor
+  item.marcado = true
+}
+
+const podeMarcar = (item) => !item.motivo && !(item.numero && !item.numero.valor)
+
+// 'Botânico, Depósito e Imperial'
+const juntar = (nomes) =>
+  nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0]
+
+// O PIS de 12 dígitos (o que o Secullum inventa para quem não tem) não cabe na máscara
+const pis = (valor) => (valor && String(valor).length > 11 ? String(valor) : formataPisPasep(valor))
+
+const textoNumero = (item) => {
+  const n = item.numero
+  if (n.padrao) return `Gravar o Número Ponto padrão ${n.valor}`
+  if (item.numeroponto)
+    return `Trocar o Número Ponto ${item.numeroponto} pelo ${n.valor} do relógio`
+  return `Trazer o Número Ponto ${n.valor} do relógio`
+}
+
+const opcoesNumero = (item) =>
+  item.numero.opcoes.map((o) => ({ value: o.valor, label: `${o.valor} (${juntar(o.relogios)})` }))
+
+const sincronizar = async () => {
+  const fila = marcados.value
+  enviando.value = true
+  feitos.value = 0
+  total.value = fila.reduce((soma, i) => soma + (i.pis || i.numero ? 1 : 0) + i.incluir.length, 0)
+  let incluidos = 0
+  for (const item of fila) {
+    if (item.pis || item.numero) {
+      atual.value = `${item.pessoa}: cadastro`
+      const ok = await sRelogio.gravarCadastro(item.codcolaborador, {
+        pispasep: item.pis?.valor ?? null,
+        numeroponto: item.numero?.valor ?? null,
+      })
+      feitos.value++
+      if (!ok) {
+        // sem o cadastro, não vai ao relógio
+        feitos.value += item.incluir.length
+        continue
+      }
+    }
+    for (const r of item.incluir) {
+      atual.value = `${item.pessoa} no ${r.relogioponto}`
+      const ret = await sRelogio.incluirColaborador(r.codrelogioponto, item.codcolaborador)
+      if (ret?.situacao === 'incluido') incluidos++
+      feitos.value++
+    }
+  }
+  enviando.value = false
+  atual.value = ''
+  Notify.create({
+    type: 'positive',
+    color: 'green-5',
+    message: incluidos
+      ? `Sincronizado: ${incluidos} cadastro${incluidos > 1 ? 's' : ''} nos relógios. A digital se cadastra no próprio relógio.`
+      : 'Sincronizado',
+  })
+  // o que sobrou é erro ou o que o RH deixou de fora: volta desmarcado
+  await carregar()
+  desmarcarTodos()
+}
+</script>
+
+<template>
+  <q-dialog v-model="dialog">
+    <q-card flat style="width: 700px; max-width: 95vw">
+      <q-item-label header class="text-h6">Sincronizar com os relógios</q-item-label>
+      <q-separator inset />
+
+      <div v-if="carregando" class="q-pa-xl flex flex-center column">
+        <q-spinner color="primary" size="40px" />
+        <div class="text-caption text-grey-7 q-mt-sm">Lendo a lista de cada relógio…</div>
+      </div>
+
+      <q-card-section v-else class="scroll" style="max-height: 70vh">
+        <!-- um card por relógio -->
+        <div class="row q-col-gutter-sm q-mb-md">
+          <div v-for="r in relogios" :key="r.codrelogioponto" class="col-xs-12 col-sm-4">
+            <q-card bordered flat class="full-height q-pa-sm">
+              <div class="text-body2">{{ r.relogioponto }}</div>
+              <div v-if="r.erro" class="text-caption text-negative">{{ r.erro }}</div>
+              <template v-else>
+                <div class="text-caption text-grey-7">{{ r.cadastrados }} cadastrados</div>
+                <div v-if="!r.incluir" class="text-caption text-positive">
+                  <q-icon name="task_alt" /> Tudo ok, nada pra fazer nesse relógio
+                </div>
+                <div v-else class="text-caption">{{ r.incluir }} para mandar</div>
+              </template>
+            </q-card>
+          </div>
+        </div>
+
+        <!-- uma linha por pessoa, com tudo o que vai ser feito -->
+        <q-card v-if="itens.length" bordered flat>
+          <q-item-label header class="row items-center no-wrap">
+            Colaboradores
+            <q-space />
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="remove_done"
+              :disable="enviando || !temMarcado"
+              @click="desmarcarTodos()"
+            >
+              <q-tooltip>Desmarcar todos</q-tooltip>
+            </q-btn>
+          </q-item-label>
+
+          <q-list separator>
+            <q-item v-for="item in itens" :key="item.codcolaborador">
+              <q-item-section side top>
+                <q-checkbox v-model="item.marcado" :disable="enviando || !podeMarcar(item)" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label :class="item.motivo ? 'text-grey-6' : ''">
+                  {{ item.pessoa }}
+                </q-item-label>
+                <q-item-label caption>{{ item.filial }}</q-item-label>
+
+                <q-item-label v-if="item.motivo" caption class="text-orange-8">
+                  {{ item.motivo }}
+                </q-item-label>
+
+                <q-item-label v-if="item.pis" caption class="text-grey-9">
+                  Trazer o PIS {{ pis(item.pis.valor) }} do relógio
+                  <template v-if="item.pispasep">(no cadastro: {{ pis(item.pispasep) }})</template>
+                </q-item-label>
+
+                <template v-if="item.numero">
+                  <q-item-label v-if="item.numero.opcoes.length === 1" caption class="text-grey-9">
+                    {{ textoNumero(item) }}
+                  </q-item-label>
+                  <template v-else>
+                    <q-item-label caption class="text-grey-9">
+                      O Número Ponto é diferente em cada relógio; qual vale?
+                    </q-item-label>
+                    <q-option-group
+                      :model-value="item.numero.valor"
+                      :options="opcoesNumero(item)"
+                      :disable="enviando"
+                      @update:model-value="(v) => escolherNumero(item, v)"
+                    />
+                  </template>
+                </template>
+
+                <q-item-label v-if="item.incluir.length" caption class="text-grey-9">
+                  Mandar ao {{ juntar(item.incluir.map((r) => r.relogioponto)) }}
+                </q-item-label>
+
+                <q-item-label
+                  v-for="aviso in item.avisos"
+                  :key="aviso"
+                  caption
+                  class="text-orange-8"
+                >
+                  {{ aviso }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card>
+
+        <div v-else-if="relogios.length" class="text-center text-positive q-pa-md">
+          <q-icon name="task_alt" size="sm" /> Tudo ok: cadastro e relógios em dia
+        </div>
+      </q-card-section>
+
+      <q-card-section v-if="enviando || feitos" class="q-pt-none">
+        <q-linear-progress
+          :value="total ? feitos / total : 0"
+          color="primary"
+          rounded
+          size="8px"
+          class="q-mb-xs"
+        />
+        <div class="text-caption text-grey-7">
+          {{ feitos }} de {{ total }}<template v-if="atual"> · {{ atual }}</template>
+        </div>
+      </q-card-section>
+
+      <q-separator inset />
+      <q-card-actions align="right" class="text-primary">
+        <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />
+        <q-btn
+          flat
+          :label="`Sincronizar (${marcados.length})`"
+          :loading="enviando"
+          :disable="enviando || carregando || !marcados.length"
+          @click="sincronizar()"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+</template>

@@ -1740,6 +1740,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
         // as batidas sem colaborador que casam depois de o RH corrigir o cadastro (TASK-357)
         Route::post('religacao', "{$c}@religar");
+        // o cadastro dos colaboradores nos relógios da rede, no lugar do Secullum (TASK-358)
+        Route::get('sincronizacao', "{$c}@sincronizacao");
+        Route::post('cadastro/{codcolaborador}', "{$c}@gravarCadastro")->whereNumber('codcolaborador');
+        Route::post('{codrelogioponto}/colaborador/{codcolaborador}', "{$c}@incluirColaborador")
+            ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');
         Route::post('{codrelogioponto}/importacao', "{$c}@importar")->whereNumber('codrelogioponto');

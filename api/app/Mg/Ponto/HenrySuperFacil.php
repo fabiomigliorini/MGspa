@@ -8,6 +8,7 @@ use Exception;
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
  * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data ou por NSR e sai.
+ * Também cadastra o colaborador novo (TASK-358), que antes ia pelo Secullum.
  * O número de fabricação sai da página de Configurações: o AFD filtrado vem sem o
  * cabeçalho, e só o inteiro (3 MB, quase 1 minuto) traz o número.
  *
@@ -65,6 +66,116 @@ class HenrySuperFacil
         return $m[1];
     }
 
+    /**
+     * Cadastra o colaborador na tela Colaborador do relógio (TASK-358), como o Secullum
+     * fazia: nome, PIS, uma Referência e a verificação de digital habilitada. A digital
+     * se cadastra no próprio relógio. O relógio responde "Sucesso" também quando o PIS
+     * já existe, sem gravar nada (visto em 21/12/2026); por isso a lista é lida antes,
+     * para dizer que já estava, e depois, para confirmar que entrou.
+     * O relógio não troca o PIS de uma ficha: com PIS novo e a mesma Referência recusa
+     * ("Matrícula já cadastrada"), e com outra Referência cria uma segunda ficha. O
+     * Excluir vai pela posição na lista, que muda: nunca chamar.
+     *
+     * @return array ['situacao' => 'incluido'|'ja_estava', 'nome' => ..., 'referencia' => ...]
+     */
+    public function incluirColaborador(string $nome, string $pis, string $referencia): array
+    {
+        $pis = static::semZeros($pis);
+        $referencia = static::semZeros($referencia);
+        return $this->sessao(function () use ($nome, $pis, $referencia) {
+            $lista = $this->lerColaboradores();
+            if (isset($lista[$pis])) {
+                return ['situacao' => 'ja_estava'] + $lista[$pis];
+            }
+            foreach ($lista as $outro) {
+                if ($outro['referencia'] === $referencia) {
+                    throw new Exception("A Referência {$referencia} já é de {$outro['nome']} neste relógio.");
+                }
+            }
+
+            $nome = mb_substr(trim(preg_replace('/\s+/', ' ', $nome)), 0, 52);
+            // a máscara da página: 000.00000.00/0, ou 0000.00000.00/0 com 12 dígitos
+            $digitos = str_pad($pis, 11, '0', STR_PAD_LEFT);
+            $pisFormatado = sprintf(
+                '%s.%s.%s/%s',
+                substr($digitos, 0, -8),
+                substr($digitos, -8, 5),
+                substr($digitos, -3, 2),
+                substr($digitos, -1)
+            );
+            $resposta = $this->pedido(
+                'pgCode=6&opType=1&lblId=-1'
+                . '&lblName=' . static::codifica(iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $nome))
+                . '&lblPis=' . static::codifica($pisFormatado)
+                . '&lblRegistration1=' . $referencia
+                . '&lblRegistration2=&cbxVerDig=1'
+            );
+            if (stripos($resposta, 'Sucesso') === false) {
+                $motivo = preg_match('/class="destaque">(.*?)</s', $resposta, $m) ? trim(strip_tags($m[1])) : '';
+                throw new Exception('O relógio não aceitou o cadastro' . ($motivo ? ": {$motivo}" : '.'));
+            }
+
+            $lista = $this->lerColaboradores();
+            if (!isset($lista[$pis])) {
+                throw new Exception('O relógio respondeu que gravou, mas o colaborador não apareceu na lista dele.');
+            }
+            return ['situacao' => 'incluido'] + $lista[$pis];
+        });
+    }
+
+    /**
+     * Quem está cadastrado no relógio (TASK-358): PIS sem os zeros da frente => nome e
+     * a primeira Referência, também sem os zeros. Uns 300 leem em 2 a 3 segundos.
+     */
+    public function colaboradores(): array
+    {
+        return $this->sessao(fn() => $this->lerColaboradores());
+    }
+
+    /**
+     * A tela Colaborador do relógio, página a página (15 por página). Recusa a lista
+     * que não veio inteira, para não dizer que alguém não está lá sem ter lido tudo.
+     */
+    private function lerColaboradores(): array
+    {
+        $html = $this->get(['pgCode' => 3, 'opType' => 0, 'lblId' => 0]);
+        $total = preg_match('/Exibindo \d+ de (\d+)/', $html, $m) ? (int) $m[1] : 0;
+        for ($pagina = 2; $pagina <= (int) ceil($total / 15); $pagina++) {
+            $html .= $this->get(['pgCode' => 3, 'opType' => 3, 'lblId' => $pagina]);
+        }
+        $html = mb_convert_encoding($html, 'UTF-8', 'ISO-8859-1');
+        preg_match_all(
+            '/<tr><td><a href="#" onclick="subComp\(3, 6, \d+\);">([^<]*)<\/a><\/td><td>([^<]*)<\/td><td>([^<]*)<\/td>/',
+            $html,
+            $linhas,
+            PREG_SET_ORDER
+        );
+        $lista = [];
+        $texto = fn($s) => trim(html_entity_decode(str_replace('&nbsp;', ' ', strip_tags($s)), ENT_QUOTES, 'UTF-8'));
+        foreach ($linhas as $l) {
+            $lista[static::semZeros($texto($l[2]))] = [
+                'nome' => $texto($l[1]),
+                'referencia' => static::semZeros($texto($l[3])),
+            ];
+        }
+        if (count($linhas) !== $total) {
+            throw new Exception("O relógio mostrou {$total} colaboradores, mas só " . count($linhas) . ' foram lidos.');
+        }
+        return $lista;
+    }
+
+    /** Número sem os zeros da frente, como texto ('0' se só tinha zero). */
+    private static function semZeros(string $numero): string
+    {
+        return ltrim(preg_replace('/\D/', '', $numero), '0') ?: '0';
+    }
+
+    /** Como o url_encode do scripts.js do relógio: fora letra, número, _ - e ponto, vira %XX. */
+    private static function codifica(string $texto): string
+    {
+        return preg_replace_callback('/[^a-zA-Z0-9_\-.]/', fn($c) => sprintf('%%%02X', ord($c[0])), $texto);
+    }
+
     /** Entra, baixa o AFD com o filtro e sai. */
     private function download(array $filtro): string
     {
@@ -84,7 +195,7 @@ class HenrySuperFacil
     }
 
     /** Entra com usuário e senha, faz o pedido e sai. */
-    private function sessao(callable $pedido): string
+    private function sessao(callable $pedido): mixed
     {
         $login = $this->get([
             'pgCode' => 7,
@@ -109,6 +220,12 @@ class HenrySuperFacil
 
     private function get(array $params): string
     {
+        return $this->pedido(http_build_query($params));
+    }
+
+    /** GET em rep.html com a query já montada. */
+    private function pedido(string $query): string
+    {
         $endereco = trim($this->relogio->endereco);
         $host = parse_url("http://{$endereco}", PHP_URL_HOST) ?: $endereco;
         $porta = parse_url("http://{$endereco}", PHP_URL_PORT) ?: 80;
@@ -118,7 +235,7 @@ class HenrySuperFacil
             throw new Exception("Não conectou no relógio em {$endereco}: {$errstr}");
         }
         stream_set_timeout($fp, static::TIMEOUT_LEITURA);
-        $caminho = '/rep.html?' . http_build_query($params);
+        $caminho = '/rep.html?' . $query;
         fwrite($fp, "GET {$caminho} HTTP/1.0\r\nHost: {$host}\r\nConnection: close\r\n\r\n");
         $resposta = stream_get_contents($fp);
         $meta = stream_get_meta_data($fp);

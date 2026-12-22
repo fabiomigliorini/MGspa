@@ -130,6 +130,45 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
+    // --- o cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358) ---
+
+    // O que falta fazer nos relógios e no cadastro, uma linha por pessoa
+    async sincronizacao() {
+      try {
+        const ret = await api.get('v1/relogio-ponto/sincronizacao', { timeout: TIMEOUT_IMPORTACAO })
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao ler os relógios')
+        return null
+      }
+    },
+
+    // O PIS e o Número Ponto que vêm do relógio, ou o número padrão. O erro vira aviso.
+    async gravarCadastro(codcolaborador, dados) {
+      try {
+        await api.post(`v1/relogio-ponto/cadastro/${codcolaborador}`, dados)
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao gravar no cadastro')
+        return false
+      }
+    },
+
+    // Um colaborador para o relógio. O erro vira aviso e a sincronização segue.
+    async incluirColaborador(codrelogioponto, codcolaborador) {
+      try {
+        const ret = await api.post(
+          `v1/relogio-ponto/${codrelogioponto}/colaborador/${codcolaborador}`,
+          {},
+          { timeout: 120000 },
+        )
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao mandar o colaborador para o relógio')
+        return null
+      }
+    },
+
     // Os arquivos gerados no Secullum (TASK-86). Sem o multipart, o Content-Type
     // json padrão da instância faz o axios converter o FormData em JSON e os arquivos não chegam.
     async importarArquivos(codrelogioponto, arquivos) {

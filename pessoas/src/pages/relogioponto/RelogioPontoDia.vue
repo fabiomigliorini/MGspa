@@ -18,6 +18,7 @@ import DialogRelogioPonto from 'components/relogioponto/DialogRelogioPonto.vue'
 import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas.vue'
 import DialogImportarArquivo from 'components/relogioponto/DialogImportarArquivo.vue'
 import DialogAfdRepp from 'components/ponto/DialogAfdRepp.vue'
+import DialogSincronizarRelogios from 'components/relogioponto/DialogSincronizarRelogios.vue'
 
 // Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
 // pessoa, com a escala do dia ao lado para conferir a folga. A importação também
@@ -104,6 +105,8 @@ const relogioAberto = ref(null)
 const dialogImportar = ref(false)
 const dialogArquivo = ref(false)
 const dialogAfd = ref(false)
+// O cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358)
+const dialogSincronizar = ref(false)
 
 const novoRelogio = () => {
   relogioAberto.value = null
@@ -173,6 +176,17 @@ onMounted(carregar)
               @click="dialogAfd = true"
             >
               <q-tooltip>AFD dos dispositivos</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="sync"
+              @click="dialogSincronizar = true"
+            >
+              <q-tooltip>Sincronizar os colaboradores com os relógios</q-tooltip>
             </q-btn>
             <q-btn flat dense round size="sm" color="primary" icon="add" @click="novoRelogio()">
               <q-tooltip>Novo relógio</q-tooltip>
@@ -426,6 +440,7 @@ onMounted(carregar)
             @importado="carregar()"
           />
           <DialogAfdRepp v-model="dialogAfd" />
+          <DialogSincronizarRelogios v-model="dialogSincronizar" />
         </div>
       </q-page>
     </template>

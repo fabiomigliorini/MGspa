@@ -3,7 +3,9 @@
 namespace Mg\Colaborador;
 
 use App\Jobs\CriarFolderGoogleDriveColaboradorJob;
+use Illuminate\Support\Facades\DB;
 use Mg\Pessoa\PessoaGoogleDriveService;
+use Mg\Ponto\RelogioPontoCadastroService;
 
 class ColaboradorService
 {
@@ -22,6 +24,17 @@ class ColaboradorService
         }
         $colaborador = new Colaborador($data);
         $colaborador->save();
+        // Sem Número Ponto, nasce com o código do colaborador: é a Referência dele no
+        // relógio (TASK-358). O código só existe depois do INSERT.
+        if (trim((string) $colaborador->numeroponto) === '') {
+            DB::update(
+                'UPDATE tblcolaborador SET numeroponto = :numero WHERE codcolaborador = :codcolaborador',
+                [
+                    'numero' => RelogioPontoCadastroService::numeroPadrao($colaborador->codcolaborador),
+                    'codcolaborador' => $colaborador->codcolaborador,
+                ]
+            );
+        }
         // Pasta no Google Drive vai pra fila (redis): create() responde sem
         // esperar as chamadas externas do Drive.
         CriarFolderGoogleDriveColaboradorJob::dispatch($colaborador);
