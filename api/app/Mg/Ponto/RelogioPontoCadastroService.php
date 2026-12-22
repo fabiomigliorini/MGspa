@@ -72,8 +72,7 @@ class RelogioPontoCadastroService
      * - numero: o Número Ponto a gravar (valor escolhido, opções e se é o padrão), ou null;
      * - incluir: os relógios para onde ela vai;
      * - avisos: o que impede uma parte (Referência de outra pessoa, PIS diferente);
-     * - motivo: por que nada pode ser feito (a tela mostra desabilitada);
-     * - marcado: vem marcada quando não há o que o RH decidir.
+     * - motivo: por que nada pode ser feito (a tela mostra desabilitada).
      * Relógio que não respondeu fica de fora, e com ele o Número Ponto padrão: a pessoa
      * pode estar nele.
      */
@@ -254,7 +253,6 @@ class RelogioPontoCadastroService
             'incluir' => $incluir,
             'avisos' => $avisos,
             'motivo' => $motivo,
-            'marcado' => !$motivo && !$decidir,
         ];
     }
 

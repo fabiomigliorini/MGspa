@@ -7,10 +7,10 @@ import { relogioPontoStore } from 'stores/relogioPonto'
 // Sincronizar com os relógios (TASK-358), no lugar do Secullum. Lê a lista de cada
 // relógio da rede e mostra, numa linha por pessoa, tudo o que falta: trazer do relógio
 // o PIS e o Número Ponto, gravar o Número Ponto padrão, trocar no relógio o PIS que o
-// RH corrigiu no cadastro e mandar ao relógio. Quem não tem o que o RH decidir vem
-// marcado. Faz um por um, com a barra de progresso; o erro de um vira aviso e segue. No
-// fim, relê os relógios e a lista volta desmarcada. Só a troca do PIS tira do relógio,
-// e só a ficha velha; a digital se cadastra no próprio relógio.
+// RH corrigiu no cadastro e mandar ao relógio. Tudo vem desmarcado: o RH marca o que
+// quer, um a um ou todos no botão. Faz um por um, com a barra de progresso; o erro de um
+// vira aviso e segue. No fim, relê os relógios e a lista volta desmarcada. Só a troca do
+// PIS tira do relógio, e só a ficha velha; a digital se cadastra no próprio relógio.
 
 const dialog = defineModel({ type: Boolean, default: false })
 
@@ -29,7 +29,8 @@ const carregar = async () => {
   const ret = await sRelogio.sincronizacao()
   carregando.value = false
   relogios.value = ret?.relogios || []
-  itens.value = ret?.itens || []
+  // nada vem marcado: quem escolhe é o RH
+  itens.value = (ret?.itens || []).map((i) => ({ ...i, marcado: false }))
 }
 
 watch(dialog, (aberto) => {
@@ -42,12 +43,6 @@ watch(dialog, (aberto) => {
 })
 
 const marcados = computed(() => itens.value.filter((i) => i.marcado))
-
-const temMarcado = computed(() => marcados.value.length > 0)
-
-const desmarcarTodos = () => {
-  itens.value.forEach((i) => (i.marcado = false))
-}
 
 // Número Ponto com mais de uma opção: escolher já marca a linha
 const escolherNumero = (item, valor) => {
@@ -71,6 +66,18 @@ const podeMarcar = (item) =>
   !item.motivo &&
   !(item.numero && !item.numero.valor) &&
   !(item.pis && item.trocar && !item.escolhaPis)
+
+// o botão marca quem pode ir; quem ainda tem o que escolher fica de fora
+const marcaveis = computed(() => itens.value.filter((i) => podeMarcar(i)))
+
+const todosMarcados = computed(
+  () => marcaveis.value.length > 0 && marcaveis.value.every((i) => i.marcado),
+)
+
+const marcarTodos = () => {
+  const marcar = !todosMarcados.value
+  marcaveis.value.forEach((i) => (i.marcado = marcar))
+}
 
 // 'Botânico, Depósito e Imperial'
 const juntar = (nomes) =>
@@ -145,7 +152,6 @@ const sincronizar = async () => {
   })
   // o que sobrou é erro ou o que o RH deixou de fora: volta desmarcado
   await carregar()
-  desmarcarTodos()
 }
 </script>
 
@@ -190,11 +196,11 @@ const sincronizar = async () => {
               round
               size="sm"
               color="grey-7"
-              icon="remove_done"
-              :disable="enviando || !temMarcado"
-              @click="desmarcarTodos()"
+              :icon="todosMarcados ? 'remove_done' : 'done_all'"
+              :disable="enviando || !marcaveis.length"
+              @click="marcarTodos()"
             >
-              <q-tooltip>Desmarcar todos</q-tooltip>
+              <q-tooltip>{{ todosMarcados ? 'Desmarcar todos' : 'Marcar todos' }}</q-tooltip>
             </q-btn>
           </q-item-label>
 
