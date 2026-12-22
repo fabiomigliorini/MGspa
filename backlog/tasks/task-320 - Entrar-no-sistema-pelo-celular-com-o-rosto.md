@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-13 03:04'
-updated_date: '2026-12-15 04:14'
+updated_date: '2026-12-22 18:02'
 labels:
   - api
 dependencies: []
@@ -63,6 +63,7 @@ Prioridade baixa por decisão do Fábio em 12/12/2026: a solução ficou complex
 - [x] #9 Ciente do espelho do ponto confirmado com selfie, igual ao da escala
 - [x] #10 Ciente só se assina no login do próprio colaborador: sai a assinatura no aparelho do gerente, a lista de pendentes fica só para ver quem falta, e o doc-10 muda junto
 - [x] #11 Ciente assinado e PDF do espelho mostram, embaixo do desenho, Confirmado pelo rosto em dd/mm/aaaa hh:mm ou Sem selfie: sem rosto marcado
+- [x] #12 O piscar é percebido no celular: no passo do piscar, a Human lê os olhos com o modelo dos olhos
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -99,4 +100,12 @@ Testes de 15/12/2026 (dev, dados apagados no fim):
 - Navegador (headless, câmera falsa): Minha escala > Conferir e assinar > janela da selfie com a câmera > Usar o celular (QR) > a página /rosto/{codigo} sem login > o celular confere > o computador fecha a janela e assina o ciente com a selfie. Termo do rosto da galeria com o aviso da versão 1.
 - Corrigido no caminho: o ciente do espelho do ponto não assinava para ninguém desde a TASK-312 (a rota validava com o request da escala, que exige a lista de cientes: 422 The cientes field is required); o contador do QR mostrava frações de segundo; o texto do termo sumia quando aparecia o aviso da versão antiga.
 - Falta conferir num celular de verdade: os gestos (piscar, virar para cada lado, levantar) com a Human e a janela sem câmera indo direto para o QR (#2 e #3).
+
+Piscar que não passava (22/12/2026): em produção, de 55 desafios dos documentos, os com piscar confirmaram 56% (15 de 27) e os sem piscar 82% (23 de 28); por gesto, o piscar falhou 12 de 27. Causa: a abertura dos olhos saía só da malha do rosto, com o modelo dos olhos da Human desligado, e a malha quase não mexe a pálpebra. Na foto 9 do Fábio com os olhos pintados de fechados, a malha leu 94% da abertura de olhos abertos (o desafio pedia menos de 60%); com o modelo dos olhos, 40%. Decisão do Fábio (22/12/2026): melhorar a leitura, sem tirar o piscar do sorteio.
+- components/midia/rosto.js: o modelo dos olhos (iris, 2,6 MB) liga só no detect do piscar (medirRosto com olhos); a assinatura (galeria, ponto, frente e fim do desafio) continua sem ele, e o modelo baixa só quando o desafio abre (carregarOlhos), não para quem só lê a assinatura.
+- MgDesafioRosto.vue: a régua do piscar é a maior abertura vista no próprio passo, medida com o modelo dos olhos (a do quadro de frente sai sem ele); fechado abaixo de 70% dela (era 60% da do quadro de frente) e aberto de novo acima de 80%.
+- Teste (dev, headless, câmera falsa com a foto 9 piscando por meio segundo): o desafio só com piscar confirmou 1,6 s depois de pedir o gesto; com a câmera parada, sem piscar, não passou (Não percebi o gesto, nos 20 s). No headless, cada quadro com o modelo dos olhos levou uns 30% a mais (de 200 para 260 ms). As confirmações de teste 27 e 28 foram apagadas.
+- Falta o teste num celular de verdade, principalmente nos mais simples.
+
+Teste do Fábio no celular (22/12/2026), no dev, com desafios só de piscar: funcionou.
 <!-- SECTION:NOTES:END -->

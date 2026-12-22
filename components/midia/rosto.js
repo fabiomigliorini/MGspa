@@ -39,6 +39,7 @@ const CONFIG = {
 // partes quer ligadas, senão o detect leve do desafio desligaria a assinatura do próximo.
 const COMPLETO = {
   face: {
+    iris: { enabled: false },
     description: { enabled: true },
     antispoof: { enabled: true },
     liveness: { enabled: true },
@@ -47,11 +48,15 @@ const COMPLETO = {
 // só a malha do rosto: para os gestos do desafio (TASK-320), lê mais quadros por segundo
 const LEVE = {
   face: {
+    iris: { enabled: false },
     description: { enabled: false },
     antispoof: { enabled: false },
     liveness: { enabled: false },
   },
 }
+// a malha e o modelo dos olhos (iris), só no piscar: a malha sozinha mal mexe a pálpebra quando
+// o olho fecha, e o modelo dos olhos redesenha o contorno dela
+const OLHOS = { face: { ...LEVE.face, iris: { enabled: true } } }
 
 let carregando = null
 
@@ -159,11 +164,19 @@ export async function lerRosto(foto) {
   return { assinatura: r.assinatura }
 }
 
-// Só as medidas, sem a assinatura: o detect leve dos gestos do desafio (TASK-320).
-// devolve { rostos, medidas }: medidas só quando há exatamente um rosto.
-export async function medirRosto(entrada) {
+// O modelo dos olhos, que só o piscar do desafio usa: baixa uma vez, à parte da Human, para não
+// pesar em quem só lê a assinatura (galeria, ponto). Sem rede, o piscar mede pela malha sozinha.
+export async function carregarOlhos() {
   const human = await carregarHuman()
-  const resultado = await human.detect(entrada, LEVE)
+  await human.load(OLHOS)
+}
+
+// Só as medidas, sem a assinatura: o detect leve dos gestos do desafio (TASK-320). Com olhos,
+// passa também pelo modelo dos olhos (o piscar).
+// devolve { rostos, medidas }: medidas só quando há exatamente um rosto.
+export async function medirRosto(entrada, { olhos = false } = {}) {
+  const human = await carregarHuman()
+  const resultado = await human.detect(entrada, olhos ? OLHOS : LEVE)
   const rostos = resultado.face || []
   return { rostos: rostos.length, medidas: rostos.length === 1 ? medidas(rostos[0].mesh) : null }
 }

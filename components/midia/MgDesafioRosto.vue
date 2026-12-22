@@ -4,6 +4,7 @@ import { api } from 'src/services/api'
 import {
   MODELO,
   carregarHuman,
+  carregarOlhos,
   assinaturaDoRosto,
   medirRosto,
   semelhanca,
@@ -28,7 +29,7 @@ const VIVO_MIN = 0.5 // prova de vida da Human (o mesmo do ponto)
 const FRENTE_MAX = 0.12 // de frente: o nariz quase no meio dos olhos
 const VIRADA_MIN = 0.15 // virar o rosto: uns 25 graus
 const LEVANTAR_MIN = 0.1 // levantar a cabeça: uns 15 graus
-const FECHADO = 0.6 // piscar: os olhos abaixo de 60% da abertura de quando olhou de frente…
+const FECHADO = 0.7 // piscar: os olhos abaixo de 70% da maior abertura vista no passo…
 const ABERTO = 0.8 // …e abertos de novo
 const MESMO_ROSTO = 0.55 // o rosto do fim é o mesmo do começo (a régua do servidor)
 const TEMPO_GESTO = 20000
@@ -55,6 +56,9 @@ let base = null
 let assinaturaInicio = null
 let inicioGesto = 0
 let fechou = false
+// a maior abertura dos olhos no passo do piscar: a régua dele, medida com o modelo dos olhos (a
+// do quadro de frente sai sem ele e não serve de comparação)
+let aberto = 0
 
 const gestoAtual = computed(() => props.gestos[indice.value])
 
@@ -122,6 +126,7 @@ const recomecar = () => {
   base = null
   assinaturaInicio = null
   fechou = false
+  aberto = 0
   indice.value = 0
   dica.value = ''
   mensagem.value = ''
@@ -131,6 +136,7 @@ const recomecar = () => {
 
 const comecarGesto = () => {
   fechou = false
+  aberto = 0
   dica.value = ''
   inicioGesto = Date.now()
   estado.value = 'gesto'
@@ -139,8 +145,9 @@ const comecarGesto = () => {
 const cumpriu = (gesto, m) => {
   switch (gesto) {
     case 'piscar':
-      if (!fechou && m.olhos < base.olhos * FECHADO) fechou = true
-      return fechou && m.olhos > base.olhos * ABERTO
+      aberto = Math.max(aberto, m.olhos)
+      if (m.olhos < aberto * FECHADO) fechou = true
+      return fechou && m.olhos > aberto * ABERTO
     case 'esquerda':
       return m.virada - base.virada >= VIRADA_MIN
     case 'direita':
@@ -237,7 +244,7 @@ const ler = async () => {
       falhar('Não percebi o gesto. Vamos de novo.')
       return
     }
-    const r = await medirRosto(video.value)
+    const r = await medirRosto(video.value, { olhos: gestoAtual.value === 'piscar' })
     if (estado.value !== 'gesto') return
     if (r.rostos > 1) {
       falhar('Apareceu outro rosto. Vamos de novo.')
@@ -272,6 +279,7 @@ onMounted(async () => {
   rodando = true
   try {
     await carregarHuman()
+    await carregarOlhos()
   } catch {
     falhar('Não consegui carregar o reconhecimento do rosto. Confira a internet.', true)
     return
