@@ -1,11 +1,11 @@
 ---
 id: TASK-320
 title: Confirmar com selfie as operações delicadas
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-13 03:04'
-updated_date: '2026-12-22 18:02'
+updated_date: '2026-12-22 20:28'
 labels:
   - api
 dependencies: []
@@ -53,8 +53,8 @@ Prioridade baixa por decisão do Fábio em 12/12/2026: a solução ficou complex
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Termo da LGPD versão 2, com o texto aprovado pelo Fábio, no lugar da 1: quem só tem a 1 assina a 2 com o RH, as fotos já marcadas voltam a valer, e até lá a pessoa bate o ponto com usuário e senha
-- [ ] #2 Janela de confirmação com selfie: abre a câmera do aparelho; sem câmera, mostra o QR code direto, e sempre há um botão para passar ao QR
-- [ ] #3 O servidor sorteia 2 gestos em ordem (piscar, virar para a esquerda, virar para a direita, levantar a cabeça); a tela mostra um de cada vez e a Human confere cada um no celular
+- [x] #2 Janela de confirmação com selfie: abre a câmera do aparelho; sem câmera, mostra o QR code direto, e sempre há um botão para passar ao QR
+- [x] #3 O servidor sorteia 2 gestos em ordem (piscar, virar para a esquerda, virar para a direita, levantar a cabeça); a tela mostra um de cada vez e a Human confere cada um no celular
 - [x] #4 O servidor compara o rosto com o da galeria do usuário logado e guarda o resultado (quem, quando, a operação e a semelhança), sem a foto
 - [x] #5 QR code vale uma vez só, por uns 2 minutos, abre em qualquer celular sem login, e o computador segue quando o celular confirma
 - [x] #6 A confirmação vale 10 minutos para o mesmo usuário, só no aparelho que pediu
@@ -108,4 +108,6 @@ Piscar que não passava (22/12/2026): em produção, de 55 desafios dos document
 - Falta o teste num celular de verdade, principalmente nos mais simples.
 
 Teste do Fábio no celular (22/12/2026), no dev, com desafios só de piscar: funcionou.
+
+Fechada em 22/12/2026 por decisão do Fábio: #3 provado nos desafios dos documentos em produção (virar e levantar) e no teste dele do piscar novo; #2 está no código (sem câmera, a janela vai direto ao QR; com câmera, o botão Usar o celular) e fica valendo sem o teste num computador sem câmera.
 <!-- SECTION:NOTES:END -->
