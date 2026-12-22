@@ -82,10 +82,10 @@ const inativar = async (codgrupousuario) => {
     }
   } catch (error) {
     $q.notify({
-      color: 'negative',
+      color: 'red-5',
       textColor: 'white',
       icon: 'error',
-      message: error.message || 'Erro ao inativar',
+      message: error.response?.data?.message || 'Erro ao inativar',
     })
   }
 }
@@ -103,10 +103,10 @@ const ativar = async (codgrupousuario) => {
     }
   } catch (error) {
     $q.notify({
-      color: 'negative',
+      color: 'red-5',
       textColor: 'white',
       icon: 'error',
-      message: error.message || 'Erro ao ativar',
+      message: error.response?.data?.message || 'Erro ao ativar',
     })
   }
 }

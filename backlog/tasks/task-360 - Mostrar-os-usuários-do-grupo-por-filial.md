@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-22 20:26'
-updated_date: '2026-12-22 21:31'
+updated_date: '2026-12-22 21:40'
 labels:
   - pessoas
 dependencies: []
@@ -38,4 +38,6 @@ Pedido do Fábio (22/12/2026): a tela do grupo de usuários (/grupo-usuarios/{id
 Card Usuários inativos trocado por Desligados (22/12, decisão do Fábio): conta os usuários ativos do grupo cuja pessoa saiu, pela mesma regra do aviso laranja do detalhe do usuário (UsuarioService::desligamento: todas as contratações com rescisão até hoje, ou o cadastro da pessoa inativo). Número em laranja quando passa de zero. Conferido nos 7 grupos do dev: o SQL do GrupoUsuarioResource dá o mesmo que a regra do PHP (Estoque 4, Financeiro 3, Publico 23, Caixa 17, RH 1). Teste: /grupo-usuarios/2 e /grupo-usuarios/8, PC e celular, sem erro no console.
 
 Desligados marcados na lista (22/12, decisão do Fábio): ícone laranja de aviso ao lado do usuário, com o motivo no tooltip. O motivo vem do GrupoUsuarioResource por usuário (desligamento, no mesmo formato do UsuarioResource), e o card conta a partir dele. A frase saiu do AvisoDesligamento para pessoas/src/utils/desligamento.js (motivoDesligamento), que os dois usam. Conferido nos 7 grupos: o motivo de cada usuário é igual ao do UsuarioService::desligamento. Fábio testou: resolveu um caso.
+
+22/12/2026, teste com prints a pedido do Fábio, depois do commit 2f0f256d0. Passou: da lista para o detalhe; nos 7 grupos o card Usuários bate com a lista, o Filiais com os cards e o Desligados com os ícones; editar (o cabeçalho troca e os cards ficam), inativar e ativar (o selo troca e os cards ficam); excluir grupo com usuários é recusado com a mensagem e a tela fica; grupo sem usuário ativo mostra o estado vazio e os resumos zerados (resposta trocada no navegador); o aviso laranja na pessoa (bruna) depois da troca para o desligamento.js; quem não é Administrador vê o Não Autorizado; o + e o Tirar no Financeiro (a emilly entrou e saiu, o banco ficou como antes). A lista de grupos (todos) responde em 54 ms. O grupo Gerente foi restaurado como estava. Corrigido: o Inativar e o Ativar do grupo mostravam o erro do axios ("Request failed with status code …") em vez da mensagem do servidor; agora o aviso é red-5 com a mensagem do servidor (na árvore, aguardando validação).
 <!-- SECTION:NOTES:END -->
