@@ -38,6 +38,8 @@ const foto = computed(() => {
   const url = avatarStore.pessoas[codpessoa.value]?.dados?.url?.card || null
   return url === fotoQueFalhou.value ? null : url
 })
+// a foto de pessoa física é 3:4 e vai inteira, de pé (TASK-361)
+const retrato = computed(() => !!avatarStore.pessoas[codpessoa.value]?.dados?.fisica)
 // a foto não carregou: fica a inicial e, se o link venceu (aba aberta de um dia para o outro),
 // a store busca um novo e a foto volta
 function fotoNaoCarregou() {
@@ -90,7 +92,13 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
       <q-card flat bordered style="width: 320px; max-width: 65vw">
         <!-- FOTO, COM O NOME POR CIMA -->
         <a v-if="foto" :href="perfilUrl" class="block q-link">
-          <q-img :src="foto" :ratio="1" fit="cover" no-spinner @error="fotoNaoCarregou">
+          <q-img
+            :src="foto"
+            :ratio="retrato ? 3 / 4 : 1"
+            fit="cover"
+            no-spinner
+            @error="fotoNaoCarregou"
+          >
             <div class="absolute-bottom">
               <div class="text-subtitle1 text-weight-bold">{{ nome }}</div>
               <div v-if="pessoa" class="text-caption">{{ pessoa }}</div>
