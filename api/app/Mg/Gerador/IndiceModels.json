@@ -6363,26 +6363,6 @@
       }
     }
   },
-  "tblcodigo": {
-    "tabela": "tblcodigo",
-    "campocodigo": "tabela",
-    "namespace": "Mg\\Filial",
-    "classe": "Codigo",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Filial/Codigo.php",
-    "belongsTo": {
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
-  },
   "tblestoquelocalprodutovariacaovenda": {
     "tabela": "tblestoquelocalprodutovariacaovenda",
     "campocodigo": "codestoquelocalprodutovariacaovenda",
@@ -6587,46 +6567,6 @@
     },
     "hasMany": []
   },
-  "tblmenu": {
-    "tabela": "tblmenu",
-    "campocodigo": "codmenu",
-    "namespace": "Mg\\Filial",
-    "classe": "Menu",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Filial/Menu.php",
-    "belongsTo": {
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
-  },
-  "tblparametrosgerais": {
-    "tabela": "tblparametrosgerais",
-    "campocodigo": "codparametrosgerais",
-    "namespace": "Mg\\Filial",
-    "classe": "ParametrosGerais",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Filial/ParametrosGerais.php",
-    "belongsTo": {
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
-  },
   "tblpermissao": {
     "tabela": "tblpermissao",
     "campocodigo": "codpermissao",
@@ -6652,26 +6592,6 @@
         "metodo": "GrupoUsuarioPermissaoS"
       }
     }
-  },
-  "tblprefixogs1": {
-    "tabela": "tblprefixogs1",
-    "campocodigo": "codprefixogs1",
-    "namespace": "Mg\\Filial",
-    "classe": "PrefixoGs1",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Filial/PrefixoGs1.php",
-    "belongsTo": {
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
   },
   "tblprodutoimagemprodutovariacao": {
     "tabela": "tblprodutoimagemprodutovariacao",
@@ -7656,15 +7576,6 @@
         "metodo": "UnidadeNegocio"
       }
     },
-    "hasMany": []
-  },
-  "tblbit": {
-    "tabela": "tblbit",
-    "campocodigo": "codbit",
-    "namespace": "Mg\\Tributacao",
-    "classe": "Bit",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Tributacao/Bit.php",
-    "belongsTo": [],
     "hasMany": []
   },
   "tblcultura": {

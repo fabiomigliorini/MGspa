@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-22 23:57'
+updated_date: '2026-12-22 23:58'
 labels:
   - api
   - components
@@ -26,7 +26,7 @@ Origem: notas/todo.md — bloco pendente (endpoints de nota-fiscal sem uso). Amp
 <!-- AC:BEGIN -->
 - [x] #1 Scripts e documentos velhos da raiz e da api
 - [x] #2 Comandos artisan avulsos (migração já rodada e sem uso)
-- [ ] #3 Classes PHP sem uso ou duplicadas
+- [x] #3 Classes PHP sem uso ou duplicadas
 - [ ] #4 Endpoints obsoletos (rota sem uso no front), a começar pelas 6 de transferência da nota-fiscal
 - [ ] #5 Componentes e arquivos do front sem uso
 - [ ] #6 Componentes duplicados entre os apps passam para @components
@@ -40,4 +40,6 @@ Conferido 15/09/2026: NAO feita. Levantamento: 6 rotas do NotaFiscalTransferenci
 Parte 1 (22/12/2026): saíram da raiz o build-all.sh e o reinicia-fila.sh (o deploy.sh faz os dois), o permissoes (apontava para laravel/, shell, start e stop, que não existem mais), o copiar-json-lio, o copiar-json-stone, o Install.md (Laravel 5.5), o README.md (MGsis, MGLara e quasar-v1) e o package-lock.json vazio. Também saíram o api/MIGRAR-CONTROLLER.md (guia da migração terminada em maio) e os README de modelo do Quasar do negocios, pessoas, contas e notas. Os 4 documentos da TASK-94 foram para backlog/docs (doc-14 a doc-17). Ficaram o Readme_docker.md (montar máquina de dev), o copiar-imagens (traz as fotos da produção), os .claude/*.md (citados pela TASK-38, TASK-185 e doc-2) e o api/scripts/smoke-*, que fica para a parte dos endpoints.
 
 Parte 2 (22/12/2026): saíram os comandos de migração já rodada nfe-php:corrigir-xml-cancelado, calendario:inicializar, rh:carga-inicial (a tela do período já inclui os colaboradores) e estoque:baixar-embalagens, além do inspire de exemplo do Laravel. Saíram também os de go-live recente, impressora:importar-json (com o ImpressoraService::importarJson e o tipoPeloNome, que só ele usava), escala:usuarios e ponto:converter-decisoes, e os meta:reprocessar, meta:finalizar e meta:criar-nova, da meta antiga. Ficaram os que repetem o que a tela faz: produto:unifica-*, estoque:distribuir-saldo-deposito, extrato-bb:consultar-api, rh:reprocessar-periodo, pagar-me:processar-arquivo e woo:*. Testado no mgspa-api: artisan list, schedule:list (os 19 agendados), route:list e o ImpressoraService no tinker.
+
+Parte 3 (22/12/2026): saíram o Mg\Permissao\Autorizador\Autorizador (cópia antiga do Mg\Usuario\Autorizador, sem uso), o LioController, o LioService e o LioJsonService (os models da Lio ficam, o Pagamento e a Filial usam), o NFePHPConsultaCadService e o NFePHPDownloadService (só código comentado) e o CaixaMercadoriaService (vazio). Saíram também os models sem uso Codigo, Menu, ParametrosGerais, PrefixoGs1 (duplicava o Mg\Produto\PrefixoGS1, que é o usado) e Bit, com as entradas deles no IndiceModels.json, para o gerador:model --all não recriar. O OfxParser/Fix fica: é biblioteca de terceiro e se mexe inteira. Testado no mgspa-api: todas as 1259 classes de app/ carregam pelo autoload, mais route:list, artisan list e o Autorizador no tinker.
 <!-- SECTION:NOTES:END -->
