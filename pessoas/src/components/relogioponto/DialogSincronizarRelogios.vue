@@ -169,10 +169,11 @@ const sincronizar = async () => {
               <div v-if="r.erro" class="text-caption text-negative">{{ r.erro }}</div>
               <template v-else>
                 <div class="text-caption text-grey-7">{{ r.cadastrados }} cadastrados</div>
-                <div v-if="!r.incluir" class="text-caption text-positive">
+                <div v-if="!r.incluir && !r.trocar" class="text-caption text-positive">
                   <q-icon name="task_alt" /> Tudo ok, nada pra fazer nesse relógio
                 </div>
-                <div v-else class="text-caption">{{ r.incluir }} para mandar</div>
+                <div v-if="r.incluir" class="text-caption">{{ r.incluir }} para mandar</div>
+                <div v-if="r.trocar" class="text-caption">{{ r.trocar }} com PIS diferente</div>
               </template>
             </q-card>
           </div>

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-21 23:23'
-updated_date: '2026-12-22 01:32'
+updated_date: '2026-12-22 17:15'
 labels:
   - pessoas
 dependencies: []
@@ -67,4 +67,6 @@ Cruzamento de 21/12 (lista dos 3 relógios × produção): cada relógio tem uns
 21/12/2026: botão Desmarcar todos (remove_done) no cabeçalho de cada card da sincronização, pedido do Fábio para testar no dev sem mandar a lista inteira (o banco do dev é de julho e aponta para os relógios de verdade) e para o uso do dia a dia.
 
 21/12/2026, depois do primeiro teste do Fábio ('traga pelo importar ficou um lixo, é pra fazer tudo nessa tela'): o Importar separado saiu e tudo ficou no Sincronizar, numa linha por pessoa com as ações dela (escolhido para o RH decidir uma vez por pessoa; o colaborador novo é uma linha só, e não uma por relógio). Rotas: GET v1/relogio-ponto/sincronizacao (lê os relógios uma vez), POST v1/relogio-ponto/cadastro/{codcolaborador} (PIS e Número Ponto) e POST v1/relogio-ponto/{codrelogioponto}/colaborador/{codcolaborador}. A janela grava o cadastro da pessoa antes de mandar ao relógio; se o cadastro falhar, ela não vai.
+
+Rodada de testes de 22/12 (pedido "faz testes e corrige bugs"). Corrigido: (1) a leitura do relógio aceitava como lista vazia uma página sem o "Exibindo X de Y" (sessão caída) e mandaria todo mundo de novo: agora recusa; (2) a importação agendada e a sincronização no mesmo relógio derrubavam a sessão uma da outra (a sessão do relógio é pelo IP): agora uma conversa por relógio de cada vez (Cache::lock por endereço, espera até 90 s; a importação segura o relógio menos de 1 s); (3) se a lista não volta depois do Excluir da troca, o erro diz que a ficha velha já saiu e o que fazer; (4) o card do relógio dizia "Tudo ok" com troca de PIS pendente: agora mostra "N com PIS diferente". Testado: 32 casos do serviço e do driver (o Depósito sem gravação, conferido no AFD), 11 das rotas (permissão 403, validação 422, 404), e a tela com as gravações interceptadas no navegador (erro no meio segue para o próximo, cadastro recusado não vai ao relógio, barra fecha 128 de 128, volta desmarcada; banco igual antes e depois).
 <!-- SECTION:NOTES:END -->

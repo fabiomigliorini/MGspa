@@ -94,7 +94,7 @@ class RelogioPontoCadastroService
                 $porReferencia[$e['referencia']] = ['pis' => (string) $pis, 'nome' => $e['nome']];
             }
             $listas[$relogio->codrelogioponto] = ['relogio' => $relogio, 'pis' => $lista, 'referencia' => $porReferencia];
-            $relogios[] = $situacao + ['cadastrados' => count($lista), 'incluir' => 0];
+            $relogios[] = $situacao + ['cadastrados' => count($lista), 'incluir' => 0, 'trocar' => 0];
         }
         $falhou = count($listas) < count($relogios);
 
@@ -110,6 +110,10 @@ class RelogioPontoCadastroService
             foreach ($itens as $item) {
                 if (in_array($r['codrelogioponto'], array_column($item['incluir'], 'codrelogioponto'))) {
                     $r['incluir']++;
+                }
+                // PIS diferente: o RH ainda pode escolher o do relógio, mas é pendência dele
+                if ($item['trocar'] && in_array($r['codrelogioponto'], array_column($item['trocar']['relogios'], 'codrelogioponto'))) {
+                    $r['trocar']++;
                 }
             }
         }

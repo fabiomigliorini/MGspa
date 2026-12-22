@@ -4,6 +4,8 @@ namespace Mg\Ponto;
 
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
@@ -122,7 +124,12 @@ class HenrySuperFacil
             $resposta = $this->excluir($velha['posicao'], $pisVelho);
 
             // quem diz se saiu é a lista, não a resposta do Excluir
-            $depois = $this->lerColaboradores();
+            try {
+                $depois = $this->lerColaboradores();
+            } catch (Exception $e) {
+                throw new Exception("Depois de excluir a ficha com o PIS {$pisVelho}, a lista não veio ({$e->getMessage()}). "
+                    . 'Abra a sincronização de novo e mande o colaborador.');
+            }
             if (isset($depois[$pisVelho])) {
                 $motivo = static::destaque($resposta);
                 throw new Exception("O relógio não excluiu a ficha com o PIS {$pisVelho}" . ($motivo ? ": {$motivo}" : '.'));
@@ -220,7 +227,11 @@ class HenrySuperFacil
     private function lerColaboradores(): array
     {
         $html = $this->get(['pgCode' => 3, 'opType' => 0, 'lblId' => 0]);
-        $total = preg_match('/Exibindo \d+ de (\d+)/', $html, $m) ? (int) $m[1] : 0;
+        // sem o "Exibindo", não é a lista (a sessão caiu, por exemplo): não é lista vazia
+        if (!preg_match('/Exibindo \d+ de (\d+)/', $html, $m)) {
+            throw new Exception('O relógio não mostrou a lista de colaboradores. Tente de novo.');
+        }
+        $total = (int) $m[1];
         for ($pagina = 2; $pagina <= (int) ceil($total / 15); $pagina++) {
             $html .= $this->get(['pgCode' => 3, 'opType' => 3, 'lblId' => $pagina]);
         }
@@ -308,8 +319,23 @@ class HenrySuperFacil
         return $afd;
     }
 
-    /** Entra com usuário e senha, faz o pedido e sai. */
+    /**
+     * Entra com usuário e senha, faz o pedido e sai. A sessão do relógio é pelo IP, e
+     * todo o sistema sai pelo mesmo IP: a importação agendada e a sincronização no
+     * mesmo relógio, ao mesmo tempo, derrubariam a sessão uma da outra (na troca do PIS,
+     * entre o Excluir e o cadastro novo). Por isso uma conversa por relógio de cada vez.
+     */
     private function sessao(callable $pedido): mixed
+    {
+        $trava = Cache::lock('relogio-ponto:sessao:' . trim($this->relogio->endereco), 300);
+        try {
+            return $trava->block(90, fn() => $this->sessaoLivre($pedido));
+        } catch (LockTimeoutException $e) {
+            throw new Exception('O relógio está ocupado com outra leitura. Tente de novo em instantes.');
+        }
+    }
+
+    private function sessaoLivre(callable $pedido): mixed
     {
         $login = $this->get([
             'pgCode' => 7,
