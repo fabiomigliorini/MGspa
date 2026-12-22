@@ -4,6 +4,7 @@ import { useQuasar } from 'quasar'
 import { formataHora, formataDataCompleta, formataCodigo } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
+import MgAvatar from '@components/midia/MgAvatar.vue'
 import { MODELO, carregarHuman, assinaturaDoRosto } from '@components/midia/rosto.js'
 import { pontoStore } from 'stores/ponto'
 import { sincronizacaoStore } from 'stores/sincronizacao'
@@ -402,10 +403,16 @@ onUnmounted(() => {
             class="absolute-full column no-wrap bg-white scroll-y"
           >
             <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
-              <q-avatar size="160px" color="grey-4" text-color="grey-7">
-                <img v-if="pessoa.foto" :src="pessoa.foto" />
-                <q-icon v-else name="person" />
-              </q-avatar>
+              <!-- o rosto é a foto do termo, 3:4: vai inteira, de pé (TASK-361) -->
+              <MgAvatar
+                :url="pessoa.foto"
+                :nome="pessoa.nome"
+                size="160px"
+                retrato
+                class="bg-grey-4 text-grey-7"
+              >
+                <q-icon name="person" />
+              </MgAvatar>
               <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ pessoa.nome }}</div>
               <div class="row justify-center q-gutter-md q-mt-xl">
                 <q-btn

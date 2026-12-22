@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-22 21:15'
-updated_date: '2026-12-22 21:25'
+updated_date: '2026-12-22 21:37'
 labels:
   - components
 dependencies: []
@@ -29,4 +29,5 @@ Como ficou: o MgAvatar ganhou a prop `retrato` (largura 0.75em do q-avatar, cant
 - [x] #1 Foto de pessoa física aparece num retrato 3:4 de cantos arredondados em todo avatar da pessoa (listas, select, cabeçalho da pessoa e do usuário, MgInfoCriacao e barra azul); a foto quadrada antiga é cortada nas laterais
 - [x] #2 Menu do usuário e janela do usuário mostram a foto 3:4 inteira
 - [x] #3 Pessoa física sem foto aparece no retrato 3:4 com a inicial
+- [x] #4 Confirmação do ponto por reconhecimento, no negócios, mostra o rosto no retrato 3:4
 <!-- AC:END -->
