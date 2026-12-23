@@ -6,7 +6,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { useChequeStore } from 'src/stores/chequeStore'
 import { CHEQUE_STATUS_OPTIONS } from 'src/constants/chequeStatus'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelectBanco from '@components/MgSelectBanco.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -25,7 +25,7 @@ const clear = () => {
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codcheque"
         :decimals="0"
@@ -68,9 +68,9 @@ const clear = () => {
       >
         <template #prepend><q-icon name="pin" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Cliente / Emitente">
+    <MgFilterGroup title="Cliente / Emitente">
       <SelectPessoa
         v-model="store.filters.codpessoa"
         outlined
@@ -89,9 +89,9 @@ const clear = () => {
       >
         <template #prepend><q-icon name="person" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Valor">
+    <MgFilterGroup title="Valor">
       <MgInputValor
         v-model="store.filters.valor_de"
         clearable
@@ -107,9 +107,9 @@ const clear = () => {
         prefix="R$"
         label="Valor até"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status e Vencimento">
+    <MgFilterGroup title="Status e Vencimento">
       <MgSelect
         v-model="store.filters.indstatus"
         :options="CHEQUE_STATUS_OPTIONS"
@@ -126,6 +126,6 @@ const clear = () => {
 
       <MgInputData v-model="store.filters.vencimento_de" label="Vencimento de" class="q-mb-sm" />
       <MgInputData v-model="store.filters.vencimento_ate" label="Vencimento até" />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

@@ -5,7 +5,7 @@ import { computed, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { usePortadorStore } from 'src/stores/portadorStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 
 const store = usePortadorStore()
@@ -18,7 +18,7 @@ const ativos = computed(() => (store.filtros.codfilial ? 1 : 0) + (store.filtros
 
 <template>
   <MgFilterDrawerShell :active-count="ativos" @clear="store.limpar()">
-    <FilterGroup title="Filial" first>
+    <MgFilterGroup title="Filial">
       <MgSelectFilial
         v-model="store.filtros.codfilial"
         outlined
@@ -26,9 +26,9 @@ const ativos = computed(() => (store.filtros.codfilial ? 1 : 0) + (store.filtros
         :bottom-slots="false"
         label="Filial (vazio = todas)"
       />
-    </FilterGroup>
-    <FilterGroup title="Situação">
+    </MgFilterGroup>
+    <MgFilterGroup title="Situação">
       <q-toggle v-model="store.filtros.inativos" label="Mostrar inativos" />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

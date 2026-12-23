@@ -2,7 +2,7 @@
 import { watch, onUnmounted } from 'vue'
 import { valeModeloStore } from 'stores/valeModelo'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInput from '@components/MgInput.vue'
@@ -34,16 +34,16 @@ const situacaoOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="sVale.filtrosAtivos" @clear="limpar">
-    <FilterGroup title="Favorecido" first>
+    <MgFilterGroup title="Favorecido">
       <MgSelectPessoa
         v-model="sVale.filtros.codpessoafavorecido"
         label="Escola"
         clearable
         :bottom-slots="false"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Descrição">
+    <MgFilterGroup title="Descrição">
       <MgInput
         v-model="sVale.filtros.modelo"
         outlined
@@ -53,9 +53,9 @@ const situacaoOptions = [
       >
         <template #prepend><q-icon name="search" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Valor">
+    <MgFilterGroup title="Valor">
       <div class="row q-col-gutter-sm">
         <div class="col-6">
           <MgInputValor
@@ -74,9 +74,9 @@ const situacaoOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Situação">
+    <MgFilterGroup title="Situação">
       <q-btn-toggle
         v-model="sVale.filtros.inativo"
         spread
@@ -85,6 +85,6 @@ const situacaoOptions = [
         toggle-color="primary"
         :options="situacaoOptions"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

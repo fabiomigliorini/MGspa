@@ -5,7 +5,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useChequeMotivoDevolucaoStore } from 'src/stores/chequeMotivoDevolucaoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 
 const store = useChequeMotivoDevolucaoStore()
 
@@ -20,7 +20,7 @@ const clear = () => {
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codchequemotivodevolucao"
         :decimals="0"
@@ -54,6 +54,6 @@ const clear = () => {
       >
         <template #prepend><q-icon name="description" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

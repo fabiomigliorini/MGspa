@@ -5,7 +5,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useBancoStore } from 'src/stores/bancoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 
 const store = useBancoStore()
 
@@ -26,7 +26,7 @@ const statusOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codbanco"
         :decimals="0"
@@ -71,9 +71,9 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="pin" /></template>
       </MgInputValor>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -85,6 +85,6 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

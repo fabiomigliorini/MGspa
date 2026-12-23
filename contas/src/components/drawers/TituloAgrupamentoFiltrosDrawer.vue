@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useTituloAgrupamentoStore } from 'src/stores/tituloAgrupamentoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectGrupoEconomico from '@components/MgSelectGrupoEconomico.vue'
 import MgSelectGrupoCliente from '@components/MgSelectGrupoCliente.vue'
@@ -29,7 +29,7 @@ const estornadoOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <q-select
         v-model="store.filters.estornado"
         :options="estornadoOptions"
@@ -49,9 +49,9 @@ const estornadoOptions = [
       >
         <template #prepend><q-icon name="numbers" /></template>
       </MgInputValor>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Pessoa">
+    <MgFilterGroup title="Pessoa">
       <MgSelectGrupoEconomico
         v-model="store.filters.codgrupoeconomico"
         outlined
@@ -75,9 +75,9 @@ const estornadoOptions = [
         :bottom-slots="false"
         label="Grupo de Cliente"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Datas">
+    <MgFilterGroup title="Datas">
       <div class="row q-col-gutter-md q-mb-md">
         <div class="col-6">
           <MgInputData
@@ -118,6 +118,6 @@ const estornadoOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

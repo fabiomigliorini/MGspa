@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMarcaStore } from 'src/stores/marcaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
@@ -31,7 +31,7 @@ const sortOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codmarca"
         :decimals="0"
@@ -47,9 +47,9 @@ const sortOptions = [
       <MgInput v-model="store.filters.marca" outlined clearable :bottom-slots="false" label="Marca">
         <template #prepend><q-icon name="sell" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Ordenação e Status">
+    <MgFilterGroup title="Ordenação e Status">
       <q-select
         v-model="store.filters.sort"
         :options="sortOptions"
@@ -74,9 +74,9 @@ const sortOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Estoque">
+    <MgFilterGroup title="Estoque">
       <q-toggle
         v-model="store.filters.faltando"
         label="Com itens abaixo do mínimo"
@@ -88,9 +88,9 @@ const sortOptions = [
         label="Com itens acima do máximo"
         color="orange-7"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Curva ABC">
+    <MgFilterGroup title="Curva ABC">
       <div class="q-px-sm">
         <q-range
           v-model="store.filters.abccategoria"
@@ -102,6 +102,6 @@ const sortOptions = [
           color="primary"
         />
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

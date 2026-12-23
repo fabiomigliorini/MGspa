@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useFormaPagamentoStore } from 'src/stores/formaPagamentoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 
 const store = useFormaPagamentoStore()
@@ -45,7 +45,7 @@ const flags = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codformapagamento"
         :decimals="0"
@@ -66,9 +66,9 @@ const flags = [
       >
         <template #prepend><q-icon name="description" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -80,9 +80,9 @@ const flags = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Flags">
+    <MgFilterGroup title="Flags">
       <q-select
         v-for="flag in flags"
         :key="flag.key"
@@ -95,6 +95,6 @@ const flags = [
         :label="flag.label"
         class="q-mb-sm"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

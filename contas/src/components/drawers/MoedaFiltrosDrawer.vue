@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMoedaStore } from 'src/stores/moedaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 
 const store = useMoedaStore()
 
@@ -25,7 +25,7 @@ const statusOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInput
         v-model="store.filters.moeda"
         outlined
@@ -40,9 +40,9 @@ const statusOptions = [
       <MgInput v-model="store.filters.iso" outlined clearable :bottom-slots="false" label="ISO">
         <template #prepend><q-icon name="vpn_key" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -54,6 +54,6 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

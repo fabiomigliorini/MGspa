@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useUnidadeMedidaStore } from 'src/stores/unidadeMedidaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
@@ -26,7 +26,7 @@ const statusOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="store.filters.codunidademedida"
         :decimals="0"
@@ -53,9 +53,9 @@ const statusOptions = [
       <MgInput v-model="store.filters.sigla" outlined clearable :bottom-slots="false" label="Sigla">
         <template #prepend><q-icon name="tag" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -67,6 +67,6 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

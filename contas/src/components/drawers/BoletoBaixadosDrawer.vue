@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useBoletoStore } from 'src/stores/boletoStore'
 import { TIPO_BAIXA } from 'src/constants/tituloBoleto'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import MgSelect from '@components/MgSelect.vue'
 
@@ -30,7 +30,7 @@ function limpar() {
 
 <template>
   <MgFilterDrawerShell title="Filtros" :active-count="activeCount" @clear="limpar">
-    <FilterGroup title="Portador" first>
+    <MgFilterGroup title="Portador">
       <MgSelectPortador
         v-model="store.baixadosFiltros.codportador"
         label="Portador"
@@ -38,9 +38,9 @@ function limpar() {
         clearable
         :bottom-slots="false"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Tipo de Baixa">
+    <MgFilterGroup title="Tipo de Baixa">
       <MgSelect
         v-model="store.baixadosFiltros.tipobaixa"
         :options="tiposBaixa"
@@ -51,6 +51,6 @@ function limpar() {
         map-options
         :bottom-slots="false"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

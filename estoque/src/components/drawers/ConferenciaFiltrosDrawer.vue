@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useConferenciaStore } from 'src/stores/conferenciaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInputData from '@components/MgInputData.vue'
 
 const store = useConferenciaStore()
@@ -25,7 +25,7 @@ const statusOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Situação do produto" first>
+    <MgFilterGroup title="Situação do produto">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -37,9 +37,9 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Data de corte">
+    <MgFilterGroup title="Data de corte">
       <MgInputData
         v-model="store.filters.dataCorte"
         stack-label
@@ -49,6 +49,6 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="event" /></template>
       </MgInputData>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

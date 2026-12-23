@@ -1,7 +1,7 @@
 <script setup>
 import { atendimentoStore, FILAS, SITUACOES } from 'stores/atendimento'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -18,8 +18,11 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
 </script>
 
 <template>
-  <MgFilterDrawerShell :active-count="sAtendimento.filtrosAtivos" @clear="sAtendimento.limparFiltros">
-    <FilterGroup title="Atendimento" first>
+  <MgFilterDrawerShell
+    :active-count="sAtendimento.filtrosAtivos"
+    @clear="sAtendimento.limparFiltros"
+  >
+    <MgFilterGroup title="Atendimento">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgInput
@@ -72,9 +75,9 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Período">
+    <MgFilterGroup title="Período">
       <div class="row q-col-gutter-md">
         <div class="col-6">
           <MgInputData v-model="sAtendimento.filtros.de" label="De" year-digits="2" />
@@ -83,9 +86,9 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
           <MgInputData v-model="sAtendimento.filtros.ate" label="Até" year-digits="2" />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Quem">
+    <MgFilterGroup title="Quem">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectSetor v-model="sAtendimento.filtros.codsetor" label="Setor" clearable />
@@ -94,6 +97,6 @@ const opcoesFila = FILAS.map((f) => ({ value: f.value, label: f.label }))
           <MgSelectUsuario v-model="sAtendimento.filtros.codusuario" label="Atendente" clearable />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

@@ -1,6 +1,6 @@
 <script setup>
 // Filtros da listagem de romaneios, no molde do ValeModeloLeftDrawer (negocios):
-// MgFilterDrawerShell + FilterGroup, sem botão "Aplicar" — o v-model aponta
+// MgFilterDrawerShell + MgFilterGroup, sem botão "Aplicar" — o v-model aponta
 // direto pra store e uma espera só para o filtro inteiro refaz a busca.
 //
 // Os selects daqui NÃO são os SelectUnidade/SelectContrato/SelectTalhao do
@@ -9,7 +9,7 @@
 import { onMounted, onUnmounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -82,7 +82,7 @@ onMounted(() => {
 
 <template>
   <MgFilterDrawerShell :active-count="store.contagemFiltros" @clear="store.limparFiltros()">
-    <FilterGroup title="Período" first>
+    <MgFilterGroup title="Período">
       <div class="row q-col-gutter-sm">
         <div class="col-6">
           <MgInputData v-model="filtros.data_inicio" type="date" label="De" :bottom-slots="false" />
@@ -91,9 +91,9 @@ onMounted(() => {
           <MgInputData v-model="filtros.data_fim" type="date" label="Até" :bottom-slots="false" />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Safra e cultura">
+    <MgFilterGroup title="Safra e cultura">
       <div class="column q-gutter-y-sm">
         <MgSelect
           v-model="filtros.codsafra"
@@ -120,9 +120,9 @@ onMounted(() => {
           label="Cultura"
         />
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Tipo e etapa">
+    <MgFilterGroup title="Tipo e etapa">
       <div class="column q-gutter-y-sm">
         <MgSelect
           v-model="filtros.sentido"
@@ -145,9 +145,9 @@ onMounted(() => {
           label="Etapa"
         />
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Origem e destino">
+    <MgFilterGroup title="Origem e destino">
       <div class="column q-gutter-y-sm">
         <MgSelect
           v-model="filtros.codunidadearmazenadora"
@@ -194,9 +194,9 @@ onMounted(() => {
           :bottom-slots="false"
         />
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Caminhão">
+    <MgFilterGroup title="Caminhão">
       <div class="column q-gutter-y-sm">
         <MgInput v-model="filtros.placa" outlined clearable :bottom-slots="false" label="Placa" />
         <MgInput
@@ -223,9 +223,9 @@ onMounted(() => {
           label="Nº do romaneio"
         />
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Situação">
+    <MgFilterGroup title="Situação">
       <q-btn-toggle
         v-model="filtros.inativo"
         spread
@@ -234,6 +234,6 @@ onMounted(() => {
         toggle-color="primary"
         :options="SITUACAO_OPCOES"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

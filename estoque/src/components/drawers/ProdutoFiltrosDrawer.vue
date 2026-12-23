@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useProdutoStore } from 'src/stores/produtoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgAutocomplete from 'src/components/MgAutocomplete.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -56,7 +56,7 @@ const siteOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInputValor
         v-model="f.codproduto"
         :decimals="0"
@@ -91,9 +91,9 @@ const siteOptions = [
       <MgInput v-model="f.referencia" outlined clearable :bottom-slots="false" label="Referência">
         <template #prepend><q-icon name="tag" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Preço">
+    <MgFilterGroup title="Preço">
       <div class="row q-col-gutter-sm">
         <div class="col-6">
           <MgInputValor
@@ -114,9 +114,9 @@ const siteOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Classificação">
+    <MgFilterGroup title="Classificação">
       <MgAutocomplete
         v-model="f.codsecaoproduto"
         endpoint="v1/secao-produto/autocompletar"
@@ -161,9 +161,9 @@ const siteOptions = [
         search-param="busca"
         label="NCM"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="f.site"
         :options="siteOptions"
@@ -187,6 +187,6 @@ const siteOptions = [
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

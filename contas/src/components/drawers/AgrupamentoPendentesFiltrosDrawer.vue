@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useAgrupamentoPendenteStore } from 'src/stores/agrupamentoPendenteStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectGrupoEconomico from '@components/MgSelectGrupoEconomico.vue'
 import MgSelectGrupoCliente from '@components/MgSelectGrupoCliente.vue'
@@ -26,7 +26,7 @@ function clear() {
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Cliente / Portador" first>
+    <MgFilterGroup title="Cliente / Portador">
       <MgSelectGrupoCliente
         v-model="store.filters.codgrupocliente"
         multiple
@@ -43,9 +43,9 @@ function clear() {
         :bottom-slots="false"
         label="Portadores"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Pessoa">
+    <MgFilterGroup title="Pessoa">
       <MgSelectGrupoEconomico
         v-model="store.filters.codgrupoeconomico"
         outlined
@@ -61,9 +61,9 @@ function clear() {
         :bottom-slots="false"
         label="Pessoa"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Tipo / Forma">
+    <MgFilterGroup title="Tipo / Forma">
       <MgSelectTipoTitulo
         v-model="store.filters.codtipotitulo"
         outlined
@@ -80,9 +80,9 @@ function clear() {
         :bottom-slots="false"
         label="Forma de Pagamento"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Vencimento / Valor">
+    <MgFilterGroup title="Vencimento / Valor">
       <div class="row q-col-gutter-md q-mb-md">
         <div class="col-6">
           <MgInputData
@@ -121,6 +121,6 @@ function clear() {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

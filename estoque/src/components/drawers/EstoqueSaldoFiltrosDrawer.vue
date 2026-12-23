@@ -1,7 +1,7 @@
 <script setup>
 import { useEstoqueSaldoStore } from 'src/stores/estoqueSaldoStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgAutocomplete from 'src/components/MgAutocomplete.vue'
 import MgSelectEstoqueLocal from '@components/MgSelectEstoqueLocal.vue'
 
@@ -30,7 +30,7 @@ const maximoOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Local e Marca" first>
+    <MgFilterGroup title="Local e Marca">
       <MgSelectEstoqueLocal
         v-model="f.codestoquelocal"
         clearable
@@ -48,9 +48,9 @@ const maximoOptions = [
         label="Marca"
         @update:model-value="aplicar"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Saldo">
+    <MgFilterGroup title="Saldo">
       <q-select
         v-model="f.saldo"
         :options="saldoOptions"
@@ -83,6 +83,6 @@ const maximoOptions = [
         label="Estoque máximo"
         @update:model-value="aplicar"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

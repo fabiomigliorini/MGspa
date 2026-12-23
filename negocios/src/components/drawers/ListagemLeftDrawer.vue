@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import { listagemStore } from 'stores/listagem'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelect from '@components/MgSelect.vue'
@@ -23,7 +23,7 @@ onMounted(() => {
 
 <template>
   <MgFilterDrawerShell :active-count="sListagem.filtrosAtivos" @clear="sListagem.limparFiltros">
-    <FilterGroup title="Negócio" first>
+    <MgFilterGroup title="Negócio">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgInputValor
@@ -54,9 +54,9 @@ onMounted(() => {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Período e valor">
+    <MgFilterGroup title="Período e valor">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgInputData
@@ -92,9 +92,9 @@ onMounted(() => {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Onde">
+    <MgFilterGroup title="Onde">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectEstoqueLocal
@@ -110,9 +110,9 @@ onMounted(() => {
           <MgSelectUsuario v-model="sListagem.filtro.codusuario" clearable />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Pessoas">
+    <MgFilterGroup title="Pessoas">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectPessoa
@@ -140,9 +140,9 @@ onMounted(() => {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Pagamento">
+    <MgFilterGroup title="Pagamento">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelect
@@ -174,6 +174,6 @@ onMounted(() => {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

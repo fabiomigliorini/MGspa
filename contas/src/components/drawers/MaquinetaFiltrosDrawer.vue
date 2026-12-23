@@ -5,7 +5,7 @@ import { onMounted, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMaquinetaStore } from 'src/stores/maquinetaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import { MAQUINETA_INTEGRACAO_OPTIONS } from 'src/constants/maquinetaIntegracao'
 
@@ -30,7 +30,7 @@ onMounted(() => store.carregarAdquirentes())
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <MgInput
         v-model="store.filters.texto"
         clearable
@@ -39,9 +39,9 @@ onMounted(() => store.carregarAdquirentes())
       >
         <template #prepend><q-icon name="point_of_sale" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Filial e Operadora">
+    <MgFilterGroup title="Filial e Operadora">
       <MgSelectFilial
         v-model="store.filters.codfilial"
         outlined
@@ -71,9 +71,9 @@ onMounted(() => store.carregarAdquirentes())
         :bottom-slots="false"
         label="Integração"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Status">
+    <MgFilterGroup title="Status">
       <q-select
         v-model="store.filters.inativo"
         :options="statusOptions"
@@ -85,6 +85,6 @@ onMounted(() => store.carregarAdquirentes())
       >
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

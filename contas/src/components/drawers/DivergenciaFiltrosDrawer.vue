@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useDivergenciaStore, CASOS } from 'src/stores/divergenciaStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -20,7 +20,7 @@ function clear() {
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Caso" first>
+    <MgFilterGroup title="Caso">
       <MgSelect
         v-model="store.filters.caso"
         :options="CASOS"
@@ -30,9 +30,9 @@ function clear() {
         :bottom-slots="false"
         label="Todos os casos"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Data">
+    <MgFilterGroup title="Data">
       <div class="row q-col-gutter-md">
         <div class="col-6">
           <MgInputData
@@ -53,10 +53,10 @@ function clear() {
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Filial">
+    <MgFilterGroup title="Filial">
       <MgSelectFilial v-model="store.filters.codfilial" clearable :bottom-slots="false" />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

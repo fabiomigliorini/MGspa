@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { usePixStore } from 'src/stores/pixStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
@@ -34,7 +34,7 @@ const sortOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Pessoa" first>
+    <MgFilterGroup title="Pessoa">
       <MgInput
         v-model="store.filters.nome"
         outlined
@@ -55,13 +55,13 @@ const sortOptions = [
       >
         <template #prepend><q-icon name="badge" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Portador">
+    <MgFilterGroup title="Portador">
       <MgSelectPortador v-model="store.filters.codportador" pix clearable :bottom-slots="false" />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Valor">
+    <MgFilterGroup title="Valor">
       <div class="row q-col-gutter-sm">
         <div class="col-6">
           <MgInputValor
@@ -80,9 +80,9 @@ const sortOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Data">
+    <MgFilterGroup title="Data">
       <MgInputData
         v-model="store.filters.horarioinicial"
         type="timestamp"
@@ -102,9 +102,9 @@ const sortOptions = [
         :bottom-slots="false"
         label="Até"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Vínculo com Negócio">
+    <MgFilterGroup title="Vínculo com Negócio">
       <q-btn-toggle
         v-model="store.filters.negocio"
         spread
@@ -113,9 +113,9 @@ const sortOptions = [
         toggle-color="primary"
         :options="negocioOptions"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Ordenar Por">
+    <MgFilterGroup title="Ordenar Por">
       <q-btn-toggle
         v-model="store.filters.sort"
         spread
@@ -124,6 +124,6 @@ const sortOptions = [
         toggle-color="primary"
         :options="sortOptions"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

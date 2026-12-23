@@ -1,7 +1,7 @@
 <script setup>
 import { requisicaoStore, FILTRO_STATUS, DESTINOS, PRIORIDADES } from 'stores/requisicao'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -19,7 +19,7 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
 
 <template>
   <MgFilterDrawerShell :active-count="sRequisicao.filtrosAtivos" @clear="sRequisicao.limparFiltros">
-    <FilterGroup title="Requisição" first>
+    <MgFilterGroup title="Requisição">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgInputValor
@@ -74,9 +74,9 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Criação">
+    <MgFilterGroup title="Criação">
       <div class="row q-col-gutter-md">
         <div class="col-6">
           <MgInputData v-model="sRequisicao.filtros.de" label="De" year-digits="2" />
@@ -85,9 +85,9 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
           <MgInputData v-model="sRequisicao.filtros.ate" label="Até" year-digits="2" />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Lojas">
+    <MgFilterGroup title="Lojas">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectEstoqueLocal
@@ -104,9 +104,9 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Cliente">
+    <MgFilterGroup title="Cliente">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectPessoa
@@ -150,6 +150,6 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
           </MgInput>
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

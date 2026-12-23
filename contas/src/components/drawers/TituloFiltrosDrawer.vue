@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useTituloStore } from 'src/stores/tituloStore'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'src/components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import MgSelectTipoTitulo from '@components/MgSelectTipoTitulo.vue'
@@ -71,7 +71,7 @@ const pagarReceberOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
-    <FilterGroup title="Identificação" first>
+    <MgFilterGroup title="Identificação">
       <q-select
         v-model="store.filters.status"
         :options="statusOptions"
@@ -107,9 +107,9 @@ const pagarReceberOptions = [
         :bottom-slots="false"
         label="Nosso Número"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Pessoa">
+    <MgFilterGroup title="Pessoa">
       <SelectPessoa
         v-model="store.filters.codpessoa"
         outlined
@@ -135,9 +135,9 @@ const pagarReceberOptions = [
         :bottom-slots="false"
         label="Grupo de Cliente"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Filial / Tipo / Conta">
+    <MgFilterGroup title="Filial / Tipo / Conta">
       <MgSelectFilial
         v-model="store.filters.codfilial"
         outlined
@@ -172,9 +172,9 @@ const pagarReceberOptions = [
         :bottom-slots="false"
         label="Portador"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Datas">
+    <MgFilterGroup title="Datas">
       <div class="row q-col-gutter-md q-mb-md">
         <div class="col-6">
           <MgInputData
@@ -255,9 +255,9 @@ const pagarReceberOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Valores">
+    <MgFilterGroup title="Valores">
       <div class="row q-col-gutter-md q-mb-md">
         <div class="col-6">
           <MgInputValor
@@ -294,9 +294,9 @@ const pagarReceberOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Operação e Ordem">
+    <MgFilterGroup title="Operação e Ordem">
       <q-select
         v-model="store.filters.pagarreceber"
         :options="pagarReceberOptions"
@@ -350,6 +350,6 @@ const pagarReceberOptions = [
         :bottom-slots="false"
         label="Ordem"
       />
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

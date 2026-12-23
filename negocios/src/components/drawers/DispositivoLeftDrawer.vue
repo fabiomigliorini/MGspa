@@ -2,7 +2,7 @@
 import { watch, onUnmounted } from 'vue'
 import { dispositivoStore } from 'stores/dispositivo'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectSetor from '@components/MgSelectSetor.vue'
@@ -34,11 +34,11 @@ const statusOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="sDispositivo.filtrosAtivos" @clear="limpar">
-    <FilterGroup title="Situação" first>
+    <MgFilterGroup title="Situação">
       <q-option-group v-model="sDispositivo.filtros.status" :options="statusOptions" type="radio" />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Apelido">
+    <MgFilterGroup title="Apelido">
       <MgInput
         v-model="sDispositivo.filtros.apelido"
         clearable
@@ -47,9 +47,9 @@ const statusOptions = [
       >
         <template #prepend><q-icon name="search" /></template>
       </MgInput>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Código">
+    <MgFilterGroup title="Código">
       <MgInput
         v-model="sDispositivo.filtros.codpdv"
         clearable
@@ -57,9 +57,9 @@ const statusOptions = [
         label="Código"
         type="number"
       />
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Onde">
+    <MgFilterGroup title="Onde">
       <div class="row q-col-gutter-sm">
         <div class="col-12">
           <MgSelectFilial
@@ -72,14 +72,14 @@ const statusOptions = [
           <MgSelectSetor v-model="sDispositivo.filtros.codsetor" clearable :bottom-slots="false" />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Rede">
+    <MgFilterGroup title="Rede">
       <div class="row q-col-gutter-sm">
         <div class="col-12">
           <MgInput v-model="sDispositivo.filtros.ip" clearable :bottom-slots="false" label="IP" />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

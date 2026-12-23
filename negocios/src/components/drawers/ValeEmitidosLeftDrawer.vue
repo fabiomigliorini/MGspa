@@ -1,7 +1,7 @@
 <script setup>
 import { valeEmitidosStore } from 'stores/valeEmitidos'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
-import FilterGroup from 'components/FilterGroup.vue'
+import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -25,7 +25,7 @@ const saldoOptions = [
 
 <template>
   <MgFilterDrawerShell :active-count="sVales.filtrosAtivos" @clear="sVales.limparFiltros">
-    <FilterGroup title="Favorecido" first>
+    <MgFilterGroup title="Favorecido">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <MgSelectPessoa
@@ -53,9 +53,9 @@ const saldoOptions = [
           </MgInput>
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Venda">
+    <MgFilterGroup title="Venda">
       <div class="row q-col-gutter-md">
         <div class="col-6">
           <MgInputData v-model="sVales.filtros.de" label="Data" year-digits="2" />
@@ -81,9 +81,9 @@ const saldoOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
 
-    <FilterGroup title="Situação">
+    <MgFilterGroup title="Situação">
       <div class="row q-col-gutter-md">
         <div class="col-12">
           <q-btn-toggle
@@ -106,6 +106,6 @@ const saldoOptions = [
           />
         </div>
       </div>
-    </FilterGroup>
+    </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>
