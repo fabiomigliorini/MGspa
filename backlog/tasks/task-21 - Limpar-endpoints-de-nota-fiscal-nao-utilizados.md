@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-23 16:16'
+updated_date: '2026-12-23 16:34'
 labels:
   - api
   - components
@@ -52,4 +52,6 @@ Parte 5 (front sem uso, 22/12): saíram o MgSelectTipoMovimentoTitulo (com o sel
 Parte 6a (duplicados, 22/12): o FilterDrawerShell (cópia em agro, negocios, contas e estoque) virou @components/MgFilterDrawerShell.vue, na versão do negocios/agro, que tem o no-wrap (sem ele, filtro mais alto que a tela quebrava numa segunda coluna escondida no contas e no estoque); a SemPermissaoPage (igual no agro, contas e estoque) virou @components/MgSemPermissaoPage.vue, e cada app continua usando o próprio stores/auth e utils/goBack. Testado: eslint e prettier limpos e build pwa do agro, negocios, contas e estoque numa cópia só com estas mudanças. Falta decidir o FilterGroup (contas/estoque têm separador entre os grupos, negocios/agro não) e o ErrorNotFound (5 versões diferentes de texto e visual).
 
 Parte 6b (23/12): o FilterGroup virou @components/MgFilterGroup.vue, sem a linha entre os grupos (padrão do Vale, TASK-176), a pedido. O contas e o estoque perdem a linha; a prop first, que só servia à linha, saiu do componente e dos 31 painéis. De quebra, o prettier no AtendimentoLeftDrawer do negocios, que a troca de nome da 6a deixou com mais de 100 colunas. Testado: eslint e prettier limpos e build pwa do agro, negocios, contas e estoque numa cópia só com estas mudanças.
+
+Correção da parte 4b (23/12): o PessoaService::aniversariosColaboradores saiu junto com a rota pessoa/aniversario-colaboradores, mas o enviaEmailGeral (comando aniversariantes:geral, o e-mail da relação de aniversariantes) também usa. Voltou. A conferência dos métodos tirados agora olha também self::, static:: e $this-> no próprio arquivo, e não sobrou outro caso. Testado: aniversariosColaboradores devolve as linhas e enviaEmailGeral roda com o Mail falso; smoke 200 em 60 GETs de leitura dos controllers mexidos (cargo, cheque-motivo-devolucao, grupo-usuario, mdfe, nfe-php/pendentes, controle, pdv no 514, pessoa, pix, portador, selects, tipo-produto, titulo/relatorio-pdf, unidade-negocio); nenhuma rota aponta para método que eu tirei; nenhum endereço chamado pelos apps ficou sem rota.
 <!-- SECTION:NOTES:END -->
