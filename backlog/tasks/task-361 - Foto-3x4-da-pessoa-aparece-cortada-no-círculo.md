@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-22 21:15'
-updated_date: '2026-12-22 21:37'
+updated_date: '2026-12-23 15:47'
 labels:
   - components
 dependencies: []
@@ -30,4 +30,13 @@ Como ficou: o MgAvatar ganhou a prop `retrato` (largura 0.75em do q-avatar, cant
 - [x] #2 Menu do usuário e janela do usuário mostram a foto 3:4 inteira
 - [x] #3 Pessoa física sem foto aparece no retrato 3:4 com a inicial
 - [x] #4 Confirmação do ponto por reconhecimento, no negócios, mostra o rosto no retrato 3:4
+- [x] #5 Menu do usuário sem rolagem em tela baixa: a foto encolhe na proporção e a janela estreita junto
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+23/12/2026: a foto 3:4 deixou o menu do usuário mais alto que o limite do q-menu (65vh), e ele rolava em tela baixa. Agora a largura do card do MgUserMenu é clamp(160px, (65vh − 190px) × proporção, 320px): tirando ~190 px dos grupos e dos botões, a foto encolhe na proporção e a janela estreita junto. O retrato fica inteiro a partir de ~950 px de altura de janela, e a foto quadrada a partir de ~785 px. Abaixo de 160 px de largura os grupos e os botões quebram em mais linhas, por isso o piso.
+
+Teste no pessoas-dev (headless, fabio): sem rolagem de 620 a 1080 px de altura com os 6 grupos da produção (com 5, desde 577 px); na tela de 757 px a janela fica com 227 px e a foto com 299 px de altura. Abaixo de ~620 px de altura, quem tem 6 grupos ou mais ainda rola um pouco: a janela já está no piso de 160 px.
+<!-- SECTION:NOTES:END -->

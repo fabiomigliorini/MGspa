@@ -40,6 +40,13 @@ const foto = computed(() => {
 })
 // a foto de pessoa física é 3:4 e vai inteira, de pé (TASK-361)
 const retrato = computed(() => !!avatarStore.pessoas[codpessoa.value]?.dados?.fisica)
+// a janela cabe na altura do q-menu (65vh) sem rolar: tirando ~190 px dos grupos e dos botões,
+// em tela baixa a foto encolhe na proporção e a janela estreita junto (TASK-361)
+const largura = computed(() => {
+  if (!foto.value) return '320px'
+  const proporcao = retrato.value ? '3 / 4' : '1'
+  return `clamp(160px, calc((65vh - 190px) * ${proporcao}), 320px)`
+})
 // a foto não carregou: fica a inicial e, se o link venceu (aba aberta de um dia para o outro),
 // a store busca um novo e a foto volta
 function fotoNaoCarregou() {
@@ -89,7 +96,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
     </MgAvatarPessoa>
     <q-icon v-else name="person" size="24px" />
     <q-menu>
-      <q-card flat bordered style="width: 320px; max-width: 65vw">
+      <q-card flat bordered :style="{ width: largura, maxWidth: '65vw' }">
         <!-- FOTO, COM O NOME POR CIMA -->
         <a v-if="foto" :href="perfilUrl" class="block q-link">
           <q-img
