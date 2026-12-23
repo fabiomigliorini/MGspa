@@ -64,6 +64,30 @@ class RelogioPontoController extends Controller
         }
     }
 
+    /** Os colaboradores ativos e se cada um bate no relógio, por unidade (TASK-359). */
+    public function colaboradores(int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        return response()->json(['data' => RelogioPontoAmarracaoService::colaboradoresDoRelogio($relogio)]);
+    }
+
+    /** Grava quem bate no relógio: os marcados na janela (TASK-359). */
+    public function gravarColaboradores(Request $request, int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $dados = $request->validate([
+            'colaboradores' => 'present|array',
+            'colaboradores.*' => 'integer|exists:tblcolaborador,codcolaborador',
+        ]);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        if (RelogioPontoService::porArquivo($relogio->modelo)) {
+            return response()->json(['message' => 'O relógio lido por arquivo não recebe colaborador.'], 422);
+        }
+        DB::transaction(fn() => RelogioPontoAmarracaoService::definirColaboradores($relogio, $dados['colaboradores']));
+        return response()->json(['data' => RelogioPontoAmarracaoService::colaboradoresDoRelogio($relogio)]);
+    }
+
     public function inativar(int $codrelogioponto)
     {
         RelogioPontoService::autoriza();
@@ -115,12 +139,24 @@ class RelogioPontoController extends Controller
         return response()->json(['data' => DB::transaction(fn() => RelogioPontoService::religar())]);
     }
 
-    /** O que falta fazer nos relógios e no cadastro, uma linha por pessoa (TASK-358). */
-    public function sincronizacao()
+    /**
+     * A divergência entre um relógio e quem bate nele (TASK-359): lê a lista do relógio.
+     * O relógio que não responde volta 422 com o motivo, para a janela mostrar no card.
+     */
+    public function sincronizacao(int $codrelogioponto)
     {
         RelogioPontoService::autoriza();
-        set_time_limit(300);
-        return response()->json(['data' => RelogioPontoCadastroService::sincronizacao()]);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        if (RelogioPontoService::porArquivo($relogio->modelo)) {
+            return response()->json(['message' => 'O relógio lido por arquivo não tem a lista de colaboradores.'], 422);
+        }
+        set_time_limit(120);
+        try {
+            $dados = RelogioPontoCadastroService::divergencia($relogio);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        return response()->json(['data' => $dados]);
     }
 
     /** O PIS e o Número Ponto que a sincronização traz do relógio, ou o padrão (TASK-358). */
@@ -150,8 +186,11 @@ class RelogioPontoController extends Controller
         return response()->json(['data' => RelogioPontoCadastroService::incluir($relogio, $colaborador)]);
     }
 
-    /** Troca no relógio o PIS errado pelo do cadastro, com a mesma Referência (TASK-358). */
-    public function trocarPis(Request $request, int $codrelogioponto, int $codcolaborador)
+    /**
+     * Atualiza no relógio a ficha com o PIS que a sincronização mostrou com o nome, o
+     * PIS e o Número Ponto do cadastro (TASK-358 e TASK-359).
+     */
+    public function atualizarColaborador(Request $request, int $codrelogioponto, int $codcolaborador)
     {
         RelogioPontoService::autoriza();
         $dados = $request->validate(['pis' => 'required|string|max:20']);
@@ -159,8 +198,38 @@ class RelogioPontoController extends Controller
         $colaborador = Colaborador::findOrFail($codcolaborador);
         set_time_limit(120);
         return response()->json([
-            'data' => RelogioPontoCadastroService::trocarPis($relogio, $colaborador, $dados['pis']),
+            'data' => RelogioPontoCadastroService::atualizar($relogio, $colaborador, $dados['pis']),
         ]);
+    }
+
+    /** Exclui do relógio a ficha com o PIS (TASK-359). */
+    public function excluirFicha(Request $request, int $codrelogioponto)
+    {
+        RelogioPontoService::autoriza();
+        $dados = $request->validate(['pis' => 'required|string|max:20']);
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        set_time_limit(120);
+        return response()->json(['data' => RelogioPontoCadastroService::excluir($relogio, $dados['pis'])]);
+    }
+
+    /** Amarra um colaborador ao relógio: a partir daqui ele bate nele (TASK-359). */
+    public function amarrar(int $codrelogioponto, int $codcolaborador)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $colaborador = Colaborador::findOrFail($codcolaborador);
+        DB::transaction(fn() => RelogioPontoAmarracaoService::amarrar($relogio, $colaborador));
+        return response()->json(['data' => ['codcolaborador' => $codcolaborador]]);
+    }
+
+    /** Tira a amarração de um colaborador com o relógio (TASK-359). */
+    public function desamarrar(int $codrelogioponto, int $codcolaborador)
+    {
+        RelogioPontoService::autoriza();
+        $relogio = RelogioPonto::findOrFail($codrelogioponto);
+        $colaborador = Colaborador::findOrFail($codcolaborador);
+        DB::transaction(fn() => RelogioPontoAmarracaoService::desamarrar($relogio, $colaborador));
+        return response()->json(['data' => ['codcolaborador' => $codcolaborador]]);
     }
 
     /** Os arquivos gerados no Secullum (TASK-86): só no relógio lido por arquivo. */

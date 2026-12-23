@@ -49,14 +49,18 @@ const { codunidade, unidade, escolher, rotaMes, rotaSemana, rotaDia } = useUnida
 const titulo = computed(() => `Semana de ${textoSemana(inicio.value)}`)
 const anterior = computed(() => rotaSemana(somaDias(inicio.value, -7)))
 const proximo = computed(() => rotaSemana(somaDias(inicio.value, 7)))
-// a semana é do período do RH do seu sábado (TASK-316), que vem da API
-const periodo = computed(
-  () => (sPonto.periodos || []).find((p) => p.codperiodo === dados.value?.codperiodo) || null,
+// Sem seta de voltar: a trilha sobe para o mês (TASK-362). A semana que cruza a virada mostra
+// os dois períodos do RH, cada um com o link do seu mês; o que ainda não existe não aparece
+const periodos = computed(() =>
+  (sPonto.periodos || [])
+    .filter((p) => p.inicio <= somaDias(inicio.value, 6) && p.fim >= inicio.value)
+    .sort((a, b) => (a.inicio < b.inicio ? -1 : 1)),
 )
-// sem seta de voltar: a trilha sobe para o mês (TASK-362)
-const trilha = computed(() => [
-  { label: textoPeriodo(periodo.value) || 'Período', to: rotaMes(dados.value?.codperiodo) },
-])
+const trilha = computed(() =>
+  periodos.value.length
+    ? periodos.value.map((p) => ({ label: textoPeriodo(p), to: rotaMes(p.codperiodo), sep: '·' }))
+    : [{ label: 'Período', to: rotaMes(dados.value?.codperiodo) }],
+)
 
 const carregar = () => inicio.value && sEscala.carregarSemana(inicio.value)
 
@@ -184,7 +188,7 @@ onMounted(() => {
 <template>
   <MGLayout>
     <template #tituloPagina>
-      <span class="q-pl-sm">Escala de Folgas</span>
+      <span class="q-pl-sm">Ponto e Escala</span>
     </template>
 
     <template #content>

@@ -19,6 +19,7 @@ import DialogImportarBatidas from 'components/relogioponto/DialogImportarBatidas
 import DialogImportarArquivo from 'components/relogioponto/DialogImportarArquivo.vue'
 import DialogAfdRepp from 'components/ponto/DialogAfdRepp.vue'
 import DialogSincronizarRelogios from 'components/relogioponto/DialogSincronizarRelogios.vue'
+import DialogColaboradoresRelogio from 'components/relogioponto/DialogColaboradoresRelogio.vue'
 
 // Relógios de ponto (TASK-307 e TASK-309): as batidas do dia em cada relógio, por
 // pessoa, com a escala do dia ao lado para conferir a folga. A importação também
@@ -105,8 +106,12 @@ const relogioAberto = ref(null)
 const dialogImportar = ref(false)
 const dialogArquivo = ref(false)
 const dialogAfd = ref(false)
-// O cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358)
+// O cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358): do
+// cabeçalho, todos os relógios ativos da rede; do card, só aquele (TASK-359)
 const dialogSincronizar = ref(false)
+const relogiosSincronizar = ref([])
+// Quem bate em cada relógio (TASK-359)
+const dialogColaboradores = ref(false)
 
 const novoRelogio = () => {
   relogioAberto.value = null
@@ -116,6 +121,23 @@ const novoRelogio = () => {
 const editarRelogio = (r) => {
   relogioAberto.value = r
   dialogRelogio.value = true
+}
+
+const colaboradoresRelogio = (r) => {
+  relogioAberto.value = r
+  dialogColaboradores.value = true
+}
+
+const sincronizarTodos = () => {
+  relogiosSincronizar.value = (dados.value?.relogios || [])
+    .map((r) => r.relogio)
+    .filter((r) => !r.porarquivo && !r.inativo)
+  dialogSincronizar.value = true
+}
+
+const sincronizarRelogio = (r) => {
+  relogiosSincronizar.value = [r]
+  dialogSincronizar.value = true
 }
 
 const importarRelogio = (r) => {
@@ -184,7 +206,7 @@ onMounted(carregar)
               size="sm"
               color="grey-7"
               icon="sync"
-              @click="dialogSincronizar = true"
+              @click="sincronizarTodos()"
             >
               <q-tooltip>Sincronizar os colaboradores com os relógios</q-tooltip>
             </q-btn>
@@ -288,6 +310,37 @@ onMounted(carregar)
                   @click="editarRelogio(r.relogio)"
                 >
                   <q-tooltip>Alterar o relógio</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="!r.relogio.porarquivo"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="groups"
+                  @click="colaboradoresRelogio(r.relogio)"
+                >
+                  <q-tooltip>Colaboradores do relógio</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="!r.relogio.porarquivo"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="sync"
+                  :disable="!!r.relogio.inativo"
+                  @click="sincronizarRelogio(r.relogio)"
+                >
+                  <q-tooltip>
+                    {{
+                      r.relogio.inativo
+                        ? 'Relógio inativo'
+                        : 'Sincronizar os colaboradores com o relógio'
+                    }}
+                  </q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="r.relogio.porarquivo"
@@ -440,7 +493,8 @@ onMounted(carregar)
             @importado="carregar()"
           />
           <DialogAfdRepp v-model="dialogAfd" />
-          <DialogSincronizarRelogios v-model="dialogSincronizar" />
+          <DialogSincronizarRelogios v-model="dialogSincronizar" :relogios="relogiosSincronizar" />
+          <DialogColaboradoresRelogio v-model="dialogColaboradores" :relogio="relogioAberto" />
         </div>
       </q-page>
     </template>

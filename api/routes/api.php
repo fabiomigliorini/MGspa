@@ -1679,12 +1679,21 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('dia/{data}', "{$c}@dia")->where('data', '\\d{4}-\\d{2}-\\d{2}');
         // as batidas sem colaborador que casam depois de o RH corrigir o cadastro (TASK-357)
         Route::post('religacao', "{$c}@religar");
-        // o cadastro dos colaboradores nos relógios da rede, no lugar do Secullum (TASK-358)
-        Route::get('sincronizacao', "{$c}@sincronizacao");
+        // o cadastro dos colaboradores nos relógios da rede, no lugar do Secullum (TASK-358):
+        // a divergência de cada relógio e o botão de cada problema (TASK-359)
+        Route::get('{codrelogioponto}/sincronizacao', "{$c}@sincronizacao")->whereNumber('codrelogioponto');
         Route::post('cadastro/{codcolaborador}', "{$c}@gravarCadastro")->whereNumber('codcolaborador');
         Route::post('{codrelogioponto}/colaborador/{codcolaborador}', "{$c}@incluirColaborador")
             ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
-        Route::post('{codrelogioponto}/colaborador/{codcolaborador}/troca', "{$c}@trocarPis")
+        Route::post('{codrelogioponto}/colaborador/{codcolaborador}/atualizacao', "{$c}@atualizarColaborador")
+            ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
+        Route::delete('{codrelogioponto}/ficha', "{$c}@excluirFicha")->whereNumber('codrelogioponto');
+        // quem bate em cada relógio (TASK-359)
+        Route::get('{codrelogioponto}/colaborador', "{$c}@colaboradores")->whereNumber('codrelogioponto');
+        Route::put('{codrelogioponto}/colaborador', "{$c}@gravarColaboradores")->whereNumber('codrelogioponto');
+        Route::post('{codrelogioponto}/amarracao/{codcolaborador}', "{$c}@amarrar")
+            ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
+        Route::delete('{codrelogioponto}/amarracao/{codcolaborador}', "{$c}@desamarrar")
             ->whereNumber('codrelogioponto')->whereNumber('codcolaborador');
         Route::post('/', "{$c}@criar");
         Route::put('{codrelogioponto}', "{$c}@alterar")->whereNumber('codrelogioponto');

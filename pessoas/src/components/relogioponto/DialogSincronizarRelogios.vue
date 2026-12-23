@@ -1,348 +1,558 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Notify } from 'quasar'
-import { formataPisPasep } from '@components/formatters'
+import { useQuasar } from 'quasar'
+import { useRouter } from 'vue-router'
+import { formataData, formataHora, formataPisPasep } from '@components/formatters'
+import { hoje } from '@components/utils/datas'
 import { relogioPontoStore } from 'stores/relogioPonto'
 
-// Sincronizar com os relógios (TASK-358), no lugar do Secullum. Lê a lista de cada
-// relógio da rede e mostra, numa linha por pessoa, tudo o que falta: trazer do relógio
-// o PIS e o Número Ponto, gravar o Número Ponto padrão, trocar no relógio o PIS que o
-// RH corrigiu no cadastro e mandar ao relógio. Tudo vem desmarcado: o RH marca o que
-// quer, um a um ou todos no botão. Faz um por um, com a barra de progresso; o erro de um
-// vira aviso e segue. No fim, relê os relógios e a lista volta desmarcada. Só a troca do
-// PIS tira do relógio, e só a ficha velha; a digital se cadastra no próprio relógio.
+// Sincronizar com os relógios (TASK-358 e TASK-359), no lugar do Secullum. Recebe os
+// relógios: do cabeçalho da tela vêm todos os da rede, do card de um relógio vem só ele.
+// Um card por relógio, que lê a lista dele sozinho: o que não responde mostra o erro no
+// card, e os outros seguem. Em cada card, em ordem alfabética, uma linha por pessoa ou
+// ficha que não bate com o sistema, e nela cada problema com os botões que o resolvem.
+// Cada clique faz na hora, e o feito fica verde no lugar do problema. Os cliques de um
+// relógio vão um de cada vez, na ordem: o relógio atende uma conversa só.
 
 const dialog = defineModel({ type: Boolean, default: false })
 
+const props = defineProps({
+  relogios: { type: Array, default: () => [] },
+})
+
+const $q = useQuasar()
+const router = useRouter()
 const sRelogio = relogioPontoStore()
 
-const carregando = ref(false)
-const relogios = ref([])
-const itens = ref([])
-const enviando = ref(false)
-const feitos = ref(0)
-const total = ref(0)
-const atual = ref('')
+const cards = ref([])
+// a fila de cada relógio, pelo código: um clique espera o anterior terminar
+const filas = {}
 
-const carregar = async () => {
-  carregando.value = true
-  const ret = await sRelogio.sincronizacao()
-  carregando.value = false
-  relogios.value = ret?.relogios || []
-  // nada vem marcado: quem escolhe é o RH
-  itens.value = (ret?.itens || []).map((i) => ({ ...i, marcado: false }))
+const titulo = computed(() =>
+  props.relogios.length === 1
+    ? `Sincronizar com o relógio ${props.relogios[0].relogioponto}`
+    : 'Sincronizar com os relógios',
+)
+
+const ler = async (card) => {
+  card.carregando = true
+  card.erro = null
+  const ret = await sRelogio.sincronizacao(card.relogio.codrelogioponto)
+  card.dados = ret.dados || null
+  card.erro = ret.erro || null
+  card.carregando = false
 }
 
 watch(dialog, (aberto) => {
   if (!aberto) return
-  feitos.value = 0
-  total.value = 0
-  relogios.value = []
-  itens.value = []
-  carregar()
+  cards.value = props.relogios.map((relogio) => ({
+    relogio,
+    carregando: true,
+    erro: null,
+    dados: null,
+    pendentes: 0,
+  }))
+  cards.value.forEach((card) => ler(card))
 })
 
-const marcados = computed(() => itens.value.filter((i) => i.marcado))
+// --- textos ---
 
-// Número Ponto com mais de uma opção: escolher já marca a linha
-const escolherNumero = (item, valor) => {
-  item.numero.valor = valor
-  item.marcado = true
-}
-
-// PIS diferente entre o relógio e o cadastro: escolher já marca a linha
-const escolherPis = (item, valor) => {
-  item.escolhaPis = valor
-  item.marcado = true
-}
-
-// trocar no relógio o PIS da ficha pelo do cadastro (sem a opção de trazer, é a única)
-const vaiTrocar = (item) => !!item.trocar && (!item.pis || item.escolhaPis === 'cadastro')
-
-// trazer para o cadastro o PIS do relógio
-const vaiTrazer = (item) => !!item.pis && (!item.trocar || item.escolhaPis === 'relogio')
-
-const podeMarcar = (item) =>
-  !item.motivo &&
-  !(item.numero && !item.numero.valor) &&
-  !(item.pis && item.trocar && !item.escolhaPis)
-
-// o botão marca quem pode ir; quem ainda tem o que escolher fica de fora
-const marcaveis = computed(() => itens.value.filter((i) => podeMarcar(i)))
-
-const todosMarcados = computed(
-  () => marcaveis.value.length > 0 && marcaveis.value.every((i) => i.marcado),
-)
-
-const marcarTodos = () => {
-  const marcar = !todosMarcados.value
-  marcaveis.value.forEach((i) => (i.marcado = marcar))
-}
-
-// 'Botânico, Depósito e Imperial'
-const juntar = (nomes) =>
-  nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0]
+// o cadastro da pessoa abre em outra aba: a janela fica, e o RH relê o relógio na volta
+const linkPessoa = (l) => router.resolve({ name: 'pessoaView', params: { id: l.codpessoa } }).href
 
 // O PIS de 12 dígitos (o que o Secullum inventa para quem não tem) não cabe na máscara
 const pis = (valor) => (valor && String(valor).length > 11 ? String(valor) : formataPisPasep(valor))
 
-const textoNumero = (item) => {
-  const n = item.numero
-  if (n.padrao) return `Gravar o Número Ponto padrão ${n.valor}`
-  if (item.numeroponto)
-    return `Trocar o Número Ponto ${item.numeroponto} pelo ${n.valor} do relógio`
-  return `Trazer o Número Ponto ${n.valor} do relógio`
+// 'hoje às 13:26' ou 'em 21/12/2026 às 18:10'
+const quando = (ts) =>
+  ts.slice(0, 10) === hoje()
+    ? `hoje às ${formataHora(ts)}`
+    : `em ${formataData(ts)} às ${formataHora(ts)}`
+
+// o que falta no cadastro para a ficha ir ao relógio
+const falta = (l) => {
+  if (!l.pispasep && !l.numeroponto) return 'o PIS e o Número Ponto'
+  if (!l.pispasep) return 'o PIS'
+  if (!l.numeroponto) return 'o Número Ponto'
+  return null
 }
 
-const nomesTrocar = (item) => juntar(item.trocar.relogios.map((r) => r.relogioponto))
-
-// a troca no relógio deixa o cadastro como está
-const gravaCadastro = (item) => !vaiTrocar(item) && (vaiTrazer(item) || !!item.numero)
-
-const sincronizar = async () => {
-  const fila = marcados.value
-  enviando.value = true
-  feitos.value = 0
-  total.value = fila.reduce(
-    (soma, i) =>
-      soma +
-      (gravaCadastro(i) ? 1 : 0) +
-      (vaiTrocar(i) ? i.trocar.relogios.length : 0) +
-      i.incluir.length,
-    0,
-  )
-  let incluidos = 0
-  for (const item of fila) {
-    if (gravaCadastro(item)) {
-      atual.value = `${item.pessoa}: cadastro`
-      const ok = await sRelogio.gravarCadastro(item.codcolaborador, {
-        pispasep: vaiTrazer(item) ? item.pis.valor : null,
-        numeroponto: item.numero?.valor ?? null,
-      })
-      feitos.value++
-      if (!ok) {
-        // sem o cadastro, não vai ao relógio
-        feitos.value += item.incluir.length
-        continue
-      }
-    }
-    if (vaiTrocar(item)) {
-      for (const r of item.trocar.relogios) {
-        atual.value = `${item.pessoa}: PIS no ${r.relogioponto}`
-        const ret = await sRelogio.trocarPis(r.codrelogioponto, item.codcolaborador, item.trocar.de)
-        if (ret?.situacao === 'trocado') incluidos++
-        feitos.value++
-      }
-    }
-    for (const r of item.incluir) {
-      atual.value = `${item.pessoa} no ${r.relogioponto}`
-      const ret = await sRelogio.incluirColaborador(r.codrelogioponto, item.codcolaborador)
-      if (ret?.situacao === 'incluido') incluidos++
-      feitos.value++
-    }
+const textoSemAmarracao = (card, l) => {
+  if (l.recente) return 'No relógio, sem amarração'
+  if (l.ultimabatida) {
+    return `No relógio, sem amarração · bateu por último em ${formataData(l.ultimabatida)}`
   }
-  enviando.value = false
-  atual.value = ''
-  Notify.create({
-    type: 'positive',
-    color: 'green-5',
-    message: incluidos
-      ? `Sincronizado: ${incluidos} cadastro${incluidos > 1 ? 's' : ''} nos relógios. A digital se cadastra no próprio relógio.`
-      : 'Sincronizado',
+  if (card.dados.batidasdesde) {
+    return `No relógio, sem amarração · não bateu desde ${formataData(card.dados.batidasdesde, 0)}`
+  }
+  return 'No relógio, sem amarração'
+}
+
+// a ficha que sobrou: de quem é no sistema, achada pelo PIS ou pelo Número Ponto
+const textoAvulsa = (p) => {
+  if (!p.pessoa) return 'Cadastro não localizado no sistema'
+  if (p.ativo) return `Outra ficha de ${p.pessoa}: tem o Número Ponto, mas não o PIS do cadastro`
+  if (p.saiu) return `Não é colaborador ativo: saiu em ${formataData(p.saiu)}`
+  return `Não é colaborador: ${p.pessoa} não tem contrato`
+}
+
+const dicaCadastrar = (l, p) => {
+  if (falta(l)) return `Cadastrar no relógio: falta ${falta(l)} no cadastro`
+  if (p.referenciade) {
+    return `Cadastrar no relógio: o Número Ponto ${l.numeroponto} já é de ${p.referenciade} neste relógio`
+  }
+  return 'Cadastrar no relógio'
+}
+
+// por que a ficha do sistema não pode ir ao relógio na atualização, ou null
+const impedeAtualizar = (l) => {
+  if (falta(l)) return `falta ${falta(l)} no cadastro`
+  if (!l.pisvalido) return 'o PIS do sistema é inválido'
+  return null
+}
+
+const dicaAtualizar = (l, oQue) =>
+  impedeAtualizar(l)
+    ? `Atualizar no relógio com ${oQue} do sistema: ${impedeAtualizar(l)}`
+    : `Atualizar no relógio com ${oQue} do sistema`
+
+const dicaExcluir = (l) =>
+  l.recente ? 'Excluir do relógio: bateu neste relógio nos últimos 30 dias' : 'Excluir do relógio'
+
+// --- ações ---
+
+// Põe a ação na fila do relógio. O botão clicado gira até ela terminar; os outros da
+// linha ficam parados, para não brigarem com ela.
+const fazer = (card, l, p, botao, acao) => {
+  const cod = card.relogio.codrelogioponto
+  p.fazendo = botao
+  l.ocupada = true
+  card.pendentes++
+  filas[cod] = (filas[cod] || Promise.resolve()).then(async () => {
+    try {
+      await acao()
+    } finally {
+      p.fazendo = null
+      l.ocupada = false
+      card.pendentes--
+    }
   })
-  // o que sobrou é erro ou o que o RH deixou de fora: volta desmarcado
-  await carregar()
+}
+
+const gravarPadrao = (card, l, p) =>
+  fazer(card, l, p, 'pin', async () => {
+    if (await sRelogio.gravarCadastro(l.codcolaborador, { numeroponto: p.padrao })) {
+      l.numeroponto = p.padrao
+      p.feito = `Número Ponto ${p.padrao} gravado no sistema`
+    }
+  })
+
+const cadastrar = (card, l, p) =>
+  fazer(card, l, p, 'person_add', async () => {
+    const ret = await sRelogio.incluirColaborador(card.relogio.codrelogioponto, l.codcolaborador)
+    if (!ret) return
+    p.feito =
+      ret.situacao === 'ja_estava'
+        ? 'Já estava no relógio'
+        : 'Cadastrado no relógio: a digital se cadastra no próprio relógio'
+  })
+
+const desamarrar = (card, l, p) =>
+  fazer(card, l, p, 'link_off', async () => {
+    if (await sRelogio.desamarrar(card.relogio.codrelogioponto, l.codcolaborador)) {
+      p.feito = 'Amarração com este relógio tirada'
+    }
+  })
+
+const amarrar = (card, l, p) =>
+  fazer(card, l, p, 'link', async () => {
+    if (await sRelogio.amarrar(card.relogio.codrelogioponto, l.codcolaborador)) {
+      p.feito = 'Amarrado a este relógio'
+    }
+  })
+
+const trazerPis = (card, l, p) =>
+  fazer(card, l, p, 'download', async () => {
+    if (await sRelogio.gravarCadastro(l.codcolaborador, { pispasep: p.relogio })) {
+      l.pispasep = p.relogio
+      l.pisvalido = true
+      p.feito = `PIS ${pis(p.relogio)} gravado no sistema`
+    }
+  })
+
+const trazerNumero = (card, l, p) =>
+  fazer(card, l, p, 'download', async () => {
+    if (await sRelogio.gravarCadastro(l.codcolaborador, { numeroponto: p.relogio })) {
+      l.numeroponto = p.relogio
+      p.feito = `Número Ponto ${p.relogio} gravado no sistema`
+    }
+  })
+
+// O relógio não altera uma ficha: exclui e cadastra de novo com o nome, o PIS e o
+// Número Ponto do sistema. Resolve juntos o PIS, o número e o nome diferentes.
+const atualizar = (card, l, p) => {
+  $q.dialog({
+    title: 'Atualizar no relógio',
+    message:
+      `O relógio não altera uma ficha: a de ${l.nome} sai e entra de novo com o nome, o PIS ` +
+      'e o Número Ponto do sistema. A digital precisa ser cadastrada de novo no relógio.',
+    cancel: true,
+  }).onOk(() =>
+    fazer(card, l, p, 'upload', async () => {
+      const ret = await sRelogio.atualizarColaborador(
+        card.relogio.codrelogioponto,
+        l.codcolaborador,
+        l.pisficha,
+      )
+      if (!ret) return
+      l.pisficha = l.pispasep
+      l.problemas
+        .filter((q) => ['pis', 'numero', 'nome'].includes(q.tipo) && !q.feito)
+        .forEach((q) => (q.feito = 'Atualizado no relógio: a digital se cadastra de novo'))
+    }),
+  )
+}
+
+const excluir = (card, l, p) => {
+  $q.dialog({
+    title: 'Excluir do relógio',
+    message: `A ficha de ${l.nome} e a digital saem do relógio ${card.relogio.relogioponto}.`,
+    cancel: true,
+  }).onOk(() =>
+    fazer(card, l, p, 'person_remove', async () => {
+      const ret = await sRelogio.excluirFicha(card.relogio.codrelogioponto, l.pisficha)
+      if (!ret) return
+      l.problemas = [
+        {
+          tipo: 'excluido',
+          feito: ret.situacao === 'ja_saiu' ? 'Já tinha saído do relógio' : 'Excluído do relógio',
+        },
+      ]
+    }),
+  )
 }
 </script>
 
 <template>
   <q-dialog v-model="dialog">
-    <q-card flat style="width: 700px; max-width: 95vw">
-      <q-item-label header class="text-h6">Sincronizar com os relógios</q-item-label>
+    <q-card flat class="column no-wrap" style="width: 700px; max-width: 95vw; max-height: 90vh">
+      <q-item-label header class="text-h6">{{ titulo }}</q-item-label>
       <q-separator inset />
 
-      <div v-if="carregando" class="q-pa-xl flex flex-center column">
-        <q-spinner color="primary" size="40px" />
-        <div class="text-caption text-grey-7 q-mt-sm">Lendo a lista de cada relógio…</div>
-      </div>
-
-      <q-card-section v-else class="scroll" style="max-height: 70vh">
-        <!-- um card por relógio -->
-        <div class="row q-col-gutter-sm q-mb-md">
-          <div v-for="r in relogios" :key="r.codrelogioponto" class="col-xs-12 col-sm-4">
-            <q-card bordered flat class="full-height q-pa-sm">
-              <div class="text-body2">{{ r.relogioponto }}</div>
-              <div v-if="r.erro" class="text-caption text-negative">{{ r.erro }}</div>
-              <template v-else>
-                <div class="text-caption text-grey-7">{{ r.cadastrados }} cadastrados</div>
-                <div v-if="!r.incluir && !r.trocar" class="text-caption text-positive">
-                  <q-icon name="task_alt" /> Tudo ok, nada pra fazer nesse relógio
-                </div>
-                <div v-if="r.incluir" class="text-caption">{{ r.incluir }} para mandar</div>
-                <div v-if="r.trocar" class="text-caption">{{ r.trocar }} com PIS diferente</div>
-              </template>
-            </q-card>
-          </div>
-        </div>
-
-        <!-- uma linha por pessoa, com tudo o que vai ser feito -->
-        <q-card v-if="itens.length" bordered flat>
+      <q-card-section class="col scroll">
+        <!-- um card por relógio, cada um lê a lista dele -->
+        <q-card
+          v-for="card in cards"
+          :key="card.relogio.codrelogioponto"
+          bordered
+          flat
+          class="q-mb-md"
+        >
           <q-item-label header class="row items-center no-wrap">
-            Colaboradores
-            <q-space />
+            <div class="col overflow-hidden">
+              <div class="ellipsis">{{ card.relogio.relogioponto }}</div>
+              <div v-if="card.dados" class="text-caption text-grey-7 ellipsis">
+                {{ card.dados.fichas }} fichas no relógio · {{ card.dados.amarrados }} amarrados ·
+                {{ card.dados.emdia }} em dia
+              </div>
+            </div>
             <q-btn
               flat
               dense
               round
               size="sm"
               color="grey-7"
-              :icon="todosMarcados ? 'remove_done' : 'done_all'"
-              :disable="enviando || !marcaveis.length"
-              @click="marcarTodos()"
+              icon="refresh"
+              :disable="card.carregando || card.pendentes > 0"
+              @click="ler(card)"
             >
-              <q-tooltip>{{ todosMarcados ? 'Desmarcar todos' : 'Marcar todos' }}</q-tooltip>
+              <q-tooltip>
+                {{
+                  card.pendentes > 0
+                    ? 'Espere terminar o que está em andamento'
+                    : 'Ler o relógio de novo'
+                }}
+              </q-tooltip>
             </q-btn>
           </q-item-label>
 
-          <q-list separator>
-            <q-item v-for="item in itens" :key="item.codcolaborador">
-              <q-item-section side top>
-                <q-checkbox v-model="item.marcado" :disable="enviando || !podeMarcar(item)" />
-              </q-item-section>
+          <div v-if="card.carregando" class="q-pa-lg flex flex-center column">
+            <q-spinner color="primary" size="32px" />
+            <div class="text-caption text-grey-7 q-mt-sm">Lendo a lista do relógio…</div>
+          </div>
+
+          <div v-else-if="card.erro" class="q-px-md q-pb-md text-caption text-negative">
+            {{ card.erro }}
+          </div>
+
+          <div
+            v-else-if="card.dados && !card.dados.linhas.length"
+            class="q-px-md q-pb-md text-caption text-positive"
+          >
+            <q-icon name="task_alt" /> Tudo em dia: o relógio e o sistema batem
+          </div>
+
+          <!-- uma linha por pessoa ou ficha, em ordem alfabética; nela, cada problema -->
+          <q-list v-else-if="card.dados" separator>
+            <q-item v-for="l in card.dados.linhas" :key="l.chave">
               <q-item-section>
-                <q-item-label :class="item.motivo ? 'text-grey-6' : ''">
-                  {{ item.pessoa }}
+                <q-item-label v-if="l.codpessoa">
+                  <a :href="linkPessoa(l)" target="_blank" class="text-primary">{{ l.nome }}</a>
                 </q-item-label>
-                <q-item-label caption>{{ item.filial }}</q-item-label>
-
-                <q-item-label v-if="item.motivo" caption class="text-orange-8">
-                  {{ item.motivo }}
+                <q-item-label v-else>{{ l.nome }}</q-item-label>
+                <q-item-label v-if="l.codcolaborador && l.setor" caption>
+                  {{ l.setor }}
+                </q-item-label>
+                <q-item-label v-if="!l.codcolaborador" caption>
+                  PIS {{ pis(l.pisficha) }}
                 </q-item-label>
 
-                <!-- o RH marca o PIS que vale; nenhum vem marcado -->
-                <template v-if="item.pis && item.trocar">
-                  <q-item-label caption class="text-grey-9">
-                    PIS diferente no relógio e no sistema:
+                <template v-for="p in l.problemas" :key="p.tipo">
+                  <!-- resolvido -->
+                  <q-item-label v-if="p.feito" caption class="text-positive">
+                    <q-icon name="task_alt" /> {{ p.feito }}
                   </q-item-label>
-                  <q-item-label caption class="text-grey-9">
-                    <q-radio
-                      :model-value="item.escolhaPis"
-                      val="relogio"
-                      size="xs"
-                      style="margin-left: -7px"
-                      :disable="enviando"
-                      @update:model-value="(v) => escolherPis(item, v)"
+
+                  <!-- amarrado, fora do relógio e sem Número Ponto -->
+                  <div v-else-if="p.tipo === 'sem_numero'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">
+                        Sem Número Ponto no cadastro
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="pin"
+                      :loading="p.fazendo === 'pin'"
+                      :disable="l.ocupada"
+                      @click="gravarPadrao(card, l, p)"
                     >
-                      Vale o do relógio: <span class="text-no-wrap">{{ pis(item.pis.valor) }}</span>
-                    </q-radio>
-                  </q-item-label>
-                  <q-item-label caption class="text-grey-9">
-                    <q-radio
-                      :model-value="item.escolhaPis"
-                      val="cadastro"
-                      size="xs"
-                      style="margin-left: -7px"
-                      :disable="enviando"
-                      @update:model-value="(v) => escolherPis(item, v)"
+                      <q-tooltip>Gravar no sistema o Número Ponto padrão {{ p.padrao }}</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- amarrado e fora do relógio -->
+                  <div v-else-if="p.tipo === 'fora'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">Não está no relógio</q-item-label>
+                      <q-item-label v-if="!l.pispasep" caption class="text-orange-8">
+                        {{
+                          l.numeroponto
+                            ? 'Sem PIS no cadastro'
+                            : 'Sem PIS e sem Número Ponto no cadastro'
+                        }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="person_add"
+                      :loading="p.fazendo === 'person_add'"
+                      :disable="l.ocupada || !!falta(l) || !!p.referenciade"
+                      @click="cadastrar(card, l, p)"
                     >
-                      Vale o do sistema:
-                      <span class="text-no-wrap">{{ pis(item.trocar.para) }}</span>
-                    </q-radio>
-                  </q-item-label>
-                  <q-item-label v-if="vaiTrazer(item)" caption class="text-grey-9">
-                    Trazer o PIS {{ pis(item.pis.valor) }} do relógio
-                  </q-item-label>
-                  <q-item-label v-if="vaiTrocar(item)" caption class="text-grey-9">
-                    Trocar o PIS no {{ nomesTrocar(item) }} pelo {{ pis(item.trocar.para) }}
-                  </q-item-label>
+                      <q-tooltip>{{ dicaCadastrar(l, p) }}</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="link_off"
+                      :loading="p.fazendo === 'link_off'"
+                      :disable="l.ocupada"
+                      @click="desamarrar(card, l, p)"
+                    >
+                      <q-tooltip>Tirar a amarração com este relógio</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- ativo, no relógio e sem amarração -->
+                  <div v-else-if="p.tipo === 'sem_amarracao'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">
+                        {{ textoSemAmarracao(card, l) }}
+                      </q-item-label>
+                      <q-item-label v-if="l.recente" caption class="text-orange-8">
+                        Bateu neste relógio {{ quando(l.ultimabatida) }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="link"
+                      :loading="p.fazendo === 'link'"
+                      :disable="l.ocupada"
+                      @click="amarrar(card, l, p)"
+                    >
+                      <q-tooltip>Amarrar a este relógio</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="person_remove"
+                      :loading="p.fazendo === 'person_remove'"
+                      :disable="l.ocupada || l.recente"
+                      @click="excluir(card, l, p)"
+                    >
+                      <q-tooltip>{{ dicaExcluir(l) }}</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- PIS diferente -->
+                  <div v-else-if="p.tipo === 'pis'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">
+                        PIS: no sistema {{ p.sistema ? pis(p.sistema) : 'vazio' }}, no relógio
+                        {{ pis(p.relogio) }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="download"
+                      :loading="p.fazendo === 'download'"
+                      :disable="l.ocupada || !p.valido"
+                      @click="trazerPis(card, l, p)"
+                    >
+                      <q-tooltip>
+                        {{
+                          p.valido
+                            ? 'Trazer o PIS do relógio para o sistema'
+                            : 'Trazer o PIS do relógio para o sistema: o PIS do relógio é inválido'
+                        }}
+                      </q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      v-if="p.sistema"
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="upload"
+                      :loading="p.fazendo === 'upload'"
+                      :disable="l.ocupada || !!impedeAtualizar(l)"
+                      @click="atualizar(card, l, p)"
+                    >
+                      <q-tooltip>{{ dicaAtualizar(l, 'o PIS') }}</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- Número Ponto diferente -->
+                  <div v-else-if="p.tipo === 'numero'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">
+                        Número Ponto: no sistema {{ p.sistema || 'vazio' }}, no relógio
+                        {{ p.relogio }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="download"
+                      :loading="p.fazendo === 'download'"
+                      :disable="l.ocupada"
+                      @click="trazerNumero(card, l, p)"
+                    >
+                      <q-tooltip>Trazer o Número Ponto do relógio para o sistema</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      v-if="p.sistema"
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="upload"
+                      :loading="p.fazendo === 'upload'"
+                      :disable="l.ocupada || !!impedeAtualizar(l) || !!p.referenciade"
+                      @click="atualizar(card, l, p)"
+                    >
+                      <q-tooltip>
+                        {{
+                          p.referenciade
+                            ? `Atualizar no relógio com o Número Ponto do sistema: o ${p.sistema} já é de ${p.referenciade} neste relógio`
+                            : dicaAtualizar(l, 'o Número Ponto')
+                        }}
+                      </q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- nome diferente -->
+                  <div v-else-if="p.tipo === 'nome'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">
+                        Nome no relógio: {{ p.relogio }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="upload"
+                      :loading="p.fazendo === 'upload'"
+                      :disable="l.ocupada || !!impedeAtualizar(l)"
+                      @click="atualizar(card, l, p)"
+                    >
+                      <q-tooltip>{{ dicaAtualizar(l, 'o nome') }}</q-tooltip>
+                    </q-btn>
+                  </div>
+
+                  <!-- ficha que sobrou: de desligado, de ninguém no sistema ou outra de um ativo -->
+                  <div v-else-if="p.tipo === 'avulsa'" class="row items-center no-wrap">
+                    <div class="col">
+                      <q-item-label caption class="text-grey-9">{{ textoAvulsa(p) }}</q-item-label>
+                      <q-item-label v-if="l.recente" caption class="text-orange-8">
+                        Bateu neste relógio {{ quando(l.ultimabatida) }}
+                      </q-item-label>
+                    </div>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="person_remove"
+                      :loading="p.fazendo === 'person_remove'"
+                      :disable="l.ocupada || l.recente"
+                      @click="excluir(card, l, p)"
+                    >
+                      <q-tooltip>{{ dicaExcluir(l) }}</q-tooltip>
+                    </q-btn>
+                  </div>
                 </template>
-                <q-item-label v-else-if="item.pis" caption class="text-grey-9">
-                  Trazer o PIS {{ pis(item.pis.valor) }} do relógio
-                  <template v-if="item.pispasep">(no cadastro: {{ pis(item.pispasep) }})</template>
-                </q-item-label>
-                <q-item-label v-else-if="item.trocar" caption class="text-grey-9">
-                  Trocar no {{ nomesTrocar(item) }} o PIS {{ pis(item.trocar.de) }}, que é inválido,
-                  pelo {{ pis(item.trocar.para) }} do cadastro
-                </q-item-label>
-                <q-item-label v-if="vaiTrocar(item)" caption class="text-orange-8">
-                  A ficha velha sai do relógio: a digital precisa ser cadastrada de novo
-                </q-item-label>
-
-                <template v-if="item.numero">
-                  <q-item-label v-if="item.numero.opcoes.length === 1" caption class="text-grey-9">
-                    {{ textoNumero(item) }}
-                  </q-item-label>
-                  <template v-else>
-                    <!-- o RH marca o Número Ponto que vale; nenhum vem marcado -->
-                    <q-item-label caption class="text-grey-9">
-                      Número Ponto diferente entre os relógios:
-                    </q-item-label>
-                    <q-item-label
-                      v-for="o in item.numero.opcoes"
-                      :key="o.valor"
-                      caption
-                      class="text-grey-9"
-                    >
-                      <q-radio
-                        :model-value="item.numero.valor"
-                        :val="o.valor"
-                        size="xs"
-                        style="margin-left: -7px"
-                        :disable="enviando"
-                        @update:model-value="(v) => escolherNumero(item, v)"
-                      >
-                        Vale o do {{ juntar(o.relogios) }}:
-                        <span class="text-no-wrap">{{ o.valor }}</span>
-                      </q-radio>
-                    </q-item-label>
-                  </template>
-                </template>
-
-                <q-item-label v-if="item.incluir.length" caption class="text-grey-9">
-                  Mandar ao {{ juntar(item.incluir.map((r) => r.relogioponto)) }}
-                </q-item-label>
-
-                <q-item-label
-                  v-for="aviso in item.avisos"
-                  :key="aviso"
-                  caption
-                  class="text-orange-8"
-                >
-                  {{ aviso }}
-                </q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
         </q-card>
-
-        <div v-else-if="relogios.length" class="text-center text-positive q-pa-md">
-          <q-icon name="task_alt" size="sm" /> Tudo ok: cadastro e relógios em dia
-        </div>
-      </q-card-section>
-
-      <q-card-section v-if="enviando || feitos" class="q-pt-none">
-        <q-linear-progress
-          :value="total ? feitos / total : 0"
-          color="primary"
-          rounded
-          size="8px"
-          class="q-mb-xs"
-        />
-        <div class="text-caption text-grey-7">
-          {{ feitos }} de {{ total }}<template v-if="atual"> · {{ atual }}</template>
-        </div>
       </q-card-section>
 
       <q-separator inset />
       <q-card-actions align="right" class="text-primary">
         <q-btn flat label="Fechar" color="grey-8" v-close-popup tabindex="-1" />
-        <q-btn
-          flat
-          :label="`Sincronizar (${marcados.length})`"
-          :loading="enviando"
-          :disable="enviando || carregando || !marcados.length"
-          @click="sincronizar()"
-        />
       </q-card-actions>
     </q-card>
   </q-dialog>

@@ -482,7 +482,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <MGLayout>
     <template #tituloPagina>
-      <span class="q-pl-sm">Escala e ponto</span>
+      <span class="q-pl-sm">Ponto e Escala</span>
     </template>
 
     <template #content>

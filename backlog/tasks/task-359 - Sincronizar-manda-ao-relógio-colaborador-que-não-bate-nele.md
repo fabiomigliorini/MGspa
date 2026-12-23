@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-22 17:49'
-updated_date: '2026-12-22 19:54'
+updated_date: '2026-12-22 21:12'
 labels:
   - pessoas
 dependencies: []
@@ -27,7 +27,9 @@ O Sincronizar da tela Relógios de Ponto (TASK-358) manda todo colaborador ativo
 - [x] #3 A lista começa com os relógios da unidade do setor de cada colaborador no período atual
 - [x] #4 Quando o setor do colaborador no período passa para outra unidade, entram os relógios da unidade nova; os que ele já tinha ficam
 - [x] #5 Colaborador desligado sai de todos os relógios da lista
-- [x] #6 O Sincronizar manda cada um só aos relógios dele; quem bate ponto sem relógio aparece apagado com "Sem relógio no cadastro"
+- [x] #6 O Sincronizar manda cada um só aos relógios dele; quem bate ponto sem relógio não aparece
+- [x] #7 No card de cada relógio, um botão abre a janela com todos os colaboradores ativos, um card por unidade (marca e desmarca a unidade inteira), e o Salvar grava quem bate no relógio
+- [x] #8 A janela Sincronizar abre do cabeçalho (todos os relógios da rede) ou do card do relógio (só ele); cada relógio lê sozinho, com o seu erro, e lista em ordem alfabética o que não bate entre os amarrados e as fichas, cada problema com o botão que o resolve (cadastrar, tirar a amarração, gravar o padrão, trazer, atualizar no relógio, amarrar, excluir do relógio)
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -7,7 +7,7 @@
 defineProps({
   titulo: { type: String, default: '' },
   subtitulo: { type: String, default: '' },
-  // [{ label, to }]
+  // [{ label, to, sep }]: sep é o separador antes do item, › se não vier
   trilha: { type: Array, default: () => [] },
   anterior: { type: [Object, String], default: null },
   proximo: { type: [Object, String], default: null },
@@ -33,7 +33,7 @@ defineProps({
         <div class="text-h5 ellipsis">{{ titulo }}</div>
         <div class="text-caption text-grey-7 ellipsis">
           <template v-for="(t, i) in trilha" :key="i">
-            <span v-if="i" class="q-mx-xs">›</span>
+            <span v-if="i" class="q-mx-xs">{{ t.sep || '›' }}</span>
             <router-link v-if="t.to" :to="t.to" class="text-primary">{{ t.label }}</router-link>
             <span v-else>{{ t.label }}</span>
           </template>

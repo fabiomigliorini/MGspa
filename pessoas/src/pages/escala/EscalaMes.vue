@@ -49,7 +49,7 @@ const { codunidade, unidade, escolher, rotaMes, rotaSemana } = useUnidadeEscala(
 // o nome do mês é o do fim do período: 26/11 a 25/12 é dezembro
 const titulo = computed(() => {
   const fim = periodo.value?.fim
-  if (!fim) return 'Escala e ponto'
+  if (!fim) return 'Ponto e Escala'
   return `${NOMES_MES[Number(fim.slice(5, 7)) - 1]} de ${fim.slice(0, 4)}`
 })
 const subtitulo = computed(() => {
@@ -364,7 +364,7 @@ onMounted(carregar)
 <template>
   <MGLayout>
     <template #tituloPagina>
-      <span class="q-pl-sm">Escala e ponto</span>
+      <span class="q-pl-sm">Ponto e Escala</span>
     </template>
 
     <template #content>

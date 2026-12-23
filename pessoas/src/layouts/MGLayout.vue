@@ -113,7 +113,7 @@ const menuGroups = computed(() => {
       items: [
         {
           // escala e ponto numa entrada só, que abre no dia de hoje (TASK-316, TASK-362)
-          label: 'Escala e ponto',
+          label: 'Ponto e Escala',
           icon: 'calendar_month',
           color: 'amber-8',
           to: { name: 'escala' },

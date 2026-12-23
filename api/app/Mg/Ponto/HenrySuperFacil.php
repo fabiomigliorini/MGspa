@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Driver do relógio Henry SuperFácil, pela página web antiga do relógio ("REP Server"):
  * entra com usuário e senha, baixa o AFD (Portaria 1510) filtrado por data ou por NSR e sai.
- * Também cadastra o colaborador novo e troca o PIS errado (TASK-358), que antes iam
- * pelo Secullum.
+ * Também cadastra, atualiza e exclui a ficha do colaborador (TASK-358 e TASK-359), o
+ * que antes ia pelo Secullum.
  * O número de fabricação sai da página de Configurações: o AFD filtrado vem sem o
  * cabeçalho, e só o inteiro (3 MB, quase 1 minuto) traz o número.
  *
@@ -92,61 +92,65 @@ class HenrySuperFacil
     }
 
     /**
-     * Troca o PIS da ficha do colaborador (TASK-358), quando o RH corrigiu o PIS no
-     * cadastro. O relógio não troca o PIS de uma ficha: com PIS novo e a mesma
+     * Atualiza a ficha com o PIS $pisFicha com o nome, o PIS e a Referência do cadastro
+     * (TASK-358 e TASK-359). O relógio não edita uma ficha: com PIS novo e a mesma
      * Referência recusa ("Matrícula já cadastrada"), e com outra Referência cria uma
-     * segunda ficha. Então exclui a ficha velha e cadastra de novo, com a mesma
-     * Referência. A digital da ficha velha vai junto: se cadastra de novo no relógio.
-     * O Excluir do relógio vai pela posição na lista, que muda quando alguém entra ou
-     * sai: por isso ele só é chamado aqui, conferindo antes que naquela posição está o
-     * PIS velho e depois que só ele saiu.
+     * segunda ficha. Então exclui a ficha e cadastra de novo. A digital vai junto: se
+     * cadastra de novo no relógio. Antes de excluir, confere que a ficha nova cabe (o
+     * PIS e a Referência não são de outra ficha), para não tirar sem conseguir pôr.
      *
-     * @return array ['situacao' => 'trocado', 'nome' => ..., 'referencia' => ...]
+     * @return array ['situacao' => 'atualizado', 'nome' => ..., 'referencia' => ...]
      */
-    public function trocarPis(string $nome, string $pisVelho, string $pisNovo, string $referencia): array
+    public function atualizarColaborador(string $pisFicha, string $nome, string $pis, string $referencia): array
     {
-        $pisVelho = static::semZeros($pisVelho);
-        $pisNovo = static::semZeros($pisNovo);
+        $pisFicha = static::semZeros($pisFicha);
+        $pis = static::semZeros($pis);
         $referencia = static::semZeros($referencia);
-        return $this->sessao(function () use ($nome, $pisVelho, $pisNovo, $referencia) {
+        return $this->sessao(function () use ($pisFicha, $nome, $pis, $referencia) {
             $antes = $this->lerColaboradores();
-            if (isset($antes[$pisNovo])) {
-                throw new Exception("O PIS {$pisNovo} já está neste relógio, com {$antes[$pisNovo]['nome']}.");
+            if (!isset($antes[$pisFicha])) {
+                throw new Exception("O PIS {$pisFicha} não está mais neste relógio: leia o relógio de novo.");
             }
-            $velha = $antes[$pisVelho] ?? null;
-            if (!$velha) {
-                throw new Exception("O PIS {$pisVelho} não está mais neste relógio: abra a sincronização de novo.");
-            }
-            if ($velha['referencia'] !== $referencia) {
-                throw new Exception("Neste relógio, o PIS {$pisVelho} está com a Referência {$velha['referencia']}, não com a {$referencia}.");
+            foreach ($antes as $outroPis => $outro) {
+                if ((string) $outroPis === $pisFicha) {
+                    continue;
+                }
+                if ((string) $outroPis === $pis) {
+                    throw new Exception("O PIS {$pis} já está neste relógio, com {$outro['nome']}.");
+                }
+                if ($outro['referencia'] === $referencia) {
+                    throw new Exception("A Referência {$referencia} já é de {$outro['nome']} neste relógio.");
+                }
             }
 
-            $resposta = $this->excluir($velha['posicao'], $pisVelho);
-
-            // quem diz se saiu é a lista, não a resposta do Excluir
-            try {
-                $depois = $this->lerColaboradores();
-            } catch (Exception $e) {
-                throw new Exception("Depois de excluir a ficha com o PIS {$pisVelho}, a lista não veio ({$e->getMessage()}). "
-                    . 'Abra a sincronização de novo e mande o colaborador.');
-            }
-            if (isset($depois[$pisVelho])) {
-                $motivo = static::destaque($resposta);
-                throw new Exception("O relógio não excluiu a ficha com o PIS {$pisVelho}" . ($motivo ? ": {$motivo}" : '.'));
-            }
-            $sumiram = array_diff_key($antes, $depois, [$pisVelho => true]);
-            if ($sumiram) {
-                $nomes = implode(', ', array_column($sumiram, 'nome'));
-                throw new Exception("Saíram do relógio junto com a ficha velha: {$nomes}. Mande de novo pela sincronização.");
-            }
+            $depois = $this->excluirConferindo($antes, $pisFicha);
 
             try {
-                return ['situacao' => 'trocado'] + $this->gravar($depois, $nome, $pisNovo, $referencia);
+                return ['situacao' => 'atualizado'] + $this->gravar($depois, $nome, $pis, $referencia);
             } catch (Exception $e) {
                 throw new Exception(
-                    "A ficha com o PIS {$pisVelho} saiu, mas a com o {$pisNovo} não entrou ({$e->getMessage()}). Mande de novo pela sincronização."
+                    "A ficha com o PIS {$pisFicha} saiu, mas a nova não entrou ({$e->getMessage()}). Cadastre de novo pela sincronização."
                 );
             }
+        });
+    }
+
+    /**
+     * Exclui do relógio a ficha com o PIS $pis (TASK-359). Já fora do relógio, não faz
+     * nada e diz que já tinha saído.
+     *
+     * @return array ['situacao' => 'excluido'|'ja_saiu', 'nome' => ..., 'referencia' => ...]
+     */
+    public function excluirColaborador(string $pis): array
+    {
+        $pis = static::semZeros($pis);
+        return $this->sessao(function () use ($pis) {
+            $antes = $this->lerColaboradores();
+            if (!isset($antes[$pis])) {
+                return ['situacao' => 'ja_saiu', 'nome' => null, 'referencia' => null];
+            }
+            $this->excluirConferindo($antes, $pis);
+            return ['situacao' => 'excluido'] + static::semPosicao($antes[$pis]);
         });
     }
 
@@ -198,6 +202,30 @@ class HenrySuperFacil
     }
 
     /**
+     * Exclui a ficha com o PIS $pis e devolve a lista de depois. Quem diz se saiu é a
+     * lista, não a resposta do Excluir; e confere que só ela saiu.
+     */
+    private function excluirConferindo(array $antes, string $pis): array
+    {
+        $resposta = $this->excluir($antes[$pis]['posicao'], $pis);
+        try {
+            $depois = $this->lerColaboradores();
+        } catch (Exception $e) {
+            throw new Exception("Depois de excluir a ficha com o PIS {$pis}, a lista não veio ({$e->getMessage()}). Leia o relógio de novo.");
+        }
+        if (isset($depois[$pis])) {
+            $motivo = static::destaque($resposta);
+            throw new Exception("O relógio não excluiu a ficha com o PIS {$pis}" . ($motivo ? ": {$motivo}" : '.'));
+        }
+        $sumiram = array_diff_key($antes, $depois, [$pis => true]);
+        if ($sumiram) {
+            $nomes = implode(', ', array_column($sumiram, 'nome'));
+            throw new Exception("Saíram do relógio junto com a ficha: {$nomes}. Leia o relógio de novo e cadastre.");
+        }
+        return $depois;
+    }
+
+    /**
      * O Excluir da tela Colaborador, que vai pela posição. Relê a página da posição logo
      * antes e só exclui se ali ainda está o PIS esperado. Devolve a resposta do relógio.
      */
@@ -214,7 +242,7 @@ class HenrySuperFacil
             }
         }
         if ($naPosicao !== $pis) {
-            throw new Exception('A lista do relógio mudou no meio da troca; nada foi excluído. Tente de novo.');
+            throw new Exception('A lista do relógio mudou no meio; nada foi excluído. Tente de novo.');
         }
         return $this->get(['pgCode' => 3, 'opType' => 2, 'lblId' => $posicao]);
     }
@@ -322,7 +350,7 @@ class HenrySuperFacil
     /**
      * Entra com usuário e senha, faz o pedido e sai. A sessão do relógio é pelo IP, e
      * todo o sistema sai pelo mesmo IP: a importação agendada e a sincronização no
-     * mesmo relógio, ao mesmo tempo, derrubariam a sessão uma da outra (na troca do PIS,
+     * mesmo relógio, ao mesmo tempo, derrubariam a sessão uma da outra (na atualização,
      * entre o Excluir e o cadastro novo). Por isso uma conversa por relógio de cada vez.
      */
     private function sessao(callable $pedido): mixed

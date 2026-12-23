@@ -131,20 +131,74 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
-    // --- o cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358) ---
+    // --- quem bate em cada relógio (TASK-359) ---
 
-    // O que falta fazer nos relógios e no cadastro, uma linha por pessoa
-    async sincronizacao() {
+    // Os colaboradores ativos, um grupo por unidade, com quem bate no relógio marcado
+    async colaboradores(codrelogioponto) {
       try {
-        const ret = await api.get('v1/relogio-ponto/sincronizacao', { timeout: TIMEOUT_IMPORTACAO })
+        const ret = await api.get(`v1/relogio-ponto/${codrelogioponto}/colaborador`)
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao ler os relógios')
+        notificaErro(error, 'Erro ao carregar os colaboradores do relógio')
         return null
       }
     },
 
-    // O PIS e o Número Ponto que vêm do relógio, ou o número padrão. O erro vira aviso.
+    // Grava quem bate no relógio: os marcados ficam, os outros saem
+    async salvarColaboradores(codrelogioponto, codcolaboradores) {
+      this.salvando = true
+      try {
+        const ret = await api.put(`v1/relogio-ponto/${codrelogioponto}/colaborador`, {
+          colaboradores: codcolaboradores,
+        })
+        notificaOk('Colaboradores do relógio salvos')
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao salvar os colaboradores do relógio')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // Amarra um colaborador ao relógio: a partir daqui ele bate nele
+    async amarrar(codrelogioponto, codcolaborador) {
+      try {
+        await api.post(`v1/relogio-ponto/${codrelogioponto}/amarracao/${codcolaborador}`)
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao amarrar o colaborador ao relógio')
+        return false
+      }
+    },
+
+    // Tira a amarração de um colaborador com o relógio
+    async desamarrar(codrelogioponto, codcolaborador) {
+      try {
+        await api.delete(`v1/relogio-ponto/${codrelogioponto}/amarracao/${codcolaborador}`)
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao tirar a amarração com o relógio')
+        return false
+      }
+    },
+
+    // --- o cadastro dos colaboradores nos relógios, no lugar do Secullum (TASK-358) ---
+
+    // A divergência entre um relógio e quem bate nele. Devolve { dados } ou { erro }: o
+    // erro de um relógio aparece no card dele, sem aviso solto.
+    async sincronizacao(codrelogioponto) {
+      try {
+        const ret = await api.get(`v1/relogio-ponto/${codrelogioponto}/sincronizacao`, {
+          timeout: 120000,
+        })
+        return { dados: ret.data.data }
+      } catch (error) {
+        return { erro: extrairErro(error, 'Erro ao ler o relógio') }
+      }
+    },
+
+    // O PIS e o Número Ponto que vêm do relógio, ou o número padrão
     async gravarCadastro(codcolaborador, dados) {
       try {
         await api.post(`v1/relogio-ponto/cadastro/${codcolaborador}`, dados)
@@ -155,7 +209,7 @@ export const relogioPontoStore = defineStore('relogioPonto', {
       }
     },
 
-    // Um colaborador para o relógio. O erro vira aviso e a sincronização segue.
+    // Cadastra no relógio um colaborador amarrado a ele
     async incluirColaborador(codrelogioponto, codcolaborador) {
       try {
         const ret = await api.post(
@@ -165,22 +219,37 @@ export const relogioPontoStore = defineStore('relogioPonto', {
         )
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao mandar o colaborador para o relógio')
+        notificaErro(error, 'Erro ao cadastrar o colaborador no relógio')
         return null
       }
     },
 
-    // Troca no relógio o PIS errado (o que a sincronização mostrou) pelo do cadastro
-    async trocarPis(codrelogioponto, codcolaborador, pis) {
+    // Atualiza no relógio a ficha com o PIS da ficha com o nome, o PIS e o Número
+    // Ponto do sistema: o relógio exclui e cadastra de novo
+    async atualizarColaborador(codrelogioponto, codcolaborador, pis) {
       try {
         const ret = await api.post(
-          `v1/relogio-ponto/${codrelogioponto}/colaborador/${codcolaborador}/troca`,
+          `v1/relogio-ponto/${codrelogioponto}/colaborador/${codcolaborador}/atualizacao`,
           { pis },
           { timeout: 120000 },
         )
         return ret.data.data
       } catch (error) {
-        notificaErro(error, 'Erro ao trocar o PIS no relógio')
+        notificaErro(error, 'Erro ao atualizar o colaborador no relógio')
+        return null
+      }
+    },
+
+    // Exclui do relógio a ficha com o PIS
+    async excluirFicha(codrelogioponto, pis) {
+      try {
+        const ret = await api.delete(`v1/relogio-ponto/${codrelogioponto}/ficha`, {
+          data: { pis },
+          timeout: 120000,
+        })
+        return ret.data.data
+      } catch (error) {
+        notificaErro(error, 'Erro ao excluir do relógio')
         return null
       }
     },

@@ -593,7 +593,7 @@ onMounted(carregar)
 <template>
   <MGLayout :back-button="!meu">
     <template #tituloPagina>
-      <span class="q-pl-sm">{{ meu ? 'Minha escala' : 'Escala e ponto' }}</span>
+      <span class="q-pl-sm">{{ meu ? 'Minha escala' : 'Ponto e Escala' }}</span>
     </template>
 
     <template #botaoVoltar>
