@@ -9,12 +9,6 @@ use App\Http\Controllers\Controller;
 
 class TituloRelatorioController extends Controller
 {
-    public function relatorio(Request $request)
-    {
-        $pessoas = TituloRelatorioService::listagem($request->all());
-        return view('titulo-relatorio.relatorio', ['pessoas' => $pessoas]);
-    }
-
     public function relatorioPdf(Request $request)
     {
         $pdf = TituloRelatorioService::pdf($request->all());

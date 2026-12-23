@@ -62,14 +62,6 @@ class MdfeController
     }
 
 
-    // Cria registro de MDFE baseado nos dados de uma Nota Fiscal
-    public function criarDaNotaFiscal (Request $request, $codnotafiscal)
-    {
-        $nf = NotaFiscal::findOrFail($codnotafiscal);
-        $mdfe = MdfeService::criarDaNotaFiscal($nf);
-        return new MdfeResource($mdfe);
-    }
-
     // Cria registro de MDFE baseado nos dados de uma Nota Fiscal pela Chave
     public function criarDaNfeChave (Request $request, $nfechave)
     {

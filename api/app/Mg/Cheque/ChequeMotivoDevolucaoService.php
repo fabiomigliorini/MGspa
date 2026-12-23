@@ -33,25 +33,6 @@ class ChequeMotivoDevolucaoService extends MgService
         return $qry;
     }
 
-    public static function autocompletar(array $params): array
-    {
-        $qry = static::pesquisar($params)
-            ->select('codchequemotivodevolucao', 'numero', 'chequemotivodevolucao')
-            ->orderBy('numero')
-            ->take(50);
-        $ret = [];
-        foreach ($qry->get() as $item) {
-            $ret[] = [
-                'label' => $item->numero . ' - ' . $item->chequemotivodevolucao,
-                'value' => $item->codchequemotivodevolucao,
-                'codchequemotivodevolucao' => $item->codchequemotivodevolucao,
-                'numero' => $item->numero,
-                'chequemotivodevolucao' => $item->chequemotivodevolucao,
-            ];
-        }
-        return $ret;
-    }
-
     public static function excluir(ChequeMotivoDevolucao $model): void
     {
         try {

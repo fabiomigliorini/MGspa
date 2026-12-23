@@ -306,7 +306,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::delete('tipo-titulo/{codtipotitulo}/inativo', [\Mg\Titulo\TipoTituloController::class, 'ativar']);
 
     // Cheque + Motivo de Devolução + Repasse (migrado de MGLara em 31/05/2026)
-    Route::get('cheque-motivo-devolucao/autocompletar', [\Mg\Cheque\ChequeMotivoDevolucaoController::class, 'autocompletar']);
     Route::get('cheque-motivo-devolucao', [\Mg\Cheque\ChequeMotivoDevolucaoController::class, 'index']);
     Route::get('cheque-motivo-devolucao/{codchequemotivodevolucao}', [\Mg\Cheque\ChequeMotivoDevolucaoController::class, 'show']);
     Route::post('cheque-motivo-devolucao', [\Mg\Cheque\ChequeMotivoDevolucaoController::class, 'store']);
@@ -596,7 +595,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::apiResource('unidade-medida', \Mg\Produto\UnidadeMedidaController::class)->parameters(['unidade-medida' => 'id']);
 
     // TipoProduto (migrado em 31/05/2026 — sem inativo, não há coluna)
-    Route::get('tipo-produto/autocompletar', [\Mg\Produto\TipoProdutoController::class, 'autocompletar']);
     Route::apiResource('tipo-produto', \Mg\Produto\TipoProdutoController::class)->parameters(['tipo-produto' => 'id']);
 
     // Hierarquia de Produto — seção/família/grupo/subgrupo (migrado em 31/05/2026)
@@ -658,7 +656,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::apiResource('usuario', \Mg\Usuario\UsuarioController::class)->parameters(['usuario' => 'id']);
 
     Route::get('grupo-usuario/todos', [\Mg\Usuario\GrupoUsuarioController::class, 'index']);
-    Route::get('grupo-usuario/{id}/autor', [\Mg\Usuario\GrupoUsuarioController::class, 'autor']);
     Route::delete('grupo-usuario/{id}/inativo', [\Mg\Usuario\GrupoUsuarioController::class, 'ativar'])->name('grupo-usuario.ativar');
     Route::post('grupo-usuario/{id}/inativo', [\Mg\Usuario\GrupoUsuarioController::class, 'inativar'])->name('grupo-usuario.inativar');
     Route::apiResource('grupo-usuario', \Mg\Usuario\GrupoUsuarioController::class)->parameters(['grupo-usuario' => 'id']);
@@ -697,9 +694,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::delete('grupoeconomico/{codgrupoeconomico}/inativo', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'ativar']);
     Route::put('grupoeconomico/{codgrupoeconomico}/', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'update']);
     Route::delete('grupoeconomico/{codgrupoeconomico}/', [\Mg\GrupoEconomico\GrupoEconomicoController::class, 'delete']);
-
-    // CaixaMercadoria (stub literal do legacy — migrado em 23/05/2026)
-    Route::apiResource('caixa-mercadoria', \Mg\CaixaMercadoria\CaixaMercadoriaController::class)->parameters(['caixa-mercadoria' => 'id']);
 });
 
 /*
@@ -787,14 +781,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::prefix('nota-fiscal')->group(function () {
         Route::get('lacunas', '\Mg\NotaFiscal\NotaFiscalController@detectarLacunas');
         Route::get('relatorio', '\Mg\NotaFiscal\NotaFiscalController@relatorio');
-        // Rotas específicas de Transferencia/Dashboard ANTES do apiResource
-        // (caso contrário `nota-fiscal/notas-por-emitir` casa com `nota-fiscal/{codnotafiscal}`)
-        Route::get('notas-por-emitir', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasPorEmitir');
-        Route::get('notas-nao-autorizadas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasNaoAutorizadas');
-        Route::get('notas-emitidas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasEmitidas');
-        Route::get('notas-lancadas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasLancadas');
-        Route::get('dashboard-transferencia', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@index');
-        Route::get('gera-transferencias/{codfilial}', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@GerarNovaTransferencia');
         Route::apiResource('/', '\Mg\NotaFiscal\NotaFiscalController')->parameters(['' => 'codnotafiscal']);
         Route::put('{codnotafiscal}/status', '\Mg\NotaFiscal\NotaFiscalController@updateStatus');
         Route::post('{codnotafiscal}/duplicar', '\Mg\NotaFiscal\NotaFiscalController@duplicar');
@@ -919,7 +905,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('pix/cob/{codpixcob}/transmitir', '\Mg\Pix\PixController@transmitirPixCob');
     Route::post('pix/cob/{codpixcob}/consultar', '\Mg\Pix\PixController@consultarPixCob');
     Route::post('pix/cob/{codpixcob}/cancelar', '\Mg\Pix\PixController@cancelarPixCob');
-    Route::get('pix/cob/{codpixcob}/brcode', '\Mg\Pix\PixController@brCodePixCob');
     Route::get('pix/cob/{codpixcob}', '\Mg\Pix\PixController@show');
     Route::post('pix/cob/{codpixcob}/imprimir-qr-code', '\Mg\Pix\PixController@imprimirQrCode');
     Route::get('pix/cob/{codpixcob}/pdf', '\Mg\Pix\PixController@pdf')
@@ -938,20 +923,13 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('nfe-php/{id}/criar', '\Mg\NFePHP\NFePHPController@criar');
     Route::get('nfe-php/{id}/enviar', '\Mg\NFePHP\NFePHPController@enviar');
     Route::get('nfe-php/{id}/enviar-sincrono', '\Mg\NFePHP\NFePHPController@enviarSincrono');
-    Route::get('nfe-php/{id}/consultar-recibo', '\Mg\NFePHP\NFePHPController@consultarRecibo');
     Route::get('nfe-php/{id}/consultar', '\Mg\NFePHP\NFePHPController@consultar');
-    Route::get('nfe-php/{id}/imprimir', '\Mg\NFePHP\NFePHPController@imprimir');
     Route::get('nfe-php/{id}/cancelar', '\Mg\NFePHP\NFePHPController@cancelar');
     Route::get('nfe-php/{id}/inutilizar', '\Mg\NFePHP\NFePHPController@inutilizar');
-    Route::get('nfe-php/{id}/carta-correcao', '\Mg\NFePHP\NFePHPController@cartaCorrecao');
     Route::get('nfe-php/{id}/mail', '\Mg\NFePHP\NFePHPController@mail');
-    Route::get('nfe-php/{id}/mail-cancelamento', '\Mg\NFePHP\NFePHPController@mailCancelamento');
     Route::get('nfe-php/{id}/resolver', '\Mg\NFePHP\NFePHPController@resolver');
     Route::get('nfe-php/pendentes', '\Mg\NFePHP\NFePHPController@pendentes');
-    Route::get('nfe-php/resolver-pendentes', '\Mg\NFePHP\NFePHPController@resolverPendentes');
     Route::post('nfe-php/dist-dfe/{codfilial}/{nsu?}', '\Mg\NFePHP\NFePHPController@distDfe');
-    Route::get('nfe-php/{id}/sefaz-status', '\Mg\NFePHP\NFePHPController@sefazStatus');
-    Route::get('nfe-php/{id}/csc-consulta', '\Mg\NFePHP\NFePHPController@cscConsulta');
     Route::get('dfe/distribuicao', '\Mg\Dfe\DfeController@distribuicao');
     Route::get('dfe/distribuicao/{coddistribuicaodfe}/xml', '\Mg\Dfe\DfeController@xml');
     Route::get('dfe/distribuicao/{coddistribuicaodfe}/processar', '\Mg\Dfe\DfeController@processar');
@@ -960,7 +938,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // Titulo Agrupamento mail + Titulo Relatorio
     Route::post('titulo/agrupamento/{codtituloagrupamento}/mail', '\Mg\Titulo\TituloAgrupamentoController@mail');
-    Route::get('titulo/relatorio', '\Mg\Titulo\TituloRelatorioController@relatorio');
     Route::get('titulo/relatorio-pdf', '\Mg\Titulo\TituloRelatorioController@relatorioPdf');
 
     // ============================================================
@@ -1003,7 +980,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 // catalogo de modelos de vale compras para o cache offline do PDV
                 Route::get('vale-modelo', '\Mg\Pdv\PdvController@valeModelo');
                 Route::get('prancheta', '\Mg\Pdv\PdvController@getPrancheta');
-                Route::get('impressora', '\Mg\Pdv\PdvController@impressora');
                 Route::put('dispositivo/sincronizacao-completa', '\Mg\Pdv\PdvController@putSincronizacaoCompleta');
             });
             // fora do middleware: a sincronizacao atualiza o que o navegador sabe de si mesmo
@@ -1075,7 +1051,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     });
 
     // Pessoa core
-    Route::get('pessoa/aniversario-colaboradores', '\Mg\Pessoa\PessoaController@aniversariosColaboradores');
     Route::get('pessoa/', '\Mg\Pessoa\PessoaController@index');
     Route::get('pessoa/aniversarios/', '\Mg\Pessoa\PessoaController@aniversarios');
     Route::post('pessoa/', '\Mg\Pessoa\PessoaController@create');
@@ -1362,16 +1337,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::post('gerar-transferencias', '\Mg\NotaFiscal\Controle\ControleController@gerarTransferencias');
     });
 
-    // NotaFiscal Transferencia
-    Route::get('nota-fiscal/dashboard-transferencia', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@index');
-    Route::get('nota-fiscal/gera-transferencias/{codfilial}', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@GerarNovaTransferencia');
-    Route::get('nota-fiscal/notas-por-emitir', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasPorEmitir');
-    Route::get('nota-fiscal/notas-nao-autorizadas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasNaoAutorizadas');
-    Route::get('nota-fiscal/notas-emitidas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasEmitidas');
-    Route::get('nota-fiscal/notas-lancadas', '\Mg\NotaFiscal\NotaFiscalTransferenciaController@NotasLancadas');
-
     // MDFe
-    Route::post('mdfe/criar-da-nota-fiscal/{codnotafiscal}', '\Mg\Mdfe\MdfeController@criarDaNotaFiscal');
     Route::post('mdfe/criar-da-nfechave/{nfechave}', '\Mg\Mdfe\MdfeController@criarDaNfeChave');
     Route::post('mdfe/{codmdfe}/criar-xml', '\Mg\Mdfe\MdfeController@criarXml');
     Route::post('mdfe/{codmdfe}/enviar', '\Mg\Mdfe\MdfeController@enviar');
@@ -1436,7 +1402,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // Pix (com auth)
     Route::get('pix/portadores', '\Mg\Pix\PixController@portadores');
-    Route::post('pix/consultar', '\Mg\Pix\PixController@consultarPixTodos');
     Route::post('pix/{codportador}/consultar', '\Mg\Pix\PixController@consultarPix');
     Route::get('pix/', '\Mg\Pix\PixController@index');
     Route::get('pix/pendentes', '\Mg\Pix\PixController@pendentes');
@@ -1500,7 +1465,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // Portador
     Route::get('portador', '\Mg\Portador\PortadorController@index');
-    Route::get('portador/intervalo-saldos', '\Mg\Portador\PortadorController@getIntervaloSaldos');
     // painel e tela do portador e do periodo (doc-4)
     Route::get('portador/painel', '\Mg\Portador\PortadorController@painel');
     Route::get('portador/{codportador}/periodo/{codportadorperiodo?}', '\Mg\Portador\PortadorPeriodoController@tela')->whereNumber(['codportador', 'codportadorperiodo']);
@@ -1563,7 +1527,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('portador/{codportador}', '\Mg\Portador\PortadorController@show');
     Route::get('portador/{codportador}/info', '\Mg\Portador\PortadorController@info');
     Route::get('portador/{codportador}/extratos', '\Mg\Portador\PortadorController@listaExtratos');
-    Route::get('portador/{codportador}/saldos-portador', '\Mg\Portador\PortadorController@listaSaldosPortador');
     Route::get('portador/{codportador}/consulta-extrato', '\Mg\Portador\PortadorController@consultaExtrato');
     Route::post('portador/importar-ofx', '\Mg\Portador\PortadorController@importarOfx');
     // conciliacao bancaria (TASK-301)
@@ -1613,8 +1576,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('conferencia/venda/{id}/pagamento', '\Mg\Conferencia\ConferenciaController@incluirPagamento')->whereNumber('id');
     Route::post('conferencia/pagamento/{id}/correcao', '\Mg\Conferencia\ConferenciaController@corrigirPagamento')->whereNumber('id');
     Route::post('conferencia/pagamento/{id}/indevido', '\Mg\Conferencia\ConferenciaController@indevido')->whereNumber('id');
-    Route::post('conferencia/pagamento/{id}/conferir', '\Mg\Conferencia\ConferenciaController@conferirPagamento')->whereNumber('id');
-    Route::delete('conferencia/pagamento/{id}/conferir', '\Mg\Conferencia\ConferenciaController@reabrirPagamento')->whereNumber('id');
 
     // Livro de ocorrencias (TASK-205): tela Ocorrencias do contas
     Route::get('ocorrencia', '\Mg\Ocorrencia\OcorrenciaController@index');

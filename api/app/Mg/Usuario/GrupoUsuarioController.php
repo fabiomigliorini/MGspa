@@ -79,23 +79,6 @@ class GrupoUsuarioController extends MgController
         return response()->json(['result' => $model], 200);
     }
 
-    public function autor(Request $request, $id)
-    {
-        $model = Usuario::findOrFail($id);
-        $res = [
-            'codusuario' => $model->codusuario,
-            'usuario' => $model->usuario,
-            'pessoa' => null,
-            // a foto do autor e' o avatar da pessoa (midia, TASK-82): o MgAvatarPessoa busca pelo codpessoa
-            'codpessoa' => $model->codpessoa,
-        ];
-        if (!empty($model->codpessoa)) {
-            $res['pessoa'] = $model->Pessoa->pessoa ?? null;
-        }
-
-        return response()->json($res, 200);
-    }
-
     public function ativar(Request $request, $id)
     {
         Autorizador::autoriza([]);

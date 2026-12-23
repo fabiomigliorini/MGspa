@@ -268,16 +268,6 @@ class NFePHPService extends MgService
         return $r;
     }
 
-    public static function cscConsulta(Filial $filial)
-    {
-        $tools = NFePHPConfigService::instanciaTools($filial);
-        $tools->model('65');
-        $resp = static::chamarSefazComRetry(fn() => $tools->sefazCsc(1), 'csc', $tools, $filial);
-        $st = new Standardize();
-        $r = $st->toStd($resp);
-        return $r;
-    }
-
     public static function criar(NotaFiscal $nf, $offline = null)
     {
         $guard = static::lockDaNotaFiscal($nf);
@@ -689,58 +679,6 @@ class NFePHPService extends MgService
         file_put_contents($pathNFeCancelada, $xmlProtocolado);
 
         return true;
-    }
-
-    public static function consultarRecibo(NotaFiscal $nf)
-    {
-        $guard = static::lockDaNotaFiscal($nf);
-
-        // valida se existe Chave da NFe
-        if (empty($nf->nfereciboenvio)) {
-            throw new \Exception('Esta NFe não possui número de Recibo para ser consultado!');
-        }
-
-        // Instancia Tools para a configuracao e certificado
-        $tools = NFePHPConfigService::instanciaTools($nf->Filial);
-        $tools->model($nf->modelo);
-
-        // Busca na sefaz status do recibo
-        $resp = static::chamarSefazComRetry(
-            fn() => $tools->sefazConsultaRecibo($nf->nfereciboenvio),
-            "consultaRecibo",
-            $tools,
-            null,
-            $nf
-        );
-        $st = new Standardize();
-        $respStd = $st->toStd($resp);
-
-        // inicializa variaveis para retorno
-        $sucesso = false;
-        $cStat = null;
-        $xMotivo = 'Falha Comunicação SEFAZ!';
-
-        // Se veio cStat do Protocolo
-        if (isset($respStd->protNFe->infProt->cStat)) {
-
-            // Processa Protocolo para saber se foi autorizada
-            $sucesso = static::processarProtocolo($nf, $respStd->protNFe, $resp);
-            $nf = $nf->fresh();
-
-            // joga mensagem recebida da Sefaz para Variaveis de Retorno
-            $cStat = $respStd->protNFe->infProt->cStat;
-            $xMotivo = $respStd->protNFe->infProt->xMotivo;
-        }
-
-        // Retorna Resultado do processo
-        return (object) [
-            'sucesso' => $sucesso,
-            'cStat' => $cStat,
-            'xMotivo' => $xMotivo,
-            'nfeautorizacao' => $nf->nfeautorizacao,
-            'nfedataautorizacao' => ($nf->nfedataautorizacao) ? $nf->nfedataautorizacao->toW3cString() : null,
-            'resp' => $resp
-        ];
     }
 
     public static function cancelar(NotaFiscal $nf, $justificativa)

@@ -195,20 +195,4 @@ class PortadorController extends MgController
 
         return $extratosPage;
     }
-
-    public function getIntervaloSaldos(){
-        return PortadorService::getIntervaloTotalExtratos();
-    }
-
-    public function listaSaldosPortador(Request $request, $codportador){
-        $mes = $request->mes;
-        $ano = $request->ano;
-
-        $dataInicial = Carbon::create($ano, $mes, 1)->startOfDay();
-        $dataFinal   = Carbon::create($ano, $mes, 1)->endOfMonth()->endOfDay();
-
-        $dados = PortadorService::listaSaldosPortador($codportador, $dataInicial, $dataFinal);
-
-        return $dados;
-    }
 }

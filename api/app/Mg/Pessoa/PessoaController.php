@@ -188,11 +188,6 @@ class PessoaController extends MgController
         return response()->json($aniversarios, 200);
     }
 
-    public function aniversariosColaboradores()
-    {
-        return response()->json(PessoaService::aniversariosColaboradores(), 200);
-    }
-
     public function transferirMercosId(Request $request, $codpessoa)
     {
         $pessoa = Pessoa::findOrFail($codpessoa);

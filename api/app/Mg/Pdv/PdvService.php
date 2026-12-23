@@ -4,7 +4,6 @@ namespace Mg\Pdv;
 
 use Mg\Filial\SetorService;
 use Mg\Impressora\Impressora;
-use Mg\Impressora\ImpressoraService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -502,19 +501,6 @@ class PdvService
         }
 
         return $regs;
-    }
-
-    // impressoras ativas do cadastro (tblimpressora), para a sincronizacao do PDV
-    public static function impressora()
-    {
-        $sincronizado = date('Y-m-d H:i:s');
-        return ImpressoraService::listar(false)->map(fn ($i) => [
-            'codimpressora' => $i->codimpressora,
-            'impressora' => $i->impressora,
-            'nome' => $i->descricao,
-            'tipo' => $i->tipo,
-            'sincronizado' => $sincronizado,
-        ])->values()->all();
     }
 
     // grava so' os campos que vieram: quem nao altera o cadastro nem manda (o controller recusa)

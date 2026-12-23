@@ -199,35 +199,4 @@ class PortadorService
 
         return $extratosPage;
     }
-
-    public static function listaSaldosPortador($codportador, $dataInicial, $dataFinal)
-    {
-        $saldoAnterior = PortadorSaldo::select(['codportadorsaldo', 'dia', 'saldobancario'])->where('codportador', $codportador)
-            ->where('dia', '<', $dataInicial)
-            ->orderByDesc('dia')
-            ->first();
-
-        $saldos = PortadorSaldo::select(['codportadorsaldo', 'dia', 'saldobancario'])->where('codportador', '=', $codportador)
-                    ->whereBetween('dia', [$dataInicial, $dataFinal])
-                    ->orderBy('dia', 'asc')->get();
-
-        return [
-            'saldos' => $saldos,
-            'saldoAnterior' => $saldoAnterior
-        ];
-    }
-
-    public static function getIntervaloTotalExtratos(){
-        //TODO Where provisório porque tem uns valores errados na tabela. Ex ano que começa com 00
-        $sql = '
-            SELECT
-                MIN(transacao)::date AS primeira_data,
-                MAX(transacao)::date AS ultima_data
-            FROM tblextratobancario
-            WHERE EXTRACT(YEAR FROM transacao) >= 1000
-        ';
-
-        $data = DB::select($sql);
-        return $data[0];
-    }
 }

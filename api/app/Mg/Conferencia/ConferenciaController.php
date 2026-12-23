@@ -84,16 +84,4 @@ class ConferenciaController extends Controller
         $pag = DB::transaction(fn () => PagamentoCorrecaoService::indevido($pag, $dados['justificativa']));
         return new ConferenciaPagamentoResource($pag);
     }
-
-    public function conferirPagamento(int $id)
-    {
-        $pag = $this->pagamento($id);
-        return new ConferenciaPagamentoResource(ConferenciaService::conferirPagamento($pag));
-    }
-
-    public function reabrirPagamento(int $id)
-    {
-        $pag = $this->pagamento($id);
-        return new ConferenciaPagamentoResource(ConferenciaService::reabrirPagamento($pag));
-    }
 }

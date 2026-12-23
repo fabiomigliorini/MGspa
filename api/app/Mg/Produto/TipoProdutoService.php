@@ -26,20 +26,4 @@ class TipoProdutoService extends MgService
         $qry = self::qryColunas($qry, $fields);
         return $qry;
     }
-
-    public static function autocompletar(array $params): array
-    {
-        $qry = static::pesquisar($params)
-            ->select('codtipoproduto', 'tipoproduto')
-            ->take(20);
-        $ret = [];
-        foreach ($qry->get() as $item) {
-            $ret[] = [
-                'label' => $item->tipoproduto,
-                'value' => $item->codtipoproduto,
-                'id' => $item->codtipoproduto,
-            ];
-        }
-        return $ret;
-    }
 }

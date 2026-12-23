@@ -69,10 +69,4 @@ class TipoProdutoController extends MgController
         $model->delete();
         return response()->noContent();
     }
-
-    public function autocompletar(Request $request)
-    {
-        $res = TipoProdutoService::autocompletar($request->all());
-        return response()->json($res, 200);
-    }
 }

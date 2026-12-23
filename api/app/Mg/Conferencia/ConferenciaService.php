@@ -3,7 +3,6 @@
 namespace Mg\Conferencia;
 
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mg\Caixa\CaixaService;
 use Mg\Maquineta\MaquinetaLoteService;
@@ -197,26 +196,6 @@ class ConferenciaService
         }
 
         return $ret;
-    }
-
-    // cheque e vale recebido: conferido item a item
-    public static function conferirPagamento(Pagamento $pag): Pagamento
-    {
-        if (!in_array($pag->meio, [PagamentoService::MEIO_CHEQUE, PagamentoService::MEIO_VALE])) {
-            abort(422, 'Só cheque e vale recebido se conferem um a um.');
-        }
-        $pag->conferencia = Carbon::now();
-        $pag->codusuarioconferencia = Auth::user()->codusuario;
-        $pag->save();
-        return $pag;
-    }
-
-    public static function reabrirPagamento(Pagamento $pag): Pagamento
-    {
-        $pag->conferencia = null;
-        $pag->codusuarioconferencia = null;
-        $pag->save();
-        return $pag;
     }
 
     // filial a que um pagamento pertence para a conferencia

@@ -79,14 +79,6 @@ class ChequeMotivoDevolucaoController extends MgController
         return response()->noContent();
     }
 
-    public function autocompletar(Request $request)
-    {
-        Autorizador::autoriza(self::GRUPOS);
-
-        $res = ChequeMotivoDevolucaoService::autocompletar($request->all());
-        return response()->json($res, 200);
-    }
-
     private const MENSAGENS = [
         'numero.required' => 'O campo "Número" deve ser preenchido!',
         'numero.integer' => 'O campo "Número" deve ser um número!',

@@ -51,22 +51,6 @@ class NFePHPRoboService
         return DB::select($sql);
     }
 
-    public static function resolverPendentes($minutos, $per_page = 10, $current_page = 1, $desc = false)
-    {
-        // carrega notas pendentes
-        $pendentes = NFePHPRoboService::pendentes($minutos, $per_page, $current_page, $desc);
-        $ret = [];
-
-        // percorre as pendentes e chama metodo para resolver cada uma das notas
-        foreach ($pendentes as $pendente) {
-            $nf = NotaFiscal::findOrFail($pendente->codnotafiscal);
-            $ret[$nf->codnotafiscal] = (object) $pendente;
-            $ret[$nf->codnotafiscal]->resultado = static::resolver($nf);
-        }
-
-        return $ret;
-    }
-
     public static function resolvido(NotaFiscal $nf)
     {
         if (!empty($nf->nfeautorizacao)) {

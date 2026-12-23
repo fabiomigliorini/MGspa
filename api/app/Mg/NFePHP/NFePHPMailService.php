@@ -74,8 +74,4 @@ class NFePHPMailService
         ];
     }
 
-    public static function mailCancelamento(NotaFiscal $nf)
-    {
-        dd('mail-cancelamento');
-    }
 }

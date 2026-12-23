@@ -253,11 +253,6 @@ class PdvController
         return PdvService::valeModelo();
     }
 
-    public function impressora(Request $request)
-    {
-        return PdvService::impressora();
-    }
-
     public function getPrancheta(Request $request)
     {
         return PdvPranchetaService::getPrancheta();

@@ -11,19 +11,6 @@ use Mg\Filial\Filial;
 class NFePHPController extends MgController
 {
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function sefazStatus(Request $request, $id)
-    {
-        $filial = Filial::findOrFail($id);
-        $res = NFePHPService::sefazStatus($filial);
-        return response()->json($res, 200);
-    }
-
     public function criar(Request $request, $id)
     {
         $nf = NotaFiscal::findOrFail($id);
@@ -46,13 +33,6 @@ class NFePHPController extends MgController
     {
         $nf = NotaFiscal::findOrFail($id);
         $res = NFePHPService::enviarSincrono($nf);
-        return response()->json($res, 200);
-    }
-
-    public function consultarRecibo(Request $request, $id)
-    {
-        $nf = NotaFiscal::findOrFail($id);
-        $res = NFePHPService::consultarRecibo($nf);
         return response()->json($res, 200);
     }
 
@@ -90,13 +70,6 @@ class NFePHPController extends MgController
         return response()->json($res, 200);
     }
 
-    public function cartaCorrecao(Request $request, $id)
-    {
-        $nf = NotaFiscal::findOrFail($id);
-        $res = NFePHPService::cartaCorrecao($nf, $request->texto);
-        return response()->json($res, 200);
-    }
-
     public function danfe(Request $request, $id)
     {
         $nf = NotaFiscal::findOrFail($id);
@@ -104,31 +77,11 @@ class NFePHPController extends MgController
         return response()->file($res);
     }
 
-    public function imprimir(Request $request, $id)
-    {
-        $nf = NotaFiscal::findOrFail($id);
-        $res = NFePHPService::imprimir($nf, $request->impressora);
-        return response()->json($res, 200);
-    }
-
     public function mail(Request $request, $id)
     {
         $nf = NotaFiscal::findOrFail($id);
         $res = NFePHPMailService::mail($nf, $request->destinatario);
         return $res;
-        return response()->json($res, 200);
-    }
-
-    public function mailCancelamento(Request $request, $id)
-    {
-        $res = NFePHPMailService::mailCancelamento($id);
-        return response()->json($res, 200);
-    }
-
-    public function cscConsulta(Request $request, $id)
-    {
-        $filial = Filial::findOrFail($id);
-        $res = NFePHPService::cscConsulta($filial);
         return response()->json($res, 200);
     }
 
@@ -153,16 +106,6 @@ class NFePHPController extends MgController
     {
         $nf = NotaFiscal::findOrFail($id);
         $res = NFePHPRoboService::resolver($nf);
-        return response()->json($res, 200);
-    }
-
-    public function resolverPendentes(Request $request)
-    {
-        $minutos = $request->minutos??60;
-        $per_page = $request->per_page??10;
-        $current_page = $request->current_page??1;
-        $desc = boolval($request->desc);
-        $res = NFePHPRoboService::resolverPendentes($minutos, $per_page, $current_page, $desc);
         return response()->json($res, 200);
     }
 
