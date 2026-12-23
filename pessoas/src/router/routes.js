@@ -129,27 +129,6 @@ const routes = [
         redirect: '/empresa',
       },
 
-      // Meta
-      {
-        path: '/meta',
-        name: 'metaIndex',
-        component: () => import('pages/meta/Index.vue'),
-      },
-      {
-        path: '/meta/:codmeta/dashboard',
-        name: 'metaDashboard',
-        component: () => import('pages/meta/MetaDashboard.vue'),
-      },
-      {
-        path: '/meta/:codmeta/dashboard/:codpessoa',
-        name: 'metaDashboardColaborador',
-        component: () => import('pages/meta/MetaColaboradorDashboard.vue'),
-      },
-      {
-        path: '/meta/:codmeta/unidade/:codunidadenegocio',
-        name: 'metaUnidadeDashboard',
-        component: () => import('pages/meta/MetaUnidadeDashboard.vue'),
-      },
       {
         path: '/etnia',
         name: 'etnia',

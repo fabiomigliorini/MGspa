@@ -53,7 +53,6 @@ const menuGroups = computed(() => {
     {
       label: 'Metas',
       items: [
-        { label: 'Metas', icon: 'trending_up', color: 'green-7', to: { name: 'metaIndex' } },
         {
           label: 'Meu Painel',
           icon: 'assignment_ind',

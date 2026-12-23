@@ -210,11 +210,6 @@
         "coluna": "codfilial",
         "metodo": "MdfeS"
       },
-      "tblmetafilial.codfilial": {
-        "tabela": "tblmetafilial",
-        "coluna": "codfilial",
-        "metodo": "MetaFilialS"
-      },
       "tblnegocio.codfilial": {
         "tabela": "tblnegocio",
         "coluna": "codfilial",
@@ -888,11 +883,6 @@
       }
     },
     "hasMany": {
-      "tblbonificacaoevento.codpessoa": {
-        "tabela": "tblbonificacaoevento",
-        "coluna": "codpessoa",
-        "metodo": "BonificacaoEventoS"
-      },
       "tblcheque.codpessoa": {
         "tabela": "tblcheque",
         "coluna": "codpessoa",
@@ -947,26 +937,6 @@
         "tabela": "tblmercoscliente",
         "coluna": "codpessoa",
         "metodo": "MercosClienteS"
-      },
-      "tblmetafilialpessoa.codpessoa": {
-        "tabela": "tblmetafilialpessoa",
-        "coluna": "codpessoa",
-        "metodo": "MetaFilialPessoaS"
-      },
-      "tblmetaunidadenegociopessoa.codpessoa": {
-        "tabela": "tblmetaunidadenegociopessoa",
-        "coluna": "codpessoa",
-        "metodo": "MetaUnidadeNegocioPessoaS"
-      },
-      "tblmetaunidadenegociopessoafixo.codpessoa": {
-        "tabela": "tblmetaunidadenegociopessoafixo",
-        "coluna": "codpessoa",
-        "metodo": "MetaUnidadeNegocioPessoaFixoS"
-      },
-      "tblmetavendedor.codpessoa": {
-        "tabela": "tblmetavendedor",
-        "coluna": "codpessoa",
-        "metodo": "MetaVendedorS"
       },
       "tblnegocio.codpessoa": {
         "tabela": "tblnegocio",
@@ -1592,11 +1562,6 @@
       }
     },
     "hasMany": {
-      "tblbonificacaoevento.codnegocio": {
-        "tabela": "tblbonificacaoevento",
-        "coluna": "codnegocio",
-        "metodo": "BonificacaoEventoS"
-      },
       "tblindicadorlancamento.codnegocio": {
         "tabela": "tblindicadorlancamento",
         "coluna": "codnegocio",
@@ -2527,11 +2492,6 @@
       }
     },
     "hasMany": {
-      "tblbonificacaoevento.codnegocioprodutobarra": {
-        "tabela": "tblbonificacaoevento",
-        "coluna": "codnegocioprodutobarra",
-        "metodo": "BonificacaoEventoS"
-      },
       "tblcupomfiscalprodutobarra.codnegocioprodutobarra": {
         "tabela": "tblcupomfiscalprodutobarra",
         "coluna": "codnegocioprodutobarra",
@@ -2936,128 +2896,6 @@
         "tabela": "tblusuario",
         "coluna": "codusuario",
         "metodo": "Usuario"
-      },
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
-  },
-  "tblmetafilial": {
-    "tabela": "tblmetafilial",
-    "campocodigo": "codmetafilial",
-    "namespace": "Mg\\Meta",
-    "classe": "MetaFilial",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaFilial.php",
-    "belongsTo": {
-      "codfilial": {
-        "tabela": "tblfilial",
-        "coluna": "codfilial",
-        "metodo": "Filial"
-      },
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": {
-      "tblmetafilialpessoa.codmetafilial": {
-        "tabela": "tblmetafilialpessoa",
-        "coluna": "codmetafilial",
-        "metodo": "MetaFilialPessoaS"
-      }
-    }
-  },
-  "tblmeta": {
-    "tabela": "tblmeta",
-    "campocodigo": "codmeta",
-    "namespace": "Mg\\Meta",
-    "classe": "Meta",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/Meta.php",
-    "belongsTo": {
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": {
-      "tblbonificacaoevento.codmeta": {
-        "tabela": "tblbonificacaoevento",
-        "coluna": "codmeta",
-        "metodo": "BonificacaoEventoS"
-      },
-      "tblmetafilial.codmeta": {
-        "tabela": "tblmetafilial",
-        "coluna": "codmeta",
-        "metodo": "MetaFilialS"
-      },
-      "tblmetaunidadenegocio.codmeta": {
-        "tabela": "tblmetaunidadenegocio",
-        "coluna": "codmeta",
-        "metodo": "MetaUnidadeNegocioS"
-      },
-      "tblmetaunidadenegociopessoa.codmeta": {
-        "tabela": "tblmetaunidadenegociopessoa",
-        "coluna": "codmeta",
-        "metodo": "MetaUnidadeNegocioPessoaS"
-      },
-      "tblmetaunidadenegociopessoafixo.codmeta": {
-        "tabela": "tblmetaunidadenegociopessoafixo",
-        "coluna": "codmeta",
-        "metodo": "MetaUnidadeNegocioPessoaFixoS"
-      },
-      "tblmetavendedor.codmeta": {
-        "tabela": "tblmetavendedor",
-        "coluna": "codmeta",
-        "metodo": "MetaVendedorS"
-      }
-    }
-  },
-  "tblmetafilialpessoa": {
-    "tabela": "tblmetafilialpessoa",
-    "campocodigo": "codmetafilialpessoa",
-    "namespace": "Mg\\Meta",
-    "classe": "MetaFilialPessoa",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaFilialPessoa.php",
-    "belongsTo": {
-      "codcargo": {
-        "tabela": "tblcargo",
-        "coluna": "codcargo",
-        "metodo": "Cargo"
-      },
-      "codmetafilial": {
-        "tabela": "tblmetafilial",
-        "coluna": "codmetafilial",
-        "metodo": "MetaFilial"
-      },
-      "codpessoa": {
-        "tabela": "tblpessoa",
-        "coluna": "codpessoa",
-        "metodo": "Pessoa"
       },
       "codusuarioalteracao": {
         "tabela": "tblusuario",
@@ -3514,11 +3352,6 @@
         "tabela": "tblcolaboradorcargo",
         "coluna": "codcargo",
         "metodo": "ColaboradorCargoS"
-      },
-      "tblmetafilialpessoa.codcargo": {
-        "tabela": "tblmetafilialpessoa",
-        "coluna": "codcargo",
-        "metodo": "MetaFilialPessoaS"
       }
     }
   },
@@ -6226,36 +6059,6 @@
       }
     }
   },
-  "tblmetavendedor": {
-    "tabela": "tblmetavendedor",
-    "campocodigo": "codmetavendedor",
-    "namespace": "Mg\\Meta",
-    "classe": "MetaVendedor",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaVendedor.php",
-    "belongsTo": {
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codpessoa": {
-        "tabela": "tblpessoa",
-        "coluna": "codpessoa",
-        "metodo": "Pessoa"
-      },
-      "codusuarioalteracao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuarioalteracao",
-        "metodo": "UsuarioAlteracao"
-      },
-      "codusuariocriacao": {
-        "tabela": "tblusuario",
-        "coluna": "codusuariocriacao",
-        "metodo": "UsuarioCriacao"
-      }
-    },
-    "hasMany": []
-  },
   "tbldominioacumulador": {
     "tabela": "tbldominioacumulador",
     "campocodigo": "coddominioacumulador",
@@ -7183,86 +6986,6 @@
     },
     "hasMany": []
   },
-  "tblbonificacaoevento": {
-    "tabela": "tblbonificacaoevento",
-    "campocodigo": "codbonificacaoevento",
-    "namespace": "Mg\\Meta",
-    "classe": "BonificacaoEvento",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/BonificacaoEvento.php",
-    "belongsTo": {
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codnegocio": {
-        "tabela": "tblnegocio",
-        "coluna": "codnegocio",
-        "metodo": "Negocio"
-      },
-      "codnegocioprodutobarra": {
-        "tabela": "tblnegocioprodutobarra",
-        "coluna": "codnegocioprodutobarra",
-        "metodo": "NegocioProdutoBarra"
-      },
-      "codpessoa": {
-        "tabela": "tblpessoa",
-        "coluna": "codpessoa",
-        "metodo": "Pessoa"
-      },
-      "codunidadenegocio": {
-        "tabela": "tblunidadenegocio",
-        "coluna": "codunidadenegocio",
-        "metodo": "UnidadeNegocio"
-      }
-    },
-    "hasMany": []
-  },
-  "tblmetaunidadenegocio": {
-    "tabela": "tblmetaunidadenegocio",
-    "campocodigo": "codmetaunidadenegocio",
-    "namespace": "Mg\\Meta",
-    "classe": "MetaUnidadeNegocio",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaUnidadeNegocio.php",
-    "belongsTo": {
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codunidadenegocio": {
-        "tabela": "tblunidadenegocio",
-        "coluna": "codunidadenegocio",
-        "metodo": "UnidadeNegocio"
-      }
-    },
-    "hasMany": []
-  },
-  "tblmetaunidadenegociopessoa": {
-    "tabela": "tblmetaunidadenegociopessoa",
-    "campocodigo": "codmetaunidadenegociopessoa",
-    "namespace": "Mg\\Meta",
-    "classe": "MetaUnidadeNegocioPessoa",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaUnidadeNegocioPessoa.php",
-    "belongsTo": {
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codpessoa": {
-        "tabela": "tblpessoa",
-        "coluna": "codpessoa",
-        "metodo": "Pessoa"
-      },
-      "codunidadenegocio": {
-        "tabela": "tblunidadenegocio",
-        "coluna": "codunidadenegocio",
-        "metodo": "UnidadeNegocio"
-      }
-    },
-    "hasMany": []
-  },
   "tblunidadenegocio": {
     "tabela": "tblunidadenegocio",
     "campocodigo": "codunidadenegocio",
@@ -7277,30 +7000,10 @@
       }
     },
     "hasMany": {
-      "tblbonificacaoevento.codunidadenegocio": {
-        "tabela": "tblbonificacaoevento",
-        "coluna": "codunidadenegocio",
-        "metodo": "BonificacaoEventoS"
-      },
       "tblindicador.codunidadenegocio": {
         "tabela": "tblindicador",
         "coluna": "codunidadenegocio",
         "metodo": "IndicadorS"
-      },
-      "tblmetaunidadenegocio.codunidadenegocio": {
-        "tabela": "tblmetaunidadenegocio",
-        "coluna": "codunidadenegocio",
-        "metodo": "MetaUnidadeNegocioS"
-      },
-      "tblmetaunidadenegociopessoa.codunidadenegocio": {
-        "tabela": "tblmetaunidadenegociopessoa",
-        "coluna": "codunidadenegocio",
-        "metodo": "MetaUnidadeNegocioPessoaS"
-      },
-      "tblmetaunidadenegociopessoafixo.codunidadenegocio": {
-        "tabela": "tblmetaunidadenegociopessoafixo",
-        "coluna": "codunidadenegocio",
-        "metodo": "MetaUnidadeNegocioPessoaFixoS"
       },
       "tblsetor.codunidadenegocio": {
         "tabela": "tblsetor",
@@ -7549,31 +7252,6 @@
         "tabela": "tblnegocioprodutobarra",
         "coluna": "codnegocioprodutobarra",
         "metodo": "NegocioProdutoBarra"
-      }
-    },
-    "hasMany": []
-  },
-  "tblmetaunidadenegociopessoafixo": {
-    "tabela": "tblmetaunidadenegociopessoafixo",
-    "campocodigo": "codmetaunidadenegociopessoafixo",
-    "namespace": "Mg\\Meta\\MetaUnidadeNegocioPessoaFixo",
-    "classe": "MetaUnidadeNegocioPessoaFixo",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Meta/MetaUnidadeNegocioPessoaFixo/MetaUnidadeNegocioPessoaFixo.php",
-    "belongsTo": {
-      "codmeta": {
-        "tabela": "tblmeta",
-        "coluna": "codmeta",
-        "metodo": "Meta"
-      },
-      "codpessoa": {
-        "tabela": "tblpessoa",
-        "coluna": "codpessoa",
-        "metodo": "Pessoa"
-      },
-      "codunidadenegocio": {
-        "tabela": "tblunidadenegocio",
-        "coluna": "codunidadenegocio",
-        "metodo": "UnidadeNegocio"
       }
     },
     "hasMany": []

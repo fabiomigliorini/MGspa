@@ -1074,31 +1074,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('saurus/pedido/{codsauruspedido}/reenviar', '\Mg\Pdv\PdvController@reenviarSaurusPedido');
     });
 
-    // METAS
-    Route::get('meta/', '\Mg\Meta\MetaController@index');
-    Route::post('meta/', '\Mg\Meta\MetaController@store');
-    Route::get('meta/{codmeta}', '\Mg\Meta\MetaController@show');
-    Route::put('meta/{codmeta}', '\Mg\Meta\MetaController@update');
-    Route::delete('meta/{codmeta}', '\Mg\Meta\MetaController@destroy');
-    Route::post('meta/{codmeta}/bloquear', '\Mg\Meta\MetaController@bloquear');
-    Route::post('meta/{codmeta}/desbloquear', '\Mg\Meta\MetaController@desbloquear');
-    Route::post('meta/{codmeta}/reprocessar', '\Mg\Meta\MetaController@reprocessar');
-    Route::post('meta/{codmeta}/finalizar', '\Mg\Meta\MetaController@finalizar');
-    Route::post('meta/{codmeta}/inativo', '\Mg\Meta\MetaController@inativar');
-    Route::delete('meta/{codmeta}/inativo', '\Mg\Meta\MetaController@ativar');
-    Route::post('meta/{codmeta}/unidade', '\Mg\Meta\MetaController@storeUnidade');
-    Route::put('meta/{codmeta}/unidade/{codunidadenegocio}', '\Mg\Meta\MetaController@updateUnidade');
-    Route::delete('meta/{codmeta}/unidade/{codunidadenegocio}', '\Mg\Meta\MetaController@destroyUnidade');
-    Route::post('meta/{codmeta}/unidade/{codunidadenegocio}/pessoa', '\Mg\Meta\MetaController@storePessoa');
-    Route::put('meta/{codmeta}/pessoa/{id}', '\Mg\Meta\MetaController@updatePessoa');
-    Route::delete('meta/{codmeta}/pessoa/{id}', '\Mg\Meta\MetaController@destroyPessoa');
-    Route::post('meta/{codmeta}/pessoa/{idPessoa}/fixo', '\Mg\Meta\MetaController@storeFixo');
-    Route::put('meta/{codmeta}/fixo/{id}', '\Mg\Meta\MetaController@updateFixo');
-    Route::delete('meta/{codmeta}/fixo/{id}', '\Mg\Meta\MetaController@destroyFixo');
-    Route::get('meta/{codmeta}/dashboard', '\Mg\Meta\MetaDashboardController@dashboard');
-    Route::get('meta/{codmeta}/dashboard/{codpessoa}', '\Mg\Meta\MetaDashboardController@dashboardPessoa');
-    Route::get('meta/{codmeta}/dashboard/{codpessoa}/eventos', '\Mg\Meta\MetaDashboardController@dashboardPessoaEventos');
-
     // Pessoa core
     Route::get('pessoa/aniversario-colaboradores', '\Mg\Pessoa\PessoaController@aniversariosColaboradores');
     Route::get('pessoa/', '\Mg\Pessoa\PessoaController@index');

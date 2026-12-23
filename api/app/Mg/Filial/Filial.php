@@ -16,7 +16,6 @@ use Mg\Usuario\GrupoUsuarioUsuario;
 use Mg\NFePHP\IbptCache;
 use Mg\Lio\LioTerminal;
 use Mg\Mdfe\Mdfe;
-use Mg\Meta\MetaFilial;
 use Mg\Negocio\Negocio;
 use Mg\NfeTerceiro\NfeTerceiro;
 use Mg\NotaFiscal\NotaFiscal;
@@ -161,11 +160,6 @@ class Filial extends MgModel
     public function MdfeS()
     {
         return $this->hasMany(Mdfe::class, 'codfilial', 'codfilial');
-    }
-
-    public function MetaFilialS()
-    {
-        return $this->hasMany(MetaFilial::class, 'codfilial', 'codfilial');
     }
 
     public function NegocioS()

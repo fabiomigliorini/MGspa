@@ -7,7 +7,6 @@
 namespace Mg\Negocio;
 
 use Mg\MgModel;
-use Mg\Meta\BonificacaoEvento;
 use Mg\Rh\IndicadorLancamento;
 use Mg\Mercos\MercosPedido;
 use Mg\Negocio\NegocioCaixaMercadoria;
@@ -218,11 +217,6 @@ class Negocio extends MgModel
 
 
     // Tabelas Filhas
-    public function BonificacaoEventoS()
-    {
-        return $this->hasMany(BonificacaoEvento::class, 'codnegocio', 'codnegocio');
-    }
-
     public function IndicadorLancamentoS()
     {
         return $this->hasMany(IndicadorLancamento::class, 'codnegocio', 'codnegocio');

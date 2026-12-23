@@ -6,7 +6,6 @@ use App\Http\Requests\Mg\Filial\AtualizarUnidadeNegocioRequest;
 use App\Http\Requests\Mg\Filial\CriarUnidadeNegocioRequest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Mg\Meta\MetaUnidadeNegocio;
 use Mg\MgController;
 use Mg\Usuario\Autorizador;
 
@@ -50,11 +49,6 @@ class UnidadeNegocioController extends MgController
         Autorizador::autoriza(['Meta', 'Recursos Humanos']);
 
         $reg = UnidadeNegocio::findOrFail($codunidadenegocio);
-
-        $possuiVinculoMeta = MetaUnidadeNegocio::where('codunidadenegocio', $codunidadenegocio)->exists();
-        if ($possuiVinculoMeta) {
-            abort(422, 'Unidade de negocio vinculada a meta nao pode ser excluida.');
-        }
 
         $reg->delete();
 

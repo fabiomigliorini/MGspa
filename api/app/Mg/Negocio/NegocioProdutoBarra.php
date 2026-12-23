@@ -7,7 +7,6 @@
 namespace Mg\Negocio;
 
 use Mg\MgModel;
-use Mg\Meta\BonificacaoEvento;
 use Mg\CupomFiscal\CupomFiscalProdutoBarra;
 use Mg\Estoque\EstoqueMovimento;
 use Mg\Rh\IndicadorLancamento;
@@ -105,11 +104,6 @@ class NegocioProdutoBarra extends MgModel
 
 
     // Tabelas Filhas
-    public function BonificacaoEventoS()
-    {
-        return $this->hasMany(BonificacaoEvento::class, 'codnegocioprodutobarra', 'codnegocioprodutobarra');
-    }
-
     public function y()
     {
         return $this->hasMany(CupomFiscalProdutoBarra::class, 'codnegocioprodutobarra', 'codnegocioprodutobarra');

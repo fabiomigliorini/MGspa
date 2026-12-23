@@ -9,7 +9,6 @@ namespace Mg\Pessoa;
 use Carbon\Carbon;
 use Mg\MgModel;
 use Mg\Certidao\CertidaoEmissor;
-use Mg\Meta\BonificacaoEvento;
 use Mg\Cheque\Cheque;
 use Mg\Cobranca\CobrancaHistorico;
 use Mg\Colaborador\Colaborador;
@@ -18,10 +17,6 @@ use Mg\Pessoa\Dependente;
 use Mg\Filial\Filial;
 use Mg\Mdfe\MdfeVeiculo;
 use Mg\Mercos\MercosCliente;
-use Mg\Meta\MetaFilialPessoa;
-use Mg\Meta\MetaUnidadeNegocioPessoa;
-use Mg\Meta\MetaUnidadeNegocioPessoaFixo\MetaUnidadeNegocioPessoaFixo;
-use Mg\Meta\MetaVendedor;
 use Mg\Negocio\Negocio;
 use Mg\Pagamento\Pagamento;
 use Mg\NfeTerceiro\NfeTerceiro;
@@ -251,11 +246,6 @@ class Pessoa extends MgModel
 
 
     // Tabelas Filhas
-    public function BonificacaoEventoS()
-    {
-        return $this->hasMany(BonificacaoEvento::class, 'codpessoa', 'codpessoa');
-    }
-
     public function ChequeS()
     {
         return $this->hasMany(Cheque::class, 'codpessoa', 'codpessoa');
@@ -307,26 +297,6 @@ class Pessoa extends MgModel
     public function MercosClienteS()
     {
         return $this->hasMany(MercosCliente::class, 'codpessoa', 'codpessoa');
-    }
-
-    public function MetaFilialPessoaS()
-    {
-        return $this->hasMany(MetaFilialPessoa::class, 'codpessoa', 'codpessoa');
-    }
-
-    public function MetaUnidadeNegocioPessoaS()
-    {
-        return $this->hasMany(MetaUnidadeNegocioPessoa::class, 'codpessoa', 'codpessoa');
-    }
-
-    public function MetaUnidadeNegocioPessoaFixoS()
-    {
-        return $this->hasMany(MetaUnidadeNegocioPessoaFixo::class, 'codpessoa', 'codpessoa');
-    }
-
-    public function MetaVendedorS()
-    {
-        return $this->hasMany(MetaVendedor::class, 'codpessoa', 'codpessoa');
     }
 
     public function NegocioS()

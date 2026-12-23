@@ -8,7 +8,6 @@ namespace Mg\Colaborador;
 
 use Mg\MgModel;
 use Mg\Colaborador\ColaboradorCargo;
-use Mg\Meta\MetaFilialPessoa;
 use Mg\Usuario\Usuario;
 
 class Cargo extends MgModel
@@ -54,11 +53,6 @@ class Cargo extends MgModel
     public function ColaboradorCargoS()
     {
         return $this->hasMany(ColaboradorCargo::class, 'codcargo', 'codcargo');
-    }
-
-    public function MetaFilialPessoaS()
-    {
-        return $this->hasMany(MetaFilialPessoa::class, 'codcargo', 'codcargo');
     }
 
 }
