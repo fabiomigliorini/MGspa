@@ -91,7 +91,7 @@ const sortOptions = [
     </MgFilterGroup>
 
     <MgFilterGroup title="Curva ABC">
-      <div class="q-px-sm">
+      <div class="q-px-sm q-pt-md">
         <q-range
           v-model="store.filters.abccategoria"
           :min="0"
