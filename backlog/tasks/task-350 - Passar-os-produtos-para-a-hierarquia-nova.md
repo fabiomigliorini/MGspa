@@ -17,7 +17,7 @@ ordinal: 329400
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fase 4 do refatorar do cadastro de produtos (20/12/2026). Passa os produtos da hierarquia velha (seção, família, grupo, subgrupo) para a hierarquia nova da TASK-349.
+Fase 3 do refatorar do cadastro de produtos (20/12/2026). Passa os produtos da hierarquia velha (seção, família, grupo, subgrupo) para a hierarquia nova da TASK-349.
 
 ## Números (produção, 20/12/2026)
 - 45.704 produtos ativos. Uns 24 mil já classificados passam em lote, por de/para do nó velho para o nó novo.

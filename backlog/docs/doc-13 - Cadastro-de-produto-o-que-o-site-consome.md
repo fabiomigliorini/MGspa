@@ -19,12 +19,15 @@ doc é atualizado junto.
 
 | Fase | Task | O que entrega ao site |
 |---|---|---|
-| 1 | TASK-347 (Gravar a estatística mensal e mostrar o painel do tipo de produto) | nada direto; é a base dos painéis |
-| 2 | TASK-348 (Refazer a marca com painel e foto) | foto da marca na midia |
-| 3 | TASK-349 (Criar a hierarquia nova com painel e foto) | árvore de categorias, foto do nó, categoria do Google |
-| 4 | TASK-350 (Passar os produtos para a hierarquia nova) | todo produto ativo com nó principal |
-| 5 | TASK-351 (Refazer o detalhe do produto com painel) | cadastro do produto consertado |
-| 6 | TASK-319 (Fotos de produto e prancheta sem lixeira e sem tamanho para listagem) | galeria do produto na midia, foto por variação |
+| 1 | TASK-348 (Refazer a marca com foto) | foto da marca na midia |
+| 2 | TASK-349 (Criar a hierarquia nova com foto) | árvore de categorias, foto do nó, categoria do Google |
+| 3 | TASK-350 (Passar os produtos para a hierarquia nova) | todo produto ativo com nó principal |
+| 4 | TASK-351 (Refazer o detalhe do produto) | cadastro do produto consertado |
+| 5 | TASK-319 (Fotos de produto e prancheta sem lixeira e sem tamanho para listagem) | galeria do produto na midia, foto por variação |
+| 6 | TASK-347 (Fazer os painéis de indicadores do cadastro de produto) | nada direto; painéis do tipo, da marca, do nó e do produto |
+
+Em 21/12/2026 o Fábio decidiu fazer o cadastro simples primeiro: os painéis saíram das fases 1 a 4
+e ficaram todos na fase 6.
 
 ## Hierarquia (TASK-349, TASK-350)
 
@@ -74,7 +77,7 @@ Decidido, porque o motor já existe (`api/app/Mg/Midia`, notas da TASK-82):
   `full`). O front, o site inclusive, não monta caminho de imagem.
 - O original fica guardado (jpg, png ou webp). O jpg só se gera quando uma integração pedir.
 
-A definir nas fases 2, 3 e 6: os tipos novos no `MidiaTipo` (produto, marca, categoria).
+A definir nas fases 1, 2 e 5: os tipos novos no `MidiaTipo` (produto, marca, categoria).
 
 ## Foto × produto × variação (TASK-319)
 
@@ -111,7 +114,15 @@ O site usa os campos que já existem na `tblproduto`:
 Também usa variações, embalagens com preço próprio e o preço da loja (decisões do site:
 preço do site = preço da loja, 7% de desconto no PIX).
 
+Código de barras para o Google (decidido em 21/12/2026): só vai como GTIN o EAN com o dígito
+verificador certo e que não começa com 2 (os que começam com 2 são os códigos internos). O cadastro
+da barra avisa quando o dígito está errado, mas grava assim mesmo (TASK-351): fornecedor às vezes
+imprime o código errado, e o caixa precisa bipar. É para isso que a variação pode ter mais de uma
+barra (a errada que o fornecedor imprimiu e a certa): para o Google vai a certa. Números do dev em
+21/12: 690 barras de produtos ativos com o dígito errado; 806 dos 6.568 produtos do site sem EAN de
+fábrica.
+
 A definir: os endpoints de leitura do site. A pesquisa do site é o Meilisearch (decisão de
 18/12/2026), então o índice dele é que recebe produto, variações, nós e o `thumb`. O detalhe do
-produto e a árvore saem da api. Desenhar junto com o chat do site, quando as fases 3 e 6 estiverem
+produto e a árvore saem da api. Desenhar junto com o chat do site, quando as fases 2 e 5 estiverem
 prontas.

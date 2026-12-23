@@ -1,14 +1,13 @@
 ---
 id: TASK-349
-title: Criar a hierarquia nova com painel e foto
+title: Criar a hierarquia nova com foto
 status: To Do
 assignee: []
 created_date: '2026-12-20 22:21'
-updated_date: '2026-12-20 23:10'
+updated_date: '2026-12-22 20:48'
 labels:
   - estoque
-dependencies:
-  - TASK-347
+dependencies: []
 priority: high
 type: feature
 ordinal: 329300
@@ -17,7 +16,7 @@ ordinal: 329300
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fase 3 do refatorar do cadastro de produtos (20/12/2026; base e painel na TASK-347). A hierarquia do produto é refeita do zero; o site de pedidos vai usá-la no menu, nos filtros e na categoria do Google.
+Fase 2 do refatorar do cadastro de produtos (20/12/2026). O painel do nó ficou para a TASK-347 (decisão do Fábio em 21/12/2026: cadastro simples primeiro, painéis depois). A hierarquia do produto é refeita do zero; o site de pedidos vai usá-la no menu, nos filtros e na categoria do Google.
 
 ## Decisões (20/12/2026)
 - Estrutura nova numa tabela só, com níveis recursivos (nó com pai), no lugar de tblsecaoproduto, tblfamiliaproduto, tblgrupoproduto e tblsubgrupoproduto. Profundidade livre.
@@ -41,7 +40,7 @@ Fase 3 do refatorar do cadastro de produtos (20/12/2026; base e painel na TASK-3
 - [ ] #1 Existem a tabela da hierarquia (nó com pai), a dos nós secundários do produto e o tblproduto.codcategoria
 - [ ] #2 A árvore inicial foi proposta com mockup e aprovada
 - [ ] #3 A tela da árvore cria, renomeia, move e inativa nós, com a foto de cada nó na midia
-- [ ] #4 Cada nó abre o painel da TASK-347 somando a subárvore e a lista dos seus produtos (ex-TASK-75)
+- [ ] #4 Cada nó mostra a lista dos seus produtos (ex-TASK-75)
 - [ ] #5 Cada nó guarda a sua categoria do Google
 <!-- AC:END -->
 

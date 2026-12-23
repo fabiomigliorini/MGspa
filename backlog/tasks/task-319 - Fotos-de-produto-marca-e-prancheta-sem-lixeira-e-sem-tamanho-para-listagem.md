@@ -4,7 +4,7 @@ title: Fotos de produto e prancheta sem lixeira e sem tamanho para listagem
 status: To Do
 assignee: []
 created_date: '2026-12-13 01:22'
-updated_date: '2026-12-20 23:10'
+updated_date: '2026-12-22 20:49'
 labels:
   - estoque
 dependencies: []
@@ -41,4 +41,6 @@ Levantamento no dev (12/12/2026): tblprodutoimagem 84.243 (48.469 produtos, codi
 20/12/2026: virou a fase 6 do refatorar do cadastro de produtos (fases TASK-347 a TASK-351), a pedido do Fábio: cada foto na fase do seu cadastro. A foto da marca foi para a TASK-348; a da hierarquia (o antigo AC #3) para a TASK-349, como foto do nó. Aqui ficam produto e prancheta. Quebrado no código (20/12): o upload grava o arquivo e a tblimagem e dá 500 sem transação (imagem órfã a cada tentativa); a foto principal (tblproduto.codprodutoimagem) nunca é gravada, então reordenar não troca a capa; o SlimAdapter cai sempre no catch e grava o binário cru com nome .jpg (é ele que vai para o Woo e o Mercos).
 
 O que o site consome deste cadastro está no doc-13 (Cadastro de produto: o que o site consome); ao fechar a fase, atualizar o doc.
+
+21/12/2026: os painéis foram para o fim do refatorar (TASK-347, fase 6) e esta passou a ser a fase 5 (tabela no doc-13).
 <!-- SECTION:NOTES:END -->

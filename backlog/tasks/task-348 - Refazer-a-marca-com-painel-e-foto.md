@@ -1,14 +1,13 @@
 ---
 id: TASK-348
-title: Refazer a marca com painel e foto
+title: Refazer a marca com foto
 status: To Do
 assignee: []
 created_date: '2026-12-20 22:21'
-updated_date: '2026-12-20 23:10'
+updated_date: '2026-12-22 20:48'
 labels:
   - estoque
-dependencies:
-  - TASK-347
+dependencies: []
 priority: high
 type: feature
 ordinal: 329200
@@ -17,7 +16,7 @@ ordinal: 329200
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fase 2 do refatorar do cadastro de produtos (20/12/2026; base e painel na TASK-347). Lista e detalhe da marca no padrão do doc-9, com o painel da TASK-347 e a foto na midia.
+Fase 1 do refatorar do cadastro de produtos (20/12/2026). Lista e detalhe da marca no padrão do doc-9, com a foto na midia. O painel da marca, com o ABC e os itens faltando/sobrando, ficou para a TASK-347 (decisão do Fábio em 21/12/2026: cadastro simples primeiro, painéis depois).
 
 ## Levantamento (20/12/2026)
 - Os números da marca estão congelados: vendas, ABC e faltando/sobrando da tblmarca ninguém recalcula (MarcaService::calculaVenda, api/app/Mg/Marca/MarcaService.php:62-109, zera e não recalcula, sem chamador; tblmarca.dataultimacompra parou em 2017).
@@ -34,9 +33,9 @@ Decisão do Fábio em 25/10/2026: eliminar a marca da variação; vale só a mar
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A marca tem lista e detalhe no padrão do doc-9, com um formulário só para criar e editar
-- [ ] #2 O detalhe da marca mostra o painel da TASK-347 e a lista dos produtos da marca
+- [ ] #2 O detalhe da marca mostra a lista dos produtos da marca
 - [ ] #3 A foto da marca vai para a midia, sem quebrar o Woo e o Mercos
-- [ ] #4 ABC e itens faltando/sobrando saem da base nova, e o formulário não grava mais os campos calculados da tblmarca
+- [ ] #4 O formulário não grava mais os campos calculados da tblmarca
 - [ ] #5 As planilhas de pedido e de distribuição abrem
 - [ ] #6 A marca da variação sai do sistema: as variações com marca própria têm destino decidido e todas as telas usam só a marca do produto (ex-TASK-259)
 <!-- AC:END -->
