@@ -231,8 +231,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('select/forma-pagamento/{id}', [\Mg\Select\SelectFormaPagamentoController::class, 'show'])->whereNumber('id');
     Route::get('select/grupo-cliente', [\Mg\Select\SelectGrupoClienteController::class, 'index']);
     Route::get('select/grupo-cliente/{id}', [\Mg\Select\SelectGrupoClienteController::class, 'show'])->whereNumber('id');
-    Route::get('select/tipo-movimento-titulo', [\Mg\Select\SelectTipoMovimentoTituloController::class, 'index']);
-    Route::get('select/tipo-movimento-titulo/{id}', [\Mg\Select\SelectTipoMovimentoTituloController::class, 'show'])->whereNumber('id');
     Route::get('select/setor', [\Mg\Select\SelectSetorController::class, 'index']);
     Route::get('select/setor/{id}', [\Mg\Select\SelectSetorController::class, 'show'])->whereNumber('id');
     Route::get('select/tipo-setor', [\Mg\Select\SelectTipoSetorController::class, 'index']);

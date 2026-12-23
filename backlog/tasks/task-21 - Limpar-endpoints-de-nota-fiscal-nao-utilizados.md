@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-23 00:42'
+updated_date: '2026-12-23 00:46'
 labels:
   - api
   - components
@@ -28,7 +28,7 @@ Origem: notas/todo.md — bloco pendente (endpoints de nota-fiscal sem uso). Amp
 - [x] #2 Comandos artisan avulsos (migração já rodada e sem uso)
 - [x] #3 Classes PHP sem uso ou duplicadas
 - [x] #4 Endpoints obsoletos (rota sem uso no front), a começar pelas 6 de transferência da nota-fiscal
-- [ ] #5 Componentes e arquivos do front sem uso
+- [x] #5 Componentes e arquivos do front sem uso
 - [ ] #6 Componentes duplicados entre os apps passam para @components
 <!-- AC:END -->
 
@@ -46,4 +46,6 @@ Parte 3 (22/12/2026): saíram o Mg\Permissao\Autorizador\Autorizador (cópia ant
 Parte 4a (22/12/2026), a meta antiga inteira (Mg\Meta, tblmeta; o último período terminou em 25/02/2026; as metas de hoje são as do RH). No api saíram o Mg\Meta (models, controllers, resources e services), os requests de Http/Requests/Mg/Meta, as 23 rotas v1/meta/*, as relações BonificacaoEventoS e Meta*S de Filial, UnidadeNegocio, Negocio, NegocioProdutoBarra, Pessoa e Cargo, a trava 'unidade vinculada a meta' do UnidadeNegocioController e as 8 tabelas no IndiceModels.json (com 13 relações de outras tabelas para elas). No pessoas saíram o item Metas do menu, as 4 rotas, as telas pages/meta, o CardUnidadeMeta, a store meta, o config/bonificacaoTipos.js e o Metas.md. No MGLara saíram o MetaController, as views/meta, os models Meta, MetaFilial e MetaFilialPessoa e as relações em Usuario, Pessoa e Cargo; o redirecionamento meta/* para o rh/meu-painel ficou. O api/database/meta_legado_drop.sql apaga as 8 tabelas (tblmeta, tblmetafilial, tblmetafilialpessoa, tblmetaunidadenegocio, tblmetaunidadenegociopessoa, tblmetaunidadenegociopessoafixo, tblmetavendedor e tblbonificacaoevento); nenhuma tabela de fora aponta para elas, e já rodou no dev. Testado: as 1240 classes do api carregam, route:list sem v1/meta, cargo, filial, pessoa, negócio e unidade de negócio respondem 200 e v1/meta dá 404; build do pessoas numa worktree só com estas mudanças; no MGLara, route:list e os models Usuario, Pessoa e Cargo lendo do banco.
 
 Parte 4b (endpoints obsoletos, 22/12): cada rota conferida pelo último trecho do endereço em todos os apps, @components, quasar v1, MGLara e MGsis. Saíram: cheque-motivo-devolucao/autocompletar, tipo-produto/autocompletar, grupo-usuario/{id}/autor, caixa-mercadoria (apiResource, CaixaMercadoriaController; os models ficam), as 12 rotas de transferência da nota-fiscal (NotaFiscalTransferenciaController inteiro e os ListarNotas* do service; geraTransferencias e a entrada de transferência ficam), pix/cob/{id}/brcode (e o BrCodeService, que só ele usava), pix/consultar, nfe-php consultar-recibo, imprimir, carta-correcao, mail-cancelamento, resolver-pendentes, sefaz-status e csc-consulta (os do quasar v1 ficam), titulo/relatorio (o relatorio-pdf fica), pdv/impressora, pessoa/aniversario-colaboradores, mdfe/criar-da-nota-fiscal (o criar-da-nfechave fica), portador/intervalo-saldos, portador/{id}/saldos-portador e conferencia/pagamento/{id}/conferir (POST e DELETE). Ficaram de propósito: caixa-item/{id}/conta/titulo|ajuste|corte (usados pelo caixaItemStore do contas), dimp/conciliacao (TASK-185), webhooks do pagar-me e do pix, rotas assinadas e as chamadas montadas dinamicamente. Testado: php -l, todas as classes carregam (1237), route:list sem as rotas, schedule:list com os 19 agendamentos e smoke HTTP 200 nas rotas vizinhas (cheque-motivo-devolucao, tipo-produto, grupo-usuario, nota-fiscal, pix/cob, nfe-php/pendentes, portador, painel, extratos, aniversarios).
+
+Parte 5 (front sem uso, 22/12): saíram o MgSelectTipoMovimentoTitulo (com o select/tipo-movimento-titulo e o SelectTipoMovimentoTituloController, que só ele chamava), o SelectPortador antigo do negocios (o MgSelectPortador é o usado), NotaFiscalItemNav e NotaFiscalItemTributoDialog do notas, o useDrawers e o dashboardService do notas (o painel usa o stores/dashboard.js), os example-store do notas e do pessoas, os store-flag.d.ts do negocios e do pessoas (só servem a TypeScript), o BarFerias do pessoas e a cópia velha do Slim em negocios/src/utils/pqina (3 MB; o usado é o components/anexo/slim), com o ignore dela no eslint do negocios. Ficaram de propósito: ContratoNotas.vue do agro (card do Plano de NF desligado a pedido, para religar na TASK-133) e MgSelectVeiculo e MgSelectEstoqueMovimentoTipo (previstos na TASK-26). Testado: eslint limpo e build pwa do negocios, notas e pessoas numa cópia só com estas mudanças, todas as classes da api carregam (1236) e smoke 200 em select/grupo-cliente, select/setor, select/portador, tipo-movimento-titulo e nota-fiscal/dashboard/kpis/gerais (o dashboardService chamava nota-fiscal/dashboard, rota que nem existe).
 <!-- SECTION:NOTES:END -->

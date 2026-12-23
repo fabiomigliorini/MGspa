@@ -12,7 +12,7 @@ export default [
      * the "node_modules" folder for you (and all other Quasar project
      * relevant folders and files).
      */
-    ignores: ['src/utils/pqina/**'],
+    // ignores: []
   },
 
   ...pluginQuasar.configs.recommended(),
