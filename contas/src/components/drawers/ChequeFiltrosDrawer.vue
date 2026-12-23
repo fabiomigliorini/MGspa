@@ -5,7 +5,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useChequeStore } from 'src/stores/chequeStore'
 import { CHEQUE_STATUS_OPTIONS } from 'src/constants/chequeStatus'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgSelectBanco from '@components/MgSelectBanco.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
@@ -24,7 +24,7 @@ const clear = () => {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <MgInputValor
         v-model="store.filters.codcheque"
@@ -127,5 +127,5 @@ const clear = () => {
       <MgInputData v-model="store.filters.vencimento_de" label="Vencimento de" class="q-mb-sm" />
       <MgInputData v-model="store.filters.vencimento_ate" label="Vencimento até" />
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

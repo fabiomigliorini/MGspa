@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useAgrupamentoPendenteStore } from 'src/stores/agrupamentoPendenteStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectGrupoEconomico from '@components/MgSelectGrupoEconomico.vue'
@@ -25,7 +25,7 @@ function clear() {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Cliente / Portador" first>
       <MgSelectGrupoCliente
         v-model="store.filters.codgrupocliente"
@@ -122,5 +122,5 @@ function clear() {
         </div>
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

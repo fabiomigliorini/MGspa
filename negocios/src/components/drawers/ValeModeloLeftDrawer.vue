@@ -1,7 +1,7 @@
 <script setup>
 import { watch, onUnmounted } from 'vue'
 import { valeModeloStore } from 'stores/valeModelo'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
@@ -33,7 +33,7 @@ const situacaoOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="sVale.filtrosAtivos" @clear="limpar">
+  <MgFilterDrawerShell :active-count="sVale.filtrosAtivos" @clear="limpar">
     <FilterGroup title="Favorecido" first>
       <MgSelectPessoa
         v-model="sVale.filtros.codpessoafavorecido"
@@ -86,5 +86,5 @@ const situacaoOptions = [
         :options="situacaoOptions"
       />
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

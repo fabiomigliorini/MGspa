@@ -1,6 +1,6 @@
 <script setup>
 import { requisicaoStore, FILTRO_STATUS, DESTINOS, PRIORIDADES } from 'stores/requisicao'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -18,7 +18,7 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="sRequisicao.filtrosAtivos" @clear="sRequisicao.limparFiltros">
+  <MgFilterDrawerShell :active-count="sRequisicao.filtrosAtivos" @clear="sRequisicao.limparFiltros">
     <FilterGroup title="Requisição" first>
       <div class="row q-col-gutter-md">
         <div class="col-12">
@@ -151,5 +151,5 @@ const opcoesPrioridade = PRIORIDADES.map((p) => ({ value: p.value, label: p.labe
         </div>
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

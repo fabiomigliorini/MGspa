@@ -206,7 +206,7 @@ const routes = [
       {
         path: 'sem-permissao',
         name: 'sem-permissao',
-        component: () => import('pages/SemPermissaoPage.vue'),
+        component: () => import('@components/MgSemPermissaoPage.vue'),
         meta: { auth: false, title: 'Sem permissão' },
       },
     ],

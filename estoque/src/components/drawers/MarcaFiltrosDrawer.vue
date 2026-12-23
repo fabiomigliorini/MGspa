@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMarcaStore } from 'src/stores/marcaStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -30,7 +30,7 @@ const sortOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <MgInputValor
         v-model="store.filters.codmarca"
@@ -103,5 +103,5 @@ const sortOptions = [
         />
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

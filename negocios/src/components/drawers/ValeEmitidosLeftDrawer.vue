@@ -1,6 +1,6 @@
 <script setup>
 import { valeEmitidosStore } from 'stores/valeEmitidos'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -24,7 +24,7 @@ const saldoOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="sVales.filtrosAtivos" @clear="sVales.limparFiltros">
+  <MgFilterDrawerShell :active-count="sVales.filtrosAtivos" @clear="sVales.limparFiltros">
     <FilterGroup title="Favorecido" first>
       <div class="row q-col-gutter-md">
         <div class="col-12">
@@ -107,5 +107,5 @@ const saldoOptions = [
         </div>
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMoedaStore } from 'src/stores/moedaStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 
 const store = useMoedaStore()
@@ -24,7 +24,7 @@ const statusOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <MgInput
         v-model="store.filters.moeda"
@@ -55,5 +55,5 @@ const statusOptions = [
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

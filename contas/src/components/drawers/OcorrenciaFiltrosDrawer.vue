@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useOcorrenciaStore } from 'src/stores/ocorrenciaStore'
 import { TIPOS } from '@components/ocorrencia.js'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectPdv from '@components/MgSelectPdv.vue'
 import MgSelectUsuario from '@components/MgSelectUsuario.vue'
@@ -38,7 +38,7 @@ const clear = () => {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <div class="row q-col-gutter-md">
       <div class="col-12">
         <div class="text-caption text-grey-7 q-mb-xs">Situação</div>
@@ -91,5 +91,5 @@ const clear = () => {
         <MgInputData v-model="store.filters.data_ate" :bottom-slots="false" label="Até" />
       </div>
     </div>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

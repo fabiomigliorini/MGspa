@@ -1,6 +1,6 @@
 <script setup>
 // Filtros da listagem de romaneios, no molde do ValeModeloLeftDrawer (negocios):
-// FilterDrawerShell + FilterGroup, sem botão "Aplicar" — o v-model aponta
+// MgFilterDrawerShell + FilterGroup, sem botão "Aplicar" — o v-model aponta
 // direto pra store e uma espera só para o filtro inteiro refaz a busca.
 //
 // Os selects daqui NÃO são os SelectUnidade/SelectContrato/SelectTalhao do
@@ -8,7 +8,7 @@
 // direto em /cargas teria selects vazios e sem erro nenhum na tela.
 import { onMounted, onUnmounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
@@ -81,7 +81,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.contagemFiltros" @clear="store.limparFiltros()">
+  <MgFilterDrawerShell :active-count="store.contagemFiltros" @clear="store.limparFiltros()">
     <FilterGroup title="Período" first>
       <div class="row q-col-gutter-sm">
         <div class="col-6">
@@ -235,5 +235,5 @@ onMounted(() => {
         :options="SITUACAO_OPCOES"
       />
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

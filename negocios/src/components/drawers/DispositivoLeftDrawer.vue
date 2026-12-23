@@ -1,7 +1,7 @@
 <script setup>
 import { watch, onUnmounted } from 'vue'
 import { dispositivoStore } from 'stores/dispositivo'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
@@ -33,7 +33,7 @@ const statusOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="sDispositivo.filtrosAtivos" @clear="limpar">
+  <MgFilterDrawerShell :active-count="sDispositivo.filtrosAtivos" @clear="limpar">
     <FilterGroup title="Situação" first>
       <q-option-group v-model="sDispositivo.filtros.status" :options="statusOptions" type="radio" />
     </FilterGroup>
@@ -81,5 +81,5 @@ const statusOptions = [
         </div>
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

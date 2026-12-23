@@ -4,7 +4,7 @@ import MgSelect from '@components/MgSelect.vue'
 import { onMounted, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useMaquinetaStore } from 'src/stores/maquinetaStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import { MAQUINETA_INTEGRACAO_OPTIONS } from 'src/constants/maquinetaIntegracao'
@@ -29,7 +29,7 @@ onMounted(() => store.carregarAdquirentes())
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <MgInput
         v-model="store.filters.texto"
@@ -86,5 +86,5 @@ onMounted(() => store.carregarAdquirentes())
         <template #prepend><q-icon name="toggle_on" /></template>
       </q-select>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

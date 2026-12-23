@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted } from 'vue'
 import { listagemStore } from 'stores/listagem'
-import FilterDrawerShell from 'components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'components/FilterGroup.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -22,7 +22,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="sListagem.filtrosAtivos" @clear="sListagem.limparFiltros">
+  <MgFilterDrawerShell :active-count="sListagem.filtrosAtivos" @clear="sListagem.limparFiltros">
     <FilterGroup title="Negócio" first>
       <div class="row q-col-gutter-md">
         <div class="col-12">
@@ -175,5 +175,5 @@ onMounted(() => {
         </div>
       </div>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

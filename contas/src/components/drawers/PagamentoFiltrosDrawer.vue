@@ -1,13 +1,13 @@
 <script setup>
 import MgPagamentoFiltros from '@components/MgPagamentoFiltros.vue'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import { configurarPagamentoLista } from 'src/utils/pagamentoLista'
 
 const store = configurarPagamentoLista()
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.filtrosAtivos" @clear="store.limpar()">
+  <MgFilterDrawerShell :active-count="store.filtrosAtivos" @clear="store.limpar()">
     <MgPagamentoFiltros />
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

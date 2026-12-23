@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useConferenciaStore } from 'src/stores/conferenciaStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgInputData from '@components/MgInputData.vue'
 
@@ -24,7 +24,7 @@ const statusOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Situação do produto" first>
       <q-select
         v-model="store.filters.inativo"
@@ -50,5 +50,5 @@ const statusOptions = [
         <template #prepend><q-icon name="event" /></template>
       </MgInputData>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

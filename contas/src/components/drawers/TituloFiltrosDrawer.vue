@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useTituloStore } from 'src/stores/tituloStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
@@ -70,7 +70,7 @@ const pagarReceberOptions = [
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <q-select
         v-model="store.filters.status"
@@ -351,5 +351,5 @@ const pagarReceberOptions = [
         label="Ordem"
       />
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

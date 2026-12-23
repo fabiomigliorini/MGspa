@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useDivergenciaStore, CASOS } from 'src/stores/divergenciaStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
@@ -19,7 +19,7 @@ function clear() {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Caso" first>
       <MgSelect
         v-model="store.filters.caso"
@@ -58,5 +58,5 @@ function clear() {
     <FilterGroup title="Filial">
       <MgSelectFilial v-model="store.filters.codfilial" clearable :bottom-slots="false" />
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>

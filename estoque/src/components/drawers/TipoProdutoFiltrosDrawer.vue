@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useTipoProdutoStore } from 'src/stores/tipoProdutoStore'
-import FilterDrawerShell from 'src/components/FilterDrawerShell.vue'
+import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import FilterGroup from 'src/components/FilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -19,7 +19,7 @@ const clear = () => {
 </script>
 
 <template>
-  <FilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
+  <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <FilterGroup title="Identificação" first>
       <MgInputValor
         v-model="store.filters.codtipoproduto"
@@ -43,5 +43,5 @@ const clear = () => {
         <template #prepend><q-icon name="category" /></template>
       </MgInput>
     </FilterGroup>
-  </FilterDrawerShell>
+  </MgFilterDrawerShell>
 </template>
