@@ -45,7 +45,7 @@ class PontoAparelhoService
      * mediana. Só com o 0,55, o aparelho mostrava o nome de outra pessoa.
      */
     const SEMELHANCA_RECONHECER = 0.60;
-    const DISTANCIA_SEGUNDO = 0.08;
+    const DISTANCIA_SEGUNDO = 0.09;
 
     /** Toque repetido no mesmo aparelho dentro deste tempo devolve a mesma batida. */
     const SEGUNDOS_REPETIDA = 30;

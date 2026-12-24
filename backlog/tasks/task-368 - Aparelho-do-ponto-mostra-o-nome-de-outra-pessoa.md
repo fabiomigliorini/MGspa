@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 19:19'
-updated_date: '2026-12-24 19:49'
+updated_date: '2026-12-24 20:56'
 labels:
   - negocios
 dependencies: []
@@ -30,7 +30,7 @@ Decidido em 24/12/2026: para dizer quem é, o mais parecido precisa passar de um
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Reconhecer o rosto no aparelho exige que o mais parecido passe de 0,60 e fique 0,08 acima do segundo colocado; senão, a tela diz "Não reconheci" e oferece usuário e senha
+- [x] #1 Reconhecer o rosto no aparelho exige que o mais parecido passe de 0,60 e fique 0,09 acima do segundo colocado; senão, a tela diz "Não reconheci" e oferece usuário e senha
 - [x] #2 A selfie (TASK-320) e a batida do rosto já reconhecido continuam conferindo com 0,55
 <!-- AC:END -->
 
@@ -47,4 +47,19 @@ Teste em 24/12/2026 (pedido do Fábio): a Human 3.3.6 do components/midia/rosto.
 - 36 variações: nenhum nome errado; 35 reconhecidas certo e 1 "não reconheci" (Tatiane em cinza: 0,697, a 0,075 do segundo).
 - Mesma pessoa em fotos diferentes (a foto nova da Tatiane como câmera, contra a galeria de 15h11 com a antiga): Tatiane 0,765, segundo colocado 0,628 (distância 0,137), Emilly em 5º com 0,569. Reconhece certo nas duas regras.
 - O nome errado da manhã não se reproduz com foto: o quadro da câmera do aparelho não fica guardado (a foto do rosto reconhecido é descartada e ninguém bateu).
+
+Mais testes em 24/12/2026 (pedido do Fábio), sem bug no código:
+1. Galeria inteira da produção (56 colaboradores), como se a foto da própria pessoa não funcionasse: com a regra antiga, 51 veriam o nome de outra pessoa; com a nova, 1 (0,626, distância 0,083). Os pares mais parecidos (0,707 e 0,679) a distância segura.
+2. As 65 fotos do dev (espelho de 22/12) em 12 variações de câmera, pelo reconhecer() contra a galeria da produção (o dono certo das fotos de teste do dev: as 56, 57 e 59 da galeria da pessoa 14133 são do Fábio):
+   - outra foto da mesma pessoa (205): antiga 187 certos, 13 não, 5 errados; nova 178 certos, 27 não, 0 errados;
+   - a mesma foto da galeria (432): nova 430 certos, 2 não;
+   - pessoa fora da galeria (84): antiga 28 errados; nova 10 (9 de um parente parecido com outro colaborador, 1 numa variação em cinza);
+   - com distância 0,10 os de fora cairiam para 3, mas a outra foto teria 39 não em vez de 27.
+3. Tela /ponto do Negócios no dev, com câmera falsa e o dispositivo 514 (ponto ligado só durante o teste): a foto da Tatiane abre a confirmação com o nome dela; a da Emilly, que não está na galeria do dev, mostra "Não reconheci" e a janela de usuário e senha abre. Nenhuma batida gravada.
+
+Decidido em 24/12/2026: a distância vai para 0,09, o meio-termo. Com as mesmas tentativas do teste 2 (e o pior caso do teste 1):
+- 0,08: "não reconheci" para quem é do ponto em 27 de 205 tentativas com outra foto; nome errado para quem não é do ponto em 10 de 84; pior caso, 1 pessoa;
+- 0,09: 34 de 205; 6 de 84; pior caso, nenhuma;
+- 0,10: 39 de 205; 3 de 84; pior caso, nenhuma.
+Medidos e descartados: a distância que depende da nota (nota alta, distância menor) dá o mesmo que 0,10, porque com outra foto a própria pessoa quase nunca passa de 0,75; e apertar até sobrar um é ficar com o mais parecido (o caso da Emilly): 21 de 84 com nome errado, e cerca de metade das pessoas no pior caso.
 <!-- SECTION:NOTES:END -->
