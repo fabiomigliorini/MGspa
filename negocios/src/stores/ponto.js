@@ -43,7 +43,8 @@ export const pontoStore = defineStore('ponto', {
         const form = new FormData()
         form.append('usuario', usuario)
         form.append('senha', senha)
-        form.append('foto', foto, 'batida.jpg')
+        // sem câmera, vai sem a foto: a API aceita e avisa o RH na ocorrência
+        if (foto) form.append('foto', foto, 'batida.jpg')
         if (latitude != null) form.append('latitude', latitude)
         if (longitude != null) form.append('longitude', longitude)
         if (precisao != null) form.append('precisao', precisao)

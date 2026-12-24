@@ -9,10 +9,12 @@ import { MODELO, carregarHuman, assinaturaDoRosto } from '@components/midia/rost
 import { pontoStore } from 'stores/ponto'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
-// Bater o ponto no aparelho da loja (TASK-313): a câmera fica ligada esperando um rosto. A Human
-// gera a assinatura do rosto e a API diz quem é; a pessoa confirma o nome e bate. Não
-// reconhecido, bate com o usuário e a senha do sistema (a foto vai junto, para o RH conferir).
-// A hora da batida é a do servidor; sem internet, não bate e avisa.
+// Bater o ponto no aparelho da loja (TASK-313): a pessoa toca na tela e a câmera liga, procurando
+// o rosto por até 20 s; parada, ela fica desligada, para não reconhecer quem só passa na frente
+// (TASK-369). A Human gera a assinatura do rosto e a API diz quem é; a pessoa confirma o nome e
+// bate. Não reconhecido, bate com o usuário e a senha do sistema (a câmera liga com a janela e a
+// foto vai junto, para o RH conferir). A hora da batida é a do servidor; sem internet, não bate e
+// avisa.
 
 const $q = useQuasar()
 const sPonto = pontoStore()
@@ -22,8 +24,9 @@ const INTERVALO = 400 // entre uma leitura da câmera e a próxima
 const REAL_MIN = 0.5 // antispoof da Human: rosto de verdade, não foto de foto
 const VIVO_MIN = 0.5 // prova de vida da Human
 const ESPERA_NAO_RECONHECIDO = 2500
+const TEMPO_LEITURA = 20000 // câmera ligada sem reconhecer ninguém: desliga e volta à espera
 const TEMPO_CONFIRMAR = 15000
-const TEMPO_FEITO = 6000
+const TEMPO_FEITO = 3000
 const TEMPO_LOCALIZACAO = 5 * 60 * 1000
 
 const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
@@ -61,18 +64,29 @@ const video = ref(null)
 const cameraPronta = ref(false)
 const erroCamera = ref(null)
 let stream = null
+// a câmera abrindo: quem precisa da foto espera por ela
+let abrindo = null
+// desligada enquanto abria (Cancelar no meio): o que chegar depois é descartado
+let querCamera = false
 
-const ligarCamera = async () => {
+const abrirStream = async () => {
   erroCamera.value = null
+  let s = null
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    s = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
     })
-    video.value.srcObject = stream
+    if (!querCamera) {
+      s.getTracks().forEach((t) => t.stop())
+      return
+    }
+    stream = s
+    video.value.srcObject = s
     await video.value.play()
-    cameraPronta.value = true
+    if (stream === s) cameraPronta.value = true
   } catch (e) {
+    if (!querCamera || (s && stream !== s)) return
     erroCamera.value =
       e?.name === 'NotAllowedError'
         ? 'O navegador não deixou usar a câmera. Libere no cadeado da barra de endereço.'
@@ -80,9 +94,18 @@ const ligarCamera = async () => {
   }
 }
 
+const ligarCamera = () => {
+  querCamera = true
+  if (stream) return Promise.resolve()
+  if (!abrindo) abrindo = abrirStream().finally(() => (abrindo = null))
+  return abrindo
+}
+
 const desligarCamera = () => {
+  querCamera = false
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
+  if (video.value) video.value.srcObject = null
   cameraPronta.value = false
 }
 
@@ -99,7 +122,7 @@ const fotoDaCamera = () =>
   })
 
 // ---- reconhecimento ----
-// carregando | procurando | confirmar | feito
+// carregando | espera (câmera desligada) | procurando | confirmar | feito
 const estado = ref('carregando')
 const humanPronta = ref(false)
 const erroHuman = ref(null)
@@ -122,13 +145,29 @@ const carregarReconhecimento = async () => {
   }
 }
 
-const voltarAProcurar = () => {
+const limpar = () => {
   clearTimeout(timerEstado)
-  estado.value = 'procurando'
   pessoa.value = null
   batida.value = null
   assinatura = null
-  dica.value = 'Olhe para a câmera'
+}
+
+const voltarAEspera = () => {
+  limpar()
+  estado.value = 'espera'
+  desligarCamera()
+}
+
+// o toque na tela de espera: liga a câmera e procura o rosto por até TEMPO_LEITURA
+const abrirCamera = async () => {
+  if (estado.value !== 'espera' || !humanPronta.value) return
+  limpar()
+  estado.value = 'procurando'
+  dica.value = 'Abrindo a câmera…'
+  pausaAte = 0
+  timerEstado = setTimeout(voltarAEspera, TEMPO_LEITURA)
+  await ligarCamera()
+  if (estado.value === 'procurando' && cameraPronta.value) dica.value = 'Olhe para a câmera'
 }
 
 const ler = async () => {
@@ -163,7 +202,8 @@ const ler = async () => {
     assinatura = r.assinatura
     pessoa.value = achado
     estado.value = 'confirmar'
-    timerEstado = setTimeout(voltarAProcurar, TEMPO_CONFIRMAR)
+    clearTimeout(timerEstado)
+    timerEstado = setTimeout(voltarAEspera, TEMPO_CONFIRMAR)
   } catch (e) {
     pausaAte = Date.now() + ESPERA_NAO_RECONHECIDO
     dica.value =
@@ -183,11 +223,12 @@ const loop = async () => {
 }
 
 const mostrarFeito = (ret) => {
-  clearTimeout(timerEstado)
+  limpar()
   batida.value = ret
   estado.value = 'feito'
+  desligarCamera()
   new Audio('/sucesso.mp3').play().catch(() => {})
-  timerEstado = setTimeout(voltarAProcurar, TEMPO_FEITO)
+  timerEstado = setTimeout(voltarAEspera, TEMPO_FEITO)
 }
 
 const avisarErro = (e, padrao) => {
@@ -208,7 +249,7 @@ const bater = async () => {
     mostrarFeito(ret)
   } catch (e) {
     avisarErro(e, 'Não consegui registrar o ponto.')
-    voltarAProcurar()
+    voltarAEspera()
   }
 }
 
@@ -217,21 +258,20 @@ const dialogSenha = ref(false)
 const usuario = ref('')
 const senha = ref('')
 
+// a câmera liga com a janela, sem ler rosto, para a foto que vai junto da batida
 const abrirSenha = () => {
-  clearTimeout(timerEstado)
+  limpar()
+  estado.value = 'espera'
   usuario.value = ''
   senha.value = ''
   dialogSenha.value = true
-}
-
-const naoSouEu = () => {
-  voltarAProcurar()
-  abrirSenha()
+  ligarCamera()
 }
 
 const baterComSenha = async () => {
   if (sPonto.salvando) return
   try {
+    if (abrindo) await abrindo
     const foto = await fotoDaCamera()
     const ret = await sPonto.baterComSenha({
       usuario: usuario.value,
@@ -251,7 +291,7 @@ const baterComSenha = async () => {
 const fecharSenha = () => {
   usuario.value = ''
   senha.value = ''
-  if (estado.value !== 'feito') voltarAProcurar()
+  if (estado.value !== 'feito') voltarAEspera()
 }
 
 // ---- tela acesa ----
@@ -288,9 +328,8 @@ onMounted(async () => {
   if (!habilitado.value) return
   localizar()
   timerLocalizacao = setInterval(localizar, TEMPO_LOCALIZACAO)
-  await ligarCamera()
   await carregarReconhecimento()
-  estado.value = 'procurando'
+  if (estado.value === 'carregando') estado.value = 'espera'
   loop()
 })
 
@@ -383,18 +422,37 @@ onUnmounted(() => {
           />
 
           <div
-            v-if="erroCamera"
-            class="absolute-full flex flex-center text-white text-h6 text-center q-pa-lg"
-          >
-            {{ erroCamera }}
-          </div>
-
-          <div
-            v-else-if="estado === 'carregando'"
-            class="absolute-full column flex-center text-white"
+            v-if="estado === 'carregando'"
+            class="absolute-full column flex-center bg-white text-grey-7"
           >
             <q-spinner size="48px" />
             <div class="text-subtitle1 q-mt-md">Preparando o reconhecimento…</div>
+          </div>
+
+          <!-- espera: a câmera desligada e o cartão inteiro é o botão (TASK-369) -->
+          <div
+            v-else-if="estado === 'espera' && erroHuman"
+            class="absolute-full column flex-center bg-white text-center q-pa-lg"
+          >
+            <q-icon name="face_retouching_off" color="grey-5" size="120px" />
+            <div class="text-h6 text-grey-8 q-mt-md">{{ erroHuman }}</div>
+            <q-btn
+              flat
+              color="primary"
+              icon="refresh"
+              label="Tentar de novo"
+              class="q-mt-md"
+              @click="carregarReconhecimento"
+            />
+          </div>
+          <div
+            v-else-if="estado === 'espera'"
+            v-ripple
+            class="absolute-full column flex-center bg-white text-center cursor-pointer q-pa-lg"
+            @click="abrirCamera"
+          >
+            <q-icon name="face" color="primary" size="160px" />
+            <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">Toque para bater o ponto</div>
           </div>
 
           <!-- reconhecido: confirma o nome (centrado; se não couber, rola sem cortar o topo) -->
@@ -407,7 +465,7 @@ onUnmounted(() => {
               <MgAvatar
                 :url="pessoa.foto"
                 :nome="pessoa.nome"
-                size="160px"
+                size="320px"
                 retrato
                 class="bg-grey-4 text-grey-7"
               >
@@ -425,12 +483,13 @@ onUnmounted(() => {
                   @click="bater"
                 />
                 <q-btn
-                  flat
-                  size="lg"
-                  color="grey-8"
-                  label="Não sou eu"
+                  unelevated
+                  size="xl"
+                  color="negative"
+                  icon="close"
+                  label="Cancelar"
                   :disable="sPonto.salvando"
-                  @click="naoSouEu"
+                  @click="voltarAEspera"
                 />
               </div>
             </div>
@@ -446,30 +505,32 @@ onUnmounted(() => {
               <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ batida.nome }}</div>
               <div class="text-h2 text-weight-bold text-positive q-mt-sm">{{ batida.hora }}</div>
               <div class="text-subtitle1 text-grey-7 q-mt-sm">
-                Ponto registrado · NSR {{ String(batida.nsr).padStart(9, '0') }}
+                <!-- o toque duplo: o servidor devolve a batida de antes, com o mesmo NSR -->
+                {{ batida.repetida ? 'Esse ponto já estava registrado' : 'Ponto registrado' }}
+                · NSR {{ String(batida.nsr).padStart(9, '0') }}
               </div>
               <div class="text-caption text-grey-6 q-mt-xs">
                 O comprovante fica no Meu Painel e vai por e-mail.
               </div>
+              <q-btn
+                unelevated
+                size="lg"
+                color="primary"
+                label="Continuar"
+                class="q-mt-xl"
+                @click="voltarAEspera"
+              />
             </div>
           </div>
 
-          <!-- procurando -->
+          <!-- procurando: a câmera ligada, por até TEMPO_LEITURA -->
           <div
             v-else-if="estado === 'procurando'"
-            class="absolute-bottom text-center text-white text-h6 q-pa-md bg-black"
+            class="absolute-bottom row items-center justify-center text-white text-h6 q-pa-md bg-black"
             style="opacity: 0.7"
           >
-            {{ erroHuman || dica }}
-            <q-btn
-              v-if="erroHuman"
-              flat
-              color="white"
-              icon="refresh"
-              label="Tentar de novo"
-              class="q-ml-md"
-              @click="carregarReconhecimento"
-            />
+            {{ erroCamera || dica }}
+            <q-btn flat color="white" label="Cancelar" class="q-ml-md" @click="voltarAEspera" />
           </div>
         </div>
 
