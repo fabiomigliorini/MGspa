@@ -343,7 +343,7 @@ const routes = [
   {
     path: '/:catchAll(.*)*',
     name: 'ErrorNotFound',
-    component: () => import('pages/ErrorNotFound.vue'),
+    component: () => import('@components/MgErrorNotFound.vue'),
   },
 ]
 

@@ -1,11 +1,11 @@
 ---
 id: TASK-21
 title: 'Limpar código, endpoints e scripts sem uso'
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-24 12:38'
+updated_date: '2026-12-24 12:56'
 labels:
   - api
   - components
@@ -29,7 +29,7 @@ Origem: notas/todo.md — bloco pendente (endpoints de nota-fiscal sem uso). Amp
 - [x] #3 Classes PHP sem uso ou duplicadas
 - [x] #4 Endpoints obsoletos (rota sem uso no front), a começar pelas 6 de transferência da nota-fiscal
 - [x] #5 Componentes e arquivos do front sem uso
-- [ ] #6 Componentes duplicados entre os apps passam para @components
+- [x] #6 Componentes duplicados entre os apps passam para @components
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -60,4 +60,6 @@ Correção da parte 6b (23/12): no painel de filtros das Marcas do estoque, os m
 Complemento da parte 4b (24/12, a pedido): 10 rotas que apontavam para método inexistente (erro 500 em qualquer chamada, desde a migração de maio) saíram. permissao fica só com index, store e destroy; estoque-estatistica só com show; imagem só com store e update, e sai o DELETE imagem/{id}/inativo (ativar não existe; o POST inativar fica). O que o quasar v1 usa continua: POST imagem, PUT imagem/{id}, POST imagem/{id}/inativo e GET estoque-estatistica/{id}. Testado: nenhuma rota aponta para método inexistente (1494 rotas), as que ficaram respondem (permissao, estoque-estatistica/{id}) e as tiradas dão 404/405; nenhuma chamada dos apps perdeu a rota.
 
 Complemento da parte 1 (24/12, a pedido): saíram api/scripts/smoke-test.sh e smoke-token.php, da migração de maio (chamavam todas as rotas GET sem parâmetro; o smoke-token criava um token de acesso novo a cada rodada). Ninguém referencia os dois.
+
+Parte 6c (24/12): a página 404 (ErrorNotFound, 5 versões nos 7 apps) virou @components/MgErrorNotFound.vue na versão do atendimento, escolhida pelo Fábio: fundo cinza, 'Página não encontrada.' e o botão Início. Os 7 routes.js apontam para ela. A validação do MgFilterGroup ficou com os meus testes (pedido dele, no celular). Testado: eslint e prettier limpos, build pwa dos 7 apps numa cópia só com estas mudanças, e no navegador (dev) a 404 de cada app mostra o texto novo, sem erro no console, e o Início leva à home do app.
 <!-- SECTION:NOTES:END -->

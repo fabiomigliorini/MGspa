@@ -565,7 +565,7 @@ const routes = [
   {
     path: '/:catchAll(.*)*',
     name: 'error404',
-    component: () => import('pages/ErrorNotFound.vue'),
+    component: () => import('@components/MgErrorNotFound.vue'),
   },
 ]
 
