@@ -3,6 +3,7 @@ import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -320,6 +321,15 @@ const ocorrencias = (d) => {
   if (d.escala?.compensacao === 'P') o.push({ texto: 'Paga', cls: 'text-grey-8' })
   if (d.escala?.compensacao === 'F') o.push({ texto: 'Folga a mais', cls: 'text-grey-8' })
   for (const b of d.batidas || []) {
+    // a batida com usuário e senha que falta conferir: só o RH abre as ocorrências
+    if (rh.value && b.aconferir) {
+      o.push({
+        texto: `Batida ${b.hora} a conferir`,
+        cls: 'text-orange-8',
+        alerta: true,
+        to: { name: 'pontoOcorrencias' },
+      })
+    }
     if (b.origem === 'I') {
       o.push({ texto: `Incluída ${b.hora}: ${b.motivo}`, cls: 'text-grey-8' })
     } else if (b.forcada === true) {
@@ -614,9 +624,10 @@ onMounted(carregar)
           <template v-else-if="ponto">
             <!-- CABEÇALHO -->
             <div class="row items-center no-wrap q-mb-sm">
-              <q-avatar color="primary" text-color="white">
-                {{ (col.pessoa || '?').charAt(0) }}
-              </q-avatar>
+              <MgAvatarPessoa
+                :codpessoa="col.codpessoa"
+                :size="$q.screen.lt.sm ? '72px' : '96px'"
+              />
               <div class="col q-ml-md overflow-hidden">
                 <div class="text-h5 ellipsis">
                   <router-link
@@ -1033,7 +1044,11 @@ onMounted(carregar)
                     <div v-if="ocorrencias(d).length" class="text-caption ellipsis">
                       <template v-for="(o, k) in ocorrencias(d)" :key="k">
                         <span v-if="k" class="text-grey-6"> · </span>
-                        <span :class="o.cls">
+                        <router-link v-if="o.to" :to="o.to" :class="o.cls" @click.stop>
+                          <q-icon v-if="o.alerta" name="warning" color="orange-8" size="13px" />
+                          {{ o.texto }}
+                        </router-link>
+                        <span v-else :class="o.cls">
                           <q-icon v-if="o.alerta" name="warning" color="orange-8" size="13px" />
                           {{ o.texto }}
                         </span>
