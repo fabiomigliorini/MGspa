@@ -304,6 +304,9 @@ class EscalaVisaoService
                             ? (int) $dia->antecedencia : null,
                         'avisos' => [],
                         'feriado' => isset($feriados[$data]),
+                        // o horário padrão do dia da semana: o "Marcar folgas" volta o dia para
+                        // Trabalha com ele (TASK-366); domingo não tem
+                        'padrao' => $c->horario[$i + 1] ?? [],
                     ];
                     if ($mot) {
                         $horarioOntem = null;

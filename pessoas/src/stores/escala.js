@@ -158,6 +158,11 @@ export const escalaStore = defineStore('escala', {
       )
     },
 
+    // o toque do "Marcar folgas" na semana (TASK-366): o mesmo PUT, sem aviso a cada toque
+    marcarDia(payload) {
+      return this.pedir(() => api.put('v1/escala/dia', payload), 'Erro ao salvar o dia')
+    },
+
     trocar(payload) {
       return this.pedir(
         () => api.post('v1/escala/dia/troca', payload),

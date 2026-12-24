@@ -178,6 +178,34 @@ const novaDiaria = (u) => {
 
 const dialogCientes = ref(false)
 
+// --- marcar folgas (TASK-366): com o modo ligado, o toque troca Trabalha ↔ Folga de segunda
+// a sábado, e Trabalha volta com o horário padrão; domingo, feriado e afastamento abrem a
+// janela do dia, como com o modo desligado ---
+
+const marcandoFolgas = ref(false)
+const celulaSalvando = ref(null)
+
+const trocaNoToque = (cel, i) => i < 6 && !cel.afastamento && !cel.feriado && cel.tipo !== 'H'
+
+const tocarCelula = async (u, c, cel, i) => {
+  if (!marcandoFolgas.value || !u.podeeditar || !trocaNoToque(cel, i)) {
+    abrirDia(c.codcolaborador, cel.data)
+    return
+  }
+  // um toque por vez, da gravação até a semana recarregada: antes disso a célula está velha
+  if (celulaSalvando.value) return
+  const tipo = cel.tipo === 'F' ? 'T' : 'F'
+  celulaSalvando.value = `${c.codcolaborador}|${cel.data}`
+  const ret = await sEscala.marcarDia({
+    codcolaborador: c.codcolaborador,
+    data: cel.data,
+    tipo,
+    horario: tipo === 'T' ? cel.padrao : null,
+  })
+  if (ret) await carregar()
+  celulaSalvando.value = null
+}
+
 watch(inicio, carregar)
 onMounted(() => {
   carregar()
@@ -328,6 +356,18 @@ onMounted(() => {
                     dense
                     round
                     size="sm"
+                    :color="marcandoFolgas ? 'primary' : 'grey-7'"
+                    :class="marcandoFolgas ? 'bg-blue-1' : ''"
+                    icon="event_busy"
+                    @click="marcandoFolgas = !marcandoFolgas"
+                  >
+                    <q-tooltip>Marcar folgas</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
                     color="primary"
                     icon="add"
                     @click="novaDiaria(u)"
@@ -336,6 +376,20 @@ onMounted(() => {
                   </q-btn>
                 </template>
               </q-item-label>
+
+              <div
+                v-if="marcandoFolgas && u.podeeditar"
+                class="row items-center no-wrap q-px-md q-py-sm bg-blue-1 text-blue-9"
+              >
+                <q-icon name="touch_app" size="20px" class="q-mr-sm" />
+                <div class="col">
+                  Marcando folgas: toque no dia para trocar Trabalha ↔ Folga.
+                  <span class="text-caption text-grey-7">
+                    Domingo, feriado e afastamento continuam na janela do dia.
+                  </span>
+                </div>
+                <q-btn flat label="Concluir" color="primary" @click="marcandoFolgas = false" />
+              </div>
 
               <q-markup-table flat wrap-cells separator="cell">
                 <thead>
@@ -399,13 +453,18 @@ onMounted(() => {
                         </div>
                       </td>
                       <td
-                        v-for="cel in c.dias"
+                        v-for="(cel, i) in c.dias"
                         :key="cel.data"
                         class="text-center cursor-pointer"
                         :class="classeCelula(cel)"
-                        @click="abrirDia(c.codcolaborador, cel.data)"
+                        @click="tocarCelula(u, c, cel, i)"
                       >
-                        <template v-if="cel.afastamento">{{ cel.afastamento }}</template>
+                        <q-spinner
+                          v-if="celulaSalvando === `${c.codcolaborador}|${cel.data}`"
+                          color="primary"
+                          size="20px"
+                        />
+                        <template v-else-if="cel.afastamento">{{ cel.afastamento }}</template>
                         <template v-else-if="!cel.codpontodia">—</template>
                         <template v-else-if="cel.tipo === 'F'">Folga</template>
                         <template v-else-if="cel.tipo === 'H'">Feriado</template>
