@@ -30,6 +30,8 @@ class MidiaService
 {
     // qualidade do original quando ele precisa ser regravado (reduzido ao teto)
     const QUALIDADE_ORIGINAL = 90;
+    // qualidade do original compacto (MidiaTipo::compacto), sempre em WebP
+    const QUALIDADE_COMPACTA = 60;
     // qualidade dos tamanhos gerados
     const QUALIDADE_TAMANHO = 82;
     // dias na lixeira antes de apagar de vez
@@ -83,6 +85,9 @@ class MidiaService
             'image/webp' => 'webp',
             default => throw new Exception('A imagem precisa ser JPG, PNG ou WebP.'),
         };
+        if ($tipo->compacto()) {
+            $extensao = 'webp';
+        }
 
         $imagem = static::manager()->decodePath($arquivo);
         $imagem->orient();
@@ -96,7 +101,8 @@ class MidiaService
         $destino = static::caminhoOriginal($midia);
 
         // regrava sempre, mesmo dentro do teto: e' o que tira o EXIF
-        static::gravar(static::codificarOriginal($imagem, $extensao), $destino);
+        $qualidade = $tipo->compacto() ? self::QUALIDADE_COMPACTA : self::QUALIDADE_ORIGINAL;
+        static::gravar(static::codificarOriginal($imagem, $extensao, $qualidade), $destino);
 
         $midia->largura = $imagem->width();
         $midia->altura = $imagem->height();
@@ -105,12 +111,12 @@ class MidiaService
         return $midia;
     }
 
-    private static function codificarOriginal(ImageInterface $imagem, string $extensao): EncodedImageInterface
+    private static function codificarOriginal(ImageInterface $imagem, string $extensao, int $qualidade): EncodedImageInterface
     {
         return $imagem->encode(match ($extensao) {
             'png' => new PngEncoder(),
-            'webp' => new WebpEncoder(quality: self::QUALIDADE_ORIGINAL),
-            default => new JpegEncoder(quality: self::QUALIDADE_ORIGINAL),
+            'webp' => new WebpEncoder(quality: $qualidade),
+            default => new JpegEncoder(quality: $qualidade),
         });
     }
 

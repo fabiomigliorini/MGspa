@@ -15,12 +15,14 @@ use Mg\Ocorrencia\OcorrenciaService;
  * aparelho da loja, com a foto de quem bateu e a do cadastro, para conferir. O
  * Conferir e o Reabrir são os do livro de ocorrências (TASK-205).
  *
- * A foto da batida sai 60 dias depois de conferida (ponto:limpar-batidas).
+ * Tirar a batida da conta no ponto rejeita a ocorrência, com o motivo da exclusão;
+ * voltar a batida para a conta a deixa pendente de novo. A rejeição se lê da batida
+ * (tblbatida.desconsiderada, motivo, tratamento), não é copiada para a ocorrência.
+ *
+ * A foto da batida fica 5 anos, pequena (ponto:limpar-batidas, MidiaTipo::compacto).
  */
 class PontoOcorrenciaService
 {
-    const DIAS_FOTO = 60;
-
     public static function autoriza(): void
     {
         abort_unless(E::ehRh(), 403, 'Só o RH confere as ocorrências do ponto.');
@@ -37,16 +39,20 @@ class PontoOcorrenciaService
         }
         switch ($filtros['situacao'] ?? 'pendente') {
             case 'pendente':
-                $where[] = 'o.conferencia is null';
+                $where[] = 'o.conferencia is null and b.desconsiderada is not true';
                 break;
             case 'conferida':
-                $where[] = 'o.conferencia is not null';
+                $where[] = 'o.conferencia is not null and b.desconsiderada is not true';
+                break;
+            case 'rejeitada':
+                $where[] = 'b.desconsiderada is true';
                 break;
         }
         $where = implode(' and ', $where);
-        $total = DB::selectOne("select count(*) as total from tblocorrencia o where {$where}", $params)->total;
+        $total = DB::selectOne("select count(*) as total from tblocorrencia o
+            join tblbatida b on (b.codbatida = o.codigo) where {$where}", $params)->total;
         $regs = DB::select(static::sql() . " where {$where}
-            order by (o.conferencia is not null), b.batida desc, o.codocorrencia desc
+            order by (o.conferencia is not null or b.desconsiderada is true), b.batida desc, o.codocorrencia desc
             limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
         return [
             'data' => static::linhas($regs),
@@ -67,6 +73,17 @@ class PontoOcorrenciaService
         return static::linhas([$reg])[0];
     }
 
+    /** Conferir a ocorrência de batida fora da conta: recusa, ela está rejeitada. */
+    public static function recusaRejeitada(Ocorrencia $oc): void
+    {
+        $fora = DB::selectOne('select desconsiderada from tblbatida where codbatida = :cod', ['cod' => $oc->codigo]);
+        abort_if(
+            $fora && $fora->desconsiderada === true,
+            422,
+            'A batida está fora da conta no ponto: a ocorrência está rejeitada. Para conferir, volte a batida para a conta.'
+        );
+    }
+
     public static function ocorrencia(int $codocorrencia): Ocorrencia
     {
         static::autoriza();
@@ -82,6 +99,7 @@ class PontoOcorrenciaService
                 o.codfilial, f.filial, o.codpdv, pdv.apelido as aparelho, u.usuario,
                 uc.usuario as usuarioconferencia,
                 b.codbatida, b.batida, b.nsr, b.codmidia, b.latitude, b.longitude, b.precisao,
+                b.desconsiderada, b.motivo as motivobatida, b.tratamento, ut.usuario as usuariotratamento,
                 d.codcolaborador, p.codpessoa, p.pessoa, p.fantasia, pm.codmidia as codmidiacadastro,
                 (select pe.codperiodo from tblperiodo pe
                     where d.data between pe.periodoinicial::date and pe.periodofinal::date
@@ -96,6 +114,7 @@ class PontoOcorrenciaService
             left join tblpdv pdv on (pdv.codpdv = o.codpdv)
             left join tblusuario u on (u.codusuario = o.codusuario)
             left join tblusuario uc on (uc.codusuario = o.codusuarioconferencia)
+            left join tblusuario ut on (ut.codusuario = b.codusuariotratamento)
         ';
     }
 
@@ -131,11 +150,16 @@ class PontoOcorrenciaService
             'conferencia' => $r->conferencia ? Carbon::parse($r->conferencia)->toIso8601String() : null,
             'usuarioconferencia' => $r->usuarioconferencia,
             'observacao' => $r->observacao,
+            // a batida fora da conta no ponto: a ocorrência está rejeitada, com o motivo da exclusão
+            'rejeicao' => $r->desconsiderada === true ? [
+                'tratamento' => $r->tratamento ? Carbon::parse($r->tratamento)->toIso8601String() : null,
+                'usuario' => $r->usuariotratamento,
+                'motivo' => $r->motivobatida,
+            ] : null,
             // as conferências desfeitas, com o motivo (TASK-371)
             'reaberturas' => $reaberturas[$r->codocorrencia] ?? [],
-            // a foto sai 60 dias depois de conferida
-            'fotoate' => $r->conferencia
-                ? Carbon::parse($r->conferencia)->addDays(static::DIAS_FOTO)->toDateString() : null,
+            // a foto sai 5 anos depois da batida
+            'fotoate' => Carbon::parse($r->batida)->addYears(PontoBatidaLimparCommand::ANOS)->toDateString(),
             'criacao' => Carbon::parse($r->criacao)->toIso8601String(),
         ], $regs);
     }

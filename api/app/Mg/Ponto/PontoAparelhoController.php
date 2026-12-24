@@ -106,7 +106,7 @@ class PontoAparelhoController extends Controller
     {
         $filtros = $request->validate([
             'codfilial' => 'nullable|integer',
-            'situacao' => 'nullable|in:pendente,conferida,todas',
+            'situacao' => 'nullable|in:pendente,conferida,rejeitada,todas',
             'page' => 'nullable|integer|min:1',
         ]);
         return PontoOcorrenciaService::listagem($filtros, (int) ($filtros['page'] ?? 1));
@@ -122,6 +122,7 @@ class PontoAparelhoController extends Controller
     {
         $dados = $request->validate(['observacao' => 'nullable|string|max:500']);
         $oc = PontoOcorrenciaService::ocorrencia($id);
+        PontoOcorrenciaService::recusaRejeitada($oc);
         DB::transaction(fn() => OcorrenciaService::conferir($oc, $dados['observacao'] ?? null));
         return ['data' => PontoOcorrenciaService::carregar($id)];
     }

@@ -6,12 +6,11 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Mg\Midia\Midia;
 use Mg\Midia\MidiaService;
-use Mg\Ocorrencia\OcorrenciaService;
 
 /**
  * Agendado todo dia (TASK-313), para as batidas do aparelho da loja:
- * - a foto da batida com senha sai 60 dias depois de o RH conferir a ocorrência;
- * - a localização sai depois de 5 anos (o prazo para reclamar na Justiça do Trabalho);
+ * - a foto da batida com senha e a localização saem depois de 5 anos (o prazo para
+ *   reclamar na Justiça do Trabalho); a foto já entra pequena (MidiaTipo::compacto);
  * - quem saiu da empresa sai do REP-P: registro 5 "E" no ARP.
  * A batida continua.
  */
@@ -21,7 +20,7 @@ class PontoBatidaLimparCommand extends Command
 
     protected $description = 'Apaga a foto e a localização vencidas das batidas do dispositivo e tira do REP-P quem saiu';
 
-    const ANOS_LOCALIZACAO = 5;
+    const ANOS = 5;
 
     public function handle(): int
     {
@@ -36,11 +35,9 @@ class PontoBatidaLimparCommand extends Command
         $regs = DB::select('
             SELECT b.codbatida, b.codmidia
             FROM tblbatida b
-            JOIN tblocorrencia o ON o.tabela = \'tblbatida\' AND o.codigo = b.codbatida
-                AND o.tipo IN (' . implode(',', OcorrenciaService::TIPOS_PONTO) . ')
             WHERE b.codmidia IS NOT NULL
-              AND o.conferencia < now() - make_interval(days => :dias)
-        ', ['dias' => PontoOcorrenciaService::DIAS_FOTO]);
+              AND b.batida < now() - make_interval(years => :anos)
+        ', ['anos' => static::ANOS]);
         foreach ($regs as $r) {
             DB::transaction(function () use ($r) {
                 DB::update('UPDATE tblbatida SET codmidia = NULL WHERE codbatida = :cod', ['cod' => $r->codbatida]);
@@ -59,7 +56,7 @@ class PontoBatidaLimparCommand extends Command
             WHERE origem = \'P\'
               AND batida < now() - make_interval(years => :anos)
               AND (latitude IS NOT NULL OR longitude IS NOT NULL OR precisao IS NOT NULL)
-        ', ['anos' => static::ANOS_LOCALIZACAO]);
+        ', ['anos' => static::ANOS]);
     }
 
     /** O empregado do REP-P (último registro 5 não é "E") sem contrato hoje que bata ponto na filial. */

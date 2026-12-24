@@ -373,10 +373,11 @@ class PontoService
                     AS relogioponto,
                 b.tratamento, ut.usuario AS usuariotratamento,
                 b.criacao, uc.usuario AS usuariocriacao,
-                -- a batida com usuário e senha que o RH ainda não conferiu (TASK-313)
-                EXISTS (SELECT 1 FROM tblocorrencia o
+                -- a batida com usuário e senha que o RH ainda não conferiu (TASK-313); fora
+                -- da conta, a ocorrência está rejeitada
+                (b.desconsiderada IS NOT TRUE AND EXISTS (SELECT 1 FROM tblocorrencia o
                     WHERE o.tipo IN ({$tiposOcorrencia}) AND o.tabela = 'tblbatida'
-                      AND o.codigo = b.codbatida AND o.conferencia IS NULL) AS aconferir
+                      AND o.codigo = b.codbatida AND o.conferencia IS NULL)) AS aconferir
             FROM tblbatida b
             LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto

@@ -8,14 +8,15 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
-import { formataCodigo, formataData, formataTimestamp } from '@components/formatters'
+import { formataCodigo, formataTimestamp } from '@components/formatters'
+import { hoje } from '@components/utils/datas'
 import { dialogReabrir } from '@components/ocorrencia.js'
 import { useAuthStore } from 'src/stores'
 import { pontoAparelhoStore } from 'stores/pontoAparelho'
 
 // Ocorrências do ponto (TASK-313): quem bateu o ponto no aparelho da loja com usuário e senha,
 // porque o rosto não conferiu. O RH compara a foto da batida com a do cadastro e confere. A foto
-// da batida sai 60 dias depois de conferida.
+// da batida fica 5 anos, pequena.
 
 const $q = useQuasar()
 const user = useAuthStore()
@@ -27,6 +28,7 @@ const rh = computed(() => user.temPermissao('Recursos Humanos'))
 const opcoesSituacao = [
   { label: 'Pendentes', value: 'pendente' },
   { label: 'Conferidas', value: 'conferida' },
+  { label: 'Rejeitadas', value: 'rejeitada' },
   { label: 'Todas', value: 'todas' },
 ]
 
@@ -96,7 +98,7 @@ onMounted(() => {
         <div class="q-pa-md" style="max-width: 1086px; margin: auto">
           <div class="text-caption text-grey-7 q-mb-md">
             Batidas com usuário e senha no dispositivo. Compare a foto da batida com a do cadastro e
-            confira; a foto da batida sai 60 dias depois de conferida.
+            confira; a foto da batida fica guardada por 5 anos.
           </div>
 
           <q-card flat bordered class="q-mb-md">
@@ -145,31 +147,34 @@ onMounted(() => {
                       >
                         <q-tooltip>Ir para o Ponto</q-tooltip>
                       </q-btn>
-                      <q-btn
-                        v-if="oc.conferencia"
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="undo"
-                        :loading="salvando && aberta?.codocorrencia === oc.codocorrencia"
-                        @click="reabrir(oc)"
-                      >
-                        <q-tooltip>Reabrir</q-tooltip>
-                      </q-btn>
-                      <q-btn
-                        v-else
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="task_alt"
-                        @click="abrirConferir(oc)"
-                      >
-                        <q-tooltip>Conferir</q-tooltip>
-                      </q-btn>
+                      <!-- rejeitada (a batida saiu da conta): volta a valer pelo ponto, no calendário -->
+                      <template v-if="!oc.rejeicao">
+                        <q-btn
+                          v-if="oc.conferencia"
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="grey-7"
+                          icon="undo"
+                          :loading="salvando && aberta?.codocorrencia === oc.codocorrencia"
+                          @click="reabrir(oc)"
+                        >
+                          <q-tooltip>Reabrir</q-tooltip>
+                        </q-btn>
+                        <q-btn
+                          v-else
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          color="grey-7"
+                          icon="task_alt"
+                          @click="abrirConferir(oc)"
+                        >
+                          <q-tooltip>Conferir</q-tooltip>
+                        </q-btn>
+                      </template>
                     </div>
                   </q-item-label>
 
@@ -188,7 +193,7 @@ onMounted(() => {
                         style="aspect-ratio: 1"
                       >
                         <q-icon name="no_photography" size="32px" />
-                        {{ oc.conferencia ? 'Foto já apagada' : 'Sem foto' }}
+                        {{ oc.fotoate < hoje() ? 'Foto já apagada' : 'Sem foto' }}
                       </div>
                       <div class="text-caption text-grey-7 text-center">Na batida</div>
                     </div>
@@ -284,8 +289,26 @@ onMounted(() => {
                         >
                           {{ oc.observacao }}
                         </q-item-label>
-                        <q-item-label v-if="oc.foto" caption>
-                          A foto da batida sai em {{ formataData(oc.fotoate) }}
+                      </q-item-section>
+                    </q-item>
+
+                    <q-item v-if="oc.rejeicao">
+                      <q-item-section avatar>
+                        <q-icon name="block" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>
+                          {{ formataTimestamp(oc.rejeicao.tratamento) }} · {{ oc.rejeicao.usuario }}
+                        </q-item-label>
+                        <q-item-label caption
+                          >Rejeitada: a batida saiu da conta no ponto</q-item-label
+                        >
+                        <q-item-label
+                          v-if="oc.rejeicao.motivo"
+                          class="text-grey-8"
+                          style="white-space: pre-line"
+                        >
+                          {{ oc.rejeicao.motivo }}
                         </q-item-label>
                       </q-item-section>
                     </q-item>

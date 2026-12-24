@@ -35,6 +35,15 @@ enum MidiaTipo: string
     }
 
     /**
+     * O original compacto: WebP de qualidade baixa, em vez do formato em que
+     * veio. A foto da batida fica guardada 5 anos (ponto:limpar-batidas).
+     */
+    public function compacto(): bool
+    {
+        return $this === self::BATIDA;
+    }
+
+    /**
      * Teto do lado maior do original, em pixels.
      */
     public function teto(): int
@@ -42,7 +51,8 @@ enum MidiaTipo: string
         return match ($this) {
             self::PESSOA => 2048,
             self::LOGOTIPO => 1024,
-            self::BATIDA => 1024,
+            // fica guardada 5 anos: so' o bastante para reconhecer quem bateu
+            self::BATIDA => 640,
             self::GRUPOECONOMICO => 1024,
         };
     }
