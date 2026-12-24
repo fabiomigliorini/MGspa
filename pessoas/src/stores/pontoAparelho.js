@@ -72,10 +72,12 @@ export const pontoAparelhoStore = defineStore('pontoAparelho', {
       }
     },
 
-    async reabrir(codocorrencia) {
+    async reabrir(codocorrencia, justificativa) {
       this.salvando = true
       try {
-        const ret = await api.delete(`v1/ponto/ocorrencia/${codocorrencia}/conferencia`)
+        const ret = await api.delete(`v1/ponto/ocorrencia/${codocorrencia}/conferencia`, {
+          data: { justificativa },
+        })
         this.trocar(ret.data.data)
         notificaOk('Ocorrência reaberta')
         return ret.data.data

@@ -94,10 +94,12 @@ export const useOcorrenciaStore = defineStore(
       }
     }
 
-    async function reabrir(codocorrencia) {
+    async function reabrir(codocorrencia, justificativa) {
       salvando.value = true
       try {
-        const { data } = await api.delete(`v1/ocorrencia/${codocorrencia}/conferir`)
+        const { data } = await api.delete(`v1/ocorrencia/${codocorrencia}/conferir`, {
+          data: { justificativa },
+        })
         substituir(data.data)
         notifySuccess('Reaberta')
         return data.data

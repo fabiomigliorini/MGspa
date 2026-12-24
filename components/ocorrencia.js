@@ -66,3 +66,21 @@ export const VISUAL = {
 }
 
 export const visual = (oc) => VISUAL[oc.tipo] ?? { icone: 'help_outline', cor: 'grey-6' }
+
+// Reabrir a conferência pede a justificativa, que fica no histórico da ocorrência (TASK-371). O
+// mínimo de 15 caracteres é o da reabertura do negócio. Devolve a janela: quem chama faz o .onOk.
+export const dialogReabrir = ($q) =>
+  $q.dialog({
+    title: 'Reabrir a conferência',
+    message:
+      'Descreva o motivo da reabertura, com no mínimo 15 caracteres. Ele fica no histórico da ocorrência.',
+    prompt: {
+      model: '',
+      isValid: (val) => val.trim().length > 14,
+      outlined: true,
+      type: 'text',
+      maxlength: 300,
+    },
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Reabrir', color: 'primary', flat: true },
+  })

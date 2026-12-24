@@ -5,14 +5,16 @@
 // financeiro são estado: não têm auditoria.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { useOcorrenciaStore } from 'src/stores/ocorrenciaStore'
 import MgAuditoriaItem from '@components/MgAuditoriaItem.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
 import MgOcorrenciaItem from '@components/MgOcorrenciaItem.vue'
-import { visual } from '@components/ocorrencia.js'
+import { dialogReabrir, visual } from '@components/ocorrencia.js'
 
+const $q = useQuasar()
 const route = useRoute()
 const store = useOcorrenciaStore()
 const { ocorrencia, loading, salvando } = storeToRefs(store)
@@ -35,6 +37,11 @@ const conferir = async () => {
   if (await store.conferir(oc.value.codocorrencia, observacao.value)) {
     dialogConferir.value = false
   }
+}
+
+// reabrir: o motivo vai para o histórico da ocorrência (TASK-371)
+const reabrir = () => {
+  dialogReabrir($q).onOk((justificativa) => store.reabrir(oc.value.codocorrencia, justificativa))
 }
 
 onMounted(() => store.carregar(codocorrencia.value))
@@ -63,7 +70,7 @@ watch(codocorrencia, (cod) => cod && store.carregar(cod))
             color="grey-7"
             icon="undo"
             :loading="salvando"
-            @click="store.reabrir(oc.codocorrencia)"
+            @click="reabrir"
           >
             <q-tooltip>Reabrir</q-tooltip>
           </q-btn>

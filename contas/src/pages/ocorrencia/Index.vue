@@ -4,11 +4,14 @@
 // As auditorias amarradas a cada uma ficam na tela da ocorrência.
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { useOcorrenciaStore } from 'src/stores/ocorrenciaStore'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
 import MgOcorrenciaItem from '@components/MgOcorrenciaItem.vue'
+import { dialogReabrir } from '@components/ocorrencia.js'
 
+const $q = useQuasar()
 const store = useOcorrenciaStore()
 const route = useRoute()
 
@@ -32,6 +35,11 @@ const conferir = async () => {
   if (await store.conferir(ocorrencia.value.codocorrencia, observacao.value)) {
     dialogConferir.value = false
   }
+}
+
+// reabrir: o motivo vai para o histórico da ocorrência (TASK-371)
+const reabrir = (oc) => {
+  dialogReabrir($q).onOk((justificativa) => store.reabrir(oc.codocorrencia, justificativa))
 }
 
 // filtro vindo na URL (ex.: o painel da filial) parte do padrão, para a lista bater com a contagem
@@ -90,7 +98,7 @@ onMounted(() => {
                   color="grey-7"
                   icon="undo"
                   :loading="store.salvando"
-                  @click.prevent.stop="store.reabrir(oc.codocorrencia)"
+                  @click.prevent.stop="reabrir(oc)"
                 >
                   <q-tooltip>Reabrir</q-tooltip>
                 </q-btn>

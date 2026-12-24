@@ -51,6 +51,8 @@ class AuditoriaService
     const TIPO_PRIORIDADE_ALTERADA = 24;
     // requisicao com divergencias reaberta pelo gerente, desfazendo o Finalizar (TASK-55)
     const TIPO_REQUISICAO_REABERTA = 25;
+    // ocorrencia conferida reaberta, com o motivo; o antes guarda a conferencia desfeita (TASK-371)
+    const TIPO_OCORRENCIA_REABERTA = 26;
 
     const TIPOS = [
         self::TIPO_DATA_ALTERADA => 'Data alterada',
@@ -78,6 +80,7 @@ class AuditoriaService
         self::TIPO_PAGAMENTO_INTEGRADO_CANCELADO => 'Pagamento integrado cancelado',
         self::TIPO_PRIORIDADE_ALTERADA => 'Prioridade alterada',
         self::TIPO_REQUISICAO_REABERTA => 'Requisição reaberta',
+        self::TIPO_OCORRENCIA_REABERTA => 'Ocorrência reaberta',
     ];
 
     // o historico do registro traz tambem a auditoria destes filhos (TASK-209);

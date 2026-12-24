@@ -126,10 +126,11 @@ class PontoAparelhoController extends Controller
         return ['data' => PontoOcorrenciaService::carregar($id)];
     }
 
-    public function reabrir(int $id)
+    public function reabrir(Request $request, int $id)
     {
+        $dados = $request->validate(['justificativa' => 'required|string|min:15|max:300']);
         $oc = PontoOcorrenciaService::ocorrencia($id);
-        DB::transaction(fn() => OcorrenciaService::reabrir($oc));
+        DB::transaction(fn() => OcorrenciaService::reabrir($oc, $dados['justificativa']));
         return ['data' => PontoOcorrenciaService::carregar($id)];
     }
 

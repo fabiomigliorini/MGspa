@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import MGLayout from 'layouts/MGLayout.vue'
 import NaoAutorizado from 'components/NaoAutorizado.vue'
@@ -8,6 +9,7 @@ import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import { formataCodigo, formataData, formataTimestamp } from '@components/formatters'
+import { dialogReabrir } from '@components/ocorrencia.js'
 import { useAuthStore } from 'src/stores'
 import { pontoAparelhoStore } from 'stores/pontoAparelho'
 
@@ -15,6 +17,7 @@ import { pontoAparelhoStore } from 'stores/pontoAparelho'
 // porque o rosto não conferiu. O RH compara a foto da batida com a do cadastro e confere. A foto
 // da batida sai 60 dias depois de conferida.
 
+const $q = useQuasar()
 const user = useAuthStore()
 const sAparelho = pontoAparelhoStore()
 const { ocorrencias, meta, filtro, carregando, salvando } = storeToRefs(sAparelho)
@@ -66,10 +69,13 @@ const conferir = async () => {
   }
 }
 
+// reabrir: o motivo vai para o histórico da ocorrência (TASK-371)
 const reabrir = (oc) => {
   if (salvando.value) return
-  aberta.value = oc
-  sAparelho.reabrir(oc.codocorrencia)
+  dialogReabrir($q).onOk((justificativa) => {
+    aberta.value = oc
+    sAparelho.reabrir(oc.codocorrencia, justificativa)
+  })
 }
 
 watch(filtro, carregar, { deep: true })
@@ -238,6 +244,27 @@ onMounted(() => {
                           <span v-if="oc.precisao"> ± {{ Math.round(oc.precisao) }} m</span>
                         </q-item-label>
                         <q-item-label caption>Localização do dispositivo</q-item-label>
+                      </q-item-section>
+                    </q-item>
+
+                    <!-- as conferências desfeitas, da mais antiga para a mais nova (TASK-371) -->
+                    <q-item v-for="(r, i) in oc.reaberturas" :key="i">
+                      <q-item-section avatar>
+                        <q-icon name="undo" color="grey-6" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label>
+                          {{ formataTimestamp(r.criacao) }} · {{ r.usuario }}
+                        </q-item-label>
+                        <q-item-label caption>Reaberta</q-item-label>
+                        <q-item-label class="text-grey-8" style="white-space: pre-line">
+                          {{ r.justificativa }}
+                        </q-item-label>
+                        <q-item-label caption>
+                          Tinha sido conferida em {{ formataTimestamp(r.conferencia) }} ·
+                          {{ r.usuarioconferencia }}
+                          <template v-if="r.observacao">: {{ r.observacao }}</template>
+                        </q-item-label>
                       </q-item-section>
                     </q-item>
 

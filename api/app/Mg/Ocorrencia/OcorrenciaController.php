@@ -53,10 +53,11 @@ class OcorrenciaController extends Controller
         return ['data' => OcorrenciaService::carregar($oc->codocorrencia)];
     }
 
-    public function reabrir(int $id)
+    public function reabrir(Request $request, int $id)
     {
+        $dados = $request->validate(['justificativa' => 'required|string|min:15|max:300']);
         $oc = $this->ocorrencia($id);
-        DB::transaction(fn () => OcorrenciaService::reabrir($oc));
+        DB::transaction(fn () => OcorrenciaService::reabrir($oc, $dados['justificativa']));
         return ['data' => OcorrenciaService::carregar($oc->codocorrencia)];
     }
 }

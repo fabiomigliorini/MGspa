@@ -2,7 +2,8 @@
 // Uma ocorrência do livro (TASK-205) como linha de q-list: o que aconteceu, quem, onde, quando,
 // o valor e a conferência. É a mesma em toda tela que mostra ocorrência. Do negócio, o botão abre
 // o negócio em outra aba (`:link-negocio="false"` esconde, para quem já está no negócio); outras
-// ações de quem usa entram pelo slot `acoes`, embaixo do valor.
+// ações de quem usa entram pelo slot `acoes`, embaixo do valor. As conferências desfeitas vêm
+// antes da atual, com o motivo da reabertura (TASK-371).
 import { computed } from 'vue'
 import { formataNumero, formataTimestamp } from '@components/formatters'
 import { visual } from '@components/ocorrencia.js'
@@ -37,6 +38,17 @@ const urlNegocio = (codnegocio) => `${process.env.NEGOCIOS_URL}/negocio/${codneg
         {{ ocorrencia.usuario ?? 'sem usuário' }}
         <template v-if="ocorrencia.pdv"> · {{ ocorrencia.pdv }}</template>
         · {{ ocorrencia.filial }} · {{ formataTimestamp(ocorrencia.criacao) }}
+      </q-item-label>
+      <q-item-label
+        v-for="(r, i) in ocorrencia.reaberturas || []"
+        :key="i"
+        caption
+        class="text-grey-8"
+      >
+        <q-icon name="undo" />
+        Reaberta por {{ r.usuario }} em {{ formataTimestamp(r.criacao) }} · “{{ r.justificativa }}”
+        (conferida por {{ r.usuarioconferencia }} em {{ formataTimestamp(r.conferencia)
+        }}<template v-if="r.observacao"> · “{{ r.observacao }}”</template>)
       </q-item-label>
       <q-item-label v-if="ocorrencia.conferencia" caption class="text-green-8">
         <q-icon name="task_alt" />

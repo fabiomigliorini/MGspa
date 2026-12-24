@@ -104,6 +104,7 @@ class PontoOcorrenciaService
         $cods = array_filter(array_merge(array_column($regs, 'codmidia'), array_column($regs, 'codmidiacadastro')));
         $midias = $cods ? Midia::whereIn('codmidia', $cods)->whereNull('inativo')->get()->keyBy('codmidia') : collect();
         $url = fn($cod) => ($cod && isset($midias[$cod])) ? MidiaService::urls($midias[$cod]) : null;
+        $reaberturas = OcorrenciaService::reaberturasDe(array_column($regs, 'codocorrencia'));
         return array_map(fn($r) => [
             'codocorrencia' => (int) $r->codocorrencia,
             'descricao' => $r->descricao,
@@ -130,6 +131,8 @@ class PontoOcorrenciaService
             'conferencia' => $r->conferencia ? Carbon::parse($r->conferencia)->toIso8601String() : null,
             'usuarioconferencia' => $r->usuarioconferencia,
             'observacao' => $r->observacao,
+            // as conferências desfeitas, com o motivo (TASK-371)
+            'reaberturas' => $reaberturas[$r->codocorrencia] ?? [],
             // a foto sai 60 dias depois de conferida
             'fotoate' => $r->conferencia
                 ? Carbon::parse($r->conferencia)->addDays(static::DIAS_FOTO)->toDateString() : null,

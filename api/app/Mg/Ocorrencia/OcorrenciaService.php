@@ -596,8 +596,13 @@ class OcorrenciaService
         $regs = DB::select(static::sqlLinha() . " where {$where} order by {$ordem}, o.codocorrencia desc limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
 
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
+        $reaberturas = static::reaberturasDe(array_column($regs, 'codocorrencia'));
         return [
-            'data' => array_map(fn ($r) => static::linha($r, $auditorias[$r->codocorrencia] ?? []), $regs),
+            'data' => array_map(fn ($r) => static::linha(
+                $r,
+                $auditorias[$r->codocorrencia] ?? [],
+                $reaberturas[$r->codocorrencia] ?? []
+            ), $regs),
             'meta' => [
                 'current_page' => $page,
                 'last_page' => max(1, (int) ceil($total / $porPagina)),
@@ -611,7 +616,11 @@ class OcorrenciaService
     {
         $reg = DB::selectOne(static::sqlLinha() . ' where o.codocorrencia = :id', ['id' => $codocorrencia]);
         abort_if(!$reg, 404, 'Ocorrência não encontrada!');
-        return static::linha($reg, static::auditoriasDe([$codocorrencia])[$codocorrencia] ?? []);
+        return static::linha(
+            $reg,
+            static::auditoriasDe([$codocorrencia])[$codocorrencia] ?? [],
+            static::reaberturasDe([$codocorrencia])[$codocorrencia] ?? []
+        );
     }
 
     // Historico de um registro (TASK-209): as ocorrencias dele, as do negocio
@@ -633,7 +642,12 @@ class OcorrenciaService
             ['tabela' => $tabela]
         );
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
-        return array_map(fn ($r) => static::linha($r, $auditorias[$r->codocorrencia] ?? []), $regs);
+        $reaberturas = static::reaberturasDe(array_column($regs, 'codocorrencia'));
+        return array_map(fn ($r) => static::linha(
+            $r,
+            $auditorias[$r->codocorrencia] ?? [],
+            $reaberturas[$r->codocorrencia] ?? []
+        ), $regs);
     }
 
     // algumas ocorrencias fora do livro (painel da filial, pagina do
@@ -643,7 +657,12 @@ class OcorrenciaService
         $regs = DB::select(static::sqlLinha() . " where ({$where}) and " . static::foraDoPonto()
             . " order by {$ordem} limit {$limite}", $params);
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
-        return array_map(fn ($r) => static::linha($r, $auditorias[$r->codocorrencia] ?? []), $regs);
+        $reaberturas = static::reaberturasDe(array_column($regs, 'codocorrencia'));
+        return array_map(fn ($r) => static::linha(
+            $r,
+            $auditorias[$r->codocorrencia] ?? [],
+            $reaberturas[$r->codocorrencia] ?? []
+        ), $regs);
     }
 
     private static function sqlLinha(): string
@@ -659,6 +678,38 @@ class OcorrenciaService
             left join tblusuario u on (u.codusuario = o.codusuario)
             left join tblusuario uc on (uc.codusuario = o.codusuarioconferencia)
         ';
+    }
+
+    // As reaberturas de cada ocorrencia, da mais antiga para a mais nova (TASK-371):
+    // [codocorrencia => [...]], com quem reabriu, quando, o motivo e a conferencia desfeita
+    public static function reaberturasDe(array $codocorrencias): array
+    {
+        if (empty($codocorrencias)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $codocorrencias));
+        $regs = DB::select("
+            select a.codigo as codocorrencia, a.antes, a.justificativa, a.criacao,
+                u.usuario, uc.usuario as usuarioconferencia
+            from tblauditoria a
+            left join tblusuario u on (u.codusuario = a.codusuariocriacao)
+            left join tblusuario uc on (uc.codusuario = (a.antes->>'codusuarioconferencia')::bigint)
+            where a.tabela = 'tblocorrencia' and a.tipo = :tipo and a.codigo in ({$in})
+            order by a.codauditoria
+        ", ['tipo' => AuditoriaService::TIPO_OCORRENCIA_REABERTA]);
+        $ret = [];
+        foreach ($regs as $r) {
+            $antes = json_decode($r->antes ?? 'null', true) ?? [];
+            $ret[$r->codocorrencia][] = [
+                'criacao' => Carbon::parse($r->criacao)->toIso8601String(),
+                'usuario' => $r->usuario,
+                'justificativa' => $r->justificativa,
+                'conferencia' => $antes['conferencia'] ?? null,
+                'usuarioconferencia' => $r->usuarioconferencia,
+                'observacao' => $antes['observacao'] ?? null,
+            ];
+        }
+        return $ret;
     }
 
     // as auditorias amarradas a cada ocorrencia: [codocorrencia => [...]]
@@ -683,7 +734,7 @@ class OcorrenciaService
         return $ret;
     }
 
-    private static function linha($r, array $auditorias): array
+    private static function linha($r, array $auditorias, array $reaberturas = []): array
     {
         return [
             'codocorrencia' => (int) $r->codocorrencia,
@@ -707,6 +758,7 @@ class OcorrenciaService
             'codusuarioconferencia' => $r->codusuarioconferencia ? (int) $r->codusuarioconferencia : null,
             'usuarioconferencia' => $r->usuarioconferencia,
             'observacao' => $r->observacao,
+            'reaberturas' => $reaberturas,
             'criacao' => Carbon::parse($r->criacao)->toIso8601String(),
         ];
     }
@@ -724,11 +776,28 @@ class OcorrenciaService
         return $oc;
     }
 
-    public static function reabrir(Ocorrencia $oc): Ocorrencia
+    // Reabrir desfaz a conferencia e guarda na auditoria da ocorrencia quem tinha
+    // conferido, quando, a observacao e o motivo da reabertura (TASK-371)
+    public static function reabrir(Ocorrencia $oc, string $justificativa): Ocorrencia
     {
         if (empty($oc->conferencia)) {
             abort(422, 'Ocorrência ainda não foi conferida!');
         }
+        if (trim($justificativa) === '') {
+            abort(422, 'Informe o motivo da reabertura.');
+        }
+        AuditoriaService::registrar(
+            'tblocorrencia',
+            $oc->codocorrencia,
+            AuditoriaService::TIPO_OCORRENCIA_REABERTA,
+            [
+                'conferencia' => Carbon::parse($oc->conferencia)->toIso8601String(),
+                'codusuarioconferencia' => $oc->codusuarioconferencia,
+                'observacao' => $oc->observacao,
+            ],
+            ['conferencia' => null, 'codusuarioconferencia' => null, 'observacao' => null],
+            $justificativa
+        );
         $oc->conferencia = null;
         $oc->codusuarioconferencia = null;
         $oc->observacao = null;
