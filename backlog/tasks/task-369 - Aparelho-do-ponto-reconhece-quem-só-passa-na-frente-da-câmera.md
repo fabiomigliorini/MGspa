@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 21:00'
-updated_date: '2026-12-24 21:53'
+updated_date: '2026-12-24 22:05'
 labels:
   - negocios
 dependencies: []
@@ -19,16 +19,17 @@ ordinal: 375000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Relatado pelo Fábio em 24/12/2026: no aparelho do ponto (/ponto do Negócios) a câmera fica ligada o tempo todo procurando rosto, e reconhece quem só passa na frente sem querer bater. Na mesma conversa: a confirmação do nome não tem como cancelar, a foto é pequena, a tela de ponto registrado fica travada tempo demais, e a mesma batida aparece de novo com o mesmo NSR quando a pessoa toca duas vezes.
 
-Decidido em 24/12/2026: a câmera só liga quando a pessoa toca na tela de espera.
+Decidido em 24/12/2026: a câmera só liga quando a pessoa toca na tela de espera. Revisto no mesmo dia, depois de ver a câmera demorar para abrir no toque: ela fica ligada desde a entrada na tela, escondida atrás da espera e sem ler rosto; só o toque mostra e lê.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 Tela de espera com a câmera desligada e o cartão inteiro tocável ("Toque para bater o ponto"); ao tocar, a câmera liga e procura o rosto por até 20 s, com um Cancelar; sem reconhecer, desliga e volta para a espera
+- [x] #1 Tela de espera com a câmera ligada mas escondida, sem ler rosto, e o cartão inteiro tocável ("Toque para bater o ponto"); ao tocar, a câmera aparece na hora e procura o rosto por até 20 s, com um Cancelar; sem reconhecer, volta para a espera
 - [x] #2 Confirmação do nome só com o Bater o ponto e um Cancelar vermelho, que volta para a espera sem bater (o "Não sou eu" saiu: quem vê outro nome cancela e bate com usuário e senha); a foto passa a ter 320 px de altura
 - [x] #3 Ponto registrado com um botão Continuar, que volta na hora para a espera; sem toque, volta sozinho em 3 s
-- [x] #4 "Bater com usuário e senha" liga a câmera enquanto a janela está aberta, sem ler rosto, para a foto continuar indo para o RH; ao fechar, desliga
+- [x] #4 "Bater com usuário e senha" tira a foto da câmera ligada, sem ler rosto, para a foto continuar indo para o RH
 - [x] #5 Batida repetida em menos de 30 s (o servidor devolve a anterior, com o mesmo NSR) mostra "Esse ponto já estava registrado" no lugar de "Ponto registrado"
+- [x] #6 Sem os modelos do reconhecimento (o site deles fora do ar), a tela avisa "Não consegui carregar o reconhecimento" com o Tentar de novo, em vez de mostrar o Toque e nunca achar o rosto
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -50,4 +51,10 @@ Testes de borda em 24/12/2026 (pedido do Fábio, depois do commit 885031b1a), no
 - o reconhecimento lento de uma leitura cancelada podia cair na leitura seguinte: cada volta à espera muda a rodada, e a resposta de outra rodada é descartada.
 Passaram também: câmera negada (o aviso na barra, o Cancelar, e a batida com senha vai sem foto e registra); celular 390x844 e tablet 800x1280 de pé, com o Cancelar à vista sem rolar; e o roteiro principal de novo.
 Sem bug, só anotado: com os modelos da Human fora do ar (CDN bloqueado), o human.load() não dá erro, a tela fica no 'Toque' e a câmera não acha rosto; é do components/midia/rosto.js, de antes desta task.
+
+Câmera escondida e modelos fora do ar, 24/12/2026 (pedido do Fábio ao ver a câmera demorar para abrir no toque):
+- a câmera liga ao entrar na tela (em paralelo com a Human) e só desliga ao sair dela; a espera e o ponto registrado a cobrem com o cartão branco, e a leitura só roda depois do toque (o ler() exige o estado 'procurando'). Se ela não abriu na entrada, o toque e a janela da senha tentam de novo;
+- components/midia/rosto.js: o carregarHuman confere human.models.stats() depois do load() e dá erro quando falta modelo (sem os modelos, o load() não dava erro e a Human ficava como pronta). Vale também para as selfies e a leitura da foto do termo, que já tratavam o erro da carga;
+- o Tentar de novo do aviso recarrega a tela: a Human guarda no próprio módulo o modelo que não baixou e não baixa de novo numa instância nova.
+Teste (Chrome sem tela, API do ponto simulada, nada gravado): com o rosto na frente da espera por 4 s, nenhum reconhecimento e a câmera ligada; o toque mostra a câmera em 52 ms; depois do Cancelar, câmera ligada e sem ler; sem reconhecer, volta em 20 s e para de ler; registrado volta em 3 s; senha com foto; modelos fora: o aviso sem o Toque, e com eles de volta o Tentar de novo carrega e reconhece; câmera lenta na entrada: o toque espera e reconhece; câmera negada: aviso no toque e senha sem foto; leitura lenta cancelada não cai na seguinte.
 <!-- SECTION:NOTES:END -->

@@ -68,6 +68,11 @@ export function carregarHuman() {
       const { Human } = await import('@vladmandic/human')
       const human = new Human(CONFIG)
       await human.load()
+      // sem rede para os modelos, o load() não dá erro: só não carrega nenhum (TASK-369)
+      const { numLoadedModels, numDefinedModels } = human.models.stats()
+      if (numLoadedModels < numDefinedModels) {
+        throw new Error('Os modelos do reconhecimento do rosto não carregaram.')
+      }
       return human
     })().catch((e) => {
       carregando = null

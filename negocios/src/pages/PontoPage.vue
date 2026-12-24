@@ -9,12 +9,12 @@ import { MODELO, carregarHuman, assinaturaDoRosto } from '@components/midia/rost
 import { pontoStore } from 'stores/ponto'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
-// Bater o ponto no aparelho da loja (TASK-313): a pessoa toca na tela e a câmera liga, procurando
-// o rosto por até 20 s; parada, ela fica desligada, para não reconhecer quem só passa na frente
-// (TASK-369). A Human gera a assinatura do rosto e a API diz quem é; a pessoa confirma o nome e
-// bate. Não reconhecido, bate com o usuário e a senha do sistema (a câmera liga com a janela e a
-// foto vai junto, para o RH conferir). A hora da batida é a do servidor; sem internet, não bate e
-// avisa.
+// Bater o ponto no aparelho da loja (TASK-313): a câmera fica ligada, escondida atrás da tela de
+// espera e sem ler rosto, para não reconhecer quem só passa na frente (TASK-369); a pessoa toca
+// na tela e ela aparece, procurando o rosto por até 20 s. Ligada desde o começo, o toque não
+// espera a câmera abrir. A Human gera a assinatura do rosto e a API diz quem é; a pessoa confirma
+// o nome e bate. Não reconhecido, bate com o usuário e a senha do sistema (a foto da câmera vai
+// junto, para o RH conferir). A hora da batida é a do servidor; sem internet, não bate e avisa.
 
 const $q = useQuasar()
 const sPonto = pontoStore()
@@ -24,7 +24,7 @@ const INTERVALO = 400 // entre uma leitura da câmera e a próxima
 const REAL_MIN = 0.5 // antispoof da Human: rosto de verdade, não foto de foto
 const VIVO_MIN = 0.5 // prova de vida da Human
 const ESPERA_NAO_RECONHECIDO = 2500
-const TEMPO_LEITURA = 20000 // câmera ligada sem reconhecer ninguém: desliga e volta à espera
+const TEMPO_LEITURA = 20000 // lendo sem reconhecer ninguém: para de ler e volta à espera
 const TEMPO_CONFIRMAR = 15000
 const TEMPO_FEITO = 3000
 const TEMPO_LOCALIZACAO = 5 * 60 * 1000
@@ -66,7 +66,7 @@ const erroCamera = ref(null)
 let stream = null
 // a câmera abrindo: quem precisa da foto espera por ela
 let abrindo = null
-// desligada enquanto abria (Cancelar no meio): o que chegar depois é descartado
+// desligada enquanto abria (saiu da tela no meio): o que chegar depois é descartado
 let querCamera = false
 
 const abrirStream = async () => {
@@ -94,7 +94,7 @@ const abrirStream = async () => {
   }
 }
 
-// a abertura que foi cancelada no meio não deixa câmera: quem ainda quer abre de novo
+// a abertura que foi desligada no meio não deixa câmera: quem ainda quer abre de novo
 const ligarCamera = async () => {
   querCamera = true
   while (abrindo) await abrindo
@@ -149,6 +149,9 @@ const carregarReconhecimento = async () => {
   }
 }
 
+// a Human guarda o modelo que não baixou e não tenta de novo: só a tela recarregada baixa outra vez
+const recarregar = () => window.location.reload()
+
 const limpar = () => {
   clearTimeout(timerEstado)
   rodada++
@@ -157,13 +160,14 @@ const limpar = () => {
   assinatura = null
 }
 
+// a câmera continua ligada, escondida e sem ler
 const voltarAEspera = () => {
   limpar()
   estado.value = 'espera'
-  desligarCamera()
 }
 
-// o toque na tela de espera: liga a câmera e procura o rosto por até TEMPO_LEITURA
+// o toque na tela de espera: mostra a câmera e procura o rosto por até TEMPO_LEITURA (se ela
+// não abriu ao entrar na tela, tenta de novo aqui)
 const abrirCamera = async () => {
   if (estado.value !== 'espera' || !humanPronta.value) return
   limpar()
@@ -234,7 +238,6 @@ const mostrarFeito = (ret) => {
   limpar()
   batida.value = ret
   estado.value = 'feito'
-  desligarCamera()
   new Audio('/sucesso.mp3').play().catch(() => {})
   timerEstado = setTimeout(voltarAEspera, TEMPO_FEITO)
 }
@@ -266,7 +269,7 @@ const dialogSenha = ref(false)
 const usuario = ref('')
 const senha = ref('')
 
-// a câmera liga com a janela, sem ler rosto, para a foto que vai junto da batida
+// a foto que vai junto da batida é da câmera, sem ler rosto (se ela não abriu, tenta de novo)
 const abrirSenha = () => {
   limpar()
   estado.value = 'espera'
@@ -336,6 +339,7 @@ onMounted(async () => {
   if (!habilitado.value) return
   localizar()
   timerLocalizacao = setInterval(localizar, TEMPO_LOCALIZACAO)
+  ligarCamera()
   await carregarReconhecimento()
   if (estado.value === 'carregando') estado.value = 'espera'
   loop()
@@ -438,7 +442,7 @@ onUnmounted(() => {
             <div class="text-subtitle1 q-mt-md">Preparando o reconhecimento…</div>
           </div>
 
-          <!-- espera: a câmera desligada e o cartão inteiro é o botão (TASK-369) -->
+          <!-- espera: a câmera escondida, sem ler, e o cartão inteiro é o botão (TASK-369) -->
           <div
             v-else-if="estado === 'espera' && erroHuman"
             class="absolute-full column flex-center bg-white text-center q-pa-lg"
@@ -451,7 +455,7 @@ onUnmounted(() => {
               icon="refresh"
               label="Tentar de novo"
               class="q-mt-md"
-              @click="carregarReconhecimento"
+              @click="recarregar"
             />
           </div>
           <div
@@ -532,7 +536,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- procurando: a câmera ligada, por até TEMPO_LEITURA -->
+          <!-- procurando: a câmera à mostra, lendo por até TEMPO_LEITURA -->
           <div
             v-else-if="estado === 'procurando'"
             class="absolute-bottom row items-center justify-center text-white text-h6 q-pa-md bg-black"
