@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 21:00'
-updated_date: '2026-12-24 21:07'
+updated_date: '2026-12-24 21:53'
 labels:
   - negocios
 dependencies: []
@@ -43,4 +43,11 @@ Feito em 24/12/2026, só na tela /ponto do Negócios (negocios/src/pages/PontoPa
 - usuário e senha: a câmera liga com a janela, sem ler rosto, e desliga ao fechar; o Bater espera a câmera terminar de abrir antes de tirar a foto. No stores/ponto.js, sem foto (câmera que não abriu) a batida vai sem ela, como a API já aceita: antes o FormData quebrava.
 
 Teste em 24/12/2026: Chrome sem tela no dev server (negocios-dev:9900/ponto), com a câmera falsa na foto de rosto do colaborador 37 e as chamadas do ponto simuladas no navegador (nada chegou à API, nenhuma batida gravada). Passou: espera com a câmera desligada; toque liga; Cancelar desliga; sem reconhecer, volta em 20 s com a câmera desligada; confirmação com a foto de 240 x 320 e o Cancelar; batida mostra o Continuar com a câmera já desligada e volta sozinha em 3 s; repetida mostra o aviso e o Continuar volta na hora; a janela de senha liga a câmera e desliga ao fechar; batida com senha logo depois de abrir a janela vai com a foto.
+
+Testes de borda em 24/12/2026 (pedido do Fábio, depois do commit 885031b1a), no mesmo Chrome sem tela, com a API do ponto simulada. Três bugs achados e corrigidos na PontoPage.vue:
+- tocar, cancelar e tocar de novo com a câmera ainda abrindo (o play() pendente) deixava a tela em 'Abrindo a câmera…' até os 20 s: o ligarCamera agora espera a abertura em curso e abre de novo se ela foi cancelada;
+- fechar a janela da senha antes de a Human carregar mostrava o 'Toque para bater o ponto' e o toque não fazia nada: a espera mostra 'Preparando o reconhecimento…' até a Human estar pronta;
+- o reconhecimento lento de uma leitura cancelada podia cair na leitura seguinte: cada volta à espera muda a rodada, e a resposta de outra rodada é descartada.
+Passaram também: câmera negada (o aviso na barra, o Cancelar, e a batida com senha vai sem foto e registra); celular 390x844 e tablet 800x1280 de pé, com o Cancelar à vista sem rolar; e o roteiro principal de novo.
+Sem bug, só anotado: com os modelos da Human fora do ar (CDN bloqueado), o human.load() não dá erro, a tela fica no 'Toque' e a câmera não acha rosto; é do components/midia/rosto.js, de antes desta task.
 <!-- SECTION:NOTES:END -->

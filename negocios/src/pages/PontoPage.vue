@@ -94,11 +94,13 @@ const abrirStream = async () => {
   }
 }
 
-const ligarCamera = () => {
+// a abertura que foi cancelada no meio não deixa câmera: quem ainda quer abre de novo
+const ligarCamera = async () => {
   querCamera = true
-  if (stream) return Promise.resolve()
-  if (!abrindo) abrindo = abrirStream().finally(() => (abrindo = null))
-  return abrindo
+  while (abrindo) await abrindo
+  if (stream || !querCamera) return
+  abrindo = abrirStream().finally(() => (abrindo = null))
+  await abrindo
 }
 
 const desligarCamera = () => {
@@ -130,6 +132,8 @@ const dica = ref('Olhe para a câmera')
 const pessoa = ref(null)
 const batida = ref(null)
 let assinatura = null
+// muda a cada volta à espera: a leitura de antes que responder depois é descartada
+let rodada = 0
 let pausaAte = 0
 let timerLoop = null
 let timerEstado = null
@@ -147,6 +151,7 @@ const carregarReconhecimento = async () => {
 
 const limpar = () => {
   clearTimeout(timerEstado)
+  rodada++
   pessoa.value = null
   batida.value = null
   assinatura = null
@@ -181,8 +186,10 @@ const ler = async () => {
   ) {
     return
   }
+  const minha = rodada
+  const valendo = () => estado.value === 'procurando' && rodada === minha
   const r = await assinaturaDoRosto(video.value)
-  if (estado.value !== 'procurando') return
+  if (!valendo()) return
   if (r.rostos === 0) {
     dica.value = 'Olhe para a câmera'
     return
@@ -198,13 +205,14 @@ const ler = async () => {
   dica.value = 'Reconhecendo…'
   try {
     const achado = await sPonto.reconhecer(r.assinatura, MODELO)
-    if (estado.value !== 'procurando') return
+    if (!valendo()) return
     assinatura = r.assinatura
     pessoa.value = achado
     estado.value = 'confirmar'
     clearTimeout(timerEstado)
     timerEstado = setTimeout(voltarAEspera, TEMPO_CONFIRMAR)
   } catch (e) {
+    if (!valendo()) return
     pausaAte = Date.now() + ESPERA_NAO_RECONHECIDO
     dica.value =
       e?.response?.status === 404
@@ -271,7 +279,7 @@ const abrirSenha = () => {
 const baterComSenha = async () => {
   if (sPonto.salvando) return
   try {
-    if (abrindo) await abrindo
+    while (abrindo) await abrindo
     const foto = await fotoDaCamera()
     const ret = await sPonto.baterComSenha({
       usuario: usuario.value,
@@ -421,8 +429,9 @@ onUnmounted(() => {
             style="object-fit: cover; transform: scaleX(-1)"
           />
 
+          <!-- a Human ainda carregando (também na espera, ao fechar a janela da senha antes) -->
           <div
-            v-if="estado === 'carregando'"
+            v-if="estado === 'carregando' || (estado === 'espera' && !humanPronta && !erroHuman)"
             class="absolute-full column flex-center bg-white text-grey-7"
           >
             <q-spinner size="48px" />
