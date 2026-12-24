@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 17:17'
-updated_date: '2026-12-24 17:47'
+updated_date: '2026-12-24 21:43'
 labels:
   - pessoas
 dependencies: []
@@ -30,4 +30,5 @@ Decidido em 23/12/2026:
 - [x] #2 Com o modo ligado, o toque na célula de segunda a sábado troca Trabalha ↔ Folga na hora, sem abrir janela; Trabalha volta com o horário padrão do colaborador naquele dia da semana
 - [x] #3 Domingo, feriado e afastamento não trocam com o toque: continuam na janela do dia
 - [x] #4 Na semana publicada, a troca grava como na janela do dia, sem pedir ciente novo (desde a TASK-339 o colaborador vê a escala ao vivo)
+- [x] #5 Nome do colaborador na semana abre a escala do colaborador no período, não a pessoa (o diarista sem cadastro de colaborador continua na pessoa)
 <!-- AC:END -->

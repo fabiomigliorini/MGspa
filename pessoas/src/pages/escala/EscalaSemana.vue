@@ -64,6 +64,19 @@ const trilha = computed(() =>
 
 const carregar = () => inicio.value && sEscala.carregarSemana(inicio.value)
 
+// O nome leva à tela do colaborador; o diarista sem cadastro de colaborador, à pessoa
+const rotaNome = (p) => {
+  if (p.codcolaborador) {
+    return {
+      name: 'escalaColaborador',
+      params: dados.value?.codperiodo
+        ? { codcolaborador: p.codcolaborador, codperiodo: dados.value.codperiodo }
+        : { codcolaborador: p.codcolaborador },
+    }
+  }
+  return { name: 'pessoaView', params: { id: p.codpessoa } }
+}
+
 // --- resumo, da unidade da aba ---
 
 const resumo = computed(
@@ -430,10 +443,7 @@ onMounted(() => {
                         <div class="row items-center no-wrap">
                           <div class="col">
                             <div>
-                              <router-link
-                                :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
-                                class="text-primary"
-                              >
+                              <router-link :to="rotaNome(c)" class="text-primary">
                                 {{ c.nome }}
                               </router-link>
                             </div>
@@ -527,10 +537,7 @@ onMounted(() => {
                     <tr v-for="v in u.visitantes" :key="v.codcolaborador">
                       <td>
                         <div>
-                          <router-link
-                            :to="{ name: 'pessoaView', params: { id: v.codpessoa } }"
-                            class="text-primary"
-                          >
+                          <router-link :to="rotaNome(v)" class="text-primary">
                             {{ v.nome }}
                           </router-link>
                         </div>
@@ -568,10 +575,7 @@ onMounted(() => {
                     <tr v-for="d in u.diarias" :key="d.coddiaria">
                       <td>
                         <div>
-                          <router-link
-                            :to="{ name: 'pessoaView', params: { id: d.codpessoa } }"
-                            class="text-primary"
-                          >
+                          <router-link :to="rotaNome(d)" class="text-primary">
                             {{ d.nome }}
                           </router-link>
                         </div>
