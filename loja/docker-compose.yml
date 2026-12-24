@@ -1,0 +1,15 @@
+services:
+  loja:
+    build: ./
+    container_name: loja
+    restart: unless-stopped
+    tty: true
+    environment:
+      TZ: America/Cuiaba
+    volumes:
+      - /opt/www:/opt/www
+      - /tmp:/tmp/host
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '8090:8090'
