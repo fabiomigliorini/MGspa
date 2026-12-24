@@ -618,21 +618,19 @@ onMounted(carregar)
                 {{ (col.pessoa || '?').charAt(0) }}
               </q-avatar>
               <div class="col q-ml-md overflow-hidden">
-                <div class="text-h5 ellipsis">{{ col.pessoa }}</div>
+                <div class="text-h5 ellipsis">
+                  <router-link
+                    v-if="gestor"
+                    :to="{ name: 'pessoaView', params: { id: col.codpessoa } }"
+                    class="text-primary"
+                    style="text-decoration: none"
+                  >
+                    {{ col.pessoa }}
+                  </router-link>
+                  <template v-else>{{ col.pessoa }}</template>
+                </div>
                 <div class="text-caption text-grey-7 ellipsis">{{ ondeTrabalha }}</div>
               </div>
-              <q-btn
-                v-if="gestor"
-                flat
-                dense
-                round
-                size="sm"
-                color="grey-7"
-                icon="person"
-                :to="{ name: 'pessoaView', params: { id: col.codpessoa } }"
-              >
-                <q-tooltip>Cadastro da pessoa</q-tooltip>
-              </q-btn>
             </div>
 
             <!-- o período do RH: as setas trocam de período; a impressora tira o espelho -->
