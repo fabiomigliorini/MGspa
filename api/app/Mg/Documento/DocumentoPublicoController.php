@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * A página de assinar (TASK-337), no app Atendimento: pelo token do link, sem login. O token
+ * A página de assinar (TASK-337), no app loja: pelo token do link, sem login. O token
  * é a senha da pessoa para aquele documento.
  */
 class DocumentoPublicoController extends Controller

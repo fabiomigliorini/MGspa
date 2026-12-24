@@ -1,11 +1,11 @@
 ---
 id: TASK-367
 title: Passar o atendimento para o app loja
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 17:40'
-updated_date: '2026-12-24 20:16'
+updated_date: '2026-12-24 22:44'
 labels:
   - loja
 dependencies: []
@@ -26,8 +26,8 @@ Decisões de 24/12/2026 (Fábio): as páginas do app atendimento são refeitas d
 - [x] #2 /copias/setor/{nome}: o pedido de cópias pelo celular
 - [x] #3 /copias/atendimento/{token}: a senha, o pedido e a linha do tempo
 - [x] #4 /copias/balcao/{n}: o pedido aberto pelo PDV
-- [ ] #5 /documento/{token}: assinar documento pelo celular
-- [ ] #6 API monta os links para o app loja
+- [x] #5 /documento/{token}: assinar documento pelo celular
+- [x] #6 API monta os links para o app loja
 - [x] #7 Nome do setor no endereço (centro, botanico, imperial, andre-maggi): coluna nova no tblsetor, preenchida no cadastro do setor no pessoas; a API aceita o nome e o QR do totem sai com ele
 <!-- AC:END -->
 
@@ -53,4 +53,6 @@ Decisões de 24/12/2026 (Fábio): as páginas do app atendimento são refeitas d
 24/12: links da API para o app loja (AC #6, parte de /copias, e AC #7): config mg.apps.loja (LOJA_URL, padrão https://loja.mgpapelaria.com.br; no dev https://loja-dev.mgpapelaria.com.br:8090, backup do .env em .env.backup.20261224); o QR do totem abre /copias/setor/{nome}?presenca= (o número, se o setor não tem nome), o papel da senha e o WhatsApp /copias/atendimento/{token}, o Alterar pedido do PDV /copias/balcao/{n}#chave=. Decisão do Fábio (24/12): o escopo desta rodada é só o que fica dentro de /copias; o /documento/{token} (AC #5) e o link dele (DocumentoService::linkDoToken, ainda no app atendimento) ficam para depois. O $api da loja passou a mandar Accept: application/json e não repete o GET que falha (retry 0).
 
 24/12: testes de /copias no dev (pedidos de teste criados e apagados): PDF, cores, tinta, só algumas, encadernação, F5 no meio do pedido e da montagem, montagem de fotos, senha e longe; pedido de verdade até a página do atendimento, Já estou na loja, Meus pedidos e Cancelar senha; senha do papel, Adiantar meu pedido (a senha muda de N para R) e QR do totem; balcão de senha vazia; caminhos de erro (arquivo que não sobe, foto que não sobe, conta que falha, envio recusado e sem rede, arquivo maior que o limite do setor); endereços errados (token, setor, balcão). Corrigido: o erro 500 mostrava 'Server Error' (agora a mensagem da tela); os links Adiantar meu pedido e Fazer outro pedido da página do atendimento iam pelo número do setor (a API agora devolve o nome); o arquivo maior que o limite oferecia Tentar de novo, que só falhava de novo (agora só o Tirar).
+
+24/12: /documento/{token} (AC #5): pages/documento/[token].vue com layouts/documento.vue; composables useDocumento (abre, pede a selfie, grava) e useDesafioRosto (olhar de frente, os gestos sorteados, olhar de novo; manda a assinatura do rosto e a foto do fim); components/documento Quadro (o desenho com o dedo, de lado com o celular em pé), Selfie e Assinar; utils/rosto.ts, o motor do rosto reescrito no loja por decisão do Fábio (24/12): a mesma Human 3.3.6 (fixa no package.json), os mesmos limites e contas de components/midia/rosto.js e MgDesafioRosto.vue, que precisam andar juntos com os de lá. O link da API (DocumentoService::linkDoToken) passou para o app loja (AC #6). Testado no dev: as situações (pendente, você assinou, assinado por todos com o PDF, cancelado com o motivo, não encontrado, erro e Tentar de novo), o quadro de lado e no computador, o escuro, e a assinatura de verdade em documentos de teste (criados e apagados, com as selfies e as fotos): selfie pedida, rosto conferido no servidor, assinatura gravada e Você assinou depois do F5. No teste a Human foi trocada por poses roteirizadas e a câmera foi a falsa do Chrome; com rosto de verdade, só no celular.
 <!-- SECTION:NOTES:END -->

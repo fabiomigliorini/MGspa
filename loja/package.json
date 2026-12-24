@@ -14,6 +14,7 @@
     "@iconify-json/lucide": "^1.2.168",
     "@iconify-json/simple-icons": "^1.2.107",
     "@nuxt/ui": "^4.13.3",
+    "@vladmandic/human": "3.3.6",
     "@vueuse/nuxt": "^14.4.0",
     "jspdf": "^4.2.1",
     "konva": "^10.14.0",

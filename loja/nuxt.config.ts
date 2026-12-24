@@ -34,7 +34,9 @@ export default defineNuxtConfig({
     '/': { redirect: { to: '/copias', statusCode: 302 } },
     // as cópias dependem do celular (localização, pedidos guardados): rodam no navegador
     '/copias': { ssr: false },
-    '/copias/**': { ssr: false }
+    '/copias/**': { ssr: false },
+    // a assinatura usa a câmera e o reconhecimento do rosto, que só existem no navegador
+    '/documento/**': { ssr: false }
   },
 
   devServer: {
@@ -49,9 +51,10 @@ export default defineNuxtConfig({
     server: {
       allowedHosts: ['.mgpapelaria.com.br']
     },
-    // carregados só quando aparece um PDF: o Vite junta antes, sem recarregar a página no dev
+    // carregados só quando aparece um PDF ou a selfie: o Vite junta antes, sem recarregar a
+    // página no dev
     optimizeDeps: {
-      include: ['pdf-lib', 'pdfjs-dist/legacy/build/pdf.mjs', 'konva', 'maxrects-packer', 'jspdf']
+      include: ['pdf-lib', 'pdfjs-dist/legacy/build/pdf.mjs', 'konva', 'maxrects-packer', 'jspdf', '@vladmandic/human']
     }
   },
 

@@ -13,6 +13,11 @@ export function formataTimestamp(texto: string | null | undefined): string {
   return `${dia}/${mes}/${ano} ${hora}:${minuto}`
 }
 
+// só o dia, do mesmo texto: 24/12/2026
+export function formataData(texto: string | null | undefined): string {
+  return formataTimestamp(texto).slice(0, 10)
+}
+
 export function formataDistancia(metros: number): string {
   return metros < 1000
     ? `${metros} m`

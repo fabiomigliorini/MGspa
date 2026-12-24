@@ -293,7 +293,7 @@ class DocumentoService
         return $documento;
     }
 
-    /** O link de assinar da pessoa: a página no app do cliente (o atendimento). */
+    /** O link de assinar da pessoa: a página no app loja (TASK-367). */
     public static function link(DocumentoAssinatura $assinatura): ?string
     {
         return $assinatura->token ? static::linkDoToken($assinatura->token) : null;
@@ -301,7 +301,7 @@ class DocumentoService
 
     public static function linkDoToken(string $token): string
     {
-        return rtrim((string) config('mg.apps.atendimento'), '/') . '/documento/' . $token;
+        return rtrim((string) config('mg.apps.loja'), '/') . '/documento/' . $token;
     }
 
     // -----------------------------------------------------------------
