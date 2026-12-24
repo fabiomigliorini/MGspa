@@ -170,6 +170,8 @@ class PontoApuracaoService
                 'tratamento' => $b->tratamento ?? null,
                 'usuariocriacao' => $b->usuariocriacao ?? null,
                 'criacao' => $b->criacao ?? null,
+                // bateu com usuário e senha e o RH ainda não conferiu nas ocorrências
+                'aconferir' => (bool) ($b->aconferir ?? false),
                 // o RH pôs a batida em outro dia (TASK-339)
                 'outrodia' => $data !== ($t->hour * 60 + $t->minute < static::VIRADA
                     ? $t->copy()->subDay()->toDateString() : $t->toDateString()),

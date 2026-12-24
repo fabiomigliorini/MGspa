@@ -230,6 +230,22 @@ const horaValida = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') || 'Hora inv
               </q-item-section>
             </q-item>
 
+            <!-- bateu com usuário e senha e o RH ainda não conferiu: o link para a conferência -->
+            <q-item v-if="pode && b.aconferir" :to="{ name: 'pontoOcorrencias' }">
+              <q-item-section avatar>
+                <q-icon name="help" color="orange-8" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>A conferir</q-item-label>
+                <q-item-label caption
+                  >Batida com usuário e senha · Ocorrências do Ponto</q-item-label
+                >
+              </q-item-section>
+              <q-item-section side>
+                <q-icon name="chevron_right" color="grey-6" />
+              </q-item-section>
+            </q-item>
+
             <q-item v-if="manual && !pode">
               <q-item-section avatar>
                 <q-icon name="notes" color="grey-6" />

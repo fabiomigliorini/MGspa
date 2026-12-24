@@ -270,6 +270,10 @@ const validas = computed(() => (pdia.value?.batidas || []).filter((b) => b.tipo 
 
 const foraDaConta = computed(() => (pdia.value?.batidas || []).filter((b) => b.tipo === 'D'))
 
+// batida com usuário e senha que falta conferir nas Ocorrências do Ponto: só o RH abre a tela
+const pendente = (b) => !!ponto.value?.rh && !!b.aconferir
+const aConferir = computed(() => (pdia.value?.batidas || []).filter(pendente))
+
 // Entrada 1, Saída 1…: a escala do dia ao lado das batidas que valem, na ordem do horário
 const linhas = computed(() => {
   const trabalha = det.value?.dia?.tipo === 'T'
@@ -726,6 +730,14 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                       >
                         <span :class="classeBatida(l.batida)">{{ l.batida.hora }}</span>
                         <q-icon
+                          v-if="pendente(l.batida)"
+                          name="help"
+                          size="xs"
+                          color="orange-8"
+                          class="q-ml-xs"
+                        />
+                        <q-icon
+                          v-else
                           :name="iconeBatida(l.batida)"
                           size="xs"
                           color="grey-5"
@@ -768,6 +780,20 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                       pdia?.futuro ? 'O dia ainda não chegou' : 'Nem no relógio nem no dispositivo'
                     }}
                   </q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <!-- a conferir: o link para as Ocorrências do Ponto, onde o RH compara as fotos -->
+              <q-item v-if="aConferir.length" :to="{ name: 'pontoOcorrencias' }">
+                <q-item-section avatar>
+                  <q-icon name="help" color="orange-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ aConferir.map((b) => b.hora).join(' · ') }}</q-item-label>
+                  <q-item-label caption>A conferir nas Ocorrências do Ponto</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-icon name="chevron_right" color="grey-6" />
                 </q-item-section>
               </q-item>
 

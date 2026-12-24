@@ -5,6 +5,7 @@ namespace Mg\Ponto;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
+use Mg\Ocorrencia\OcorrenciaService;
 
 /**
  * Ponto (TASK-312, acertado na TASK-316; doc-10 seção Ponto): o período do ponto,
@@ -362,6 +363,7 @@ class PontoService
         $inDias = $donoDoDia ? implode(',', array_keys($donoDoDia)) : '0';
         $pises = array_filter(array_map(fn($c) => $c->pispasep, $cols));
         $inPis = $pises ? implode(',', array_map(fn($p) => (string) (int) $p, $pises)) : '0';
+        $tiposOcorrencia = implode(',', OcorrenciaService::TIPOS_PONTO);
         foreach (DB::select("
             SELECT b.codbatida, b.batida, b.pis, d.codcolaborador, b.codpontodia, b.origem, b.motivo,
                 b.desconsiderada, b.nsr, b.codrelogioponto,
@@ -370,7 +372,11 @@ class PontoService
                     'Dispositivo ' || COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')) END)
                     AS relogioponto,
                 b.tratamento, ut.usuario AS usuariotratamento,
-                b.criacao, uc.usuario AS usuariocriacao
+                b.criacao, uc.usuario AS usuariocriacao,
+                -- a batida com usuário e senha que o RH ainda não conferiu (TASK-313)
+                EXISTS (SELECT 1 FROM tblocorrencia o
+                    WHERE o.tipo IN ({$tiposOcorrencia}) AND o.tabela = 'tblbatida'
+                      AND o.codigo = b.codbatida AND o.conferencia IS NULL) AS aconferir
             FROM tblbatida b
             LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
