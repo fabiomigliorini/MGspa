@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-23 16:35'
+updated_date: '2026-12-24 12:31'
 labels:
   - api
   - components
@@ -56,4 +56,6 @@ Parte 6b (23/12): o FilterGroup virou @components/MgFilterGroup.vue, sem a linha
 Correção da parte 4b (23/12): o PessoaService::aniversariosColaboradores saiu junto com a rota pessoa/aniversario-colaboradores, mas o enviaEmailGeral (comando aniversariantes:geral, o e-mail da relação de aniversariantes) também usa. Voltou. A conferência dos métodos tirados agora olha também self::, static:: e $this-> no próprio arquivo, e não sobrou outro caso. Testado: aniversariosColaboradores devolve as linhas e enviaEmailGeral roda com o Mail falso; smoke 200 em 60 GETs de leitura dos controllers mexidos (cargo, cheque-motivo-devolucao, grupo-usuario, mdfe, nfe-php/pendentes, controle, pdv no 514, pessoa, pix, portador, selects, tipo-produto, titulo/relatorio-pdf, unidade-negocio); nenhuma rota aponta para método que eu tirei; nenhum endereço chamado pelos apps ficou sem rota.
 
 Correção da parte 6b (23/12): no painel de filtros das Marcas do estoque, os marcadores 0 e 3 da Curva ABC (q-range com label-always) cobriam o título do grupo, porque o MgFilterGroup deixa menos espaço embaixo do título que o FilterGroup antigo do estoque. O controle ganhou um respiro em cima (q-pt-md). É o único painel com marcador por cima. Testado no navegador (headless, dev): contas (pix, titulo, cheque, pagamento, agrupamento/pendentes, boleto/baixados, banco), estoque (marca, produto, unidade-medida, estoque-saldo), agro (cargas) e negocios (atendimento, dispositivo, requisicao, listagem, vale-modelo, vale-modelo/emitidos, no PDV 514) abrem o painel com os grupos e sem erro no console; sem-permissao do agro, contas e estoque mostra a página com cadeado, Voltar e Sair.
+
+Complemento da parte 4b (24/12, a pedido): 10 rotas que apontavam para método inexistente (erro 500 em qualquer chamada, desde a migração de maio) saíram. permissao fica só com index, store e destroy; estoque-estatistica só com show; imagem só com store e update, e sai o DELETE imagem/{id}/inativo (ativar não existe; o POST inativar fica). O que o quasar v1 usa continua: POST imagem, PUT imagem/{id}, POST imagem/{id}/inativo e GET estoque-estatistica/{id}. Testado: nenhuma rota aponta para método inexistente (1494 rotas), as que ficaram respondem (permissao, estoque-estatistica/{id}) e as tiradas dão 404/405; nenhuma chamada dos apps perdeu a rota.
 <!-- SECTION:NOTES:END -->

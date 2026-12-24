@@ -724,7 +724,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // Permissões
-    Route::apiResource('permissao', '\Mg\Permissao\PermissaoController');
+    Route::apiResource('permissao', '\Mg\Permissao\PermissaoController')->only(['index', 'store', 'destroy']);
 
     // Pessoa
     Route::get('pessoa/verifica-ie-sefaz', '\Mg\Pessoa\PessoaController@verificaIeSefaz');
@@ -1371,7 +1371,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::apiResource('negocio', '\Mg\Negocio\NegocioController');
 
     // Estoque (estatistica + conferencia)
-    Route::apiResource('estoque-estatistica', '\Mg\Estoque\EstoqueEstatisticaController');
+    Route::apiResource('estoque-estatistica', '\Mg\Estoque\EstoqueEstatisticaController')->only(['show']);
     Route::get('estoque-saldo-conferencia/busca-listagem', '\Mg\Estoque\EstoqueSaldoConferenciaController@buscaListagem');
     Route::post('estoque-saldo-conferencia', '\Mg\Estoque\EstoqueSaldoConferenciaController@store')->name('estoque-conferencia.store');
     Route::post('estoque-saldo-conferencia/zerar-produto', '\Mg\Estoque\EstoqueSaldoConferenciaController@zerarProduto');
@@ -1379,8 +1379,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('estoque-saldo-conferencia/{id}/inativo', '\Mg\Estoque\EstoqueSaldoConferenciaController@inativar')->name('estoque-conferencia.inativar');
 
     // Imagem
-    Route::apiResource('imagem', '\Mg\Imagem\ImagemController');
-    Route::delete('imagem/{id}/inativo', '\Mg\Imagem\ImagemController@ativar')->name('imagem.ativar');
+    Route::apiResource('imagem', '\Mg\Imagem\ImagemController')->only(['store', 'update']);
     Route::post('imagem/{id}/inativo', '\Mg\Imagem\ImagemController@inativar')->name('imagem.inativar');
 
     // Marca planilhas
