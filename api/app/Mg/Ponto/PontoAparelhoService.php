@@ -31,11 +31,21 @@ use Mg\Usuario\Usuario;
 class PontoAparelhoService
 {
     /**
-     * Semelhança mínima (cosseno entre as assinaturas de norma 1) para reconhecer.
-     * No teste da galeria, duas fotos da mesma pessoa deram 0,676. A calibrar com o
-     * aparelho do Centro: quem bate confirma o nome antes.
+     * Semelhança mínima (cosseno entre as assinaturas de norma 1) para conferir o rosto
+     * de uma pessoa já sabida: a batida do rosto reconhecido e a selfie (TASK-320).
      */
     const SEMELHANCA_MINIMA = 0.55;
+
+    /**
+     * Para dizer quem é entre todos (reconhecer), o mais parecido passa deste mínimo e
+     * fica esta distância à frente do segundo colocado; senão, não reconhece e a pessoa
+     * bate com usuário e senha (TASK-368). Na produção, em 24/12/2026, fotos de pessoas
+     * diferentes chegaram a 0,707, a mais parecida de cada uma ficou em 0,60 na mediana
+     * com o segundo colocado a 0,025 dela, e a selfie da própria pessoa deu 0,77 na
+     * mediana. Só com o 0,55, o aparelho mostrava o nome de outra pessoa.
+     */
+    const SEMELHANCA_RECONHECER = 0.60;
+    const DISTANCIA_SEGUNDO = 0.08;
 
     /** Toque repetido no mesmo aparelho dentro deste tempo devolve a mesma batida. */
     const SEGUNDOS_REPETIDA = 30;
@@ -60,18 +70,29 @@ class PontoAparelhoService
     // Reconhecer
     // ------------------------------------------------------------------
 
-    /** Quem é o rosto: o colaborador mais parecido acima do mínimo, ou 404. */
+    /**
+     * Quem é o rosto: o colaborador mais parecido, acima do mínimo e bem à frente do
+     * segundo colocado, ou 404.
+     */
     public static function reconhecer(array $assinatura, string $modelo): array
     {
         $achados = static::comparar($assinatura, $modelo);
         $melhor = $achados[0] ?? null;
-        abort_unless($melhor && $melhor->semelhanca >= static::SEMELHANCA_MINIMA, 404, 'Rosto não reconhecido.');
+        $semelhanca = (float) ($melhor->semelhanca ?? 0);
+        $segundo = (float) ($achados[1]->semelhanca ?? 0);
+        abort_unless(
+            $melhor
+                && $semelhanca >= static::SEMELHANCA_RECONHECER
+                && $semelhanca - $segundo >= static::DISTANCIA_SEGUNDO,
+            404,
+            'Rosto não reconhecido.'
+        );
         $midia = Midia::find($melhor->codmidia);
         return [
             'codcolaborador' => (int) $melhor->codcolaborador,
             'codpessoa' => (int) $melhor->codpessoa,
             'nome' => $melhor->fantasia ?: $melhor->pessoa,
-            'semelhanca' => round((float) $melhor->semelhanca, 4),
+            'semelhanca' => round($semelhanca, 4),
             'foto' => $midia ? MidiaService::url($midia, MidiaTamanho::CARD) : null,
         ];
     }
