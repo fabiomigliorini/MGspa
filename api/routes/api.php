@@ -1967,7 +1967,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::middleware('pdv')->group(function () use ($p) {
             Route::post('whatsapp', "{$p}@whatsapp");
             // o pedido da senha no balcao (TASK-330): o "Atender sem senha", o card do cliente e
-            // a chave da aba nova, que abre o passo a passo no app Atendimento
+            // a chave da aba nova, que abre o passo a passo no app loja
             Route::post('balcao', "{$p}@semSenha");
             Route::prefix('{codatendimento}')->whereNumber('codatendimento')->group(function () use ($p) {
                 Route::put('cliente', "{$p}@cliente");
@@ -1976,7 +1976,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 Route::get('negocio', "{$p}@negocio");
             });
         });
-        // o passo a passo do balcao (app Atendimento): o login de quem usa o PDV e a chave do atendimento
+        // o passo a passo do balcao (app loja): o login de quem usa o PDV e a chave do atendimento
         Route::get('balcao/{codatendimento}', "{$p}@balcao")->whereNumber('codatendimento');
         Route::put('balcao/{codatendimento}', "{$p}@salvarBalcao")->whereNumber('codatendimento');
         Route::post('balcao/{codatendimento}/orcamento', "{$p}@orcamentoBalcao")->whereNumber('codatendimento');
@@ -1990,13 +1990,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             ->whereNumber('codatendimentoarquivo')
             ->name('atendimento.pedido.arquivo')
             ->withoutMiddleware('auth:api')->middleware('auth_or_signed');
-        // o passo a passo do cliente (app Atendimento): sem login nem dispositivo
+        // o passo a passo do cliente (app loja): sem login nem dispositivo. O {setor} e' o
+        // nome no endereco (centro) ou o numero (TASK-367)
         Route::withoutMiddleware('auth:api')->prefix('publico')->group(function () use ($p) {
             // por IP: os clientes no wi-fi da loja saem pelo mesmo
             Route::middleware('throttle:120,1,atendimento-leitura')->group(function () use ($p) {
                 Route::get('setor', "{$p}@setores");
-                Route::get('setor/{codsetor}', "{$p}@setor")->whereNumber('codsetor');
-                Route::post('setor/{codsetor}/orcamento', "{$p}@orcamento")->whereNumber('codsetor');
+                Route::get('setor/{setor}', "{$p}@setor")->where('setor', '[a-z0-9-]+');
+                Route::post('setor/{setor}/orcamento', "{$p}@orcamento")->where('setor', '[a-z0-9-]+');
                 // a pagina do atendimento: o QR do papel, o link do pedido e o do WhatsApp (TASK-343)
                 Route::get('atendimento/{token}', "{$p}@publico")->whereUuid('token');
                 Route::get('atendimento/{token}/arquivo/{codatendimentoarquivo}', "{$p}@arquivoPublico")
@@ -2004,15 +2005,15 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                     ->whereNumber('codatendimentoarquivo');
             });
             Route::middleware('throttle:60,1,atendimento-escrita')->group(function () use ($p) {
-                Route::post('setor/{codsetor}/arquivo', "{$p}@arquivo")->whereNumber('codsetor');
-                Route::post('setor/{codsetor}/pedido', "{$p}@criar")->whereNumber('codsetor');
+                Route::post('setor/{setor}/arquivo', "{$p}@arquivo")->where('setor', '[a-z0-9-]+');
+                Route::post('setor/{setor}/pedido', "{$p}@criar")->where('setor', '[a-z0-9-]+');
                 Route::post('atendimento/{token}/chegada', "{$p}@chegada")->whereUuid('token');
                 Route::post('atendimento/{token}/cancelamento', "{$p}@cancelarCliente")->whereUuid('token');
             });
             // as fotos da montagem sobem uma a uma enquanto o cliente monta: o contador e' outro,
             // com folga para os celulares que montam ao mesmo tempo no wi-fi da loja (TASK-330)
-            Route::post('setor/{codsetor}/foto', "{$p}@foto")
-                ->whereNumber('codsetor')
+            Route::post('setor/{setor}/foto', "{$p}@foto")
+                ->where('setor', '[a-z0-9-]+')
                 ->middleware('throttle:600,1,atendimento-foto');
         });
     });

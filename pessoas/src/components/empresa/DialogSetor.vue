@@ -39,18 +39,24 @@ watch(
       indicadorcoletivo: s.indicadorcoletivo || false,
       telefone: s.telefone || null,
       celular: s.celular || null,
+      slug: s.slug || null,
     }
   },
 )
 
+// a janela só fecha quando salva: com erro (o nome no endereço repetido, por exemplo) o que foi
+// digitado continua ali para corrigir
+const salvando = ref(false)
 const salvar = async () => {
-  aberto.value = false
+  if (salvando.value) return
+  salvando.value = true
   try {
     if (novo.value) {
       await sSetor.criar(model.value)
     } else {
       await sSetor.atualizar(model.value.codsetor, model.value)
     }
+    aberto.value = false
     $q.notify({
       color: 'green-5',
       textColor: 'white',
@@ -65,6 +71,8 @@ const salvar = async () => {
       icon: 'error',
       message: extrairErro(error, 'Erro ao salvar setor'),
     })
+  } finally {
+    salvando.value = false
   }
 }
 </script>
@@ -97,6 +105,22 @@ const salvar = async () => {
                 :rules="[(val) => !!val || 'Obrigatório']"
               />
             </div>
+            <!-- o nome no endereço das cópias: loja.mgpapelaria.com.br/copias/setor/centro (TASK-367) -->
+            <div class="col-12">
+              <MgInput
+                v-model="model.slug"
+                label="Nome no endereço"
+                hint="Para o link das cópias: centro, andre-maggi"
+                maxlength="50"
+                clearable
+                :rules="[
+                  (val) =>
+                    !val ||
+                    /^[a-z0-9]+(-[a-z0-9]+)*$/.test(val) ||
+                    'Só letras minúsculas sem acento, números e hífen entre as palavras',
+                ]"
+              />
+            </div>
             <!-- telefones do setor: saem no orçamento do PDV (TASK-292) -->
             <div class="col-12 col-sm-6">
               <MgInput
@@ -121,7 +145,14 @@ const salvar = async () => {
 
         <q-card-actions align="right">
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
-          <q-btn flat label="Salvar" color="primary" type="submit" />
+          <q-btn
+            flat
+            label="Salvar"
+            color="primary"
+            type="submit"
+            :loading="salvando"
+            :disable="salvando"
+          />
         </q-card-actions>
       </q-form>
     </q-card>

@@ -29,6 +29,7 @@ class Setor extends MgModel
         'indicadorfila',
         'indicadorvendedor',
         'setor',
+        'slug',
         'telefone'
     ];
 

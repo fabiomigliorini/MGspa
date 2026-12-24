@@ -3,6 +3,7 @@
 namespace Mg\Filial;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SetorStoreRequest extends FormRequest
 {
@@ -23,6 +24,17 @@ class SetorStoreRequest extends FormRequest
             // telefones do setor, no orcamento do PDV (TASK-292)
             'telefone' => 'nullable|string|max:50',
             'celular' => 'nullable|string|max:50',
+            // o nome no endereço das cópias: loja.mgpapelaria.com.br/copias/setor/centro (TASK-367)
+            'slug' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('tblsetor', 'slug')],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'slug.regex' => 'O nome no endereço aceita só letras minúsculas sem acento, números e hífen entre as palavras.',
+            'slug.unique' => 'Já existe outro setor com esse nome no endereço.',
+            'slug.max' => 'O nome no endereço aceita até 50 caracteres.',
         ];
     }
 }

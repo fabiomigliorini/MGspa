@@ -317,12 +317,12 @@ class AtendimentoSenhaService
     }
 
     /**
-     * O endereço público do atendimento no app Atendimento: o que o QR do papel abre e o link que
-     * o cliente guarda no celular.
+     * O endereço público do atendimento no app loja: o que o QR do papel abre e o link que o
+     * cliente guarda no celular.
      */
     public static function urlPublica(Atendimento $atendimento): string
     {
-        return rtrim((string) config('mg.apps.atendimento'), '/') . '/atendimento/' . $atendimento->token;
+        return rtrim((string) config('mg.apps.loja'), '/') . '/copias/atendimento/' . $atendimento->token;
     }
 
     /** O QR do endereço público, em SVG (o Dompdf desenha; o servidor não tem Imagick). */

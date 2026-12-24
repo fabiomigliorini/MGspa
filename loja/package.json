@@ -14,7 +14,13 @@
     "@iconify-json/lucide": "^1.2.168",
     "@iconify-json/simple-icons": "^1.2.107",
     "@nuxt/ui": "^4.13.3",
+    "@vueuse/nuxt": "^14.4.0",
+    "jspdf": "^4.2.1",
+    "konva": "^10.14.0",
+    "maxrects-packer": "^3.0.0",
     "nuxt": "^4.7.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {

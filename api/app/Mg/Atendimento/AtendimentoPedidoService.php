@@ -51,6 +51,17 @@ class AtendimentoPedidoService
     // O setor
     // ------------------------------------------------------------------
 
+    /** O setor do link: o nome no endereço (/copias/setor/centro, TASK-367) ou o número. */
+    public static function codsetorDoLink(string $setor): int
+    {
+        if (ctype_digit($setor)) {
+            return (int) $setor;
+        }
+        $codsetor = DB::selectOne('select codsetor from tblsetor where slug = ?', [$setor])?->codsetor;
+        abort_unless($codsetor, 404, 'Setor não encontrado. Confira o link ou leia de novo o QR do totem.');
+        return (int) $codsetor;
+    }
+
     /** O setor do link, que precisa ter fila, com a unidade, a posição dela e o endereço da loja. */
     public static function exigirSetor(int $codsetor): object
     {
@@ -66,7 +77,7 @@ class AtendimentoPedidoService
     protected static function setorComEndereco(int $codsetor, bool $fila): ?object
     {
         return DB::selectOne('
-            select s.codsetor, s.setor, u.codunidadenegocio, u.descricao as unidade, u.latitude, u.longitude,
+            select s.codsetor, s.setor, s.slug, u.codunidadenegocio, u.descricao as unidade, u.latitude, u.longitude,
                 p.endereco, p.numero, p.cep, c.cidade, e.sigla as uf
             from tblsetor s
             join tblunidadenegocio u on u.codunidadenegocio = s.codunidadenegocio
@@ -91,11 +102,13 @@ class AtendimentoPedidoService
         return array_map(fn($s) => [
             'codsetor' => (int) $s->codsetor,
             'setor' => $s->setor,
+            // o nome no endereço: /copias/setor/centro (TASK-367)
+            'slug' => $s->slug,
             'unidade' => $s->unidade,
             'latitude' => $s->latitude !== null ? (float) $s->latitude : null,
             'longitude' => $s->longitude !== null ? (float) $s->longitude : null,
         ], DB::select('
-            select s.codsetor, s.setor, u.descricao as unidade, u.latitude, u.longitude
+            select s.codsetor, s.setor, s.slug, u.descricao as unidade, u.latitude, u.longitude
             from tblsetor s
             join tblunidadenegocio u on u.codunidadenegocio = s.codunidadenegocio
             where s.indicadorfila
@@ -198,11 +211,15 @@ class AtendimentoPedidoService
         return substr(static::assinar("atendimento-totem|{$codsetor}|{$minuto}"), 0, 12);
     }
 
-    /** O endereço que o QR da tela do totem abre: o passo a passo do setor, com o código do minuto. */
+    /**
+     * O endereço que o QR da tela do totem abre: o passo a passo do setor no app loja, pelo nome
+     * do setor (o número, se ele não tem nome), com o código do minuto.
+     */
     public static function urlTotem(int $codsetor): string
     {
         $codigo = static::codigoMinuto($codsetor, intdiv(time(), 60));
-        return rtrim((string) config('mg.apps.atendimento'), '/') . "/setor/{$codsetor}?presenca={$codigo}";
+        $setor = DB::selectOne('select slug from tblsetor where codsetor = ?', [$codsetor])?->slug ?: $codsetor;
+        return rtrim((string) config('mg.apps.loja'), '/') . "/copias/setor/{$setor}?presenca={$codigo}";
     }
 
     /**
@@ -1075,11 +1092,11 @@ class AtendimentoPedidoService
     // O balcão monta e altera o pedido do atendimento (TASK-330)
     // ------------------------------------------------------------------
 
-    // a chave que o PDV da' ao app Atendimento vale o turno
+    // a chave que o PDV da' ao app loja vale o turno
     const HORAS_CHAVE_BALCAO = 4;
 
     /**
-     * A chave que o PDV dá ao app Atendimento para abrir o pedido deste atendimento. O app manda
+     * A chave que o PDV dá ao app loja para abrir o pedido deste atendimento. O app manda
      * junto o login de quem usa o PDV: a chave diz qual atendimento, o login diz quem.
      */
     public static function chaveBalcao(Atendimento $atendimento): string
@@ -1103,8 +1120,8 @@ class AtendimentoPedidoService
     /** O endereço que o PDV abre na aba nova; a chave vai depois do #, que não sai do navegador. */
     public static function urlBalcao(Atendimento $atendimento, string $chave): string
     {
-        return rtrim((string) config('mg.apps.atendimento'), '/')
-            . "/balcao/{$atendimento->codatendimento}#chave={$chave}";
+        return rtrim((string) config('mg.apps.loja'), '/')
+            . "/copias/balcao/{$atendimento->codatendimento}#chave={$chave}";
     }
 
     /** Por que o balcão não monta nem altera o pedido deste atendimento; null quando pode. */
@@ -1532,6 +1549,8 @@ class AtendimentoPedidoService
         return [
             'codatendimento' => $atendimento->codatendimento,
             'codsetor' => $atendimento->codsetor,
+            // o nome do setor no endereço do app loja (/copias/setor/centro)
+            'slug' => $setor->slug,
             'setor' => $setor->setor,
             'unidade' => $setor->unidade,
             'situacao' => $situacao,

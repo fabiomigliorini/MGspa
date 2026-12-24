@@ -1,0 +1,56 @@
+---
+id: TASK-367
+title: Passar o atendimento para o app loja
+status: In Progress
+assignee:
+  - '@fabio'
+created_date: '2026-12-24 17:40'
+updated_date: '2026-12-24 20:16'
+labels:
+  - loja
+dependencies: []
+priority: medium
+type: feature
+ordinal: 373000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Decisões de 24/12/2026 (Fábio): as páginas do app atendimento são refeitas do zero no app loja (Nuxt + Nuxt UI, seguindo o jeito do Nuxt e não o do Quasar), e depois o app atendimento é desligado. Endereços: / → /copias; /setor/{n} → /copias/setor/{n}; /atendimento/{token} → /copias/atendimento/{token}; /balcao/{n} → /copias/balcao/{n}; /documento/{token} continua /documento/{token}. Os redirecionamentos /senha e /pedido (só existiram de 15 a 20/12) não vêm. O domínio atendimento.mgpapelaria.com.br é eliminado, sem redirecionamento: link mandado antes da troca para de abrir.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 /copias: os pedidos abertos neste celular e os setores do mais perto para o mais longe
+- [x] #2 /copias/setor/{nome}: o pedido de cópias pelo celular
+- [x] #3 /copias/atendimento/{token}: a senha, o pedido e a linha do tempo
+- [x] #4 /copias/balcao/{n}: o pedido aberto pelo PDV
+- [ ] #5 /documento/{token}: assinar documento pelo celular
+- [ ] #6 API monta os links para o app loja
+- [x] #7 Nome do setor no endereço (centro, botanico, imperial, andre-maggi): coluna nova no tblsetor, preenchida no cadastro do setor no pessoas; a API aceita o nome e o QR do totem sai com ele
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+24/12: /copias feito no jeito do Nuxt: app/pages/copias/index.vue, layouts/copias.vue, composables useApi (plugins/api.ts, $fetch com NUXT_PUBLIC_API_URL) e usePedidos (localStorage 'copias:pedidos'), utils formatters e localizacao. /copias e /copias/** rodam só no navegador (routeRules ssr: false): dependem do celular. O servidor do Nuxt no container não confia no certificado autoassinado da api-dev; quando houver página com renderização no servidor, isso precisa ser resolvido.
+
+24/12: app/error.vue (UError, em português, com o cabeçalho das cópias e o botão Ir para as cópias) no lugar do 404 padrão do Nuxt. Temporário: / redireciona (302) para /copias pelo routeRules, enquanto a loja não tem página inicial. Testado no navegador: API fora do ar, localização negada e permitida (ordem por distância), pedidos guardados (só os abertos), guardado estragado, lista vazia, modo escuro, 404 e volta.
+
+24/12: decisão do Fábio: o endereço do setor usa o nome no lugar do número, /copias/setor/centro (com a palavra setor, para nenhum nome bater com /copias/atendimento ou /copias/balcao). Não sai do nome da unidade: a Imperial tem 4 setores.
+
+24/12: nome do setor feito em parte (AC #7): api/database/setor_slug.sql (tblsetor.slug, único, já rodou no dev com botanico 2, centro 5, imperial 8, andre-maggi 11); Setor fillable + SetorStoreRequest/SetorUpdateRequest (formato e único, mensagens em português); campo Nome no endereço no DialogSetor de Empresas (pessoas); v1/atendimento/publico/setor devolve o slug e o /copias liga por ele (setor sem nome vai pelo número). Falta, junto com o /copias/setor (AC #2) e os links da API (AC #6): a API aceitar o nome nas rotas do setor e o QR do totem sair com ele.
+
+24/12: testes da loja (404, 500 sem detalhe técnico, raiz, API fora, localização, pedidos guardados, guardado estragado, lista vazia, escuro, computador) e do campo Nome no endereço no pessoas (formato, repetido, válido). Corrigido no DialogSetor de Empresas: a janela fechava antes de salvar e perdia o digitado quando o nome era repetido; agora só fecha quando salva, com o Salvar travado enquanto salva.
+
+24/12: /copias/setor/{nome} (AC #2) refeito do zero no jeito do Nuxt: pages/copias/setor/[setor].vue; o pedido em composables/usePedidoCopias.ts (createInjectionState), com useOrcamento, useRascunhoCopias (localStorage copias:rascunho:{codsetor} + IndexedDB copias-rascunho, 24 h), useEnvioArquivos/useEnvioFotos (XHR com progresso), usePresencas, useCliente; as etapas em components/copias/etapa (Arquivos, Paginas, Como, Montagem, Resumo); pdf.js (legacy, preguiçoso) para contar, prévia, tinta e coloridas, pdf-lib para o Só algumas. A montagem de fotos (components/montagem, utils/encaixe.ts, imagens.ts, folhasPdf.ts: konva, maxrects-packer, jspdf) é a mesma do estado versão 1, e o balcão reabre a do cliente. O 'Enquadrar' do editor fica desabilitado em vez de sumir (pedido do Fábio). Corrigido no caminho: o Coloridas marcava todas as páginas (texto do Chrome com franja colorida no canvas opaco: a página agora desenha num canvas transparente com fundo branco); o rascunho era gravado de novo depois de enviar; o 'Quero imprimir mais um' não abria (o erro do Nome aparecia ao sair do campo e empurrava o botão: o formulário só confere ao digitar e ao enviar); o $api não mandava Accept: application/json, e o erro de um GET voltava como página HTML do Laravel (o login vencido, como redirecionamento).
+
+24/12: /copias/balcao/{n} (AC #4): pages/copias/balcao/[codatendimento].vue, o mesmo passo a passo com o pedido da senha: a chave do # fica no sessionStorage (copias:balcao:{n}) e sai do endereço; o login é o cookie access_token do SSO; baixa os arquivos ('Abrindo o pedido (x de y)…'), a montagem volta com as fotos e o estado, a de antes volta só com as folhas ('Estas folhas foram montadas antes…'); rascunho por senha (copias:rascunho:b{n}) com a versão do servidor; sem Seus dados, Onde está, Fila, observação e prazo; 'Salvar pedido' (PUT com a versão) e 'Pedido salvo'. Testado no dev com um pedido de teste (criado e apagado): sem chave, chave errada (403), login vencido (401), Só algumas marcado, 2 cópias, F5, montagem reaberta, salvar e reabrir do servidor, folhas antigas.
+
+24/12: /copias/atendimento/{token} (AC #3): pages/copias/atendimento/[token].vue, components/copias/atendimento (Chegar, Vez, Adiantar, Andamento com UTimeline, Pedido, Arquivo), composables useAtendimento (consulta a cada 10 s só com a aba visível e nas situações aberto/fila/chamado/pronto, volta à aba, vibração na chamada, Já estou na loja e Cancelar) e usePreviasAtendimento; usePedidos ganhou atualizarPedido e esquecerPedido (404 tira o token da lista); utils/endereco.ts com o link do mapa (Apple no iPhone, Google nos outros), usado também no Longe. Cores só as do tema (fila normal primary, preferencial secondary, rápido info, retirada warning).
+
+24/12: links da API para o app loja (AC #6, parte de /copias, e AC #7): config mg.apps.loja (LOJA_URL, padrão https://loja.mgpapelaria.com.br; no dev https://loja-dev.mgpapelaria.com.br:8090, backup do .env em .env.backup.20261224); o QR do totem abre /copias/setor/{nome}?presenca= (o número, se o setor não tem nome), o papel da senha e o WhatsApp /copias/atendimento/{token}, o Alterar pedido do PDV /copias/balcao/{n}#chave=. Decisão do Fábio (24/12): o escopo desta rodada é só o que fica dentro de /copias; o /documento/{token} (AC #5) e o link dele (DocumentoService::linkDoToken, ainda no app atendimento) ficam para depois. O $api da loja passou a mandar Accept: application/json e não repete o GET que falha (retry 0).
+
+24/12: testes de /copias no dev (pedidos de teste criados e apagados): PDF, cores, tinta, só algumas, encadernação, F5 no meio do pedido e da montagem, montagem de fotos, senha e longe; pedido de verdade até a página do atendimento, Já estou na loja, Meus pedidos e Cancelar senha; senha do papel, Adiantar meu pedido (a senha muda de N para R) e QR do totem; balcão de senha vazia; caminhos de erro (arquivo que não sobe, foto que não sobe, conta que falha, envio recusado e sem rede, arquivo maior que o limite do setor); endereços errados (token, setor, balcão). Corrigido: o erro 500 mostrava 'Server Error' (agora a mensagem da tela); os links Adiantar meu pedido e Fazer outro pedido da página do atendimento iam pelo número do setor (a API agora devolve o nome); o arquivo maior que o limite oferecia Tentar de novo, que só falhava de novo (agora só o Tirar).
+<!-- SECTION:NOTES:END -->

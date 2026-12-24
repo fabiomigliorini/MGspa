@@ -26,14 +26,16 @@ class AtendimentoPedidoController extends Controller
         return ['data' => AtendimentoPedidoService::setores()];
     }
 
-    public function setor(Request $request, $codsetor)
+    public function setor(Request $request, $setor)
     {
+        $codsetor = AtendimentoPedidoService::codsetorDoLink($setor);
         $presenca = $request->query('presenca');
         return ['data' => AtendimentoPedidoService::setor((int) $codsetor, is_string($presenca) ? $presenca : null)];
     }
 
-    public function arquivo(Request $request, $codsetor)
+    public function arquivo(Request $request, $setor)
     {
+        $codsetor = AtendimentoPedidoService::codsetorDoLink($setor);
         $request->validate([
             'arquivo' => 'required|file|max:' . AtendimentoPedidoService::TAMANHO_MAXIMO_KB,
         ], [
@@ -113,8 +115,9 @@ class AtendimentoPedidoController extends Controller
         ];
     }
 
-    public function orcamento(Request $request, $codsetor)
+    public function orcamento(Request $request, $setor)
     {
+        $codsetor = AtendimentoPedidoService::codsetorDoLink($setor);
         $dados = $request->validate(static::regrasOpcoes(), static::mensagens());
         return ['data' => AtendimentoPedidoService::orcamentoArquivos(
             (int) $codsetor,
@@ -123,8 +126,9 @@ class AtendimentoPedidoController extends Controller
         )];
     }
 
-    public function criar(Request $request, $codsetor)
+    public function criar(Request $request, $setor)
     {
+        $codsetor = AtendimentoPedidoService::codsetorDoLink($setor);
         $dados = $request->validate(static::regrasOpcoes() + [
             'nome' => 'required|string|min:2|max:100',
             'celular' => ['required', 'string', 'regex:/^\D*(\d\D*){10,11}$/'],
@@ -146,8 +150,9 @@ class AtendimentoPedidoController extends Controller
     }
 
     /** A foto da montagem: sobe enquanto o cliente monta as folhas (TASK-330). */
-    public function foto(Request $request, $codsetor)
+    public function foto(Request $request, $setor)
     {
+        $codsetor = AtendimentoPedidoService::codsetorDoLink($setor);
         $request->validate([
             'foto' => 'required|file|max:' . AtendimentoPedidoService::TAMANHO_MAXIMO_KB,
         ], [
@@ -269,7 +274,7 @@ class AtendimentoPedidoController extends Controller
 
     /**
      * O "Alterar pedido" e o "Montar pedido" do PDV: o endereço da aba nova, com a chave do
-     * atendimento (vale 4 horas). O uuid do dispositivo fica no PDV: no app Atendimento vale o
+     * atendimento (vale 4 horas). O uuid do dispositivo fica no PDV: no app loja vale o
      * login.
      */
     public function chaveBalcao(Request $request, $codatendimento)
@@ -305,7 +310,7 @@ class AtendimentoPedidoController extends Controller
         ], 201);
     }
 
-    /** O atendimento da chave que o PDV deu: o app Atendimento manda junto o login. */
+    /** O atendimento da chave que o PDV deu: o app loja manda junto o login. */
     protected static function daChave(Request $request, $codatendimento): Atendimento
     {
         $atendimento = Atendimento::findOrFail($codatendimento);
