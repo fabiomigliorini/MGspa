@@ -5,17 +5,21 @@
   --font-sans: 'Public Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  --color-green-50: #EFFDF5;
-  --color-green-100: #D9FBE8;
-  --color-green-200: #B3F5D1;
-  --color-green-300: #75EDAE;
-  --color-green-400: #00DC82;
-  --color-green-500: #00C16A;
-  --color-green-600: #00A155;
-  --color-green-700: #007F45;
-  --color-green-800: #016538;
-  --color-green-900: #0A5331;
-  --color-green-950: #052E16;
+  /* o azul do "Papelaria" no logotipo, cravado no 500 (o tom dos botões); os outros tons em OKLCH */
+  --color-mg-azul-50: #F2F5FE;
+  --color-mg-azul-100: #DCE2F7;
+  --color-mg-azul-200: #C0C9EF;
+  --color-mg-azul-300: #98A4E3;
+  --color-mg-azul-400: #626FD5;
+  --color-mg-azul-500: #3F3FC4;
+  --color-mg-azul-600: #332CB2;
+  --color-mg-azul-700: #2C1CA4;
+  --color-mg-azul-800: #230E8E;
+  --color-mg-azul-900: #1D1A6C;
+  --color-mg-azul-950: #111341;
+
+  /* o amarelo do fundo do logotipo, no topo das páginas */
+  --color-mg-amarelo: #FFEC00;
 }
 
 @layer theme {
