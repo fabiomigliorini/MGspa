@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-24 12:31'
+updated_date: '2026-12-24 12:38'
 labels:
   - api
   - components
@@ -58,4 +58,6 @@ Correção da parte 4b (23/12): o PessoaService::aniversariosColaboradores saiu 
 Correção da parte 6b (23/12): no painel de filtros das Marcas do estoque, os marcadores 0 e 3 da Curva ABC (q-range com label-always) cobriam o título do grupo, porque o MgFilterGroup deixa menos espaço embaixo do título que o FilterGroup antigo do estoque. O controle ganhou um respiro em cima (q-pt-md). É o único painel com marcador por cima. Testado no navegador (headless, dev): contas (pix, titulo, cheque, pagamento, agrupamento/pendentes, boleto/baixados, banco), estoque (marca, produto, unidade-medida, estoque-saldo), agro (cargas) e negocios (atendimento, dispositivo, requisicao, listagem, vale-modelo, vale-modelo/emitidos, no PDV 514) abrem o painel com os grupos e sem erro no console; sem-permissao do agro, contas e estoque mostra a página com cadeado, Voltar e Sair.
 
 Complemento da parte 4b (24/12, a pedido): 10 rotas que apontavam para método inexistente (erro 500 em qualquer chamada, desde a migração de maio) saíram. permissao fica só com index, store e destroy; estoque-estatistica só com show; imagem só com store e update, e sai o DELETE imagem/{id}/inativo (ativar não existe; o POST inativar fica). O que o quasar v1 usa continua: POST imagem, PUT imagem/{id}, POST imagem/{id}/inativo e GET estoque-estatistica/{id}. Testado: nenhuma rota aponta para método inexistente (1494 rotas), as que ficaram respondem (permissao, estoque-estatistica/{id}) e as tiradas dão 404/405; nenhuma chamada dos apps perdeu a rota.
+
+Complemento da parte 1 (24/12, a pedido): saíram api/scripts/smoke-test.sh e smoke-token.php, da migração de maio (chamavam todas as rotas GET sem parâmetro; o smoke-token criava um token de acesso novo a cada rodada). Ninguém referencia os dois.
 <!-- SECTION:NOTES:END -->
