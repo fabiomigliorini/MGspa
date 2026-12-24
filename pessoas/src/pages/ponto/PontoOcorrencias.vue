@@ -37,6 +37,14 @@ const carregarMais = async (index, done) => {
   done(!mais.value)
 }
 
+// a escala e o ponto do colaborador, no período da batida
+const rotaEscala = (oc) => ({
+  name: 'escalaColaborador',
+  params: oc.codperiodo
+    ? { codcolaborador: oc.codcolaborador, codperiodo: oc.codperiodo }
+    : { codcolaborador: oc.codcolaborador },
+})
+
 const mapa = (oc) => `https://www.google.com/maps?q=${oc.latitude},${oc.longitude}`
 
 // --- conferir ---
@@ -85,20 +93,24 @@ onMounted(() => {
             confira; a foto da batida sai 60 dias depois de conferida.
           </div>
 
-          <div class="row q-col-gutter-md q-mb-md">
-            <div class="col-12 col-sm-4">
-              <MgSelect
-                v-model="filtro.situacao"
-                :options="opcoesSituacao"
-                label="Situação"
-                emit-value
-                map-options
-              />
-            </div>
-            <div class="col-12 col-sm-8">
-              <MgSelectFilial v-model="filtro.codfilial" clearable />
-            </div>
-          </div>
+          <q-card flat bordered class="q-mb-md">
+            <q-card-section>
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-4">
+                  <MgSelect
+                    v-model="filtro.situacao"
+                    :options="opcoesSituacao"
+                    label="Situação"
+                    emit-value
+                    map-options
+                  />
+                </div>
+                <div class="col-12 col-sm-8">
+                  <MgSelectFilial v-model="filtro.codfilial" clearable />
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
 
           <div v-if="carregando && !ocorrencias.length" class="row justify-center q-py-xl">
             <q-spinner color="primary" size="3em" />
@@ -122,10 +134,10 @@ onMounted(() => {
                         round
                         size="sm"
                         color="grey-7"
-                        icon="person"
-                        :to="{ name: 'pessoaView', params: { id: oc.codpessoa } }"
+                        icon="calendar_month"
+                        :to="rotaEscala(oc)"
                       >
-                        <q-tooltip>Ir para a pessoa</q-tooltip>
+                        <q-tooltip>Ir para o Ponto</q-tooltip>
                       </q-btn>
                       <q-btn
                         v-if="oc.conferencia"

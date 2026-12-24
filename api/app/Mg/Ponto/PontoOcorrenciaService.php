@@ -82,7 +82,10 @@ class PontoOcorrenciaService
                 o.codfilial, f.filial, o.codpdv, pdv.apelido as aparelho, u.usuario,
                 uc.usuario as usuarioconferencia,
                 b.codbatida, b.batida, b.nsr, b.codmidia, b.latitude, b.longitude, b.precisao,
-                d.codcolaborador, p.codpessoa, p.pessoa, p.fantasia, pm.codmidia as codmidiacadastro
+                d.codcolaborador, p.codpessoa, p.pessoa, p.fantasia, pm.codmidia as codmidiacadastro,
+                (select pe.codperiodo from tblperiodo pe
+                    where d.data between pe.periodoinicial::date and pe.periodofinal::date
+                    limit 1) as codperiodo
             from tblocorrencia o
             join tblbatida b on (b.codbatida = o.codigo)
             join tblpontodia d on (d.codpontodia = b.codpontodia)
@@ -108,6 +111,8 @@ class PontoOcorrenciaService
             'batida' => $r->batida,
             'nsr' => (int) $r->nsr,
             'codcolaborador' => (int) $r->codcolaborador,
+            // o período do RH do dia da batida, para abrir a escala do colaborador nele
+            'codperiodo' => $r->codperiodo ? (int) $r->codperiodo : null,
             'codpessoa' => (int) $r->codpessoa,
             'nome' => $r->fantasia ?: $r->pessoa,
             'pessoa' => $r->pessoa,
