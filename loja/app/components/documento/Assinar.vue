@@ -11,6 +11,7 @@ const props = defineProps<{
 const toast = useToast()
 
 const quadro = ref(false)
+useTravaZoom(quadro)
 const girado = ref(false)
 const vazio = ref(true)
 const quadroRef = useTemplateRef<{ svg: () => string }>('quadroRef')

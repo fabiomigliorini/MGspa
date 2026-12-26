@@ -213,8 +213,13 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
 
   const documentos = computed(() => itens.value.filter(i => i.tipo === 'documento'))
   const montagens = computed(() => itens.value.filter(i => i.tipo === 'montagem'))
-  // a ordem do pedido: os documentos, depois as montagens prontas
-  const ordem = computed(() => [...documentos.value, ...montagens.value.filter(m => m.arquivo)])
+  // os arquivos na ordem do pedido: os documentos e, no meio deles, as folhas de antes da montagem
+  // que o balcão reabre, no lugar em que o cliente mandou (o "junto com o anterior" não muda de
+  // par); depois as montagens
+  const ordem = computed(() => [
+    ...itens.value.filter(i => i.tipo === 'documento' || i.antiga),
+    ...montagens.value.filter(m => m.arquivo && !m.antiga)
+  ])
   const itemAtual = computed(() => itens.value.find(i => i.chave === atual.value) ?? null)
 
   // ---------------------------------------------------------------- o catálogo no arquivo

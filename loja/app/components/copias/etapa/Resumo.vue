@@ -7,14 +7,14 @@ import type { OpcaoEscolha } from '../Escolha.vue'
 
 const pedido = usePedidoCopias()
 const {
-  setor, senha, balcao, documentos, montagens, preferencial, naLoja, dados,
+  setor, senha, balcao, ordem, montagens, preferencial, naLoja, dados,
   orcamento, calculando, subindo, podeEnviar, enviando, enviarPedido, adicionar
 } = pedido
 const presencas = usePresencas()
 const { escolherFotos, escolherPdfs } = useSeletorArquivos(arquivos => void adicionar(arquivos))
 
-// os documentos, depois as montagens (inclusive a que ainda falta montar)
-const arquivos = computed(() => [...documentos.value, ...montagens.value])
+// os arquivos na ordem do pedido, e no fim a montagem que ainda falta montar
+const arquivos = computed(() => [...ordem.value, ...montagens.value.filter(m => !m.arquivo)])
 
 // ---- seus dados
 // a máscara devolve o mesmo texto quando o que entrou não vale (letra, o 12º número): sem mudar o
@@ -29,6 +29,21 @@ const celular = computed({
     if (el && el.value !== texto) el.value = texto
   }
 })
+
+// O CNPJ novo tem letras. O teclado de números é o de quase todos (CPF e CNPJ antigo); o botão
+// do campo troca para o de letras e volta. O celular só troca o teclado quando o campo foca de
+// novo: o toque no botão não tira o foco, e o campo sai e volta na hora
+const tecladoLetras = ref(false)
+const campoDocumento = useTemplateRef('campoDocumento')
+function trocarTeclado() {
+  tecladoLetras.value = !tecladoLetras.value
+  const el = campoDocumento.value?.inputRef
+  if (!el) return
+  void nextTick(() => {
+    el.blur()
+    el.focus()
+  })
+}
 
 function validar(d: DadosCliente): FormError[] {
   const erros: FormError[] = []
@@ -143,12 +158,27 @@ const mensagem = computed(() => {
           name="cnpj"
         >
           <UInput
+            ref="campoDocumento"
             v-model="dados.cnpj"
-            inputmode="numeric"
+            :inputmode="tecladoLetras ? 'text' : 'numeric'"
+            autocapitalize="characters"
             :maxlength="18"
             size="lg"
             class="w-full"
-          />
+            :ui="{ trailing: 'pe-1.5' }"
+          >
+            <template #trailing>
+              <UButton
+                :label="tecladoLetras ? '123' : 'ABC'"
+                :aria-label="tecladoLetras ? 'Teclado de números' : 'Teclado com letras'"
+                color="primary"
+                variant="soft"
+                tabindex="-1"
+                @pointerdown.prevent
+                @click="trocarTeclado"
+              />
+            </template>
+          </UInput>
         </UFormField>
       </div>
     </UCard>

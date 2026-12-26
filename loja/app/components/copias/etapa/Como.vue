@@ -55,12 +55,20 @@ const tamanhos = computed<OpcaoEscolha[]>(() =>
   tamanhosDoSetor(setor.value).map(t => ({ value: t, label: t, linhas: [MEDIDAS[t]] }))
 )
 
+// a marca do catálogo: o papel que não leva foto nem impressão carregada (o sulfite: encharca e
+// enrosca na copiadora). Sem o tamanho, vale quando nenhum papel do tipo leva
+function naoLevaFoto(t: TipoPapel): boolean {
+  const p = papelDe(setor.value, tamanho.value, t)
+  return p ? !p.foto : setor.value.papeis.filter(x => tipoDoPapel(x.papel) === t).every(x => !x.foto)
+}
+
 function motivoDoTipo(t: TipoPapel): string | null {
-  // o sulfite não leva foto: encharca e enrosca na copiadora
-  if (fotos && t === 'sulfite') return 'Indisponível para fotos'
+  if (fotos && naoLevaFoto(t)) return 'Indisponível para fotos'
   if (!tamanho.value) return null
-  if (!papelDe(setor.value, tamanho.value, t)) return `Não tem no ${tamanho.value}`
-  if (t === 'sulfite' && tamanho.value === 'A3') return motivoTinta(item, 'A3', false)
+  const p = papelDe(setor.value, tamanho.value, t)
+  if (!p) return `Não tem no ${tamanho.value}`
+  // o A3 vai todo para a jato de tinta: o papel que não leva impressão carregada espera a tinta
+  if (!p.foto && tamanho.value === 'A3') return motivoTinta(item, 'A3', false)
   return null
 }
 
@@ -96,7 +104,7 @@ const modeloTipo = computed({
 })
 
 // ---- cor (só o papel que tem preto e branco e colorido)
-const motivoColorido = computed(() => (papel.value ? motivoTinta(item, papel.value.tamanho, true) : null))
+const motivoColorido = computed(() => (papel.value && !papel.value.foto ? motivoTinta(item, papel.value.tamanho, true) : null))
 const cores = computed<OpcaoEscolha[]>(() => [
   { value: 'pb', label: 'Preto e branco', icon: 'i-lucide-contrast', linhas: [`${formataMoeda(papel.value?.preco.pb)} a página`] },
   {
@@ -285,7 +293,7 @@ const modeloPlastificacao = computed({
 const pesada = (motivo: string | null) => !!motivo && !motivo.startsWith('Conferindo')
 watchEffect(() => {
   if (!tamanho.value) return
-  if (tipo.value === 'sulfite' && tamanho.value === 'A3' && pesada(motivoTinta(item, 'A3', false))) {
+  if (papel.value && !papel.value.foto && tamanho.value === 'A3' && pesada(motivoTinta(item, 'A3', false))) {
     tipo.value = null
     definirPapel()
   }
@@ -296,7 +304,8 @@ watchEffect(() => {
 })
 
 const conferindo = computed(() =>
-  tipo.value === 'sulfite'
+  !!papel.value
+  && !papel.value.foto
   && item.tinta === 'medindo'
   && !!tamanho.value
   && !!motivoTinta(item, tamanho.value, !!item.opcoes.cor)?.startsWith('Conferindo')

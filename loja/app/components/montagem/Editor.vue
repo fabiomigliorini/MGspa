@@ -410,9 +410,19 @@ function desenhar() {
 
 // ---------------------------------------------------------------- fechar e o voltar do aparelho
 
+function textoDas(lista: PaginaFotos[]): string {
+  return JSON.stringify(paraEstado(props.folha, null, [], lista).paginas)
+}
+
 function mudou(): boolean {
-  const texto = (lista: PaginaFotos[]) => JSON.stringify(paraEstado(props.folha, null, [], lista).paginas)
-  return texto(paginas.value) !== texto(props.original)
+  return textoDas(paginas.value) !== textoDas(props.original)
+}
+
+// a folha como abriu: a nova do "Mais uma folha" já entra vazia, e o voltar sem mexer nela fecha
+// sem perguntar (o Cancelar a tira)
+let comoAbriu = ''
+function mexeu(): boolean {
+  return textoDas(paginas.value) !== comoAbriu
 }
 
 async function perguntarDescartar() {
@@ -442,7 +452,7 @@ function voltarUmaCamada() {
   else if (vagaVazia.value) vagaVazia.value = null
   else if (enquadrando.value !== null) enquadrando.value = null
   else if (modo.value !== 'folha') escolha.value?.voltar()
-  else if (!mudou()) emit('cancelar')
+  else if (!mudou() || !mexeu()) emit('cancelar')
   else void perguntarDescartar()
 }
 
@@ -463,10 +473,17 @@ function tirarEntrada() {
   history.back()
 }
 
+// aberto, a página volta a 100% e o zoom com dois dedos trava
+useTravaZoom(() => props.open)
+
 // fechou pelos botões: a entrada sai sem passar pelas camadas. Imediato: o editor monta já aberto
 watch(() => props.open, (aberto) => {
-  if (aberto) porEntrada()
-  else tirarEntrada()
+  if (aberto) {
+    comoAbriu = textoDas(paginas.value)
+    porEntrada()
+  } else {
+    tirarEntrada()
+  }
 }, { immediate: true })
 
 useEventListener(window, 'popstate', () => {

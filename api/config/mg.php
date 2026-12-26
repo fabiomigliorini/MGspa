@@ -18,7 +18,6 @@ return [
         'pessoas' => env('PESSOAS_URL', 'https://pessoas.mgpapelaria.com.br'),
         'estoque' => env('ESTOQUE_URL', 'https://estoque.mgpapelaria.com.br'),
         'agro' => env('AGRO_URL', 'https://agro.mgpapelaria.com.br'),
-        'atendimento' => env('ATENDIMENTO_URL', 'https://atendimento.mgpapelaria.com.br'),
         // o site: as páginas das cópias para o cliente (/copias) estão nele (TASK-367)
         'loja' => env('LOJA_URL', 'https://loja.mgpapelaria.com.br'),
     ],
