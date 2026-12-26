@@ -15,7 +15,8 @@ const cortando = ref(false)
 
 const leitura = computed(() => lerPaginas(texto.value, total.value))
 
-// escrever no campo marca as miniaturas; o texto que não vale deixa as marcas como estavam
+// escrever no campo marca as miniaturas; o texto que não vale deixa as marcas como estavam e o
+// erro aparece enquanto escreve. O do campo vazio, só no Continuar
 watch(texto, (t) => {
   erro.value = undefined
   if (!t.trim()) marcadas.value = []
@@ -31,6 +32,7 @@ function marcar(paginas: number[]) {
 // ---- os atalhos Coloridas / Preto e branco: uma sugestão, o cliente confere nas miniaturas
 const procurando = ref<'cor' | 'pb' | null>(null)
 const progresso = ref({ feitas: 0, total: 0 })
+const alturaPrevia = useAlturaPrevia()
 let busca: AbortController | null = null
 
 async function marcarPorCor(qual: 'cor' | 'pb') {
@@ -110,7 +112,7 @@ async function continuar() {
     <CopiasPrevia
       v-if="modo === 'todas' && item.original"
       :arquivo="item.original"
-      :altura="alturaPrevia()"
+      :altura="alturaPrevia"
     />
 
     <URadioGroup
@@ -127,11 +129,11 @@ async function continuar() {
       <UFormField
         label="Quais páginas?"
         help="Ex.: 10-20, 30-35"
-        :error="erro"
+        :error="texto.trim() ? leitura.erro : erro"
       >
+        <!-- o teclado inteiro: o numérico do iPhone não tem o traço nem a vírgula -->
         <UInput
           v-model="texto"
-          inputmode="numeric"
           size="lg"
           class="w-full"
         />

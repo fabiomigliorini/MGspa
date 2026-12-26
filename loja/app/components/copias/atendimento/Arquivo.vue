@@ -8,7 +8,7 @@ const props = defineProps<{
   previa: File | null | undefined
 }>()
 
-const altura = alturaPrevia(true)
+const altura = useAlturaPrevia(true)
 
 const titulo = computed(() => {
   const a = props.arquivo

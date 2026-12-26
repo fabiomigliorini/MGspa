@@ -16,16 +16,19 @@ const { data, error, status } = useApi<{ data: SetorCopias }>(
   { query: { presenca: codigoQr } }
 )
 
-// sem a senha, o servidor recusa no envio e diz o motivo: a falha aqui não para nada
-const { data: dadosSenha, status: statusSenha } = useApi<{ data: SenhaPapel }>(
+// a consulta só mostra o número e a fila: falhando, o pedido vai para a senha do mesmo jeito e o
+// servidor recusa no envio, dizendo o motivo
+const { data: dadosSenha, status: statusSenha } = useApi<{ data: Omit<SenhaPapel, 'token'> }>(
   `v1/atendimento/publico/atendimento/${tokenSenha}`,
   { immediate: !!tokenSenha }
 )
 
 const setor = computed(() => data.value?.data ?? null)
-const senha = computed<SenhaPapel | null>(() => tokenSenha && dadosSenha.value?.data
-  ? { ...dadosSenha.value.data, token: tokenSenha }
-  : null)
+const senha = computed<SenhaPapel | null>(() => {
+  if (!tokenSenha) return null
+  const d = dadosSenha.value?.data
+  return { token: tokenSenha, senha: d?.senha ?? null, fila: d?.fila ?? null, situacao: d?.situacao ?? null }
+})
 
 const carregando = computed(() => status.value === 'pending' || status.value === 'idle'
   || (!!tokenSenha && statusSenha.value === 'pending'))

@@ -279,14 +279,20 @@ const modeloPlastificacao = computed({
   }
 })
 
-// ---- a tinta: terminada a conferência, o que não pode é desmarcado e o cliente escolhe outro
+// ---- a tinta: achada a página carregada, mesmo com a conferência no meio, o que não pode é
+// desmarcado e o cliente escolhe outro. Enquanto confere sem achar, fica marcado e o Continuar
+// espera
+const pesada = (motivo: string | null) => !!motivo && !motivo.startsWith('Conferindo')
 watchEffect(() => {
-  if (item.tinta === 'medindo' || !tamanho.value) return
-  if (tipo.value === 'sulfite' && tamanho.value === 'A3' && motivoTinta(item, 'A3', false)) {
+  if (!tamanho.value) return
+  if (tipo.value === 'sulfite' && tamanho.value === 'A3' && pesada(motivoTinta(item, 'A3', false))) {
     tipo.value = null
     definirPapel()
   }
-  if (papel.value?.temcor && item.opcoes.cor && motivoColorido.value) item.opcoes.cor = null
+  if (papel.value?.temcor && item.opcoes.cor && pesada(motivoColorido.value)) {
+    item.opcoes.cor = null
+    item.opcoes.paginascor = null
+  }
 })
 
 const conferindo = computed(() =>
@@ -298,6 +304,7 @@ const conferindo = computed(() =>
 
 // ---- a conta deste arquivo
 const conta = computed(() => contaDo(item))
+const alturaPrevia = useAlturaPrevia()
 
 function nomeDaConta(i: ItemConta): string {
   if (i.tipo === 'encadernacao') return 'Encadernação'
@@ -359,7 +366,7 @@ function continuar() {
     <CopiasPrevia
       v-if="item.arquivo"
       :arquivo="item.arquivo"
-      :altura="alturaPrevia()"
+      :altura="alturaPrevia"
     />
 
     <h2 class="text-lg font-semibold text-highlighted">

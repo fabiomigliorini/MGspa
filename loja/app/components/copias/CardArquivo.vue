@@ -61,6 +61,8 @@ const avisos = computed(() => {
 // as fotos da montagem que não subiram: o pedido vai, só o balcão não reabre as folhas
 const fotosComErro = computed(() => props.item.fotos.filter(f => f.envio.erro).length)
 const fotosSubindo = computed(() => props.item.fotos.some(f => f.envio.progresso !== null))
+const alturaPrevia = useAlturaPrevia(true)
+
 const avisoFotos = computed(() => {
   const fotos = props.item.fotos
   if (fotosComErro.value) {
@@ -99,7 +101,7 @@ async function tirarDoPedido() {
     <CopiasPrevia
       v-if="item.arquivo"
       :arquivo="item.arquivo"
-      :altura="alturaPrevia(true)"
+      :altura="alturaPrevia"
     />
 
     <div class="flex items-start gap-2">

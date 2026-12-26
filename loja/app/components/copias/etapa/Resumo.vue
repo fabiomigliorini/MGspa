@@ -17,10 +17,16 @@ const { escolherFotos, escolherPdfs } = useSeletorArquivos(arquivos => void adic
 const arquivos = computed(() => [...documentos.value, ...montagens.value])
 
 // ---- seus dados
+// a máscara devolve o mesmo texto quando o que entrou não vale (letra, o 12º número): sem mudar o
+// valor, o campo não redesenha, e o que foi digitado sai à mão
+const campoCelular = useTemplateRef('campoCelular')
 const celular = computed({
   get: () => dados.value.celular,
   set: (v: string) => {
-    dados.value.celular = mascaraCelular(v)
+    const texto = mascaraCelular(v)
+    dados.value.celular = texto
+    const el = campoCelular.value?.inputRef
+    if (el && el.value !== texto) el.value = texto
   }
 })
 
@@ -77,7 +83,7 @@ const mensagem = computed(() => {
   if (senha.value) {
     texto = senha.value.situacao === 'fila' && senha.value.fila === 'normal' && o.fila === 'rapido'
       ? 'Você passa para a fila rápida, sem perder o tempo que já esperou.'
-      : `O pedido fica na sua senha ${senha.value.senha}: a sua vez continua a mesma.`
+      : `O pedido fica na sua senha${senha.value.senha ? ` ${senha.value.senha}` : ''}: a sua vez continua a mesma.`
   } else if (!naLoja.value) {
     texto = `Quando chegar na loja, toque em "Já estou na loja" na página do pedido para entrar na ${fila}.`
   } else {
@@ -123,6 +129,7 @@ const mensagem = computed(() => {
           name="celular"
         >
           <UInput
+            ref="campoCelular"
             v-model="celular"
             type="tel"
             inputmode="tel"

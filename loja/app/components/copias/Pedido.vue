@@ -108,7 +108,7 @@ onMounted(async () => {
       </template>
     </p>
     <p
-      v-else-if="senha"
+      v-else-if="senha?.senha"
       class="flex items-center justify-center gap-1.5 text-sm text-center text-toned"
     >
       <UIcon

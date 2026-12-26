@@ -153,6 +153,9 @@ export function useRascunhoCopias(c: Contexto) {
     }
   }
 
+  // as fotos que não voltaram numa montagem que voltou: contam como os arquivos perdidos
+  let fotosPerdidas = 0
+
   async function voltarItem(g: ItemGuardado): Promise<ItemPedido | null> {
     const base = `${c.rascunho.value}:${g.chave}`
     const item = novoItem(g.tipo, null, g.folha)
@@ -199,11 +202,14 @@ export function useRascunhoCopias(c: Contexto) {
     }
 
     // a montagem volta com as fotos que voltaram; sem o PDF, abre de novo pelo estado guardado
+    let faltaram = 0
     for (const f of g.fotos ?? []) {
       const arquivo = await lerArquivo(`${c.rascunho.value}:${f.chave}`)
       if (arquivo) item.fotos.push({ chave: f.chave, arquivo, envio: voltarEnvio(f.envio) })
+      else faltaram++
     }
     if (!item.fotos.length) return null
+    fotosPerdidas += faltaram
     const pdf = g.montada ? await lerArquivo(base) : null
     if (pdf) {
       item.arquivo = pdf
@@ -223,11 +229,13 @@ export function useRascunhoCopias(c: Contexto) {
       if (!lido) return false
       const voltaram: ItemPedido[] = []
       let perdidos = 0
+      fotosPerdidas = 0
       for (const g of lido.itens) {
         const item = await voltarItem(g)
         if (item) voltaram.push(item)
         else perdidos++
       }
+      perdidos += fotosPerdidas
       if (!voltaram.length) {
         descartarRascunho()
         return false

@@ -12,7 +12,8 @@ function canvasParaBlob(canvas: HTMLCanvasElement, qualidade: number): Promise<B
 }
 
 export async function reduzirFoto(arquivo: File, tamanhoMaximo: number | null): Promise<File> {
-  const imagem = await createImageBitmap(arquivo)
+  // a foto do celular de pé vem deitada, com a rotação no EXIF: a reduzida já sai virada
+  const imagem = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
   try {
     const { width, height } = imagem
     const escala = Math.min(1, LADO_A3 / Math.max(width, height), Math.sqrt(PIXELS_MAXIMO / (width * height)))

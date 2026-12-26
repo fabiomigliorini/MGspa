@@ -77,12 +77,13 @@ export interface DadosCliente {
   observacoes: string
 }
 
-// a senha do papel (?senha=): o pedido vai para ela
+// a senha do papel (?senha=): o pedido vai para ela. Sem a consulta da senha (rede, senha
+// cancelada), só o token: o pedido vai do mesmo jeito e o servidor recusa dizendo o motivo
 export interface SenhaPapel {
   token: string
-  senha: string
-  fila: string
-  situacao: string
+  senha: string | null
+  fila: string | null
+  situacao: string | null
 }
 
 // o pedido da senha como o balcão abre (GET v1/atendimento/balcao/{codatendimento})
@@ -507,6 +508,14 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
 
   // ---------------------------------------------------------------- quais páginas
 
+  // as páginas mudaram: as coloridas marcadas (no balcão) não valem mais, e a cor é escolhida de
+  // novo, em vez de virar o arquivo todo colorido
+  function soltarColoridas(item: ItemPedido) {
+    if (!item.opcoes.paginascor) return
+    item.opcoes.cor = null
+    item.opcoes.paginascor = null
+  }
+
   // Só algumas: o PDF cortado no celular é o que vai para o pedido; o inteiro sobe à parte, só
   // para o balcão poder reabrir a escolha. Nulo = todas.
   async function escolherPaginas(item: ItemPedido, selecao: string | null, paginas: number[]) {
@@ -519,7 +528,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
       item.arquivo = item.original
       item.selecao = null
       item.paginas = item.paginasOriginal
-      item.opcoes.paginascor = null
+      soltarColoridas(item)
       item.envioOriginal = novoEnvio()
       void apagarArquivo(`${rascunho.value}:${item.chave}:cortado`)
       if (inteiro) item.envio = inteiro
@@ -533,7 +542,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
     item.arquivo = novo
     item.selecao = selecao
     item.paginas = paginas.length
-    item.opcoes.paginascor = null
+    soltarColoridas(item)
     guardar(item, ':cortado')
     envios.enviar(item)
     if (!item.envioOriginal.token && item.envioOriginal.progresso === null) envios.enviar(item, 'envioOriginal')
@@ -662,6 +671,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
     if (balcao) return salvarBalcao(balcao)
     enviando.value = true
     const naloja = !senha.value && !!naLoja.value
+    const presenca = naloja ? (presencas.valida(setor.value.codsetor)?.prova ?? null) : null
     try {
       const { data } = await $api<{ data: { token: string, atendimento: { codatendimento: number, criacao: string, situacao: string } } }>(
         `v1/atendimento/publico/setor/${setor.value.codsetor}/pedido`,
@@ -676,7 +686,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
             observacoes: dados.value.observacoes.trim() || null,
             senha: senha.value?.token ?? null,
             naloja,
-            presenca: naloja ? (presencas.valida(setor.value.codsetor)?.prova ?? null) : null
+            presenca
           }
         }
       )
@@ -695,8 +705,9 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
         // o da senha do papel é do papel, não do cliente
         preferencial: senha.value ? (cliente.value?.preferencial ?? null) : preferencial.value
       }
-      // a prova usada sai: o próximo pedido lê o QR de novo
-      if (atendimento.situacao !== 'aberto') presencas.apagar(setor.value.codsetor)
+      // a prova usada sai: o próximo pedido lê o QR de novo. A que não foi (o pedido da senha do
+      // papel, o "vou buscar depois") continua valendo
+      if (presenca && atendimento.situacao !== 'aberto') presencas.apagar(setor.value.codsetor)
       descartarRascunho(true)
       await navigateTo(`/copias/atendimento/${data.token}`)
     } catch (erro) {
@@ -732,6 +743,8 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
     return !!presencas.valida(setor.value.codsetor)
   }
 
+  // o começo de novo (o Voltar do primeiro passo e o Começar de novo): sem os arquivos, e o
+  // "Estou na loja" e o preferencial como abrem
   function limpar() {
     itens.value.forEach(esquecer)
     itens.value = []
@@ -740,6 +753,9 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
     historico.value = []
     descartarRascunho()
     window.scrollTo({ top: 0 })
+    if (balcao) return
+    naLoja.value = naLojaInicial()
+    preferencial.value = senha.value ? preferencial.value : (cliente.value?.preferencial ?? false)
   }
 
   async function recomecar() {
@@ -753,9 +769,6 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
       cor: 'error'
     })) return
     limpar()
-    if (balcao) return
-    naLoja.value = naLojaInicial()
-    preferencial.value = senha.value ? preferencial.value : (cliente.value?.preferencial ?? false)
   }
 
   // ---------------------------------------------------------------- rascunho

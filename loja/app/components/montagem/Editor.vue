@@ -574,9 +574,10 @@ function rolarParaOTopo() {
             @pointerdown="aviso = null"
             @click.self="selecionado = null"
           >
+            <!-- o dedo na folha mexe a foto, nunca rola nem dá zoom na página -->
             <div
               ref="palco"
-              class="shadow-md"
+              class="shadow-md touch-none"
             />
           </div>
 
