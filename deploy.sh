@@ -10,9 +10,9 @@
 #   ./deploy.sh -git -optimize -negocios roda so essas, sem perguntar
 #   ./deploy.sh -tudo                    roda todas, sem perguntar
 #
-# Etapas: -git -composer -optimize -fila e o nome de cada app (-agro,
-# -atendimento, -contas, -estoque, -loja, -negocios, -notas, -pessoas, -quasar).
-# Rodam sempre na ordem abaixo, qualquer que seja a ordem digitada.
+# Etapas: -git -composer -optimize -fila e o nome de cada app (-agro, -contas,
+# -estoque, -loja, -negocios, -notas, -pessoas, -quasar). Rodam sempre na ordem
+# abaixo, qualquer que seja a ordem digitada.
 #
 # A ordem nao e arbitraria:
 #   git pull          -> traz o codigo novo
@@ -28,7 +28,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # project:service-name (nome do service no docker compose)
 PROJECTS=(
   "agro:agro"
-  "atendimento:atendimento"
   "contas:contas"
   "estoque:estoque"
   "loja:loja"
