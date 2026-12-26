@@ -381,19 +381,19 @@ const feito = async (ret) => {
 
 // --- o DSR da semana e o que falta decidir: batida ímpar e diária ---
 
-const atrasoDsr = computed(() => !!pdia.value && pdia.value.atraso > 120 && !pdia.value.tolerancia)
-
 const atrasoDoDia = computed(() =>
   !pdia.value?.falta && pdia.value?.atraso > 0 && !pdia.value?.tolerancia ? pdia.value.atraso : 0,
 )
 
 const imparDoDia = computed(() => !!pdia.value?.impar && !pdia.value?.futuro)
 
-// O DSR é da semana (do período do domingo): aparece no dia da falta ou do atraso de mais de 2 h
+// O DSR é da semana (do período do domingo): aparece no dia da falta do dia ou de um turno,
+// e no domingo para o RH, que desconta também o que o ponto não achou (TASK-374)
 const semanaDsr = computed(() => {
   const s = ponto.value?.semana
-  if (!s?.dsr) return null
-  return pdia.value?.falta || atrasoDsr.value ? s : null
+  if (!s) return null
+  if (s.dsr && (pdia.value?.falta || pdia.value?.turnofaltado)) return s
+  return ponto.value.rh && props.data === s.fim ? s : null
 })
 
 // o gerente ou o RH liga e desliga o DSR enquanto o período do domingo estiver aberto
@@ -402,10 +402,10 @@ const podeDsr = computed(() => !!det.value?.podeeditar && !ponto.value?.dsrfecha
 const textoFaltasSemana = (s) => {
   const partes = []
   if (s.faltas) partes.push(`${s.faltas} ${s.faltas === 1 ? 'falta' : 'faltas'}`)
-  if (s.atrasos) {
-    partes.push(`${s.atrasos} ${s.atrasos === 1 ? 'atraso' : 'atrasos'} de mais de 2 h`)
+  if (s.turnos) {
+    partes.push(`${s.turnos} ${s.turnos === 1 ? 'turno faltado' : 'turnos faltados'}`)
   }
-  return partes.join(' e ')
+  return partes.join(' e ') || 'o ponto não achou falta'
 }
 
 const decidirDsr = async (desconta) => {

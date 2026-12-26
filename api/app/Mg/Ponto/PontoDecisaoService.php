@@ -264,7 +264,8 @@ class PontoDecisaoService
     /**
      * Desconta ou não desconta o DSR da semana (segunda a domingo): o totalizador
      * dsr no domingo, que vira correção (o resto da conta do domingo fica como está).
-     * O domingo sem dia ganha o dia (folga).
+     * O domingo sem dia ganha o dia (folga). Com falta do dia ou de um turno, o
+     * gerente ou o RH; sem falta, só o RH (TASK-374).
      */
     public static function dsr(int $codcolaborador, string $semana, bool $desconta): object
     {
@@ -274,8 +275,9 @@ class PontoDecisaoService
         PontoService::recusaDiaFechado($dom);
         $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($seg), Carbon::parse($dom))[$codcolaborador] ?? null;
         $s = $ap['apuracao']['semanas'][0] ?? null;
-        abort_unless($s && ($s['faltas'] || $s['atrasos']), 422,
-            'A semana não tem falta nem atraso de mais de 2 h: o DSR não se decide.');
+        // na semana sem falta, só o RH desconta (corrige o que o ponto não achou)
+        abort_unless($s && ($s['faltas'] || $s['turnos'] || PontoService::ehRh()), 422,
+            'A semana não tem falta do dia nem de um turno: só o RH decide o DSR.');
         return static::gravarDsr($codcolaborador, $dom, $desconta, (int) $s['carga']);
     }
 

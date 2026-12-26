@@ -43,9 +43,11 @@ use Mg\Escala\EscalaService as E;
  * - Diária de CLT com batida: a conta normal, com a pendência até o RH decidir se as
  *   horas ficam com a diária (desconsiderado) ou no ponto.
  * - Os percentuais vêm da convenção vigente no dia (tblconvencao).
- * - A semana do DSR é do período do domingo, com os 7 dias. Falta, ou atraso de
- *   mais de 2 h no dia, desconta o DSR (Lei 605/49, art. 6º): totalizador dsr no
- *   domingo, com a carga do dia; o gerente ou o RH liga e desliga.
+ * - A semana do DSR é do período do domingo, com os 7 dias. Faltar o dia, ou um
+ *   turno da escala (vir menos vezes do que os turnos do dia), desconta o DSR
+ *   (Lei 605/49, art. 6º): totalizador dsr no domingo, com a carga do dia; o
+ *   gerente ou o RH liga e desliga, e o RH desconta também na semana sem falta.
+ *   Atraso não desconta, nem o almoço fora do horário da escala (TASK-374).
  */
 class PontoApuracaoService
 {
@@ -55,7 +57,6 @@ class PontoApuracaoService
     const VIRADA = 300;       // 5h: a batida antes disso é do dia anterior
     const INTERJORNADA = 660; // 11 h
     const AMAMENTACAO = 60;   // 2 × 30 min
-    const ATRASO_DSR = 120;   // atraso acima de 2 h no dia desconta o DSR
 
     // Os totalizadores do dia (TASK-336, TASK-339). Os do saldo fecham com as batidas;
     // os outros ficam à parte.
@@ -296,8 +297,9 @@ class PontoApuracaoService
             'cargasugerida' => 0,
             'trabalhado' => 0,
             'saldo' => 0,
-            'atraso' => 0,             // o atraso da entrada (para o DSR), não o totalizador
+            'atraso' => 0,             // o atraso contra a escala (aviso), não o totalizador
             'tolerancia' => false,
+            'turnofaltado' => false,   // veio menos vezes do que os turnos da escala (desconta o DSR)
             'abonodia' => null,
             'intervalo' => null,
             // a conta que vale (derivados), de totalizadores
@@ -352,6 +354,7 @@ class PontoApuracaoService
         // atestados e abonos do dia
         $abonoDia = null;
         $abonosHora = [];
+        $turnosAbono = 0;
         $amamenta = false;
         foreach ($ctx['atestados'] as $a) {
             if ($data < $a->inicio || $data > $a->fim) {
@@ -368,6 +371,7 @@ class PontoApuracaoService
                 $amamenta = true;
             } elseif ($a->horainicio) {
                 $abonosHora[] = E::hm($a->horafim) - E::hm($a->horainicio);
+                $turnosAbono++;
             } else {
                 $abonoDia = static::TIPOS_ATESTADO[$a->tipo] ?? $a->tipo;
             }
@@ -500,6 +504,11 @@ class PontoApuracaoService
                     }
                 } elseif ($escalado && $validas) {
                     $dia['atraso'] = max(0, $validas[0] - E::hm($escalado[0][0]));
+                }
+                // faltou um turno: veio menos vezes do que os turnos da escala do dia; o
+                // atestado ou abono de horas cobre um turno (TASK-374)
+                if ($escalado && $validas) {
+                    $dia['turnofaltado'] = count($pares) + $turnosAbono < count($escalado);
                 }
 
                 // abono de horas e amamentação, até a carga
@@ -861,9 +870,9 @@ class PontoApuracaoService
     // ------------------------------------------------------------------
 
     /**
-     * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Falta,
-     * ou atraso de mais de 2 h no dia, desconta o DSR: é a sugestão. O domingo
-     * corrigido pelo RH ou fechado diz o que vale (o totalizador dsr nele).
+     * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Faltar o
+     * dia, ou um turno da escala, desconta o DSR: é a sugestão. O domingo corrigido
+     * pelo RH ou fechado diz o que vale (o totalizador dsr nele).
      * $todos = [data => dia], desde a segunda da primeira semana.
      */
     public static function semanas(array $ctx, array $todos, array $domingos, array $opcoes = []): array
@@ -873,23 +882,23 @@ class PontoApuracaoService
             $seg = Carbon::parse($domingo)->subDays(6)->toDateString();
             $lista = array_filter($todos, fn($d) => $d['data'] >= $seg && $d['data'] <= $domingo);
             $faltas = count(array_filter($lista, fn($d) => $d['falta']));
-            $atrasos = count(array_filter($lista, fn($d) => static::atrasoDsr($d)));
-            $sugestao = ($faltas || $atrasos) ? 'desconta' : null;
+            $turnos = count(array_filter($lista, fn($d) => $d['turnofaltado']));
+            $sugestao = ($faltas || $turnos) ? 'desconta' : null;
             if (isset($opcoes[$domingo]['dsr'])) {
-                $sugestao = $opcoes[$domingo]['dsr'] ? 'desconta' : (($faltas || $atrasos) ? 'mantem' : null);
+                $sugestao = $opcoes[$domingo]['dsr'] ? 'desconta' : (($faltas || $turnos) ? 'mantem' : null);
             }
             $dom = $todos[$domingo] ?? null;
             $decidido = null;
             $dsr = $sugestao;
             if ($dom && $dom['gravado']) {
-                $dsr = $dom['dsr'] > 0 ? 'desconta' : (($faltas || $atrasos) ? 'mantem' : null);
+                $dsr = $dom['dsr'] > 0 ? 'desconta' : (($faltas || $turnos) ? 'mantem' : null);
                 $decidido = $dom['corrigido'] ? ($dom['dsr'] > 0 ? 'desconta' : 'mantem') : null;
             }
             $ret[] = [
                 'inicio' => $seg,
                 'fim' => $domingo,
                 'faltas' => $faltas,
-                'atrasos' => $atrasos,
+                'turnos' => $turnos,
                 'dsr' => $dsr,
                 'sugestao' => $sugestao,
                 // o DSR descontado vale um dia de carga
@@ -899,12 +908,6 @@ class PontoApuracaoService
             ];
         }
         return $ret;
-    }
-
-    /** Atraso que pede a decisão do DSR: mais de 2 h no dia, fora da tolerância. */
-    public static function atrasoDsr(array $dia): bool
-    {
-        return $dia['atraso'] > static::ATRASO_DSR && !$dia['tolerancia'];
     }
 
     public static function totais(array $dias, array $semanas): array

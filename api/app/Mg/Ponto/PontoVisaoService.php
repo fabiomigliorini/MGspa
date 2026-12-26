@@ -315,7 +315,7 @@ class PontoVisaoService
 
     /**
      * O que o ponto achou em cada semana da escala (segunda => resumo), para a
-     * célula da semana no mês: faltas, batida ímpar, atrasos, extra, banco e o DSR.
+     * célula da semana no mês: faltas, turnos faltados, batida ímpar, extra, banco e o DSR.
      */
     private static function resumoSemanas(array $apu, Carbon $ini, Carbon $fim): array
     {
@@ -330,8 +330,8 @@ class PontoVisaoService
             if (in_array('impar', $d['pendencias'], true)) {
                 $r['impares'][] = $d['data'];
             }
-            if (PontoApuracaoService::atrasoDsr($d)) {
-                $r['atrasos'][] = $d['data'];
+            if ($d['turnofaltado']) {
+                $r['turnos'][] = $d['data'];
             }
             if (!empty($d['atestados']) || !empty($d['abonodia'])) {
                 $r['atestados'][] = $d['data'];
@@ -355,7 +355,7 @@ class PontoVisaoService
 
     private static function semanaVazia(): array
     {
-        return ['faltas' => [], 'impares' => [], 'atrasos' => [], 'atestados' => [], 'decidir' => [],
+        return ['faltas' => [], 'turnos' => [], 'impares' => [], 'atestados' => [], 'decidir' => [],
             'extra' => 0, 'banco' => 0, 'dsr' => null];
     }
 }

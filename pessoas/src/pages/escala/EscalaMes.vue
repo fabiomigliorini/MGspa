@@ -267,7 +267,9 @@ const achados = (c, i) => {
   if (!s) return []
   const ret = []
   for (const d of s.faltas) ret.push({ texto: `falta ${textoDia(d)}`, cls: 'text-negative' })
-  for (const d of s.atrasos) ret.push({ texto: `atraso ${textoDia(d)}`, cls: 'text-negative' })
+  for (const d of s.turnos) {
+    ret.push({ texto: `falta de turno ${textoDia(d)}`, cls: 'text-negative' })
+  }
   if (s.dsr === 'desconta') ret.push({ texto: 'DSR descontado', cls: 'text-negative' })
   for (const d of s.impares) {
     ret.push({ texto: `batida ímpar ${textoDia(d)}`, cls: 'text-orange-8', alerta: true })
