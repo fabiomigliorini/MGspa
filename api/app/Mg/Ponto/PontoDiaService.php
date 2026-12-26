@@ -179,8 +179,10 @@ class PontoDiaService
 
     /**
      * Regrava a carga e os totalizadores dos dias passados de [ini, fim] que o RH
-     * não corrigiu, com a conta do ponto. O período fechado não muda. O domingo com
-     * DSR a descontar ganha o dia (folga), para guardar o DSR. Devolve quantos mudaram.
+     * não corrigiu, com a conta do ponto, e as ocorrências de todos, também dos
+     * corrigidos (TASK-375). O período fechado não muda. No fechamento, o domingo
+     * guarda o DSR da semana (o totalizador dsr, também no domingo corrigido; sem o
+     * dia, ganha o dia de folga). Devolve quantos mudaram.
      */
     public static function regravar(array $codcolaboradores, string $ini, string $fim, bool $fechando = false): int
     {
@@ -201,11 +203,15 @@ class PontoDiaService
             foreach ($ap as $cod => $a) {
                 foreach ($a['apuracao']['dias'] as $d) {
                     // o dia de hoje e o futuro ainda não têm conta
-                    if (!empty($d['corrigido']) || $d['situacao'] === 'fora' || $d['futuro'] || $d['hoje']
-                        || $d['data'] < $ini || $d['data'] > $fim) {
+                    if ($d['futuro'] || $d['hoje'] || $d['data'] < $ini || $d['data'] > $fim) {
                         continue;
                     }
                     $codpontodia = $d['codpontodia'] ?? null;
+                    $ocorrenciasMudaram = $codpontodia && static::gravarOcorrencias($codpontodia, $d['ocorrencias']);
+                    if (!empty($d['corrigido']) || $d['situacao'] === 'fora') {
+                        $mudaram += $ocorrenciasMudaram ? 1 : 0;
+                        continue;
+                    }
                     if (!$codpontodia) {
                         if (!$d['totalizadores']) {
                             continue;
@@ -215,7 +221,15 @@ class PontoDiaService
                             continue;
                         }
                     }
-                    $mudaram += static::gravarConta($codpontodia, (int) $d['cargasugerida'], $d['totalizadores']) ? 1 : 0;
+                    $mudaram += static::gravarConta($codpontodia, (int) $d['cargasugerida'], $d['totalizadores'])
+                        || $ocorrenciasMudaram ? 1 : 0;
+                }
+                if ($fechando) {
+                    foreach ($a['apuracao']['semanas'] as $sem) {
+                        if ($sem['fim'] >= $ini && $sem['fim'] <= $fim) {
+                            static::gravarDsr($cod, $sem['fim'], $sem['dsr'] === 'desconta' ? (int) $sem['carga'] : 0);
+                        }
+                    }
                 }
             }
         }
@@ -223,8 +237,10 @@ class PontoDiaService
     }
 
     /**
-     * Regrava a conta dos dias que mudaram e dos que dependem deles: o dia seguinte
-     * (interjornada) e o domingo da semana (DSR). $pares = [[codcolaborador, data], ...].
+     * Regrava a conta dos dias que mudaram e dos que dependem deles: o dia de antes
+     * (que era hoje na última batida dele), os 6 seguintes (interjornada e o 7º dia
+     * seguido) e, no domingo, os 2 domingos seguintes (domingo sem folga, TASK-375).
+     * $pares = [[codcolaborador, data], ...].
      */
     public static function recalcular(array $pares): int
     {
@@ -236,8 +252,10 @@ class PontoDiaService
         $fim = null;
         foreach ($pares as [$cod, $data]) {
             $cods[] = (int) $cod;
-            $ate = max(Carbon::parse($data)->addDay()->toDateString(), E::segunda($data)->addDays(6)->toDateString());
-            $ini = $ini === null ? $data : min($ini, $data);
+            $dt = Carbon::parse($data);
+            $ate = $dt->copy()->addDays($dt->isSunday() ? 14 : 6)->toDateString();
+            $de = $dt->copy()->subDay()->toDateString();
+            $ini = $ini === null ? $de : min($ini, $de);
             $fim = $fim === null ? $ate : max($fim, $ate);
         }
         return static::regravar($cods, $ini, $fim);
@@ -267,9 +285,74 @@ class PontoDiaService
         return true;
     }
 
-    private static function gravarTotalizadores(int $codpontodia, array $totalizadores): void
+    /**
+     * Grava as ocorrências do dia, se mudaram. A que o RH ignorou continua ignorada
+     * com os mesmos minutos; com outros, volta a valer.
+     */
+    private static function gravarOcorrencias(int $codpontodia, array $ocorrencias): bool
     {
-        DB::delete('DELETE FROM tblpontodiatotalizador WHERE codpontodia = :cod', ['cod' => $codpontodia]);
+        $atuais = [];
+        foreach (DB::select('
+            SELECT codpontodiaocorrencia, ocorrencia, minutos, ignorada, minutosignorada
+            FROM tblpontodiaocorrencia WHERE codpontodia = :cod
+        ', ['cod' => $codpontodia]) as $l) {
+            $atuais[$l->ocorrencia] = $l;
+        }
+        $mudou = false;
+        foreach ($ocorrencias as $o) {
+            $minutos = (int) $o['minutos'];
+            $l = $atuais[$o['ocorrencia']] ?? null;
+            unset($atuais[$o['ocorrencia']]);
+            if (!$l) {
+                DB::insert('
+                    INSERT INTO tblpontodiaocorrencia
+                        (codpontodia, ocorrencia, minutos, codusuariocriacao, codusuarioalteracao)
+                    VALUES (:cod, :o, :m, :u1, :u2)
+                ', ['cod' => $codpontodia, 'o' => $o['ocorrencia'], 'm' => $minutos, 'u1' => Auth::id(),
+                    'u2' => Auth::id()]);
+                $mudou = true;
+                continue;
+            }
+            $volta = $l->ignorada !== null && (int) $l->minutosignorada !== $minutos;
+            if ((int) $l->minutos === $minutos && !$volta) {
+                continue;
+            }
+            $limpa = $volta ? ', ignorada = NULL, codusuarioignorada = NULL, minutosignorada = NULL' : '';
+            DB::update("
+                UPDATE tblpontodiaocorrencia SET minutos = :m, alteracao = now(), codusuarioalteracao = :u{$limpa}
+                WHERE codpontodiaocorrencia = :id
+            ", ['m' => $minutos, 'u' => Auth::id(), 'id' => $l->codpontodiaocorrencia]);
+            $mudou = true;
+        }
+        foreach ($atuais as $l) {
+            DB::delete('DELETE FROM tblpontodiaocorrencia WHERE codpontodiaocorrencia = :id',
+                ['id' => $l->codpontodiaocorrencia]);
+            $mudou = true;
+        }
+        return $mudou;
+    }
+
+    /** O DSR descontado da semana, no domingo (no fechamento): o totalizador dsr com os minutos, ou nenhum. */
+    private static function gravarDsr(int $codcolaborador, string $domingo, int $minutos): void
+    {
+        $codpontodia = static::codpontodia($codcolaborador, $domingo);
+        if (!$codpontodia) {
+            if (!$minutos || !($codpontodia = static::criar($codcolaborador, $domingo, 'F', 'DSR'))) {
+                return;
+            }
+        }
+        DB::delete("DELETE FROM tblpontodiatotalizador WHERE codpontodia = :cod AND totalizador = 'dsr'",
+            ['cod' => $codpontodia]);
+        if ($minutos) {
+            static::gravarTotalizadores($codpontodia, [PontoApuracaoService::totalizador('dsr', null, $minutos)], false);
+        }
+    }
+
+    private static function gravarTotalizadores(int $codpontodia, array $totalizadores, bool $apaga = true): void
+    {
+        if ($apaga) {
+            DB::delete('DELETE FROM tblpontodiatotalizador WHERE codpontodia = :cod', ['cod' => $codpontodia]);
+        }
         foreach ($totalizadores as $t) {
             DB::insert('
                 INSERT INTO tblpontodiatotalizador

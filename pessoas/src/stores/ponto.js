@@ -307,11 +307,11 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // DSR da semana: desconta (true) ou não desconta (false)
-    async dsr(codcolaborador, semana, desconta) {
+    // o dia desconta (true) ou não desconta (false) o DSR da semana (TASK-375)
+    async dsr(codcolaborador, data, desconta) {
       this.salvando = true
       try {
-        const ret = await api.put('v1/ponto/dsr', { codcolaborador, semana, desconta })
+        const ret = await api.put('v1/ponto/dsr', { codcolaborador, data, desconta })
         notificaOk(desconta ? 'Desconta o DSR' : 'Não desconta o DSR')
         return ret.data.data
       } catch (error) {
@@ -322,14 +322,31 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    async desfazerDsr(codcolaborador, semana) {
+    // o dia volta ao que o ponto marcou para o DSR
+    async desfazerDsr(codcolaborador, data) {
       this.salvando = true
       try {
-        await api.delete(`v1/ponto/dsr/${codcolaborador}/${semana}`)
-        notificaOk('Decisão do DSR desfeita')
+        await api.delete(`v1/ponto/dsr/${codcolaborador}/${data}`)
+        notificaOk('Voltou ao que o ponto marcou')
         return true
       } catch (error) {
         notificaErro(error, 'Erro ao desfazer o DSR')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // a ocorrência do dia que o RH ignora (true) ou volta a valer (false) (TASK-375)
+    async ignorarOcorrencia(codcolaborador, data, ocorrencia, ignora) {
+      this.salvando = true
+      try {
+        const url = `v1/ponto/colaborador/${codcolaborador}/dia/${data}/ocorrencia/${ocorrencia}/ignorada`
+        await (ignora ? api.post(url) : api.delete(url))
+        notificaOk(ignora ? 'Ocorrência ignorada' : 'A ocorrência voltou a valer')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao decidir a ocorrência')
         return null
       } finally {
         this.salvando = false

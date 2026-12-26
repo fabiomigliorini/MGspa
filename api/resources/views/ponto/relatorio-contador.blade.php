@@ -28,7 +28,7 @@
       @endforeach
       <th style="width:19mm">Indenização intervalo 50%</th>
       <th style="width:13mm">Faltas (dias)</th>
-      <th style="width:15mm">Atrasos</th>
+      <th style="width:15mm">Horas falta</th>
       <th style="width:15mm">DSR descontados</th>
       <th style="width:17mm">Adicional noturno</th>
       <th style="width:17mm">Banco pago {{ rtrim(rtrim(number_format($convencao->percentualextra, 2, '.', ''), '0'), '.') }}%</th>
@@ -60,8 +60,8 @@
 <div class="nota">
   {{ $convencao->convencao }}: hora extra com {{ (float) $convencao->percentualextra }}%,
   domingo com {{ (float) $convencao->percentualdomingo }}% e feriado com {{ (float) $convencao->percentualferiado }}%.
-  A indenização do intervalo é o tempo de almoço que faltou, com 50% (CLT art. 71, §4). Atrasos são só de quem
-  não tem banco de horas. O banco pago e o descontado são os dos fechamentos do banco no período.
+  A indenização do intervalo é o tempo de almoço que faltou, com 50% (CLT art. 71, §4). Horas falta são as horas
+  a menos que a jornada de quem não tem banco de horas e os turnos faltados de todos; o dia faltado conta em Faltas. O banco pago e o descontado são os dos fechamentos do banco no período.
   @if($saldoRescisao !== null)
     <br>Rescisão em {{ $fim->format('d/m/Y') }}: saldo do banco de {{ $hm($saldoRescisao) ?: '0:00' }}.
     A sobra é paga com {{ (float) $convencao->percentualextra }}% (cl. 24 G); o saldo negativo não é descontado (cl. 24 I).

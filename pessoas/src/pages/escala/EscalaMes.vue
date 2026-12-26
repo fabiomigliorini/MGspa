@@ -210,6 +210,9 @@ const pontosDaAba = computed(() =>
 
 const soma = (lista, f) => lista.reduce((t, c) => t + (f(c) || 0), 0)
 
+// a falta do dia e a conta atraso são as horas falta (TASK-375)
+const horasFalta = (t) => (t?.faltashoras || 0) + (t?.atrasofolha || 0)
+
 const resumoPonto = computed(() => {
   const l = pontosDaAba.value
   const extras = {}
@@ -238,7 +241,7 @@ const resumoPonto = computed(() => {
     extras: Object.entries(extras)
       .filter(([, min]) => min > 0)
       .sort(([a], [b]) => Number(a) - Number(b)),
-    faltas: soma(l, (c) => c.totais.faltashoras),
+    faltas: soma(l, (c) => horasFalta(c.totais)),
     dsrhoras: soma(l, (c) => c.totais.dsrhoras),
   }
 })
@@ -257,11 +260,11 @@ const somaSetor = (st, campo) => {
     return b.length ? soma(b, (c) => c.banco.saldo) : null
   }
   if (campo === 'extra') return soma(l, (c) => c.totais.extra)
-  return soma(l, (c) => c.totais.faltashoras)
+  return soma(l, (c) => horasFalta(c.totais))
 }
 
 // O que o ponto achou na semana, embaixo das folgas: falta e DSR descontado em vermelho,
-// o que falta decidir em laranja, atestado em roxo
+// os limites da lei e o que falta decidir em laranja, atestado em roxo
 const achados = (c, i) => {
   const s = ponto(c)?.semanas?.[dados.value.semanas[i].inicio]
   if (!s) return []
@@ -271,6 +274,9 @@ const achados = (c, i) => {
     ret.push({ texto: `falta de turno ${textoDia(d)}`, cls: 'text-negative' })
   }
   if (s.dsr === 'desconta') ret.push({ texto: 'DSR descontado', cls: 'text-negative' })
+  for (const a of s.avisos || []) {
+    ret.push({ texto: `${a.nome.toLowerCase()} ${textoDia(a.data)}`, cls: 'text-orange-8' })
+  }
   for (const d of s.impares) {
     ret.push({ texto: `batida ímpar ${textoDia(d)}`, cls: 'text-orange-8', alerta: true })
   }
@@ -571,7 +577,7 @@ onMounted(carregar)
               </div>
               <div class="col-xs-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
-                  <div class="text-caption text-grey-7">Faltas</div>
+                  <div class="text-caption text-grey-7">Horas falta</div>
                   <div class="text-h6" :class="resumoPonto.faltas ? 'text-negative' : ''">
                     {{ formataHora(resumoPonto.faltas) }}
                   </div>
@@ -671,7 +677,7 @@ onMounted(carregar)
                     <template v-if="temPonto">
                       <th class="text-right">Banco</th>
                       <th class="text-right">Extra</th>
-                      <th class="text-right">Faltas</th>
+                      <th class="text-right">Horas falta</th>
                     </template>
                     <th class="text-center">Ciente</th>
                   </tr>
@@ -782,11 +788,11 @@ onMounted(carregar)
                         </td>
                         <td
                           class="text-right text-no-wrap"
-                          :class="ponto(c)?.totais.faltashoras ? 'text-negative' : 'text-grey-5'"
+                          :class="horasFalta(ponto(c)?.totais) ? 'text-negative' : 'text-grey-5'"
                         >
                           {{
-                            ponto(c)?.totais.faltashoras
-                              ? formataHora(ponto(c).totais.faltashoras)
+                            horasFalta(ponto(c)?.totais)
+                              ? formataHora(horasFalta(ponto(c).totais))
                               : '—'
                           }}
                         </td>
@@ -803,9 +809,9 @@ onMounted(carregar)
               </q-markup-table>
             </q-card>
             <div v-if="temPonto" class="text-caption text-grey-7 q-mb-md">
-              Banco, Extra e Faltas contados até ontem. Embaixo das folgas, o que o ponto achou na
-              semana: <span class="text-negative">falta e DSR descontado</span>,
-              <span class="text-orange-8">o que falta decidir</span>,
+              Banco, Extra e Horas falta contados até ontem. Embaixo das folgas, o que o ponto achou
+              na semana: <span class="text-negative">falta e DSR descontado</span>,
+              <span class="text-orange-8">o que falta decidir e os limites da lei</span>,
               <span class="text-purple-8">atestado</span>. Toque na semana para abrir a semana; no
               nome, para abrir o colaborador.
             </div>

@@ -1739,8 +1739,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::put('dia/{codpontodia}/compensada', "{$c}@compensada")->whereNumber('codpontodia');
         Route::put('diaria/{coddiaria}/ponto', "{$c}@diaria")->whereNumber('coddiaria');
         Route::put('dsr', "{$c}@dsr");
-        Route::delete('dsr/{codcolaborador}/{semana}', "{$c}@desfazerDsr")
-            ->whereNumber('codcolaborador')->where('semana', '\\d{4}-\\d{2}-\\d{2}');
+        Route::delete('dsr/{codcolaborador}/{data}', "{$c}@desfazerDsr")
+            ->whereNumber('codcolaborador')->where('data', '\\d{4}-\\d{2}-\\d{2}');
+
+        // a ocorrência do dia que o RH ignora (TASK-375)
+        Route::post('colaborador/{codcolaborador}/dia/{data}/ocorrencia/{ocorrencia}/ignorada', "{$c}@ignorarOcorrencia")
+            ->whereNumber('codcolaborador')->where('data', '\\d{4}-\\d{2}-\\d{2}')->whereAlpha('ocorrencia');
+        Route::delete('colaborador/{codcolaborador}/dia/{data}/ocorrencia/{ocorrencia}/ignorada', "{$c}@considerarOcorrencia")
+            ->whereNumber('codcolaborador')->where('data', '\\d{4}-\\d{2}-\\d{2}')->whereAlpha('ocorrencia');
 
         // a correção das contas do dia pelo RH: a carga e os totalizadores (TASK-336, TASK-339)
         Route::put('correcao', "{$c}@correcao");

@@ -95,6 +95,13 @@ class PontoEspelhoService
         // o espelho começa no início do ponto; antes dele a tela mostra só a escala
         $dias = array_values(array_filter($ponto['dias'], fn($d) => $d['data'] >= $periodo['inicioponto']));
         [$ini, $fim] = static::faixa($dias);
+        // o domingo com o DSR descontado diz o dia e a ocorrência que descontaram (TASK-375)
+        $dsr = [];
+        foreach ($ponto['semanas'] ?? [] as $s) {
+            if ($s['dsr'] === 'desconta') {
+                $dsr[$s['fim']] = static::textoDsr($s);
+            }
+        }
         // as ocorrências cabem em duas linhas por dia, para o mês caber numa página: se não
         // couberem, a coluna delas cresce e a régua diminui (e desenha de novo); se a régua
         // menor deixar mais horas sem caber escritas nas barras, fica a primeira
@@ -113,7 +120,7 @@ class PontoEspelhoService
                     'regua' => $regua,
                     'trabalhado' => (int) $d['trabalhado'],
                     'banco' => (int) $d['banco'],
-                    'ocorrencias' => static::ocorrencias($d, $escondidas),
+                    'ocorrencias' => static::ocorrencias($d, $escondidas, $dsr[$d['data']] ?? null),
                     // a linha mais forte separa as semanas
                     'fimsemana' => (int) $d['diasemana'] === 7 && $i < count($dias) - 1,
                 ];
@@ -352,13 +359,31 @@ class PontoEspelhoService
     // As colunas e os cards
     // ------------------------------------------------------------------
 
+    /** "DSR descontado: falta do dia 17/12, falta de turno 22/12" */
+    private static function textoDsr(array $s): string
+    {
+        $causas = [];
+        foreach ($s['marcados'] ?? [] as $m) {
+            $dia = Carbon::parse($m['data'])->format('d/m');
+            $causas[] = match ($m['motivo']) {
+                'falta' => "falta do dia {$dia}",
+                'turno' => "falta de turno {$dia}",
+                default => "marcado em {$dia}",
+            };
+        }
+        return 'DSR descontado' . ($causas ? ': ' . implode(', ', $causas) : '');
+    }
+
     /**
      * O que saiu do padrão no dia, em HTML: o nome do dia de descanso trabalhado, as
      * marcações desconsideradas (riscadas) e as que não couberam na régua, a hora extra,
-     * a falta, o atraso, o abono e os outros totalizadores, o atestado de horas, a
-     * diária, Paga ou Folga do domingo e do feriado, e a batida ímpar.
+     * a falta do dia e a de turno que o RH não ignorou, as horas falta (a falta do dia e
+     * a conta atraso, TASK-375), o abono e os outros totalizadores, a marca do DSR e, no
+     * domingo, o DSR descontado da semana, o atestado de horas, a diária, Paga ou Folga
+     * do domingo e do feriado, e a batida ímpar. Chegou atrasado, saiu antes e os limites
+     * da lei ficam só nas telas.
      */
-    private static function ocorrencias(array $d, array $escondidas): string
+    private static function ocorrencias(array $d, array $escondidas, ?string $dsr = null): string
     {
         $partes = [];
         $temBatida = (bool) static::pares($d['batidas']);
@@ -383,9 +408,17 @@ class PontoEspelhoService
         foreach ($d['extras'] ?: [] as $pct => $min) {
             $partes[] = e("Extra {$pct}% " . static::hm((int) $min));
         }
+        if ($d['falta']) {
+            $partes[] = 'Faltou o dia';
+        }
+        // das ocorrências, só a falta de turno, que pesa no pagamento; as outras ficam nas telas
+        foreach ($d['ocorrencias'] ?? [] as $o) {
+            if ($o['ocorrencia'] === 'turno' && !$o['ignorada']) {
+                $partes[] = e("{$o['nome']} {$o['detalhe']}");
+            }
+        }
         $itens = [
-            'Falta' => $d['faltahoras'],
-            'Atraso' => $d['atrasofolha'],
+            'Horas falta' => $d['faltahoras'] + $d['atrasofolha'],
             'Abono' => $d['abonado'],
             'Noturno' => $d['noturno'],
             'Intervalo não feito' => $d['indenizacao'],
@@ -399,8 +432,11 @@ class PontoEspelhoService
         if ($d['desconsiderado']) {
             $partes[] = e('Desconsiderado ' . static::hm((int) $d['desconsiderado'], true));
         }
-        if ($d['dsr']) {
-            $partes[] = 'DSR descontado';
+        if (!empty($d['descontadsr'])) {
+            $partes[] = 'Desconta o DSR';
+        }
+        if ($dsr) {
+            $partes[] = e($dsr);
         }
         foreach ($d['atestados'] as $a) {
             if ($a['horainicio']) {
@@ -502,10 +538,9 @@ class PontoEspelhoService
         foreach ($t['extras'] ?: [] as $pct => $min) {
             $ret[] = ["Hora extra {$pct}%", static::hm((int) $min)];
         }
-        if ($t['faltashoras']) {
-            $ret[] = ['Faltas (' . $t['faltas'] . ($t['faltas'] === 1 ? ' dia)' : ' dias)'), static::hm($t['faltashoras'])];
-        }
-        $ret[] = ['Atrasos', static::hm($t['atrasofolha'])];
+        // a falta do dia e a conta atraso, numa linha só, com os dias faltados (TASK-375)
+        $ret[] = ['Horas falta' . ($t['faltas'] ? ' (' . $t['faltas'] . ($t['faltas'] === 1 ? ' dia faltado)' : ' dias faltados)') : ''),
+            static::hm($t['faltashoras'] + $t['atrasofolha'])];
         $ret[] = ['Abonado', static::hm($t['abonado'])];
         if ($t['dsr']) {
             $ret[] = ['DSR descontado (' . $t['dsr'] . ($t['dsr'] === 1 ? ' semana)' : ' semanas)'),

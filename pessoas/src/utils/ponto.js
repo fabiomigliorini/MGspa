@@ -33,11 +33,12 @@ export const paraMinutos = (hhmm) => {
 
 // Os totalizadores do dia (TASK-336, TASK-339): banco, hora extra por percentual,
 // falta, atraso, abono e desconsiderado somam o trabalhado menos a carga; adicional
-// noturno, intervalo não feito, interjornada e DSR ficam à parte
+// noturno, intervalo não feito, interjornada e DSR ficam à parte. A falta do dia e a
+// conta atraso são as horas falta (TASK-375): o atraso de chegar é ocorrência, não conta
 const NOMES_TOTALIZADOR = {
   banco: 'Banco de horas',
-  falta: 'Falta',
-  atraso: 'Atraso',
+  falta: 'Horas falta (faltou o dia)',
+  atraso: 'Horas falta',
   abono: 'Abono',
   desconsiderado: 'Desconsiderado',
   noturno: 'Adicional noturno',

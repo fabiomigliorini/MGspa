@@ -209,11 +209,7 @@ const legendaContas = computed(() => {
   if (!d) return ''
   const c = d.correcao
   if (c?.mudou) return 'As batidas mudaram depois da correção do RH: corrija de novo'
-  const partes = []
-  if (d.atraso > 0 && !d.tolerancia) partes.push(`Atraso de ${formataHora(d.atraso)}`)
-  if (c?.corrigida) partes.push(`corrigido por ${c.usuario}`)
-  const t = partes.join(' · ')
-  return t.charAt(0).toUpperCase() + t.slice(1)
+  return c?.corrigida ? `Corrigido por ${c.usuario}` : ''
 })
 
 const corLegendaContas = computed(() =>
@@ -379,41 +375,96 @@ const feito = async (ret) => {
   voltar()
 }
 
-// --- o DSR da semana e o que falta decidir: batida ímpar e diária ---
+// --- as ocorrências do dia e o DSR marcado no dia (TASK-375) ---
+
+const ocorrencias = computed(() => pdia.value?.ocorrencias || [])
+
+// falta de turno, chegou atrasado e saiu antes pesam; os limites da lei são aviso
+const corOcorrencia = (o) => {
+  if (o.ignorada) return 'text-grey-5'
+  return o.aviso ? 'text-orange-8' : 'text-negative'
+}
+
+const textoOcorrencia = (o) => {
+  if (o.ocorrencia === 'domingo') return o.detalhe || o.nome
+  return o.detalhe ? `${o.nome} · ${o.detalhe}` : o.nome
+}
+
+// o RH ignora a ocorrência, ou ela volta a valer
+const ignorarOcorrencia = async (o) => {
+  if (await sPonto.ignorarOcorrencia(props.codcolaborador, props.data, o.ocorrencia, !o.ignorada)) {
+    emit('alterou')
+    carregar()
+  }
+}
+
+// a marca do DSR no dia: o ponto marca na falta do dia e na de turno; o gerente desmarca,
+// e o RH marca e desmarca em qualquer dia, enquanto o período do domingo estiver aberto
+const mostraDsr = computed(() => {
+  const d = pdia.value
+  if (!d || !ponto.value) return false
+  return d.dsrsugerido || d.descontadsr || d.dsrdecisao !== null || !!ponto.value.podedsr
+})
+
+// "falta de turno qui 17/12, falta do dia sex 18/12"
+const textoMarcados = (lista) =>
+  lista
+    .map((m) => {
+      const dia = `${formataDiaSemana(m.data)} ${formataData(m.data, 0)}`
+      if (m.motivo === 'falta') return `falta do dia ${dia}`
+      if (m.motivo === 'turno') return `falta de turno ${dia}`
+      return `marcado em ${dia}`
+    })
+    .join(', ')
+
+const textoDsrDia = computed(() => {
+  const d = pdia.value
+  const partes = []
+  if (d.dsrdecisao !== null) {
+    partes.push(`${d.dsrdecisao ? 'Marcado' : 'Desmarcado'} por ${d.dsrusuario || '—'}`)
+  } else if (d.dsrsugerido) {
+    partes.push(`O ponto marcou pela ${d.falta ? 'falta do dia' : 'falta de turno'}`)
+  } else {
+    partes.push('Horas falta e atraso não descontam')
+  }
+  const s = ponto.value?.semana
+  const outros = (s?.marcados || []).filter((m) => m.data !== props.data)
+  if (!d.descontadsr && s?.dsr === 'desconta') {
+    partes.push(
+      outros.length ? `a semana desconta pela ${textoMarcados(outros)}` : 'a semana desconta',
+    )
+  }
+  if (ponto.value?.dsrfechado) partes.push('o período do domingo está fechado')
+  return partes.join(' · ')
+})
+
+const decidirDsr = async (desconta) => {
+  if (await sPonto.dsr(props.codcolaborador, props.data, desconta)) {
+    emit('alterou')
+    carregar()
+  }
+}
+
+const desfazerDsr = async () => {
+  if (await sPonto.desfazerDsr(props.codcolaborador, props.data)) {
+    emit('alterou')
+    carregar()
+  }
+}
+
+// no domingo, o DSR descontado da semana e o que descontou
+const dsrDomingo = computed(() => {
+  const s = ponto.value?.semana
+  return s && props.data === s.fim && s.dsr === 'desconta' ? s : null
+})
+
+// --- o que falta decidir: batida ímpar e diária ---
 
 const atrasoDoDia = computed(() =>
   !pdia.value?.falta && pdia.value?.atraso > 0 && !pdia.value?.tolerancia ? pdia.value.atraso : 0,
 )
 
 const imparDoDia = computed(() => !!pdia.value?.impar && !pdia.value?.futuro)
-
-// O DSR é da semana (do período do domingo): aparece no dia da falta do dia ou de um turno,
-// e no domingo para o RH, que desconta também o que o ponto não achou (TASK-374)
-const semanaDsr = computed(() => {
-  const s = ponto.value?.semana
-  if (!s) return null
-  if (s.dsr && (pdia.value?.falta || pdia.value?.turnofaltado)) return s
-  return ponto.value.rh && props.data === s.fim ? s : null
-})
-
-// o gerente ou o RH liga e desliga o DSR enquanto o período do domingo estiver aberto
-const podeDsr = computed(() => !!det.value?.podeeditar && !ponto.value?.dsrfechado)
-
-const textoFaltasSemana = (s) => {
-  const partes = []
-  if (s.faltas) partes.push(`${s.faltas} ${s.faltas === 1 ? 'falta' : 'faltas'}`)
-  if (s.turnos) {
-    partes.push(`${s.turnos} ${s.turnos === 1 ? 'turno faltado' : 'turnos faltados'}`)
-  }
-  return partes.join(' e ') || 'o ponto não achou falta'
-}
-
-const decidirDsr = async (desconta) => {
-  if (await sPonto.dsr(props.codcolaborador, semanaDsr.value.inicio, desconta)) {
-    emit('alterou')
-    carregar()
-  }
-}
 
 // diária de CLT com batida: as horas ficam com a diária ou entram no ponto
 const textoDiaria = computed(() => {
@@ -895,6 +946,40 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                       <span class="text-weight-medium">{{ formataHora(t.minutos) }}</span>
                     </div>
                   </template>
+                  <template v-if="ocorrencias.length">
+                    <div class="text-caption text-grey-6 q-pt-sm">Ocorrências</div>
+                    <div
+                      v-for="o in ocorrencias"
+                      :key="o.ocorrencia"
+                      class="row items-center no-wrap q-py-xs"
+                    >
+                      <div class="col">
+                        <div :class="{ 'text-grey-5 text-strike': o.ignorada }">
+                          {{ textoOcorrencia(o) }}
+                        </div>
+                        <div v-if="o.ignorada" class="text-caption text-grey-6">
+                          Ignorada por {{ o.usuarioignorada || '—' }}
+                        </div>
+                      </div>
+                      <span class="text-weight-medium" :class="corOcorrencia(o)">
+                        {{ formataHora(o.minutos) }}
+                      </span>
+                      <q-btn
+                        v-if="ponto.rh"
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="grey-7"
+                        class="q-ml-xs"
+                        :icon="o.ignorada ? 'undo' : 'block'"
+                        :disable="sPonto.salvando"
+                        @click="ignorarOcorrencia(o)"
+                      >
+                        <q-tooltip>{{ o.ignorada ? 'Voltar a valer' : 'Ignorar' }}</q-tooltip>
+                      </q-btn>
+                    </div>
+                  </template>
                   <div v-if="legendaContas" class="text-caption q-pt-xs" :class="corLegendaContas">
                     {{ legendaContas }}
                   </div>
@@ -971,29 +1056,54 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                 </q-item>
               </template>
 
-              <!-- O DSR DA SEMANA: o ponto desconta; o gerente ou o RH liga e desliga (TASK-336) -->
-              <q-item v-if="semanaDsr && det.podeeditar">
+              <!-- O DSR MARCADO NO DIA: a semana desconta se algum dia estiver marcado (TASK-375) -->
+              <q-item v-if="mostraDsr">
                 <q-item-section avatar>
                   <q-icon name="event_busy" color="grey-6" />
                 </q-item-section>
                 <q-item-section>
                   <q-item-label>
-                    {{ semanaDsr.dsr === 'desconta' ? 'Desconta o DSR' : 'Não desconta o DSR' }}
+                    {{ pdia.descontadsr ? 'Desconta o DSR da semana' : 'Não desconta o DSR' }}
                   </q-item-label>
-                  <q-item-label caption>
-                    Semana de {{ textoSemana(semanaDsr.inicio) }} ·
-                    {{ textoFaltasSemana(semanaDsr) }}
-                    <template v-if="ponto.dsrfechado">
-                      · o período do domingo está fechado</template
-                    >
-                  </q-item-label>
+                  <q-item-label caption>{{ textoDsrDia }}</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-toggle
-                    :model-value="semanaDsr.dsr === 'desconta'"
-                    :disable="!podeDsr || sPonto.salvando"
-                    @update:model-value="(v) => decidirDsr(v)"
-                  />
+                  <div class="row items-center no-wrap">
+                    <q-btn
+                      v-if="pdia.dsrdecisao !== null && ponto.podedsr"
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="undo"
+                      :disable="sPonto.salvando"
+                      @click="desfazerDsr()"
+                    >
+                      <q-tooltip>Voltar ao que o ponto marcou</q-tooltip>
+                    </q-btn>
+                    <q-toggle
+                      :model-value="pdia.descontadsr"
+                      :disable="!ponto.podedsr || sPonto.salvando"
+                      @update:model-value="(v) => decidirDsr(v)"
+                    />
+                  </div>
+                </q-item-section>
+              </q-item>
+
+              <!-- NO DOMINGO, O DSR DESCONTADO DA SEMANA E O QUE DESCONTOU -->
+              <q-item v-if="dsrDomingo">
+                <q-item-section avatar>
+                  <q-icon name="event_busy" color="negative" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>DSR descontado</q-item-label>
+                  <q-item-label caption>
+                    Semana de {{ textoSemana(dsrDomingo.inicio) }}
+                    <template v-if="dsrDomingo.marcados.length">
+                      · {{ textoMarcados(dsrDomingo.marcados) }}
+                    </template>
+                  </q-item-label>
                 </q-item-section>
               </q-item>
 

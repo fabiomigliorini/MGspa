@@ -140,6 +140,7 @@ class PontoVisaoService
         $semana = collect($ap['apuracao']['semanas'])->firstWhere('fim', $domingo->toDateString());
         $pDomingo = PontoService::periodoDaData($domingo->toDateString());
         $fechado = (bool) $p->pontofechado;
+        $dsrfechado = $pDomingo ? (bool) $pDomingo->pontofechado : false;
         return [
             'dia' => $dia,
             'semana' => $semana,
@@ -148,8 +149,11 @@ class PontoVisaoService
                 'texto' => PontoApuracaoService::textoPendencia($t),
             ], $dia['pendencias'] ?? []) : [],
             'fechado' => $fechado,
-            // o DSR é do período do domingo
-            'dsrfechado' => $pDomingo ? (bool) $pDomingo->pontofechado : false,
+            // o DSR é do período do domingo: a marca do dia muda enquanto ele estiver aberto,
+            // pelo gerente no dia com falta, pelo RH em qualquer dia (TASK-375)
+            'dsrfechado' => $dsrfechado,
+            'podedsr' => $ajusta && $dia && !$dsrfechado && $dia['codpontodia'] && $dia['situacao'] !== 'fora'
+                && !$dia['futuro'] && ($dia['dsrsugerido'] || PontoService::ehRh()),
             'ajusta' => $ajusta && !$fechado,
             'rh' => $ajusta && PontoService::ehRh() && !$fechado,
             'pis' => (bool) $ap['ctx']['colaborador']->pispasep,
@@ -315,7 +319,9 @@ class PontoVisaoService
 
     /**
      * O que o ponto achou em cada semana da escala (segunda => resumo), para a
-     * célula da semana no mês: faltas, turnos faltados, batida ímpar, extra, banco e o DSR.
+     * célula da semana no mês: faltas, turnos faltados, batida ímpar, extra, banco, o DSR
+     * e os avisos da lei que pesam (7º dia seguido, domingo sem folga e mais de 2 h
+     * extras), sem os que o RH ignorou (TASK-375).
      */
     private static function resumoSemanas(array $apu, Carbon $ini, Carbon $fim): array
     {
@@ -332,6 +338,11 @@ class PontoVisaoService
             }
             if ($d['turnofaltado']) {
                 $r['turnos'][] = $d['data'];
+            }
+            foreach ($d['ocorrencias'] as $o) {
+                if (!$o['ignorada'] && in_array($o['ocorrencia'], ['seguido', 'domingo', 'jornada'], true)) {
+                    $r['avisos'][] = ['data' => $d['data'], 'ocorrencia' => $o['ocorrencia'], 'nome' => $o['nome']];
+                }
             }
             if (!empty($d['atestados']) || !empty($d['abonodia'])) {
                 $r['atestados'][] = $d['data'];
@@ -356,6 +367,6 @@ class PontoVisaoService
     private static function semanaVazia(): array
     {
         return ['faltas' => [], 'turnos' => [], 'impares' => [], 'atestados' => [], 'decidir' => [],
-            'extra' => 0, 'banco' => 0, 'dsr' => null];
+            'avisos' => [], 'extra' => 0, 'banco' => 0, 'dsr' => null];
     }
 }

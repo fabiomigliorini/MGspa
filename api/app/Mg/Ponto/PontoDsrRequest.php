@@ -4,7 +4,7 @@ namespace Mg\Ponto;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** DSR da semana com falta ou atraso (TASK-312): desconta ou não desconta. */
+/** O dia desconta ou não desconta o DSR da semana (TASK-375). */
 class PontoDsrRequest extends FormRequest
 {
     public function authorize(): bool
@@ -16,7 +16,7 @@ class PontoDsrRequest extends FormRequest
     {
         return [
             'codcolaborador' => 'required|integer|exists:tblcolaborador,codcolaborador',
-            'semana' => 'required|date',
+            'data' => 'required|date',
             'desconta' => 'required|boolean',
         ];
     }

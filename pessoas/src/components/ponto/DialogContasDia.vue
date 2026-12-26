@@ -73,18 +73,21 @@ const opcoesSaldo = computed(() => [
     value: `extra:${p}`,
     label: `Hora extra ${p}%`,
   })),
-  { value: 'falta', label: 'Falta' },
-  { value: 'atraso', label: 'Atraso' },
+  { value: 'atraso', label: 'Horas falta' },
+  { value: 'falta', label: 'Horas falta (faltou o dia)' },
   { value: 'abono', label: 'Abono' },
   { value: 'desconsiderado', label: 'Desconsiderado' },
 ])
 
-const opcoesParte = [
+// o DSR é marcado no dia (TASK-375): só aparece no domingo que já tem o dsr gravado
+const opcoesParte = computed(() => [
   { value: 'noturno', label: 'Adicional noturno' },
   { value: 'intervalo', label: 'Intervalo não feito' },
   { value: 'interjornada', label: 'Interjornada' },
-  { value: 'dsr', label: 'DSR descontado' },
-]
+  ...((props.dia?.totalizadores || []).some((t) => t.totalizador === 'dsr')
+    ? [{ value: 'dsr', label: 'DSR descontado' }]
+    : []),
+])
 
 const incluir = (grupo) => {
   form.value[grupo].push({ chave: grupo === 'saldo' ? 'banco' : 'noturno', horas: '' })

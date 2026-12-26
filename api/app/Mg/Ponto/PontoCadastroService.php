@@ -44,7 +44,11 @@ class PontoCadastroService
     public static function salvarAtestado(?Atestado $atestado, array $dados, ?UploadedFile $arquivo): Atestado
     {
         $cod = (int) $dados['codcolaborador'];
+        // os dias do atestado de antes e os de agora têm a conta regravada (TASK-375)
+        $dias = [[$cod, $dados['inicio']], [$cod, $dados['fim']]];
         if ($atestado) {
+            $dias[] = [(int) $atestado->codcolaborador, $atestado->inicio->toDateString()];
+            $dias[] = [(int) $atestado->codcolaborador, $atestado->fim->toDateString()];
             // quem altera precisa poder mexer no que era e no que fica
             static::autorizaAtestado((int) $atestado->codcolaborador, $atestado->tipo, $atestado->inicio->toDateString());
             PontoService::recusaPeriodoFechado($atestado->inicio->toDateString(), $atestado->fim->toDateString());
@@ -73,6 +77,7 @@ class PontoCadastroService
             'observacoes' => static::texto($dados['observacoes'] ?? null),
         ]);
         $atestado->save();
+        PontoDiaService::recalcular($dias);
 
         if ($arquivo) {
             static::gravarArquivo($atestado, $arquivo);
@@ -108,6 +113,10 @@ class PontoCadastroService
         PontoService::recusaPeriodoFechado($atestado->inicio->toDateString(), $atestado->fim->toDateString());
         $arquivo = $atestado->arquivo;
         $atestado->delete();
+        PontoDiaService::recalcular([
+            [(int) $atestado->codcolaborador, $atestado->inicio->toDateString()],
+            [(int) $atestado->codcolaborador, $atestado->fim->toDateString()],
+        ]);
         if ($arquivo) {
             DB::afterCommit(fn() => Storage::disk(static::DISCO)->delete($arquivo));
         }

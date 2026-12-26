@@ -188,7 +188,9 @@ const resumoPonto = computed(() => {
     extras: Object.entries(extras)
       .filter(([, m]) => m > 0)
       .sort(([a], [b]) => Number(a) - Number(b)),
-    faltas: ateOntem.value.filter((d) => d.falta).reduce((t, d) => t + d.carga, 0),
+    // a falta do dia e a conta atraso são as horas falta (TASK-375)
+    horasFalta: ateOntem.value.reduce((t, d) => t + d.faltahoras + d.atrasofolha, 0),
+    diasFalta: ateOntem.value.filter((d) => d.falta).length,
     dsr: ponto.value?.totais.dsrhoras || 0,
   }
 })
@@ -295,10 +297,18 @@ const ocorrencias = (d) => {
       o.push({ texto: PERGUNTAS[p] || p, cls: 'text-orange-8', alerta: true })
     }
   }
-  if (d.falta) o.push({ texto: 'Falta', cls: 'text-negative' })
-  if (d.atraso && !d.tolerancia) {
-    o.push({ texto: `Atraso ${formataHora(d.atraso)}`, cls: 'text-negative' })
+  if (d.falta) o.push({ texto: 'Faltou o dia', cls: 'text-negative' })
+  // as ocorrências do dia que o RH não ignorou; os limites da lei são aviso (TASK-375)
+  for (const oc of d.ocorrencias || []) {
+    if (oc.ignorada) continue
+    const nome = oc.ocorrencia === 'domingo' ? oc.detalhe || oc.nome : oc.nome
+    o.push({
+      texto:
+        oc.ocorrencia === 'turno' ? `${nome} ${oc.detalhe}` : `${nome} ${formataHora(oc.minutos)}`,
+      cls: oc.aviso ? 'text-orange-8' : 'text-negative',
+    })
   }
+  if (d.descontadsr) o.push({ texto: 'Desconta o DSR', cls: 'text-negative' })
   for (const a of d.atestados || []) {
     o.push({
       texto: a.horainicio ? `${a.nome} ${a.horainicio}–${a.horafim}` : `${a.nome}, abonado`,
@@ -824,9 +834,13 @@ onMounted(carregar)
               </div>
               <div class="col-6 col-sm-3">
                 <q-card bordered flat class="q-py-sm text-center full-height">
-                  <div class="text-caption text-grey-7">Faltas</div>
-                  <div class="text-h6" :class="resumoPonto.faltas ? 'text-negative' : ''">
-                    {{ formataHora(resumoPonto.faltas) }}
+                  <div class="text-caption text-grey-7">Horas falta</div>
+                  <div class="text-h6" :class="resumoPonto.horasFalta ? 'text-negative' : ''">
+                    {{ formataHora(resumoPonto.horasFalta) }}
+                  </div>
+                  <div v-if="resumoPonto.diasFalta" class="text-caption text-grey-7">
+                    {{ resumoPonto.diasFalta }}
+                    {{ resumoPonto.diasFalta === 1 ? 'dia faltado' : 'dias faltados' }}
                   </div>
                   <div v-if="resumoPonto.dsr" class="text-caption text-grey-7">
                     desconta {{ formataHora(resumoPonto.dsr) }} DSR

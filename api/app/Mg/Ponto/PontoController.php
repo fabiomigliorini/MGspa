@@ -272,14 +272,31 @@ class PontoController extends Controller
     {
         $d = $request->validated();
         return $this->transacao(fn() => response()->json(['data' => PontoDecisaoService::dsr(
-            (int) $d['codcolaborador'], $d['semana'], (bool) $d['desconta']
+            (int) $d['codcolaborador'], $d['data'], (bool) $d['desconta']
         )]));
     }
 
-    public function desfazerDsr(int $codcolaborador, string $semana)
+    public function desfazerDsr(int $codcolaborador, string $data)
     {
-        return $this->transacao(function () use ($codcolaborador, $semana) {
-            PontoDecisaoService::desfazerDsr($codcolaborador, $semana);
+        return $this->transacao(function () use ($codcolaborador, $data) {
+            PontoDecisaoService::desfazerDsr($codcolaborador, $data);
+            return response()->json(['data' => null]);
+        });
+    }
+
+    // a ocorrência do dia que o RH ignora ou volta a valer (TASK-375)
+    public function ignorarOcorrencia(int $codcolaborador, string $data, string $ocorrencia)
+    {
+        return $this->transacao(function () use ($codcolaborador, $data, $ocorrencia) {
+            PontoDecisaoService::ignorarOcorrencia($codcolaborador, $data, $ocorrencia);
+            return response()->json(['data' => null]);
+        });
+    }
+
+    public function considerarOcorrencia(int $codcolaborador, string $data, string $ocorrencia)
+    {
+        return $this->transacao(function () use ($codcolaborador, $data, $ocorrencia) {
+            PontoDecisaoService::considerarOcorrencia($codcolaborador, $data, $ocorrencia);
             return response()->json(['data' => null]);
         });
     }

@@ -258,7 +258,8 @@ class PontoService
     /**
      * Tudo o que a apuração de [ini, fim] precisa, por colaborador. Lê desde a
      * segunda da semana do início (a semana do DSR tem os 7 dias), um dia antes
-     * (interjornada), e as batidas até as 5h do dia seguinte ao fim.
+     * (interjornada), e as batidas até as 5h do dia seguinte ao fim. Os dias e as
+     * batidas vêm de 2 semanas antes, para o 7º dia seguido e o domingo (TASK-375).
      */
     public static function contexto(array $codcolaboradores, Carbon $ini, Carbon $fim): array
     {
@@ -268,11 +269,12 @@ class PontoService
         }
         $in = implode(',', $codcolaboradores);
         $antes = E::segunda($ini)->subDay();
+        $historico = $antes->copy()->subDays(14);
 
         $cols = DB::select("
             SELECT c.codcolaborador, c.codpessoa, c.codfilial, c.contratacao, c.rescisao,
                 c.bateponto, c.bancohoras, c.numerocontabilidade,
-                p.pessoa, p.fantasia, p.pispasep, p.nascimento, p.cnpj AS cpf,
+                p.pessoa, p.fantasia, p.pispasep, p.nascimento, p.cnpj AS cpf, p.codsexo,
                 f.filial
             FROM tblcolaborador c
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
@@ -295,7 +297,7 @@ class PontoService
             ];
         }
 
-        $dias = E::diasGravados($codcolaboradores, $antes, $fim);
+        $dias = E::diasGravados($codcolaboradores, $historico, $fim);
         // o atestado de dia inteiro o ponto lê do tblatestado (abono até a carga)
         $afast = E::afastamentos($codcolaboradores, $antes, $fim, false);
         $feriados = E::feriados($antes, $fim);
@@ -337,6 +339,30 @@ class PontoService
             ORDER BY t.codpontodiatotalizador
         ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
             $totalizadores[(int) $l->codcolaborador][$l->data][] = $l;
+        }
+
+        // as ocorrências gravadas do dia, com a decisão do RH (TASK-375)
+        $ocorrencias = [];
+        foreach (DB::select("
+            SELECT d.codcolaborador, d.data, o.ocorrencia, o.minutos, o.ignorada, o.minutosignorada,
+                u.usuario AS usuarioignorada
+            FROM tblpontodiaocorrencia o
+            JOIN tblpontodia d ON d.codpontodia = o.codpontodia
+            LEFT JOIN tblusuario u ON u.codusuario = o.codusuarioignorada
+            WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim
+        ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
+            $ocorrencias[(int) $l->codcolaborador][$l->data][$l->ocorrencia] = $l;
+        }
+
+        // o desconto do DSR marcado no dia pelo gerente ou pelo RH (TASK-375)
+        $dsr = [];
+        foreach (DB::select("
+            SELECT d.codcolaborador, d.data, d.descontadsr, d.decisaodsr, u.usuario AS usuariodecisaodsr
+            FROM tblpontodia d
+            LEFT JOIN tblusuario u ON u.codusuario = d.codusuariodecisaodsr
+            WHERE d.codcolaborador IN ({$in}) AND d.data BETWEEN :ini AND :fim AND d.descontadsr IS NOT NULL
+        ", ['ini' => $antes->toDateString(), 'fim' => $fim->toDateString()]) as $l) {
+            $dsr[(int) $l->codcolaborador][$l->data] = $l;
         }
 
         // o domingo ou feriado trabalhado: a data da folga a mais que o compensa
@@ -389,7 +415,7 @@ class PontoService
                OR (b.codpontodia IS NULL AND b.batida >= :ini AND b.batida < :fim AND b.pis IN ({$inPis}))
             ORDER BY b.batida, b.codbatida
         ", [
-            'ini' => $antes->toDateString() . ' 05:00:00',
+            'ini' => $historico->toDateString() . ' 05:00:00',
             'fim' => $fim->copy()->addDay()->toDateString() . ' 05:00:00',
         ]) as $b) {
             if ($b->codpontodia && isset($donoDoDia[(int) $b->codpontodia])) {
@@ -420,6 +446,8 @@ class PontoService
                 'gestacoes' => $gestacoes[$cod] ?? [],
                 'diarias' => $diarias[$cod] ?? [],
                 'totalizadores' => $totalizadores[$cod] ?? [],
+                'ocorrencias' => $ocorrencias[$cod] ?? [],
+                'dsr' => $dsr[$cod] ?? [],
                 'compensadas' => $compensadas,
                 'convencoes' => $convencoes,
                 'batidas' => $batidas,

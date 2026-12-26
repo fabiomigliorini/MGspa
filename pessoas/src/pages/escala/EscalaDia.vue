@@ -288,6 +288,12 @@ const cargaEscala = (p) => {
 
 const vazio = (m) => (m ? formataHora(m) : '')
 
+// o atraso é chegou atrasado e saiu antes, as ocorrências que o RH não ignorou (TASK-375)
+const atraso = (p) =>
+  (p.ponto?.ocorrencias || [])
+    .filter((o) => !o.ignorada && ['entrada', 'saida'].includes(o.ocorrencia))
+    .reduce((t, o) => t + o.minutos, 0)
+
 const totais = computed(() => {
   const t = { trab: 0, carga: 0, saldo: 0, extra: 0, atraso: 0 }
   for (const p of pessoasDaAba.value) {
@@ -296,7 +302,7 @@ const totais = computed(() => {
     t.trab += p.ponto.trabalhado || 0
     t.saldo += saldo(p) || 0
     t.extra += p.ponto.extra || 0
-    t.atraso += p.ponto.atraso || 0
+    t.atraso += atraso(p)
   }
   return t
 })
@@ -853,7 +859,7 @@ onBeforeUnmount(() => clearInterval(timer))
                           {{ saldo(p) ? formataSaldo(saldo(p)) : '' }}
                         </td>
                         <td class="text-right">{{ p.ponto ? vazio(p.ponto.extra) : '' }}</td>
-                        <td class="text-right">{{ p.ponto ? vazio(p.ponto.atraso) : '' }}</td>
+                        <td class="text-right">{{ p.ponto ? vazio(atraso(p)) : '' }}</td>
                       </tr>
                     </template>
                     <tr v-if="!setoresFiltrados.length">

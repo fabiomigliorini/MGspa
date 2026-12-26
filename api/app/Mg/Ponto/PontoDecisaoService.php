@@ -15,11 +15,14 @@ use Mg\Escala\EscalaService as E;
  *   zero (pago) ou a carga do cargo (folga a mais), como correção.
  * - A folga a mais que compensa: tblpontodia.codpontodiacompensada.
  * - A diária de CLT com batida: as horas com a diária (desconsiderado) ou no ponto.
- * - O DSR da semana: o totalizador dsr no domingo.
  * - A correção das contas do dia pelo RH (TASK-336): carga e totalizadores.
  *
  * A decisão vira a correção do dia: a conta do ponto não a sobrescreve; desfazer
- * volta à sugestão.
+ * volta à sugestão. Fora da correção, para não congelar a conta (TASK-375):
+ *
+ * - O DSR marcado no dia: tblpontodia.descontadsr (a semana desconta se algum dia
+ *   estiver marcado).
+ * - A ocorrência que o RH ignora: tblpontodiaocorrencia.ignorada.
  */
 class PontoDecisaoService
 {
@@ -258,56 +261,99 @@ class PontoDecisaoService
     }
 
     // ------------------------------------------------------------------
-    // DSR
+    // DSR marcado no dia (TASK-375)
     // ------------------------------------------------------------------
 
     /**
-     * Desconta ou não desconta o DSR da semana (segunda a domingo): o totalizador
-     * dsr no domingo, que vira correção (o resto da conta do domingo fica como está).
-     * O domingo sem dia ganha o dia (folga). Com falta do dia ou de um turno, o
-     * gerente ou o RH; sem falta, só o RH (TASK-374).
+     * O dia desconta ou não desconta o DSR da semana, no lugar do que o ponto marcou
+     * (a falta do dia ou de um turno). A semana é do período do domingo: a marca muda
+     * enquanto ele estiver aberto, mesmo com o dia já fechado. No dia sem falta, só
+     * o RH marca (TASK-374).
      */
-    public static function dsr(int $codcolaborador, string $semana, bool $desconta): object
+    public static function dsr(int $codcolaborador, string $data, bool $desconta): object
     {
-        $seg = E::segunda($semana)->toDateString();
-        $dom = Carbon::parse($seg)->addDays(6)->toDateString();
-        PontoService::autorizaAjustar($codcolaborador, $dom);
-        PontoService::recusaDiaFechado($dom);
-        $ap = PontoService::apuracoes([$codcolaborador], Carbon::parse($seg), Carbon::parse($dom))[$codcolaborador] ?? null;
-        $s = $ap['apuracao']['semanas'][0] ?? null;
-        // na semana sem falta, só o RH desconta (corrige o que o ponto não achou)
-        abort_unless($s && ($s['faltas'] || $s['turnos'] || PontoService::ehRh()), 422,
-            'A semana não tem falta do dia nem de um turno: só o RH decide o DSR.');
-        return static::gravarDsr($codcolaborador, $dom, $desconta, (int) $s['carga']);
+        $dia = static::diaDoDsr($codcolaborador, $data);
+        DB::update('
+            UPDATE tblpontodia SET descontadsr = :d, decisaodsr = now(), codusuariodecisaodsr = :u
+            WHERE codpontodia = :cod
+        ', ['d' => $desconta ? 'true' : 'false', 'u' => Auth::id(), 'cod' => $dia['codpontodia']]);
+        return static::pontoDia((int) $dia['codpontodia']);
+    }
+
+    /** O dia volta ao que o ponto marcou para o DSR. */
+    public static function desfazerDsr(int $codcolaborador, string $data): void
+    {
+        $dia = static::diaDoDsr($codcolaborador, $data);
+        DB::update('
+            UPDATE tblpontodia SET descontadsr = NULL, decisaodsr = NULL, codusuariodecisaodsr = NULL
+            WHERE codpontodia = :cod
+        ', ['cod' => $dia['codpontodia']]);
     }
 
     /**
-     * Liga ou desliga o totalizador dsr no domingo, como correção (o resto da conta
-     * do domingo fica como está). Sem autorização: quem chama autoriza.
+     * O dia apurado para marcar o DSR, com o domingo aberto: o gerente no dia com falta
+     * do dia ou de turno, o RH em qualquer dia.
      */
-    public static function gravarDsr(int $codcolaborador, string $dom, bool $desconta, int $carga): object
+    private static function diaDoDsr(int $codcolaborador, string $data): array
     {
-        $codpontodia = PontoDiaService::criar($codcolaborador, $dom, 'F', 'DSR');
-        abort_unless($codpontodia, 422, 'O domingo está fora do contrato ou sem setor no período do RH.');
-        $dia = static::apurado($codcolaborador, $dom);
-        $base = $dia['gravado'] ? $dia['totalizadores'] : $dia['sugestao'];
-        $lista = array_values(array_filter($base, fn($t) => $t['totalizador'] !== 'dsr'));
-        if ($desconta) {
-            $lista[] = PontoApuracaoService::totalizador('dsr', null, $carga);
-        }
-        PontoDiaService::gravarCorrecao($codpontodia, $dia['gravado'] ? (int) $dia['carga'] : (int) $dia['cargasugerida'], $lista);
-        return static::pontoDia($codpontodia);
+        $data = Carbon::parse($data)->toDateString();
+        PontoService::autorizaAjustar($codcolaborador, $data);
+        PontoService::recusaDiaFechado(E::segunda($data)->addDays(6)->toDateString());
+        $dia = static::apurado($codcolaborador, $data);
+        abort_if($dia['situacao'] === 'fora' || $dia['futuro'], 422, 'Este dia não conta para o DSR.');
+        abort_unless($dia['codpontodia'], 422, 'O dia não está na escala.');
+        abort_unless($dia['dsrsugerido'] || PontoService::ehRh(), 422,
+            'O dia não tem falta nem falta de turno: só o RH marca o DSR.');
+        return $dia;
     }
 
-    /** Volta à conta do ponto no domingo da semana. */
-    public static function desfazerDsr(int $codcolaborador, string $semana): void
+    // ------------------------------------------------------------------
+    // Ocorrência ignorada pelo RH (TASK-375)
+    // ------------------------------------------------------------------
+
+    /**
+     * O RH ignora a ocorrência do dia: ela fica, riscada, e sai das contas (o turno
+     * faltado ignorado não desconta o DSR nem vai para horas falta). Com outros
+     * minutos, ela volta a valer.
+     */
+    public static function ignorarOcorrencia(int $codcolaborador, string $data, string $ocorrencia): void
     {
-        $dom = E::segunda($semana)->addDays(6)->toDateString();
-        PontoService::autorizaAjustar($codcolaborador, $dom);
-        PontoService::recusaDiaFechado($dom);
-        if ($codpontodia = PontoDiaService::codpontodia($codcolaborador, $dom)) {
-            static::voltarSugestao(static::pontoDia($codpontodia));
-        }
+        $o = static::ocorrenciaDoDia($codcolaborador, $data, $ocorrencia);
+        DB::insert('
+            INSERT INTO tblpontodiaocorrencia (codpontodia, ocorrencia, minutos, ignorada, codusuarioignorada,
+                minutosignorada, codusuariocriacao, codusuarioalteracao)
+            VALUES (:cod, :o, :m, now(), :u, :m2, :u2, :u3)
+            ON CONFLICT (codpontodia, ocorrencia) DO UPDATE SET minutos = EXCLUDED.minutos, ignorada = now(),
+                codusuarioignorada = EXCLUDED.codusuarioignorada, minutosignorada = EXCLUDED.minutosignorada,
+                alteracao = now(), codusuarioalteracao = EXCLUDED.codusuarioalteracao
+        ', ['cod' => $o['codpontodia'], 'o' => $ocorrencia, 'm' => $o['minutos'], 'u' => Auth::id(),
+            'm2' => $o['minutos'], 'u2' => Auth::id(), 'u3' => Auth::id()]);
+        PontoDiaService::recalcular([[$codcolaborador, $o['data']]]);
+    }
+
+    /** A ocorrência ignorada volta a valer. */
+    public static function considerarOcorrencia(int $codcolaborador, string $data, string $ocorrencia): void
+    {
+        $o = static::ocorrenciaDoDia($codcolaborador, $data, $ocorrencia);
+        DB::update('
+            UPDATE tblpontodiaocorrencia SET ignorada = NULL, codusuarioignorada = NULL, minutosignorada = NULL,
+                alteracao = now(), codusuarioalteracao = :u
+            WHERE codpontodia = :cod AND ocorrencia = :o
+        ', ['u' => Auth::id(), 'cod' => $o['codpontodia'], 'o' => $ocorrencia]);
+        PontoDiaService::recalcular([[$codcolaborador, $o['data']]]);
+    }
+
+    /** A ocorrência apurada do dia aberto, para o RH decidir. */
+    private static function ocorrenciaDoDia(int $codcolaborador, string $data, string $ocorrencia): array
+    {
+        PontoService::autorizaRh();
+        $data = Carbon::parse($data)->toDateString();
+        PontoService::recusaDiaFechado($data);
+        abort_unless(isset(PontoApuracaoService::OCORRENCIAS[$ocorrencia]), 422, "Ocorrência {$ocorrencia} não existe.");
+        $dia = static::apurado($codcolaborador, $data);
+        $o = collect($dia['ocorrencias'])->firstWhere('ocorrencia', $ocorrencia);
+        abort_unless($o && $dia['codpontodia'], 422, 'O dia não tem essa ocorrência.');
+        return ['codpontodia' => (int) $dia['codpontodia'], 'data' => $data, 'minutos' => (int) $o['minutos']];
     }
 
     // ------------------------------------------------------------------

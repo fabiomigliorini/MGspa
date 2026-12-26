@@ -43,11 +43,21 @@ use Mg\Escala\EscalaService as E;
  * - Diária de CLT com batida: a conta normal, com a pendência até o RH decidir se as
  *   horas ficam com a diária (desconsiderado) ou no ponto.
  * - Os percentuais vêm da convenção vigente no dia (tblconvencao).
- * - A semana do DSR é do período do domingo, com os 7 dias. Faltar o dia, ou um
- *   turno da escala (vir menos vezes do que os turnos do dia), desconta o DSR
- *   (Lei 605/49, art. 6º): totalizador dsr no domingo, com a carga do dia; o
- *   gerente ou o RH liga e desliga, e o RH desconta também na semana sem falta.
- *   Atraso não desconta, nem o almoço fora do horário da escala (TASK-374).
+ * - Faltou um turno da escala (TASK-374, TASK-375): veio menos vezes do que os
+ *   turnos do dia (o atestado ou abono de horas cobre um), e faltam os de menos da
+ *   metade de presença; quem trabalhou direto pelos dois turnos não faltou. As
+ *   horas vão para horas falta (o totalizador atraso), também de quem tem banco.
+ * - As ocorrências do dia (TASK-375) ficam à parte das contas: faltou o turno,
+ *   chegou atrasado (só a primeira entrada) e saiu antes (só a última saída), fora
+ *   da tolerância; intervalo maior que 2 h, mais de 2 h extras, mais de 6 h direto,
+ *   7º dia seguido sem folga e domingo sem folga são aviso. O RH ignora a ocorrência;
+ *   ignorar a falta de turno manda as horas para o banco e tira o DSR.
+ * - A semana do DSR é do período do domingo, com os 7 dias. O desconto é marcado no
+ *   dia (Lei 605/49, art. 6º): o ponto marca a falta do dia e a de um turno; o
+ *   gerente ou o RH marca e desmarca (o RH em qualquer dia), enquanto o período do
+ *   domingo estiver aberto. A semana desconta se algum dia estiver marcado, e vale
+ *   a carga do domingo. Atraso não desconta, nem o almoço fora da escala. O dsr
+ *   gravado num domingo antes da TASK-375 continua valendo.
  */
 class PontoApuracaoService
 {
@@ -57,6 +67,24 @@ class PontoApuracaoService
     const VIRADA = 300;       // 5h: a batida antes disso é do dia anterior
     const INTERJORNADA = 660; // 11 h
     const AMAMENTACAO = 60;   // 2 × 30 min
+
+    // As ocorrências do dia (TASK-375): os fatos das batidas contra a escala e a lei,
+    // fora das contas. Valem sozinhas; o RH ignora (tblpontodiaocorrencia).
+    const OCORRENCIAS = [
+        'turno' => 'Falta de turno',
+        'entrada' => 'Chegou atrasado',
+        'saida' => 'Saiu antes',
+        'intervalolongo' => 'Intervalo maior que 2 h',
+        'jornada' => 'Mais de 2 h extras no dia',
+        'continuo' => 'Mais de 6 h direto',
+        'seguido' => '7º dia seguido sem folga',
+        'domingo' => 'Domingo sem folga',
+    ];
+    const INTERVALO_MAXIMO = 120; // art. 71: o intervalo de mais de 2 h pede acordo
+    const EXTRA_MAXIMA = 120;     // art. 59: até 2 h extras no dia
+    const CONTINUO_MAXIMO = 360;  // art. 71: mais de 6 h pede intervalo
+    const DIAS_SEGUIDOS = 7;      // OJ 410 do TST: a folga depois do 7º dia
+    const DOMINGOS = 3;           // Lei 10.101/2000, art. 6º; a mulher, 2 (art. 386)
 
     // Os totalizadores do dia (TASK-336, TASK-339). Os do saldo fecham com as batidas;
     // os outros ficam à parte.
@@ -78,12 +106,13 @@ class PontoApuracaoService
      * Apura [ini, fim]. Calcula desde a segunda da semana do início (a semana do
      * DSR do primeiro domingo tem os 7 dias) e o dia de antes (interjornada).
      * $opcoes [data => [...]]: a conta pedida para um dia (PontoDecisaoService):
-     * carga, diaria (true = as horas ficam com a diária) e dsr (true/false).
+     * carga e diaria (true = as horas ficam com a diária).
      */
     public static function apurar(array $ctx, Carbon $ini, Carbon $fim, ?string $hoje = null, array $opcoes = []): array
     {
         $hoje = $hoje ?? Carbon::today()->toDateString();
         $porDia = static::batidasPorDia($ctx['batidas'], $ctx['dias']);
+        $ctx['presenca'] = static::presenca($porDia);
 
         $todos = [];
         $anterior = null;
@@ -96,18 +125,8 @@ class PontoApuracaoService
             $d->addDay();
         }
 
-        // o DSR vai no domingo, depois de a semana estar apurada
-        $semanas = static::semanas($ctx, $todos, PontoService::domingos($ini, $fim), $opcoes);
-        foreach ($semanas as $s) {
-            $dom = $todos[$s['fim']] ?? null;
-            if (!$dom || $dom['gravado'] || $dom['situacao'] === 'fora' || $s['dsr'] !== 'desconta') {
-                continue;
-            }
-            $dsr = static::totalizador('dsr', null, (int) $s['carga']);
-            $todos[$s['fim']]['sugestao'][] = $dsr;
-            $todos[$s['fim']]['totalizadores'][] = $dsr;
-            $todos[$s['fim']] = static::derivados($todos[$s['fim']]);
-        }
+        // o DSR da semana, pelos dias marcados, depois de a semana estar apurada
+        $semanas = static::semanas($ctx, $todos, PontoService::domingos($ini, $fim));
 
         $dias = [];
         foreach ($todos as $data => $dia) {
@@ -297,9 +316,15 @@ class PontoApuracaoService
             'cargasugerida' => 0,
             'trabalhado' => 0,
             'saldo' => 0,
-            'atraso' => 0,             // o atraso contra a escala (aviso), não o totalizador
+            'atraso' => 0,             // o atraso contra a escala (oferece o abono), não o totalizador
             'tolerancia' => false,
-            'turnofaltado' => false,   // veio menos vezes do que os turnos da escala (desconta o DSR)
+            'turnofaltado' => false,   // faltou um turno da escala e o RH não ignorou
+            'ocorrencias' => [],       // as do dia (TASK-375), com as ignoradas
+            'dsrsugerido' => false,    // o ponto desconta o DSR por este dia (falta do dia ou de turno)
+            'dsrdecisao' => null,      // o gerente ou o RH marcou (true) ou desmarcou (false)
+            'dsrusuario' => null,
+            'dsralteracao' => null,
+            'descontadsr' => false,    // o que vale: a decisão, senão a sugestão
             'abonodia' => null,
             'intervalo' => null,
             // a conta que vale (derivados), de totalizadores
@@ -354,7 +379,7 @@ class PontoApuracaoService
         // atestados e abonos do dia
         $abonoDia = null;
         $abonosHora = [];
-        $turnosAbono = 0;
+        $faixasAbono = [];
         $amamenta = false;
         foreach ($ctx['atestados'] as $a) {
             if ($data < $a->inicio || $data > $a->fim) {
@@ -371,7 +396,7 @@ class PontoApuracaoService
                 $amamenta = true;
             } elseif ($a->horainicio) {
                 $abonosHora[] = E::hm($a->horafim) - E::hm($a->horainicio);
-                $turnosAbono++;
+                $faixasAbono[] = [E::hm($a->horainicio), E::hm($a->horafim)];
             } else {
                 $abonoDia = static::TIPOS_ATESTADO[$a->tipo] ?? $a->tipo;
             }
@@ -505,10 +530,30 @@ class PontoApuracaoService
                 } elseif ($escalado && $validas) {
                     $dia['atraso'] = max(0, $validas[0] - E::hm($escalado[0][0]));
                 }
-                // faltou um turno: veio menos vezes do que os turnos da escala do dia; o
-                // atestado ou abono de horas cobre um turno (TASK-374)
-                if ($escalado && $validas) {
-                    $dia['turnofaltado'] = count($pares) + $turnosAbono < count($escalado);
+                // as ocorrências do dia: [ocorrencia => [minutos, detalhe]] (TASK-375)
+                $oc = [];
+                $faltados = ($escalado && $validas) ? static::turnosFaltados($escalado, $pares, $faixasAbono) : [];
+                if ($faltados) {
+                    $min = 0;
+                    $faixas = [];
+                    foreach ($faltados as $i) {
+                        $min += (E::hm($escalado[$i][1]) - E::hm($escalado[$i][0]) + 1440) % 1440;
+                        $faixas[] = "{$escalado[$i][0]}–{$escalado[$i][1]}";
+                    }
+                    $oc['turno'] = [$min, implode(' e ', $faixas)];
+                    $dia['turnofaltado'] = !static::ignorada($ctx, $data, 'turno', $min);
+                }
+                // chegou atrasado: só a primeira entrada; saiu antes: só a última saída
+                if ($escalado && $validas && !$dia['tolerancia']) {
+                    $ultimo = count($escalado) - 1;
+                    $atrasou = $validas[0] - E::hm($escalado[0][0]);
+                    if (!in_array(0, $faltados, true) && $atrasou > static::TOLERANCIA_BATIDA) {
+                        $oc['entrada'] = [$atrasou, null];
+                    }
+                    $adiantou = E::hm($escalado[$ultimo][1]) - $validas[count($validas) - 1];
+                    if (!in_array($ultimo, $faltados, true) && $adiantou > static::TOLERANCIA_BATIDA) {
+                        $oc['saida'] = [$adiantou, null];
+                    }
                 }
 
                 // abono de horas e amamentação, até a carga
@@ -565,19 +610,58 @@ class PontoApuracaoService
                     } elseif ($rest < 0) {
                         $t['atraso'] = -$rest;
                     }
-                } elseif ($dia['temBanco']) {
+                } elseif ($dia['temBanco'] && !($dia['turnofaltado'] && $rest < 0)) {
+                    // o turno faltado vai para horas falta, também de quem tem banco
                     $t['banco'] = $rest;
                 } elseif ($rest > 0) {
                     $t['extras'][static::chavePercentual((float) $conv->percentualextra)] = $rest;
                 } else {
                     $t['atraso'] = -$rest;
                 }
+
+                // os limites da lei: só aviso (TASK-375)
+                if ($validas) {
+                    $longo = 0;
+                    for ($i = 1; $i < count($pares); $i++) {
+                        $longo += max(0, $pares[$i][0] - $pares[$i - 1][1] - static::INTERVALO_MAXIMO);
+                    }
+                    if ($longo > 0) {
+                        $oc['intervalolongo'] = [$longo, null];
+                    }
+                    $limite = ($carga > 0 ? $carga : 480) + static::EXTRA_MAXIMA;
+                    if ($trabalhado > $limite) {
+                        $oc['jornada'] = [$trabalhado - $limite, null];
+                    }
+                    $direto = 0;
+                    foreach ($pares as [$e, $s]) {
+                        $direto += max(0, $s - $e - static::CONTINUO_MAXIMO);
+                    }
+                    if ($direto > 0) {
+                        $oc['continuo'] = [$direto, null];
+                    }
+                    $presenca = $ctx['presenca'] ?? [];
+                    if (static::diasSeguidos($presenca, $data) >= static::DIAS_SEGUIDOS) {
+                        $oc['seguido'] = [$trabalhado, null];
+                    }
+                    $limiteDomingos = (int) ($col->codsexo ?? 0) === 2 ? 2 : static::DOMINGOS;
+                    if ($domingo && static::domingosSeguidos($presenca, $data) >= $limiteDomingos) {
+                        $oc['domingo'] = [$trabalhado, "{$limiteDomingos}ª semana sem domingo de folga"];
+                    }
+                }
+                $dia['ocorrencias'] = static::listaOcorrencias($ctx, $data, $oc);
             }
         }
         $dia['sugestao'] = static::lista($t);
 
         // a conta que vale: a do RH ou a do fechamento; senão, a sugestão
         $fechado = ($ctx['fechadoate'] ?? null) && $data <= $ctx['fechadoate'];
+
+        // o fechado mostra as ocorrências gravadas, com a decisão do RH
+        if ($fechado) {
+            $dia['ocorrencias'] = static::ocorrenciasGravadas($ctx, $data, $dia['ocorrencias']);
+            $dia['turnofaltado'] = (bool) array_filter($dia['ocorrencias'],
+                fn($o) => $o['ocorrencia'] === 'turno' && !$o['ignorada']);
+        }
 
         // pendências: o que o ponto não decide sozinho (o fechado não se decide mais)
         if ($impar && !$dia['hoje'] && !$dia['futuro'] && !$fechado) {
@@ -604,6 +688,17 @@ class PontoApuracaoService
         // o dia fechado mostra a conta gravada, mesmo que tenha chegado batida depois
         $dia['saldo'] = $temConta || ($fechado && $escala) ? 0 : null;
         $dia = static::derivados($dia);
+
+        // o DSR por este dia: o ponto marca a falta do dia e a de um turno; vale a
+        // marca do gerente ou do RH (TASK-375)
+        $dia['dsrsugerido'] = ($dia['falta'] || $dia['turnofaltado']) && $dia['situacao'] !== 'fora';
+        if ($dec = $ctx['dsr'][$data] ?? null) {
+            $dia['dsrdecisao'] = (bool) $dec->descontadsr;
+            $dia['dsrusuario'] = $dec->usuariodecisaodsr;
+            $dia['dsralteracao'] = $dec->decisaodsr;
+        }
+        $dia['descontadsr'] = $dia['dsrdecisao'] ?? $dia['dsrsugerido'];
+
         if ($fechado && $escala && static::somaSaldo($dia['totalizadores']) !== $trabalhado - $dia['carga']) {
             $dia['avisos'][] = ['texto' => 'Batida depois do fechamento: a conta do dia não muda', 'alerta' => true];
         }
@@ -866,45 +961,176 @@ class PontoApuracaoService
     }
 
     // ------------------------------------------------------------------
+    // Ocorrências do dia (TASK-375)
+    // ------------------------------------------------------------------
+
+    /** Os dias em que a pessoa trabalhou (alguma batida que vale), desde o início do ponto. */
+    public static function presenca(array $porDia): array
+    {
+        $ret = [];
+        $inicio = PontoService::inicio();
+        foreach ($porDia as $data => $lista) {
+            if ($data >= $inicio && static::tratarBatidas($lista)[1]) {
+                $ret[$data] = true;
+            }
+        }
+        return $ret;
+    }
+
+    /** Quantos dias seguidos trabalhados até a data, com ela (conta até 7). */
+    public static function diasSeguidos(array $presenca, string $data): int
+    {
+        $n = 0;
+        $d = Carbon::parse($data);
+        while ($n < static::DIAS_SEGUIDOS && isset($presenca[$d->toDateString()])) {
+            $n++;
+            $d->subDay();
+        }
+        return $n;
+    }
+
+    /** Quantos domingos seguidos trabalhados até o domingo, com ele (conta até 3). */
+    public static function domingosSeguidos(array $presenca, string $domingo): int
+    {
+        $n = 0;
+        $d = Carbon::parse($domingo);
+        while ($n < static::DOMINGOS && isset($presenca[$d->toDateString()])) {
+            $n++;
+            $d->subWeek();
+        }
+        return $n;
+    }
+
+    /**
+     * Os turnos da escala que faltaram (os índices): veio menos vezes do que os turnos
+     * do dia, contando o atestado ou abono de horas como um (TASK-374), e falta o de
+     * menos presença entre os que ficaram com menos da metade. Quem trabalhou direto
+     * pelos dois turnos não faltou nenhum.
+     */
+    public static function turnosFaltados(array $escalado, array $pares, array $faixasAbono = []): array
+    {
+        $faltam = count($escalado) - count($pares) - count($faixasAbono);
+        if ($faltam <= 0) {
+            return [];
+        }
+        $vazios = [];
+        foreach ($escalado as $i => $trecho) {
+            $ini = E::hm($trecho[0]);
+            $fim = E::hm($trecho[1]);
+            if ($fim <= $ini) {
+                $fim += 1440;
+            }
+            $dentro = 0;
+            foreach (array_merge($pares, $faixasAbono) as [$e, $s]) {
+                $dentro += static::sobreposicao($e, $s, $ini, $fim);
+            }
+            if ($dentro * 2 < $fim - $ini) {
+                $vazios[$i] = $dentro;
+            }
+        }
+        asort($vazios);
+        $ret = array_slice(array_keys($vazios), 0, $faltam);
+        sort($ret);
+        return $ret;
+    }
+
+    /** O RH ignorou a ocorrência com estes minutos (com outros, ela volta a valer). */
+    public static function ignorada(array $ctx, string $data, string $ocorrencia, int $minutos): bool
+    {
+        $l = $ctx['ocorrencias'][$data][$ocorrencia] ?? null;
+        return $l && $l->ignorada && (int) $l->minutosignorada === $minutos;
+    }
+
+    /** As ocorrências calculadas ([ocorrencia => [minutos, detalhe]]), com a decisão do RH. */
+    private static function listaOcorrencias(array $ctx, string $data, array $oc): array
+    {
+        $ret = [];
+        foreach (static::OCORRENCIAS as $k => $nome) {
+            if (!isset($oc[$k])) {
+                continue;
+            }
+            [$minutos, $detalhe] = $oc[$k];
+            $ign = static::ignorada($ctx, $data, $k, (int) $minutos);
+            $l = $ctx['ocorrencias'][$data][$k] ?? null;
+            $ret[] = static::ocorrencia($k, (int) $minutos, $detalhe, $ign, $ign ? $l : null);
+        }
+        return $ret;
+    }
+
+    /** As ocorrências gravadas do dia fechado; o detalhe, das calculadas. */
+    private static function ocorrenciasGravadas(array $ctx, string $data, array $calculadas): array
+    {
+        $detalhes = array_column($calculadas, 'detalhe', 'ocorrencia');
+        $ret = [];
+        foreach (static::OCORRENCIAS as $k => $nome) {
+            $l = $ctx['ocorrencias'][$data][$k] ?? null;
+            if ($l) {
+                $ret[] = static::ocorrencia($k, (int) $l->minutos, $detalhes[$k] ?? null, (bool) $l->ignorada,
+                    $l->ignorada ? $l : null);
+            }
+        }
+        return $ret;
+    }
+
+    private static function ocorrencia(string $k, int $minutos, ?string $detalhe, bool $ignorada, ?object $l): array
+    {
+        return [
+            'ocorrencia' => $k,
+            'nome' => static::OCORRENCIAS[$k],
+            'minutos' => $minutos,
+            'detalhe' => $detalhe,
+            // faltou o turno, chegou atrasado e saiu antes; o resto é limite da lei (aviso)
+            'aviso' => !in_array($k, ['turno', 'entrada', 'saida'], true),
+            'ignorada' => $ignorada,
+            'usuarioignorada' => $l->usuarioignorada ?? null,
+            'ignoradaem' => $l->ignorada ?? null,
+        ];
+    }
+
+    // ------------------------------------------------------------------
     // Semanas (DSR) e totais
     // ------------------------------------------------------------------
 
     /**
-     * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Faltar o
-     * dia, ou um turno da escala, desconta o DSR: é a sugestão. O domingo corrigido
-     * pelo RH ou fechado diz o que vale (o totalizador dsr nele).
+     * As semanas do DSR do período (as dos domingos dele, com os 7 dias). Com o
+     * domingo aberto, a semana desconta o DSR se algum dia estiver marcado
+     * (TASK-375): o ponto marca a falta do dia e a de um turno, e vale a marca do
+     * gerente ou do RH. Com o domingo fechado, vale o dsr gravado nele no fechamento.
      * $todos = [data => dia], desde a segunda da primeira semana.
      */
-    public static function semanas(array $ctx, array $todos, array $domingos, array $opcoes = []): array
+    public static function semanas(array $ctx, array $todos, array $domingos): array
     {
         $ret = [];
         foreach ($domingos as $domingo) {
             $seg = Carbon::parse($domingo)->subDays(6)->toDateString();
             $lista = array_filter($todos, fn($d) => $d['data'] >= $seg && $d['data'] <= $domingo);
-            $faltas = count(array_filter($lista, fn($d) => $d['falta']));
-            $turnos = count(array_filter($lista, fn($d) => $d['turnofaltado']));
-            $sugestao = ($faltas || $turnos) ? 'desconta' : null;
-            if (isset($opcoes[$domingo]['dsr'])) {
-                $sugestao = $opcoes[$domingo]['dsr'] ? 'desconta' : (($faltas || $turnos) ? 'mantem' : null);
+            $marcados = [];
+            $decididos = 0;
+            foreach ($lista as $d) {
+                $decididos += $d['dsrdecisao'] !== null ? 1 : 0;
+                if ($d['descontadsr']) {
+                    $motivo = $d['falta'] ? 'falta' : ($d['turnofaltado'] ? 'turno' : null);
+                    $marcados[] = ['data' => $d['data'], 'motivo' => $motivo, 'usuario' => $d['dsrusuario']];
+                }
             }
+            $sugerido = (bool) array_filter($lista, fn($d) => $d['dsrsugerido']);
             $dom = $todos[$domingo] ?? null;
-            $decidido = null;
-            $dsr = $sugestao;
-            if ($dom && $dom['gravado']) {
-                $dsr = $dom['dsr'] > 0 ? 'desconta' : (($faltas || $turnos) ? 'mantem' : null);
-                $decidido = $dom['corrigido'] ? ($dom['dsr'] > 0 ? 'desconta' : 'mantem') : null;
-            }
+            $fechado = ($ctx['fechadoate'] ?? null) && $domingo <= $ctx['fechadoate'];
+            $desconta = $fechado ? ($dom && $dom['dsr'] > 0) : (bool) $marcados;
+            $dsr = $desconta ? 'desconta' : (($sugerido || $marcados) ? 'mantem' : null);
             $ret[] = [
                 'inicio' => $seg,
                 'fim' => $domingo,
-                'faltas' => $faltas,
-                'turnos' => $turnos,
+                'faltas' => count(array_filter($lista, fn($d) => $d['falta'])),
+                'turnos' => count(array_filter($lista, fn($d) => $d['turnofaltado'])),
+                'marcados' => $marcados,
                 'dsr' => $dsr,
-                'sugestao' => $sugestao,
+                'sugestao' => $sugerido ? 'desconta' : null,
                 // o DSR descontado vale um dia de carga
                 'carga' => (int) static::cargaNoDia($ctx['cargos'], $domingo)['carga'],
+                'fechado' => (bool) $fechado,
                 'mudou' => false,
-                'decidido' => $decidido,
+                'decidido' => $decididos ? $dsr : null,
             ];
         }
         return $ret;
