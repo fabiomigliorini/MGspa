@@ -1,11 +1,11 @@
 ---
 id: TASK-325
 title: Pedido do xerox pago por PIX antes de chegar
-status: In Progress
+status: To Do
 assignee:
   - '@fabio'
 created_date: '2026-12-15 03:17'
-updated_date: '2026-12-21 09:47'
+updated_date: '2026-12-24 17:04'
 labels:
   - negocios
 dependencies:
@@ -40,4 +40,6 @@ Decisões (14/12/2026):
 
 <!-- SECTION:NOTES:BEGIN -->
 Estudo de preço das cópias (20/12/2026, Fábio): o desconto do PIX é só de quem paga pelo app (no balcão não tem), 5% sobre o pedido, e soma com a milhagem de 5% de quem pede pelo app (TASK-354).
+
+24/12/2026: vai ser feita no projeto novo loja/ (Nuxt + Nuxt UI, loja.mgpapelaria.com.br), que substitui o app atendimento. O atendimento antigo está congelado desde 24/12 (só correção). Decisão do Fábio. Voltou de In Progress para To Do: nada desta fase estava programado (o 'Já estou na loja' entrou com a TASK-324, commit 376a8e8e4).
 <!-- SECTION:NOTES:END -->

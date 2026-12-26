@@ -4,6 +4,7 @@ title: Milhagem para quem pede o xerox pelo app
 status: To Do
 assignee: []
 created_date: '2026-12-21 09:47'
+updated_date: '2026-12-24 17:04'
 labels:
   - negocios
 dependencies: []
@@ -31,3 +32,9 @@ A decidir com o Fábio antes de implementar: validade do crédito, se o crédito
 - [ ] #1 Quem pede pelo app ganha 5% do valor do pedido como crédito para o próximo pedido pelo app
 - [ ] #2 O app mostra o saldo do cliente e usa o crédito no pedido seguinte
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+24/12/2026: vai ser feita no projeto novo loja/ (Nuxt + Nuxt UI, loja.mgpapelaria.com.br), que substitui o app atendimento. O atendimento antigo está congelado desde 24/12 (só correção). Decisão do Fábio.
+<!-- SECTION:NOTES:END -->

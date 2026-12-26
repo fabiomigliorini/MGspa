@@ -4,6 +4,7 @@ title: Pedido de foto revelada nas impressoras Kodak e Fujifilm
 status: To Do
 assignee: []
 created_date: '2026-12-16 03:14'
+updated_date: '2026-12-24 17:04'
 labels:
   - negocios
 dependencies: []
@@ -21,3 +22,9 @@ A loja tem impressoras fotográficas da Kodak e da Fujifilm, que imprimem em pap
 
 Para fazer depois da TASK-324.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+24/12/2026: vai ser feita no projeto novo loja/ (Nuxt + Nuxt UI, loja.mgpapelaria.com.br), que substitui o app atendimento. O atendimento antigo está congelado desde 24/12 (só correção). Decisão do Fábio.
+<!-- SECTION:NOTES:END -->
