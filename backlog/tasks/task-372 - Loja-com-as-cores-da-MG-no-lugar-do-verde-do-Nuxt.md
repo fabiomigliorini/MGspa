@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 21:51'
-updated_date: '2026-12-26 16:14'
+updated_date: '2026-12-26 17:16'
 labels:
   - loja
 dependencies: []
@@ -30,6 +30,7 @@ Decisão do Fábio (24/12/2026): o app loja saiu com o verde do próprio Nuxt (#
 - [x] #6 Papelaria e ® do logotipo no azul dos botões (#0053E2)
 - [x] #7 No escuro, o topo azul-marinho (mg-azul-900) com o logotipo original no quadro amarelo de cantos arredondados, e o Cópias e os botões do topo em cinza claro
 - [x] #8 Ícone da aba do navegador com o selo da MG no lugar do verde do Nuxt
+- [x] #9 Instalar na tela inicial do celular com o selo da MG e o nome MG Papelaria (só o manifesto, sem service worker)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -54,4 +55,6 @@ Decisão do Fábio (24/12/2026): o app loja saiu com o verde do próprio Nuxt (#
 26/12: reaberta para o topo do escuro (AC 7). O Fábio comparou o topo amarelo, o azul-marinho com o logotipo repintado (Papelaria branco, amarelo, vermelho e azul escuros, tudo no azul do botão) e o amarelo escuro (vira verde-oliva), e escolheu o marinho com o logotipo original no quadro amarelo: um arquivo só de logotipo para os dois temas. layouts/copias.vue: o UHeader com dark:bg-primary-900 e dark:border-primary-900 (#002269, sem a linha de baixo), o logotipo com rounded-md (no claro os cantos somem no amarelo), e o Cópias e a lista do tema só text-toned, que no escuro é o cinza claro #D1D7E0 (saiu o dark:text-inverted). Conferido no navegador, /copias e /copias/setor/centro, claro e escuro.
 
 26/12: reaberta para o ícone da aba (AC 8), que ainda era o verde do Nuxt. public/favicon.ico refeito do logotipo Selo que o Fábio mandou (MG Papelaria Selo.svg): quadrado de fundo amarelo #FFEC00 com o MG #FF0000 e o Papelaria no azul #0053E2, como no logotipo do topo; sem o ®, que nesse tamanho vira um ponto. ICO com 16, 32 e 48 px. Conferido que o servidor de dev entrega o arquivo novo.
+
+26/12: reaberta para instalar na tela inicial (AC 9), decisão do Fábio: só o manifesto, sem service worker (o "sua vez" segue como hoje, só com a página aberta; aviso com a tela apagada, receber arquivo pelo Compartilhar e abrir sem rede ficam para quando pedirem). public/manifest.webmanifest no padrão dos apps Quasar (nome e short_name MG Papelaria, id com.mgpapelaria.loja, standalone, portrait, start_url /, theme_color #FFEC00); ícones do mesmo selo quadrado do favicon: icons/icon-192x192.png e icon-512x512.png, icon-maskable-512x512.png (o desenho a 71,5% no centro, dentro do círculo que o Android recorta) e apple-touch-icon.png 180 px. app.vue: link do manifesto e do apple-touch-icon, apple-mobile-web-app-title MG Papelaria (no iPhone, no lugar do título da página) e theme-color na cor do topo, #FFEC00 no claro e #002269 no escuro (segue a escolha do tema). Conferido no Chrome sem tela, claro e escuro: manifesto sem erros; para instalar, só faltam o https de verdade e a janela normal (no dev o certificado é autoassinado).
 <!-- SECTION:NOTES:END -->
