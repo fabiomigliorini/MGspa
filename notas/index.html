@@ -12,13 +12,102 @@
       content="user-scalable=no, initial-scale=1, maximum-scale=1, minimum-scale=1, width=device-width<% if (ctx.mode.cordova || ctx.mode.capacitor) { %>, viewport-fit=cover<% } %>"
     />
 
-    <link rel="icon" type="image/png" sizes="128x128" href="icons/favicon-128x128.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96x96.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
-    <link rel="icon" type="image/ico" href="favicon.ico" />
+    <!-- ícone e nome do app: padrão no doc-18; os arquivos saem do icones/gerar.py -->
+    <meta name="theme-color" content="#1976D2" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="<%= productName %>" />
+    <meta name="msapplication-TileImage" content="/icons/ms-icon-144x144.png" />
+    <meta name="msapplication-TileColor" content="#FFEC00" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="alternate icon" type="image/png" sizes="128x128" href="icons/favicon-128x128.png" />
+    <link rel="alternate icon" type="image/png" sizes="96x96" href="icons/favicon-96x96.png" />
+    <link rel="alternate icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
+    <link rel="alternate icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
+    <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" href="icons/apple-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/apple-icon-152x152.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/apple-icon-167x167.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-icon-180x180.png" />
+    <link rel="mask-icon" color="#1976D2" href="icons/safari-pinned-tab.svg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1320x2868.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1206x2622.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1260x2736.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1290x2796.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1179x2556.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1284x2778.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1170x2532.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1125x2436.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1242x2688.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-828x1792.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/apple-splash-1242x2208.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-750x1334.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-2064x2752.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-2048x2732.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-1668x2420.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-1668x2388.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-1640x2360.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-1620x2160.jpg" />
+    <link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/apple-splash-1488x2266.jpg" />
+    <!-- splash do app instalado: o fundo do login andando, o Selo e o nome até a primeira tela aparecer (doc-18) -->
+    <style>
+      #mg-splash {
+        display: none;
+      }
+      @media (display-mode: standalone) {
+        #mg-splash {
+          position: fixed;
+          inset: 0;
+          /* acima da barra e do painel lateral (2000 e 3000), abaixo das janelas e dos avisos do
+             Quasar (6000 e 9500): um aviso antes da primeira tela aparece por cima da splash */
+          z-index: 5000;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background: linear-gradient(-45deg, #1976d2, #1565c0, #0d47a1, #3490dc);
+          background-size: 400% 400%;
+          animation: mg-splash 6s ease infinite;
+          transition:
+            opacity 0.3s,
+            visibility 0s 0.3s;
+        }
+        #mg-splash .selo {
+          width: 190px;
+          border-radius: 10px;
+          box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+        }
+        #mg-splash .nome {
+          height: 40px;
+          margin-top: 26px;
+          filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.25));
+        }
+        /* o Vue pôs a primeira tela no #q-app: a splash some */
+        #q-app:not(:empty) ~ #mg-splash {
+          opacity: 0;
+          visibility: hidden;
+          animation-play-state: paused;
+        }
+      }
+      @keyframes mg-splash {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+    </style>
   </head>
   <body>
     <!-- quasar:entry-point -->
+    <div id="mg-splash" aria-hidden="true">
+      <img class="selo" src="icons/splash-selo.svg" alt="" />
+      <img class="nome" src="icons/splash-nome.svg" alt="" />
+    </div>
   </body>
 </html>

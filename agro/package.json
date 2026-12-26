@@ -2,7 +2,7 @@
   "name": "agro",
   "version": "0.1.0",
   "description": "Controle de Safra da Fazenda",
-  "productName": "MG Agro",
+  "productName": "Agro",
   "author": "Fabio Migliorini",
   "type": "module",
   "private": true,

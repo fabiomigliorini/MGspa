@@ -2,7 +2,7 @@
   "name": "contas",
   "version": "0.3.3",
   "description": "Controle de Contas Bancárias",
-  "productName": "MG Contas",
+  "productName": "Contas",
   "author": "Fabio Migliorini",
   "type": "module",
   "private": true,

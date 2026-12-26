@@ -22,9 +22,9 @@ const routes = [
         path: '',
         name: 'home',
         component: () => import('pages/IndexPage.vue'),
+        // sem título: a aba fica só 'Notas' e a barra azul mostra o nome do app do layout
         meta: {
           auth: true,
-          title: 'Notas & Documentos Fiscais',
         },
       },
       {

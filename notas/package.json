@@ -2,7 +2,7 @@
   "name": "notas",
   "version": "0.4.2",
   "description": "Controle de Notas Fiscais e outros documentos fiscais eletronicos.",
-  "productName": "Notas & Docs Fiscais",
+  "productName": "Notas",
   "author": "Fabio Migliorini",
   "type": "module",
   "private": true,

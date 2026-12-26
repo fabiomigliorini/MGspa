@@ -35,7 +35,7 @@ onMounted(async () => {
     <div class="cabecalho">
       Orçamento
       <div id="logoOrcamento">
-        <img src="/MGPapelaria.jpg" />
+        <img src="/mg-papelaria.svg" />
       </div>
     </div>
     <div class="conteudo">

@@ -4,7 +4,7 @@
   "description": "Controle de Contas Bancárias e Títulos",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
+  "background_color": "#0F4EA8",
   "theme_color": "#1976D2",
   "start_url": "/",
   "id": "com.mgpapelaria.contas",
@@ -35,6 +35,12 @@
       "src": "icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

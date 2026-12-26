@@ -191,6 +191,17 @@ O resumo, para não errar o básico:
   `primary` e vem por último.
 - Seta de voltar na barra azul do layout, com destino fixo por tela, nunca na página.
 
+## Ícone e nome dos apps — o padrão está no doc-18
+
+**Ícone de app não se desenha à mão: sai do `icones/gerar.py`.** Leia
+`backlog/docs/doc-18 - Padrão-de-ícone-e-nome-dos-apps.md` antes de mexer em favicon, manifest,
+splash ou título da aba. O resumo: quadrado amarelo com o MG reto e o nome do app embaixo (o loja e
+a barra azul das telas ficam com o MG inclinado do logotipo); as tags de ícone escritas no
+`index.html`, iguais nos 6 apps, com `injectPwaMetaTags: false`; título da aba "Nome do app —
+página"; splash no azul do login, com o Selo e o nome do app. App novo entra na lista `APPS` do
+script. É assim desde a **TASK-376** (26/12/2026): ícone feito à mão, `favicon.svg` de outro desenho
+ou `injectPwaMetaTags: true` que aparecer num diff é regressão.
+
 ## Campos de formulário — os componentes da casa, nunca o Quasar cru
 
 **Campo de texto é `@components/MgInput.vue`, não `<q-input>`.** É o mesmo q-input, com as

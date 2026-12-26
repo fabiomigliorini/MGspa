@@ -156,7 +156,9 @@ export default defineConfig((/* ctx */) => {
     // https://v2.quasar.dev/quasar-cli-vite/developing-pwa/configuring-pwa
     pwa: {
       workboxMode: 'GenerateSW',
-      injectPwaMetaTags: true,
+      // as tags do ícone e do nome estão escritas no index.html (o Quasar punha o nome longo
+      // do manifest embaixo do ícone no iPhone): padrão no doc-18
+      injectPwaMetaTags: false,
       swFilename: 'sw.js',
       manifestFilename: 'manifest.json',
       useCredentialsForManifestTag: false,
@@ -172,6 +174,9 @@ export default defineConfig((/* ctx */) => {
       extendGenerateSWOptions(cfg) {
         cfg.skipWaiting = true
         cfg.clientsClaim = true
+        // as splashes do iPhone o próprio iPhone baixa ao salvar na tela inicial: fora do cache
+        // do service worker, que senão baixaria uns 2 MB em cada aparelho (doc-18)
+        cfg.globIgnores = [...(cfg.globIgnores || []), '**/icons/apple-splash-*']
       },
     },
 

@@ -1,0 +1,40 @@
+<!-- splash do app instalado: o fundo do login andando e o Selo até a primeira tela aparecer;
+     o Nuxt tira este bloco quando a página monta (padrão no doc-18) -->
+<style>
+  #mg-splash {
+    display: none;
+  }
+  @media (display-mode: standalone) {
+    #mg-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(-45deg, #1976d2, #1565c0, #0d47a1, #3490dc);
+      background-size: 400% 400%;
+      animation: mg-splash 6s ease infinite;
+    }
+    #mg-splash .selo {
+      width: 190px;
+      border-radius: 10px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+    }
+  }
+  @keyframes mg-splash {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+</style>
+<div id="mg-splash" aria-hidden="true">
+  <img class="selo" src="/icons/splash-selo.svg" alt="">
+</div>

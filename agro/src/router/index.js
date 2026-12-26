@@ -80,7 +80,7 @@ export default defineRouter(function (/* { store, ssrContext } */) {
 
   Router.afterEach((to) => {
     const titulo = to.meta?.title
-    document.title = titulo ? `MG Agro — ${titulo}` : 'MG Agro'
+    document.title = titulo ? `Agro — ${titulo}` : 'Agro'
   })
 
   return Router

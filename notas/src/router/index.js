@@ -89,5 +89,11 @@ export default defineRouter(function (/* { store, ssrContext } */) {
     next()
   })
 
+  // título da aba: 'Nome do app — página' (padrão no doc-18)
+  Router.afterEach((to) => {
+    const titulo = to.meta?.title
+    document.title = titulo ? `Notas — ${titulo}` : 'Notas'
+  })
+
   return Router
 })

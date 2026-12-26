@@ -2,7 +2,7 @@
   "name": "estoque",
   "version": "0.1.0",
   "description": "Cadastro de Produtos e Controle de Estoque",
-  "productName": "MG Estoque",
+  "productName": "Estoque",
   "author": "Fabio Migliorini",
   "type": "module",
   "private": true,
