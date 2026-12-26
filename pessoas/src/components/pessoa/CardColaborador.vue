@@ -443,6 +443,12 @@ const submit = () => {
 
 const isClt = computed(() => modelColaborador.value.vinculo === 1)
 
+// O Número Ponto padrão é o código do colaborador com 8 dígitos, o mesmo com que o
+// colaborador novo nasce (RelogioPontoCadastroService::numeroPadrao, TASK-358).
+const numeroPontoPadrao = computed(() =>
+  String(modelColaborador.value.codcolaborador ?? '').padStart(8, '0'),
+)
+
 const colaboradoresOrdenados = computed(() =>
   [...sColaborador.colaboradores].sort((a, b) => new Date(b.contratacao) - new Date(a.contratacao)),
 )
@@ -878,7 +884,23 @@ watch(
             </div>
 
             <div class="col-6">
-              <MgInput outlined v-model="modelColaborador.numeroponto" label="Número Ponto" />
+              <MgInput outlined v-model="modelColaborador.numeroponto" label="Número Ponto">
+                <template #append>
+                  <q-btn
+                    v-if="modelColaborador.codcolaborador && !modelColaborador.numeroponto?.trim()"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="pin"
+                    tabindex="-1"
+                    @click="modelColaborador.numeroponto = numeroPontoPadrao"
+                  >
+                    <q-tooltip>Gerar o número padrão ({{ numeroPontoPadrao }})</q-tooltip>
+                  </q-btn>
+                </template>
+              </MgInput>
             </div>
             <div class="col-6">
               <MgInput
