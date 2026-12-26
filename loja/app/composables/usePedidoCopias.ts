@@ -687,7 +687,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
             preferencial: !!preferencial.value,
             nome: dados.value.nome.trim(),
             celular: dados.value.celular,
-            cnpj: dados.value.cnpj.trim() || null,
+            cnpj: dados.value.cnpj.trim().toUpperCase() || null,
             observacoes: dados.value.observacoes.trim() || null,
             senha: senha.value?.token ?? null,
             naloja,
@@ -706,7 +706,7 @@ const [criarPedidoCopias, usePedidoCopiasInjetado] = createInjectionState((
       cliente.value = {
         nome: dados.value.nome.trim(),
         celular: dados.value.celular,
-        cnpj: dados.value.cnpj.trim(),
+        cnpj: dados.value.cnpj.trim().toUpperCase(),
         // o da senha do papel é do papel, não do cliente
         preferencial: senha.value ? (cliente.value?.preferencial ?? null) : preferencial.value
       }

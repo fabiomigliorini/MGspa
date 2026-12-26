@@ -32,7 +32,9 @@ const celular = computed({
 
 // O CNPJ novo tem letras. O teclado de números é o de quase todos (CPF e CNPJ antigo); o botão
 // do campo troca para o de letras e volta. O celular só troca o teclado quando o campo foca de
-// novo: o toque no botão não tira o foco, e o campo sai e volta na hora
+// novo: o toque no botão não tira o foco, e o campo sai e volta na hora. As letras aparecem em
+// maiúscula pela classe do campo e vão em maiúscula no envio: trocar o valor enquanto digita leva o
+// cursor para o fim e, no teclado do Android, repete letras
 const tecladoLetras = ref(false)
 const campoDocumento = useTemplateRef('campoDocumento')
 function trocarTeclado() {
@@ -165,7 +167,7 @@ const mensagem = computed(() => {
             :maxlength="18"
             size="lg"
             class="w-full"
-            :ui="{ trailing: 'pe-1.5' }"
+            :ui="{ base: 'uppercase', trailing: 'pe-1.5' }"
           >
             <template #trailing>
               <UButton
