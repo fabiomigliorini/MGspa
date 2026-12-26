@@ -5,18 +5,18 @@
   --font-sans: 'Public Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* o azul do "Papelaria" no logotipo, cravado no 500 (o tom dos botões); os outros tons em OKLCH */
-  --color-mg-azul-50: #F2F5FE;
-  --color-mg-azul-100: #DCE2F7;
-  --color-mg-azul-200: #C0C9EF;
-  --color-mg-azul-300: #98A4E3;
-  --color-mg-azul-400: #626FD5;
-  --color-mg-azul-500: #3F3FC4;
-  --color-mg-azul-600: #332CB2;
-  --color-mg-azul-700: #2C1CA4;
-  --color-mg-azul-800: #230E8E;
-  --color-mg-azul-900: #1D1A6C;
-  --color-mg-azul-950: #111341;
+  /* o azul da paleta da Walmart, cravado no 500 (o tom dos botões); os outros tons em OKLCH */
+  --color-mg-azul-50: #F0F5FF;
+  --color-mg-azul-100: #D8E5FC;
+  --color-mg-azul-200: #B8CFF8;
+  --color-mg-azul-300: #8AAFF1;
+  --color-mg-azul-400: #467FEC;
+  --color-mg-azul-500: #0053E2;
+  --color-mg-azul-600: #0043BA;
+  --color-mg-azul-700: #00379D;
+  --color-mg-azul-800: #002B7E;
+  --color-mg-azul-900: #002269;
+  --color-mg-azul-950: #00103F;
 
   /* o amarelo do fundo do logotipo, no topo das páginas */
   --color-mg-amarelo: #FFEC00;
@@ -42,14 +42,23 @@
     --file-vue: #15803D;
   }
 
+  /* o escuro: preto azulado (o azul da paleta, OKLCH 262), que puxa o azul dos botões e combina com o
+     amarelo do topo; os textos são os do escuro do GitHub (tokens do @primer/primitives) */
   .dark {
-    --ui-bg: var(--ui-color-neutral-950);
-    --ui-bg-muted: color-mix(in oklab, var(--ui-color-neutral-950), var(--ui-color-neutral-900));
+    --ui-bg: #0A1731;
+    --ui-bg-muted: #050F26;
+    --ui-bg-elevated: #13213C;
+    --ui-bg-accented: #1A2844;
 
-    --ui-text-dimmed: color-mix(in oklab, var(--ui-color-neutral-400), var(--ui-color-neutral-500));
-    --ui-text-muted: var(--ui-color-neutral-400);
-    --ui-text-highlighted: var(--ui-color-neutral-50);
-    --ui-border-muted: color-mix(in oklab, var(--ui-color-neutral-900), var(--ui-color-neutral-800));
+    --ui-text-dimmed: #9198A1;
+    --ui-text-muted: #9198A1;
+    --ui-text-toned: #D1D7E0;
+    --ui-text: #F0F6FC;
+    --ui-text-highlighted: #F0F6FC;
+
+    --ui-border: #303D55;
+    --ui-border-muted: #303D55B3;
+    --ui-border-accented: #586478;
 
     --code-keyword: #C4B5FD;
     --code-function: #93C5FD;
@@ -59,5 +68,19 @@
 
     --file-typescript: #60A5FA;
     --file-vue: #4ADE80;
+  }
+}
+
+/* no layer base, que vem depois do theme: o Nuxt UI injeta o .dark dos tons no theme depois deste arquivo */
+@layer base {
+  /* no escuro o azul dos botões é o mesmo do claro, o 500 (o Nuxt UI usaria o 400) */
+  .dark {
+    --ui-primary: var(--ui-color-primary-500);
+  }
+
+  /* e o texto em cima do azul continua branco, como no claro (o Nuxt UI escurece o texto invertido no
+     escuro, pensando num azul claro) */
+  .dark .bg-primary {
+    --ui-text-inverted: #FFFFFF;
   }
 }

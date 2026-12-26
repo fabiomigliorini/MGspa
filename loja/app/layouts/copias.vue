@@ -16,6 +16,20 @@
 
       <template #right>
         <span class="text-sm text-toned dark:text-inverted">Cópias</span>
+        <!-- o tema que o cliente escolhe fica no navegador; sem escolher, segue o sistema.
+             No celular o botão mostra só o ícone, para caber ao lado do logotipo; a lista tem os nomes -->
+        <UColorModeSelect
+          variant="none"
+          size="sm"
+          aria-label="Tema"
+          :ui="{
+            base: 'text-toned dark:text-inverted',
+            value: 'hidden sm:inline',
+            content: 'w-auto min-w-(--reka-combobox-trigger-width)',
+            leadingIcon: 'text-toned dark:text-inverted',
+            trailingIcon: 'text-toned dark:text-inverted'
+          }"
+        />
       </template>
     </UHeader>
 
