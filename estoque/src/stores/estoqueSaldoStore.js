@@ -79,8 +79,10 @@ export const useEstoqueSaldoStore = defineStore(
       fetchItems()
     }
 
+    // limpa sem trocar o objeto: o painel lateral guarda a referência dele, e com objeto novo
+    // o painel ficava mostrando e mexendo no antigo
     function clearFilters() {
-      filters.value = defaultFilters()
+      Object.assign(filters.value, defaultFilters())
       fetchItems()
     }
 

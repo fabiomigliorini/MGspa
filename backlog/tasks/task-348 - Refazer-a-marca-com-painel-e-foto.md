@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-12-20 22:21'
-updated_date: '2026-12-26 20:00'
+updated_date: '2026-12-26 20:14'
 labels:
   - estoque
 dependencies: []
@@ -61,4 +61,6 @@ Marca da variação (AC #5), 24/12/2026: o Fábio conserta produto a produto na 
 Testes (24/12): bateria da API (~60 verificações) e das telas (47, navegador sem tela) passando; build de produção do estoque ok. Corrigido no caminho: nome repetido com outra caixa ("tilibra" × "Tilibra") passava; o Limpar do painel de produtos não limpava depois de vir do resumo da marca (o painel guardava o objeto antigo dos filtros).
 
 26/12: testes repetidos sobre o código atual (API, telas, comando de conversão, build de produção) e a lixeira de fotos do Pessoas testada na tela com o logotipo da marca: tudo passando.
+
+26/12: o Limpar dos filtros do Saldo de estoque tinha o mesmo defeito do painel de produtos (o painel guardava o objeto antigo); corrigido no estoqueSaldoStore a pedido do Fábio, sem task nova.
 <!-- SECTION:NOTES:END -->
