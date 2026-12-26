@@ -89,6 +89,10 @@ class MidiaLixeiraController extends MgController
         if ($tipo === MidiaTipo::GRUPOECONOMICO) {
             return 'Avatar de grupo econômico não se restaura: inclua de novo na tela do grupo.';
         }
+        // a marca tambem guarda so o logotipo atual (TASK-348)
+        if ($tipo === MidiaTipo::MARCA) {
+            return 'Logotipo de marca não se restaura: inclua de novo na tela da marca.';
+        }
         return true;
     }
 
@@ -135,6 +139,10 @@ class MidiaLixeiraController extends MgController
                 MidiaTipo::GRUPOECONOMICO => abort(
                     409,
                     'Avatar de grupo econômico não se restaura: inclua de novo na tela do grupo.'
+                ),
+                MidiaTipo::MARCA => abort(
+                    409,
+                    'Logotipo de marca não se restaura: inclua de novo na tela da marca.'
                 ),
             };
         });

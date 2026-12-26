@@ -64,7 +64,8 @@ export const useProdutoStore = defineStore(
         const rows = data.data || []
         items.value = reset ? rows : [...items.value, ...rows]
         total.value = data.meta?.total ?? data.total ?? items.value.length
-        const lastPage = data.meta?.last_page ?? data.last_page ?? (rows.length ? page.value + 1 : page.value)
+        const lastPage =
+          data.meta?.last_page ?? data.last_page ?? (rows.length ? page.value + 1 : page.value)
         hasMore.value = page.value < lastPage
         page.value++
       } finally {
@@ -72,8 +73,27 @@ export const useProdutoStore = defineStore(
       }
     }
 
+    // limpar e aplicar trocam os filtros sem trocar o objeto: o painel lateral guarda a
+    // referência dele, e com objeto novo o painel ficava mostrando e mexendo no antigo
     function clearFilters() {
-      filters.value = defaultFilters()
+      Object.assign(filters.value, defaultFilters())
+    }
+
+    function aplicarFiltros(novos) {
+      Object.assign(filters.value, defaultFilters(), novos)
+    }
+
+    // a marca escolhida, para o painel mostrar o nome e não o código (o select só conhece as
+    // opções que buscou)
+    const marcaOpcao = ref(null)
+
+    async function carregarMarcaOpcao(codmarca) {
+      try {
+        const { data } = await api.get('v1/marca/autocompletar', { params: { codmarca } })
+        marcaOpcao.value = data[0] || null
+      } catch {
+        marcaOpcao.value = null
+      }
     }
 
     function removeLocal(codproduto) {
@@ -95,11 +115,14 @@ export const useProdutoStore = defineStore(
       activeFiltersCount,
       fetchItems,
       clearFilters,
+      aplicarFiltros,
+      marcaOpcao,
+      carregarMarcaOpcao,
       removeLocal,
       upsertLocal,
     }
   },
   {
-    persist: { pick: ['filters'] },
+    persist: { pick: ['filters', 'marcaOpcao'] },
   },
 )

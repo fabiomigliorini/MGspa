@@ -12,6 +12,7 @@ use Mg\Produto\ProdutoBarra;
 use Mg\Produto\ProdutoVariacao;
 use Mg\GrupoEconomico\GrupoEconomico;
 use Mg\Imagem\Imagem;
+use Mg\Midia\Midia;
 use Mg\Usuario\Usuario;
 
 class Marca extends MgModel
@@ -52,6 +53,7 @@ class Marca extends MgModel
         'codgrupoeconomico' => 'integer',
         'codimagem' => 'integer',
         'codmarca' => 'integer',
+        'codmidia' => 'integer',
         'codopencart' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
@@ -81,6 +83,12 @@ class Marca extends MgModel
     public function Imagem()
     {
         return $this->belongsTo(Imagem::class, 'codimagem', 'codimagem');
+    }
+
+    // logotipo na midia (TASK-348)
+    public function Midia()
+    {
+        return $this->belongsTo(Midia::class, 'codmidia', 'codmidia');
     }
 
     public function UsuarioAlteracao()

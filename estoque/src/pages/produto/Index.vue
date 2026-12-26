@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from 'src/services/api'
 import { useProdutoStore } from 'src/stores/produtoStore'
 import { notifySuccess, notifyError } from 'src/utils/notify'
@@ -55,6 +56,28 @@ const carregarMais = async (index, done) => {
   await store.fetchItems(false)
   done(!store.hasMore)
 }
+
+// O detalhe da marca abre a lista já filtrada pelo endereço (?codmarca=…&site=true&inativo=2,
+// TASK-348): o filtro do endereço substitui o que estava no painel, e o endereço fica limpo para
+// o painel mandar dali em diante. Aplicado antes de a lista montar e já buscando, senão a busca
+// da rolagem sai com o filtro antigo na frente e a do endereço desiste (uma busca por vez).
+const route = useRoute()
+const router = useRouter()
+
+function filtroDoEndereco() {
+  const q = route.query
+  if (!q.codmarca) return
+  const filtros = { codmarca: Number(q.codmarca) }
+  if (q.site === 'true' || q.site === 'false') filtros.site = q.site === 'true'
+  if (q.inativo) filtros.inativo = Number(q.inativo)
+  store.aplicarFiltros(filtros)
+  store.fetchItems(true)
+  // o nome da marca para o painel, sem segurar a lista
+  store.carregarMarcaOpcao(filtros.codmarca)
+  router.replace({ name: 'produto' })
+}
+
+filtroDoEndereco()
 
 onMounted(() => store.fetchItems(true))
 </script>

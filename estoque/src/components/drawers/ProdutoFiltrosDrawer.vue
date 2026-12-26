@@ -153,7 +153,9 @@ const siteOptions = [
         endpoint="v1/marca/autocompletar"
         search-param="marca"
         label="Marca"
+        :initial-option="store.marcaOpcao"
         class="q-mb-sm"
+        @selected="(op) => (store.marcaOpcao = op)"
       />
       <MgAutocomplete
         v-model="f.codncm"

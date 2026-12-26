@@ -20,10 +20,12 @@ enum MidiaTipo: string
     case BATIDA = 'batida';
     // avatar do grupo economico (TASK-317): uma imagem so, na tblgrupoeconomico.codmidia
     case GRUPOECONOMICO = 'grupoeconomico';
+    // logotipo da marca (TASK-348): uma imagem so, na tblmarca.codmidia
+    case MARCA = 'marca';
 
     public function publico(): bool
     {
-        return in_array($this, [self::LOGOTIPO, self::GRUPOECONOMICO]);
+        return in_array($this, [self::LOGOTIPO, self::GRUPOECONOMICO, self::MARCA]);
     }
 
     /**
@@ -54,6 +56,7 @@ enum MidiaTipo: string
             // fica guardada 5 anos: so' o bastante para reconhecer quem bateu
             self::BATIDA => 640,
             self::GRUPOECONOMICO => 1024,
+            self::MARCA => 1024,
         };
     }
 }

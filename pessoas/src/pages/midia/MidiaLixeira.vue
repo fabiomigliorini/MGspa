@@ -33,6 +33,7 @@ const opcoesTipo = [
   { label: 'Logotipo', value: 'logotipo' },
   { label: 'Batida do ponto', value: 'batida' },
   { label: 'Avatar de grupo econômico', value: 'grupoeconomico' },
+  { label: 'Logotipo de marca', value: 'marca' },
 ]
 const nomeTipo = (tipo) => opcoesTipo.find((o) => o.value === tipo)?.label || tipo
 
@@ -90,6 +91,8 @@ onBeforeUnmount(() => {
                     <div v-else-if="m.tipo === 'grupoeconomico'" class="ellipsis text-grey-7">
                       Grupo econômico
                     </div>
+                    <!-- idem o logotipo da marca (TASK-348) -->
+                    <div v-else-if="m.tipo === 'marca'" class="ellipsis text-grey-7">Marca</div>
                     <div v-else class="ellipsis text-grey-7">Pessoa excluída</div>
                     <div class="text-caption text-grey-7 ellipsis">
                       Excluída em {{ formataData(m.inativo) }}
@@ -167,7 +170,10 @@ onBeforeUnmount(() => {
               </q-card-section>
 
               <q-list class="row">
-                <q-item v-if="aberta.tipo !== 'grupoeconomico'" class="col-12 col-sm-6">
+                <q-item
+                  v-if="!['grupoeconomico', 'marca'].includes(aberta.tipo)"
+                  class="col-12 col-sm-6"
+                >
                   <q-item-section avatar>
                     <q-icon
                       :name="aberta.tipo === 'logotipo' ? 'business' : 'person'"

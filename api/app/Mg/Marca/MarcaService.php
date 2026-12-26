@@ -2,10 +2,19 @@
 
 namespace Mg\Marca;
 
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Mg\Midia\MidiaService;
 use Mg\MgService;
 
 class MarcaService extends MgService
 {
+    /**
+     * A lista da marca (TASK-348): nome, codigo, situacao, no site e
+     * controlada, em ordem alfabetica, com os produtos ativos e quantos deles no
+     * site. Os filtros pelos numeros congelados (faltando/sobrando, ABC) sairam
+     * com a tela; voltam com o painel da TASK-347.
+     */
     public static function pesquisar(?array $filter = null, ?array $sort = null, ?array $fields = null)
     {
         $qry = Marca::query();
@@ -22,25 +31,37 @@ class MarcaService extends MgService
             $qry->palavras('marca', $filter['marca']);
         }
 
-        if (filter_var($filter['sobrando'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $qry->where('itensacimamaximo', '>', 0);
+        // sim/nao; vazio e' todas (o filter_var leria o vazio como nao)
+        foreach (['site', 'controlada'] as $campo) {
+            if (($filter[$campo] ?? '') === '') {
+                continue;
+            }
+            $valor = filter_var($filter[$campo], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($valor !== null) {
+                $qry->where($campo, $valor);
+            }
         }
 
-        if (filter_var($filter['faltando'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $qry->where('itensabaixominimo', '>', 0);
-        }
-
-        if (!empty($filter['abccategoria']['min'])) {
-            $qry->where('abccategoria', '>=', $filter['abccategoria']['min']);
-        }
-
-        if (!empty($filter['abccategoria']['max'])) {
-            $qry->where('abccategoria', '<=', $filter['abccategoria']['max']);
-        }
-
-        $qry = self::qryOrdem($qry, $sort);
+        $qry->orderBy('marca');
         $qry = self::qryColunas($qry, $fields);
         return $qry;
+    }
+
+    /**
+     * A pesquisa com as contagens de produtos da linha da lista.
+     */
+    public static function pesquisarComProdutos(?array $filter = null)
+    {
+        return static::pesquisar($filter)
+            ->select('tblmarca.*')
+            ->selectRaw('(
+                select count(*) from tblproduto p
+                where p.codmarca = tblmarca.codmarca and p.inativo is null
+            ) as produtosativos')
+            ->selectRaw('(
+                select count(*) from tblproduto p
+                where p.codmarca = tblmarca.codmarca and p.inativo is null and p.site
+            ) as produtossite');
     }
 
     public static function autocompletar(array $params): array
@@ -109,16 +130,164 @@ class MarcaService extends MgService
         return $afetados;
     }
 
+    /**
+     * O detalhe da marca, com o resumo dos produtos: ativos, no site, inativos
+     * e sem foto (ativos sem nenhuma imagem). Os fornecedores vem pela rota
+     * propria, para nao segurar o detalhe.
+     */
     public static function detalhes(int $id): Marca
     {
         $model = Marca::findOrFail($id);
-        if (!empty($model->codimagem)) {
-            $model->imagem = $model->Imagem;
-            $model->imagem->url = $model->Imagem->url;
-        }
-        $model->produtosAbaixoMinimo = [];
-        $model->produtosAcimaMaximo = [];
+        $sql = "
+            select
+                count(*) filter (where p.inativo is null) as ativos,
+                count(*) filter (where p.inativo is null and p.site) as site,
+                count(*) filter (where p.inativo is not null) as inativos,
+                count(*) filter (
+                    where p.inativo is null
+                    and not exists (select 1 from tblprodutoimagem pi where pi.codproduto = p.codproduto)
+                ) as semfoto
+            from tblproduto p
+            where p.codmarca = :codmarca
+        ";
+        $resumo = DB::selectOne($sql, ['codmarca' => $model->codmarca]);
+        $model->resumo = [
+            'ativos' => (int) $resumo->ativos,
+            'site' => (int) $resumo->site,
+            'inativos' => (int) $resumo->inativos,
+            'semfoto' => (int) $resumo->semfoto,
+        ];
         return $model;
+    }
+
+    /**
+     * Grava os campos do formulario (MarcaRequest); os calculados nao entram.
+     */
+    public static function salvar(Marca $marca, array $dados): Marca
+    {
+        $marca->fill([
+            'marca' => $dados['marca'],
+            'descricaosite' => $dados['descricaosite'] ?? null,
+            'site' => $dados['site'],
+            'controlada' => $dados['controlada'],
+            'abcignorar' => $dados['abcignorar'],
+        ]);
+        $marca->save();
+        return $marca->refresh();
+    }
+
+    /**
+     * Exclui a marca; o logotipo vai para a lixeira da midia junto. Marca com
+     * produto nao sai: o banco recusa pela chave e a tela recebe o 409.
+     */
+    public static function excluir(Marca $marca): void
+    {
+        $midia = $marca->Midia;
+        $marca->delete();
+        if ($midia) {
+            MidiaService::excluir($midia);
+        }
+    }
+
+    /**
+     * Quem vendeu produtos da marca para nos (TASK-348): as NF-e de terceiro
+     * autorizadas e nao ignoradas, de compra ou ainda sem natureza, sem as
+     * nossas filiais. Por pessoa: a ultima compra, as notas e o valor dos
+     * produtos da marca no periodo. Agrupado pelo grupo economico, no estilo da
+     * listagem do Pessoas: o grupo (ou a pessoa sem grupo) de maior valor
+     * primeiro, e dentro dele a pessoa de maior valor.
+     *
+     * $anos: 1 ou 2 anos para tras; nulo, tudo.
+     */
+    public static function fornecedores(Marca $marca, ?int $anos): array
+    {
+        $params = ['codmarca' => $marca->codmarca];
+        $periodo = '';
+        if ($anos) {
+            $periodo = 'and nt.emissao >= :desde';
+            $params['desde'] = Carbon::today()->subYears($anos)->toDateString();
+        }
+
+        $sql = "
+            with forn as (
+                select
+                    nt.codpessoa,
+                    max(nt.emissao) as ultimacompra,
+                    count(distinct nt.codnfeterceiro) as notas,
+                    sum(i.vprod) as valor
+                from tblproduto pr
+                inner join tblprodutobarra pb on (pb.codproduto = pr.codproduto)
+                inner join tblnfeterceiroitem i on (i.codprodutobarra = pb.codprodutobarra)
+                inner join tblnfeterceiro nt on (nt.codnfeterceiro = i.codnfeterceiro)
+                left join tblnaturezaoperacao nat on (nat.codnaturezaoperacao = nt.codnaturezaoperacao)
+                where pr.codmarca = :codmarca
+                and nt.indsituacao = 1
+                and nt.ignorada = false
+                and coalesce(nat.compra, true)
+                and nt.codpessoa not in (select f.codpessoa from tblfilial f where f.codpessoa is not null)
+                {$periodo}
+                group by nt.codpessoa
+            )
+            select
+                f.codpessoa,
+                p.fantasia,
+                p.pessoa,
+                p.fisica,
+                p.inativo,
+                p.codgrupoeconomico,
+                ge.grupoeconomico,
+                f.ultimacompra,
+                f.notas,
+                f.valor,
+                e.endereco,
+                e.numero,
+                e.complemento,
+                e.bairro,
+                c.cidade,
+                es.sigla as uf,
+                sum(f.valor) over (partition by coalesce('g' || p.codgrupoeconomico, 'p' || f.codpessoa)) as valorgrupo
+            from forn f
+            inner join tblpessoa p on (p.codpessoa = f.codpessoa)
+            left join tblgrupoeconomico ge on (ge.codgrupoeconomico = p.codgrupoeconomico)
+            left join lateral (
+                select pe.endereco, pe.numero, pe.complemento, pe.bairro, pe.codcidade
+                from tblpessoaendereco pe
+                where pe.codpessoa = p.codpessoa
+                and pe.nfe
+                and pe.inativo is null
+                order by pe.ordem
+                limit 1
+            ) e on true
+            left join tblcidade c on (c.codcidade = e.codcidade)
+            left join tblestado es on (es.codestado = c.codestado)
+            order by
+                valorgrupo desc,
+                coalesce('g' || p.codgrupoeconomico, 'p' || f.codpessoa),
+                f.valor desc
+        ";
+
+        return array_map(function ($l) {
+            return [
+                'codpessoa' => (int) $l->codpessoa,
+                'fantasia' => $l->fantasia,
+                'pessoa' => $l->pessoa,
+                'fisica' => (bool) $l->fisica,
+                'inativo' => $l->inativo,
+                'codgrupoeconomico' => $l->codgrupoeconomico ? (int) $l->codgrupoeconomico : null,
+                'grupoeconomico' => $l->grupoeconomico,
+                'ultimacompra' => $l->ultimacompra,
+                'notas' => (int) $l->notas,
+                'valor' => (float) $l->valor,
+                'endereco' => $l->endereco ? [
+                    'endereco' => $l->endereco,
+                    'numero' => $l->numero,
+                    'complemento' => $l->complemento,
+                    'bairro' => $l->bairro,
+                    'cidade' => $l->cidade,
+                    'uf' => $l->uf,
+                ] : null,
+            ];
+        }, DB::select($sql, $params));
     }
 
     public static function produtosAcimaMaximo($model)

@@ -1,10 +1,11 @@
 ---
 id: TASK-348
 title: Refazer a marca com foto
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@fabio'
 created_date: '2026-12-20 22:21'
-updated_date: '2026-12-22 20:48'
+updated_date: '2026-12-26 20:00'
 labels:
   - estoque
 dependencies: []
@@ -32,16 +33,32 @@ Decisão do Fábio em 25/10/2026: eliminar a marca da variação; vale só a mar
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A marca tem lista e detalhe no padrão do doc-9, com um formulário só para criar e editar
-- [ ] #2 O detalhe da marca mostra a lista dos produtos da marca
-- [ ] #3 A foto da marca vai para a midia, sem quebrar o Woo e o Mercos
-- [ ] #4 O formulário não grava mais os campos calculados da tblmarca
-- [ ] #5 As planilhas de pedido e de distribuição abrem
-- [ ] #6 A marca da variação sai do sistema: as variações com marca própria têm destino decidido e todas as telas usam só a marca do produto (ex-TASK-259)
+- [x] #1 A marca tem lista e detalhe no padrão do doc-9, com um formulário só para criar e editar
+- [x] #2 O detalhe da marca mostra a quantidade de produtos (ativos, no site, inativos, sem foto) com link para a listagem de produtos filtrada pela marca, e os fornecedores da marca
+- [x] #3 A foto da marca vai para a midia, sem quebrar o Woo e o Mercos
+- [x] #4 O formulário não grava mais os campos calculados da tblmarca
+- [ ] #5 A marca da variação sai do sistema: as variações com marca própria têm destino decidido e todas as telas usam só a marca do produto (ex-TASK-259)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 O que o site consome deste cadastro está no doc-13 (Cadastro de produto: o que o site consome); ao fechar a fase, atualizar o doc.
+
+Prévia aprovada em 23/12/2026 (mockup em /tmp/marca/mock.html, não guardado):
+- Lista no padrão da TASK-177: uma linha por marca (logotipo, nome, código, produtos ativos e quantos no site, selos Site e Controlada), só navega; filtros no painel lateral: nome, código, situação, no site e controlada. Saem as estrelas do ABC, venda/ano, faltando/sobrando, última compra e a ordem pela curva ABC (números congelados; voltam na TASK-347).
+- Detalhe: cabeçalho com logotipo e os botões (criado/alterado, planilha de pedido, distribuição do saldo, trocar logotipo, editar, inativar, excluir); resumo com produtos ativos, no site, inativos (links para a listagem de produtos filtrada) e sem foto; card Marca (no site, controlada, curva ABC, descrição do site); card Fornecedores.
+- Sem a lista de produtos no detalhe (pedido do Fábio): só a quantidade, com link para a listagem de produtos filtrada pela marca.
+- Fornecedores (pedido do Fábio): quem vendeu produtos da marca, pelas NF-e de terceiro (tblnfeterceiroitem.codprodutobarra), sem as nossas lojas (tblfilial). Agrupado por grupo econômico no estilo da listagem do Pessoas (faixa azul do grupo, pessoas penduradas no fio), com última compra, notas e valor do período. Botões 1 ano, 2 anos e Tudo, padrão 1 ano. Endpoint próprio (GET v1/marca/{id}/fornecedores), para não segurar o detalhe. Cópia da árvore na marca, sem mexer na listagem do Pessoas (decisão dele). Dev: Tilibra 0,03 s em 1 ano, 2 s em tudo.
+- Formulário: uma janela só para criar e editar; sim/não em rádio; nome até 50 letras (tamanho da coluna).
+- Logotipo na midia, no molde do avatar do grupo econômico (TASK-317).
+
+24/12/2026: as planilhas de pedido e de distribuição vão nascer direto como planilha do Google, no Drive (decisão do Fábio); o trabalho saiu desta task para a TASK-365 (Planilhas de pedido e de distribuição no Google Drive), com o AC que era o #5. Até lá, os botões do detalhe da marca continuam gravando o .xlsx na pasta pública e a tela avisa onde ficou.
+Logotipo antigo (tblimagem) para a midia: comando marca:converter-logotipo (pedido do Fábio em 24/12), que copia só a marca ainda sem logotipo na midia e pode rodar de novo. Na produção são 177 marcas (174 jpg, 3 png); em 81 o nome do arquivo está na tblimagem.observacoes (gravado pelo MGLara), e o comando lê os dois. A tblmarca.codimagem fica: o quiosque do MGLara ainda lê.
+
+Marca da variação (AC #5), 24/12/2026: o Fábio conserta produto a produto na produção antes de o sistema tirar a coluna. Variações ativas com marca diferente da do produto (produção, 24/12): #001368 Linha Novelo La Corrente Cisne (25 de 45 Dprimeira), #005068 Livro Diversos Historias Atividades e Colorir (55 de 60, 5 editoras), #105041 Papel P/Trufa Conexao Festas (10 Carber/Packpel), #021571 Mochila Vast Sky Infantil Masculino Preto (1 Mormaii). Inativas: 15 variações em #003465, #021574, #018954, #301235, #317605, #930795, #069966. Barras com marca diferente da do produto: 187 em 40 produtos (86 delas nos 4 acima).
+
+Testes (24/12): bateria da API (~60 verificações) e das telas (47, navegador sem tela) passando; build de produção do estoque ok. Corrigido no caminho: nome repetido com outra caixa ("tilibra" × "Tilibra") passava; o Limpar do painel de produtos não limpava depois de vir do resumo da marca (o painel guardava o objeto antigo dos filtros).
+
+26/12: testes repetidos sobre o código atual (API, telas, comando de conversão, build de produção) e a lixeira de fotos do Pessoas testada na tela com o logotipo da marca: tudo passando.
 <!-- SECTION:NOTES:END -->

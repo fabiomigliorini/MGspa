@@ -1,123 +1,181 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
-import MgInput from '@components/MgInput.vue'
-import { formataData } from '@components/formatters'
+import { computed, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
+import { useRoute, useRouter } from 'vue-router'
+import MgInfoCriacao from '@components/MgInfoCriacao.vue'
+import MgAvatarMarca from '@components/midia/MgAvatarMarca.vue'
+import MgUpload from '@components/midia/MgUpload.vue'
+import { useAvatarMarcaStore } from '@components/stores/avatarMarcaStore'
+import { formataCodigo, formataTimestamp } from '@components/formatters'
+import { useMarcaStore } from 'src/stores/marcaStore'
+import MarcaDialog from 'components/marca/MarcaDialog.vue'
+import MarcaFornecedores from 'components/marca/MarcaFornecedores.vue'
 
+// Detalhe da marca (TASK-348): cabeçalho com o logotipo e as ações, resumo dos produtos (os
+// números abrem a lista de produtos filtrada pela marca), o cadastro e os fornecedores. O painel
+// com vendas, ABC e faltando/sobrando volta na TASK-347.
+const $q = useQuasar()
 const route = useRoute()
+const router = useRouter()
+const sMarca = useMarcaStore()
 
-const marca = ref(null)
-const loading = ref(true)
-const gerando = ref(false)
+const marca = computed(() => sMarca.marca)
+const resumo = computed(() => sMarca.marca?.resumo || null)
 
-const dialog = ref(false)
-const saving = ref(false)
-const model = ref(null)
+// a lista de produtos lê o filtro do endereço (codmarca, site, inativo)
+const linkProdutos = (extra = {}) => ({
+  name: 'produto',
+  query: { codmarca: marca.value.codmarca, ...extra },
+})
 
-const codFormatado = (v) => '#' + String(v).padStart(6, '0')
-const formataMoeda = (v) =>
-  (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id) sMarca.carregarMarca(id)
+  },
+  { immediate: true },
+)
 
-const carregar = async () => {
-  loading.value = true
-  try {
-    const { data } = await api.get(`v1/marca/${route.params.id}/detalhes`)
-    marca.value = data
-  } catch (e) {
-    notifyError(e, 'Erro ao carregar marca')
-  } finally {
-    loading.value = false
-  }
+// ===== Excluir =====
+// marca com produto não sai: a api recusa e o aviso diz por quê
+function excluir() {
+  $q.dialog({
+    title: 'Excluir',
+    message: `Excluir a marca "${marca.value.marca}"?`,
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Excluir', color: 'red-5', flat: true },
+  }).onOk(async () => {
+    if (await sMarca.excluir(marca.value)) router.push({ name: 'marca' })
+  })
 }
 
-const abrirEditar = () => {
-  model.value = {
-    marca: marca.value.marca,
-    site: !!marca.value.site,
-    abcignorar: !!marca.value.abcignorar,
-    controlada: !!marca.value.controlada,
-    descricaosite: marca.value.descricaosite || '',
-  }
-  dialog.value = true
+// ===== Logotipo =====
+// Uma imagem só, escolhida no aparelho e cortada no editor; trocar ou tirar manda a anterior para
+// a lixeira. A resposta já é o logotipo novo, e todo logotipo da marca se atualiza pela store.
+const avatarStore = useAvatarMarcaStore()
+const temLogotipo = computed(() => !!avatarStore.marcas[marca.value?.codmarca]?.dados?.url)
+const inputLogotipo = ref(null)
+const editorLogotipo = ref(false)
+const arquivoLogotipo = ref(null)
+
+const escolherLogotipo = () => inputLogotipo.value?.click()
+
+const logotipoEscolhido = (evt) => {
+  const arquivo = evt.target.files?.[0]
+  // limpa para poder escolher o mesmo arquivo de novo
+  evt.target.value = ''
+  if (!arquivo) return
+  arquivoLogotipo.value = arquivo
+  editorLogotipo.value = true
 }
 
-const salvar = async () => {
-  saving.value = true
-  try {
-    const { data } = await api.put(`v1/marca/${marca.value.codmarca}`, model.value)
-    marca.value = { ...marca.value, ...data }
-    notifySuccess('Marca atualizada')
-    dialog.value = false
-  } catch (e) {
-    notifyError(e, 'Erro ao atualizar marca')
-  } finally {
-    saving.value = false
-  }
+const salvarLogotipo = async (blob) => {
+  const cod = marca.value.codmarca
+  const dados = await sMarca.incluirLogotipo(cod, blob)
+  if (!dados) return
+  avatarStore.aplicar(cod, dados)
+  editorLogotipo.value = false
 }
 
-const toggleInativo = async () => {
-  try {
-    const { data } = marca.value.inativo
-      ? await api.delete(`v1/marca/${marca.value.codmarca}/inativo`)
-      : await api.post(`v1/marca/${marca.value.codmarca}/inativo`)
-    marca.value = { ...marca.value, ...data }
-    notifySuccess(marca.value.inativo ? 'Marca inativada' : 'Marca reativada')
-  } catch (e) {
-    notifyError(e, 'Erro ao alterar situação')
-  }
+const tirarLogotipo = () => {
+  $q.dialog({
+    title: 'Tirar Logotipo',
+    message: 'Tirar o logotipo da marca? A imagem vai para a lixeira.',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Tirar', color: 'red-5', flat: true },
+  }).onOk(async () => {
+    const cod = marca.value.codmarca
+    const dados = await sMarca.tirarLogotipo(cod)
+    if (dados) avatarStore.aplicar(cod, dados)
+  })
 }
-
-const gerarPlanilha = async (tipo) => {
-  const url =
-    tipo === 'pedido'
-      ? `v1/marca/${marca.value.codmarca}/planilha/pedido`
-      : `v1/marca/${marca.value.codmarca}/planilha/distribuicao-saldo-deposito`
-  gerando.value = true
-  try {
-    const { data } = await api.put(url)
-    notifySuccess('Planilha gerada')
-    if (typeof data === 'string' && /^https?:\/\//.test(data)) {
-      window.open(data, '_blank')
-    }
-  } catch (e) {
-    notifyError(e, 'Erro ao gerar planilha')
-  } finally {
-    gerando.value = false
-  }
-}
-
-onMounted(carregar)
 </script>
 
 <template>
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
-      <div v-if="loading" class="row justify-center q-my-xl">
+      <div v-if="sMarca.carregandoMarca && !marca" class="row justify-center q-my-xl">
         <q-spinner-dots color="primary" size="40px" />
       </div>
 
       <template v-else-if="marca">
-        <!-- Cabeçalho: logo, nome e código; ações da marca à direita -->
+        <!-- Cabeçalho: logotipo (sem imagem, a inicial), nome e código; ações à direita -->
         <div class="row items-center q-mb-md">
           <div class="col-12 col-sm row items-center no-wrap">
-            <q-avatar rounded size="72px" color="grey-3" text-color="grey-7">
-              <img v-if="marca.imagem && marca.imagem.url" :src="marca.imagem.url" />
-              <q-icon v-else name="sell" />
-            </q-avatar>
+            <MgAvatarMarca
+              :codmarca="marca.codmarca"
+              :size="$q.screen.lt.sm ? '72px' : '96px'"
+              rounded
+            />
             <div class="col q-ml-md overflow-hidden">
               <div class="text-h5 ellipsis">{{ marca.marca }}</div>
               <div class="text-caption text-grey-7 ellipsis">
                 <template v-if="marca.inativo">
-                  <q-badge color="orange-7" label="Inativo" /> ·
+                  <q-badge color="orange-7" label="Inativa" />
+                  · inativa desde {{ formataTimestamp(marca.inativo) }} ·
                 </template>
-                {{ codFormatado(marca.codmarca) }}
+                {{ formataCodigo(marca.codmarca) }}
               </div>
             </div>
           </div>
           <div class="col-12 col-sm-auto row items-center justify-end no-wrap">
-            <q-btn flat dense round size="sm" color="grey-7" icon="edit" @click="abrirEditar">
+            <MgInfoCriacao :registro="marca" />
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="shopping_cart"
+              :loading="sMarca.gerandoPlanilha"
+              @click="sMarca.gerarPlanilha(marca.codmarca, 'pedido')"
+            >
+              <q-tooltip>Planilha de pedido</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="local_shipping"
+              :loading="sMarca.gerandoPlanilha"
+              @click="sMarca.gerarPlanilha(marca.codmarca, 'distribuicao')"
+            >
+              <q-tooltip>Distribuição do saldo do depósito</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="add_photo_alternate"
+              @click="escolherLogotipo()"
+            >
+              <q-tooltip>{{ temLogotipo ? 'Trocar logotipo' : 'Incluir logotipo' }}</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="temLogotipo"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="hide_image"
+              @click="tirarLogotipo()"
+            >
+              <q-tooltip>Tirar logotipo</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="edit"
+              @click="sMarca.editar(marca)"
+            >
               <q-tooltip>Editar</q-tooltip>
             </q-btn>
             <q-btn
@@ -127,55 +185,80 @@ onMounted(carregar)
               size="sm"
               color="grey-7"
               :icon="marca.inativo ? 'play_arrow' : 'pause'"
-              @click="toggleInativo"
+              @click="sMarca.alternarInativo(marca)"
             >
-              <q-tooltip>{{ marca.inativo ? 'Reativar' : 'Inativar' }}</q-tooltip>
+              <q-tooltip>{{ marca.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round size="sm" color="grey-7" icon="delete" @click="excluir()">
+              <q-tooltip>Excluir</q-tooltip>
             </q-btn>
           </div>
         </div>
 
+        <!-- Resumo dos produtos: ativos, no site e inativos abrem a lista de produtos filtrada -->
+        <div v-if="resumo" class="row q-col-gutter-md q-mb-md">
+          <div class="col-xs-6 col-sm-3">
+            <router-link
+              :to="linkProdutos()"
+              class="block full-height"
+              style="text-decoration: none"
+            >
+              <q-card bordered flat class="q-py-sm text-center full-height cursor-pointer">
+                <div class="text-caption text-grey-7">Produtos ativos</div>
+                <div class="text-h6 text-primary">{{ resumo.ativos }}</div>
+                <div class="text-caption text-grey-7">abre a lista de produtos</div>
+              </q-card>
+            </router-link>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <router-link
+              :to="linkProdutos({ site: 'true' })"
+              class="block full-height"
+              style="text-decoration: none"
+            >
+              <q-card bordered flat class="q-py-sm text-center full-height cursor-pointer">
+                <div class="text-caption text-grey-7">No site</div>
+                <div class="text-h6 text-primary">{{ resumo.site }}</div>
+                <div class="text-caption text-grey-7">dos {{ resumo.ativos }} ativos</div>
+              </q-card>
+            </router-link>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <router-link
+              :to="linkProdutos({ inativo: 2 })"
+              class="block full-height"
+              style="text-decoration: none"
+            >
+              <q-card bordered flat class="q-py-sm text-center full-height cursor-pointer">
+                <div class="text-caption text-grey-7">Produtos inativos</div>
+                <div class="text-h6 text-primary">{{ resumo.inativos }}</div>
+                <div class="text-caption text-grey-7">
+                  {{ resumo.ativos + resumo.inativos }} cadastrados
+                </div>
+              </q-card>
+            </router-link>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <q-card bordered flat class="q-py-sm text-center full-height">
+              <div class="text-caption text-grey-7">Sem foto</div>
+              <div class="text-h6">{{ resumo.semfoto }}</div>
+              <div class="text-caption text-grey-7">dos {{ resumo.ativos }} ativos</div>
+            </q-card>
+          </div>
+        </div>
+
         <div class="row q-col-gutter-md">
-          <!-- Coluna esquerda: curva ABC e site -->
           <div class="col-12 col-md-4">
             <q-card flat bordered>
               <q-item-label header>Marca</q-item-label>
               <q-list>
-                <q-item v-if="marca.abccategoria || marca.abcposicao">
-                  <q-item-section avatar>
-                    <q-icon name="star" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label>
-                      <q-rating
-                        :model-value="marca.abccategoria || 0"
-                        max="3"
-                        size="22px"
-                        color="amber-7"
-                        icon="star_border"
-                        icon-selected="star"
-                        readonly
-                      />
-                    </q-item-label>
-                    <q-item-label caption>
-                      Curva ABC
-                      <template v-if="marca.abcposicao">
-                        · Posição ABC: {{ marca.abcposicao }}</template
-                      >
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
                 <q-item>
                   <q-item-section avatar>
                     <q-icon name="language" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label>No site</q-item-label>
-                  </q-item-section>
-                  <q-item-section side>
-                    <q-icon
-                      :name="marca.site ? 'check_circle' : 'cancel'"
-                      :color="marca.site ? 'green-6' : 'grey-5'"
-                    />
+                    <q-item-label>{{ marca.site ? 'Sim' : 'Não' }}</q-item-label>
+                    <q-item-label caption>Disponível no site</q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item>
@@ -183,171 +266,58 @@ onMounted(carregar)
                     <q-icon name="lock" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label>Controlada</q-item-label>
-                  </q-item-section>
-                  <q-item-section side>
-                    <q-icon
-                      :name="marca.controlada ? 'check_circle' : 'cancel'"
-                      :color="marca.controlada ? 'green-6' : 'grey-5'"
-                    />
+                    <q-item-label>{{ marca.controlada ? 'Sim' : 'Não' }}</q-item-label>
+                    <q-item-label caption>Controlada</q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item>
                   <q-item-section avatar>
-                    <q-icon name="do_not_disturb_on" color="grey-6" />
+                    <q-icon name="star_half" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label>Ignora curva ABC</q-item-label>
+                    <q-item-label>{{ marca.abcignorar ? 'Fica fora' : 'Entra' }}</q-item-label>
+                    <q-item-label caption>Curva ABC</q-item-label>
                   </q-item-section>
-                  <q-item-section side>
-                    <q-icon
-                      :name="marca.abcignorar ? 'check_circle' : 'cancel'"
-                      :color="marca.abcignorar ? 'amber-8' : 'grey-5'"
-                    />
+                </q-item>
+                <q-item v-if="marca.descricaosite">
+                  <q-item-section avatar>
+                    <q-icon name="notes" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label style="white-space: pre-line">
+                      {{ marca.descricaosite }}
+                    </q-item-label>
+                    <q-item-label caption>Descrição do site</q-item-label>
                   </q-item-section>
                 </q-item>
               </q-list>
             </q-card>
           </div>
 
-          <!-- Coluna direita: métricas + descrição + relatórios -->
           <div class="col-12 col-md-8">
-            <q-card flat bordered class="q-mb-md">
-              <q-item-label header>Vendas</q-item-label>
-              <q-card-section class="q-pt-none">
-                <div class="row q-col-gutter-md">
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Bimestre</div>
-                    <div class="text-subtitle1">{{ formataMoeda(marca.vendabimestrevalor) }}</div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Semestre</div>
-                    <div class="text-subtitle1">{{ formataMoeda(marca.vendasemestrevalor) }}</div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Ano</div>
-                    <div class="text-subtitle1">{{ formataMoeda(marca.vendaanovalor) }}</div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">% do total/ano</div>
-                    <div class="text-subtitle1">
-                      {{
-                        marca.vendaanopercentual
-                          ? Number(marca.vendaanopercentual).toFixed(2)
-                          : '0'
-                      }}%
-                    </div>
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
-
-            <q-card flat bordered class="q-mb-md">
-              <q-item-label header>Estoque</q-item-label>
-              <q-card-section class="q-pt-none">
-                <div class="row q-col-gutter-md">
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Itens faltando</div>
-                    <div class="text-subtitle1 text-red-6">{{ marca.itensabaixominimo || 0 }}</div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Itens sobrando</div>
-                    <div class="text-subtitle1 text-orange-8">
-                      {{ marca.itensacimamaximo || 0 }}
-                    </div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Última compra</div>
-                    <div class="text-subtitle1">
-                      {{ formataData(marca.dataultimacompra) || '—' }}
-                    </div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="text-caption text-grey-6">Estoque (dias)</div>
-                    <div class="text-subtitle1">
-                      {{ marca.estoqueminimodias || 0 }}–{{ marca.estoquemaximodias || 0 }}
-                    </div>
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
-
-            <q-card v-if="marca.descricaosite" flat bordered class="q-mb-md">
-              <q-item-label header>Descrição do site</q-item-label>
-              <q-card-section class="q-pt-none" style="white-space: pre-line">{{
-                marca.descricaosite
-              }}</q-card-section>
-            </q-card>
-
-            <q-card flat bordered>
-              <q-item-label header>Relatórios</q-item-label>
-              <q-card-actions class="q-pt-none">
-                <q-btn
-                  flat
-                  color="primary"
-                  icon="print"
-                  label="Planilha de Pedido"
-                  :loading="gerando"
-                  @click="gerarPlanilha('pedido')"
-                />
-                <q-btn
-                  flat
-                  color="primary"
-                  icon="print"
-                  label="Distribuição de Saldo"
-                  :loading="gerando"
-                  @click="gerarPlanilha('distribuicao')"
-                />
-              </q-card-actions>
-            </q-card>
+            <MarcaFornecedores :codmarca="marca.codmarca" />
           </div>
         </div>
       </template>
     </div>
 
-    <!-- Dialog de edição -->
-    <q-dialog v-model="dialog">
-      <q-card bordered flat class="column no-wrap" style="width: 460px; max-width: 90vw">
-        <q-item-label header class="text-h6">Editar Marca</q-item-label>
-        <q-form class="col column no-wrap" @submit.prevent="salvar">
-          <q-separator inset />
-          <q-card-section v-if="model" class="col scroll">
-            <div class="row q-col-gutter-md">
-              <div class="col-12">
-                <MgInput
-                  v-model="model.marca"
-                  outlined
-                  label="Marca"
-                  maxlength="100"
-                  autofocus
-                  :rules="[(v) => (!!v && v.length >= 2) || 'Mínimo 2 caracteres']"
-                />
-              </div>
-              <div class="col-12">
-                <MgInput
-                  v-model="model.descricaosite"
-                  outlined
-                  type="textarea"
-                  autogrow
-                  label="Descrição para o site"
-                />
-              </div>
-              <div class="col-12"><q-toggle v-model="model.site" label="Disponível no site" /></div>
-              <div class="col-12">
-                <q-toggle v-model="model.controlada" label="Marca controlada" />
-              </div>
-              <div class="col-12">
-                <q-toggle v-model="model.abcignorar" label="Ignorar na curva ABC" />
-              </div>
-            </div>
-          </q-card-section>
-          <q-separator inset />
-          <q-card-actions align="right" class="text-primary">
-            <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
-            <q-btn flat label="Salvar" type="submit" :loading="saving" />
-          </q-card-actions>
-        </q-form>
-      </q-card>
-    </q-dialog>
+    <!-- LOGOTIPO: o arquivo escolhido abre no editor, que devolve a imagem já cortada -->
+    <input
+      ref="inputLogotipo"
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      class="hidden"
+      @change="logotipoEscolhido"
+    />
+    <MgUpload
+      v-model="editorLogotipo"
+      :arquivo="arquivoLogotipo"
+      titulo="Logotipo da marca"
+      :salvando="sMarca.salvandoLogotipo"
+      :max-lado="1024"
+      @salvar="salvarLogotipo"
+    />
+
+    <MarcaDialog />
   </q-page>
 </template>

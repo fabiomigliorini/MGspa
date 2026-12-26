@@ -7,6 +7,9 @@ import MgFilterGroup from '@components/MgFilterGroup.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
+// Filtros da lista de marcas (TASK-348): nome, código, situação, no site e controlada. Os
+// filtros pelos números congelados (curva ABC, faltando/sobrando) voltam com o painel da
+// TASK-347.
 const store = useMarcaStore()
 
 const debouncedFetch = useDebounceFn(() => store.fetchItems(true), 800)
@@ -17,21 +20,32 @@ const clear = () => {
   store.fetchItems(true)
 }
 
-const statusOptions = [
-  { label: 'Ativos', value: 1 },
-  { label: 'Inativos', value: 2 },
-  { label: 'Todos', value: null },
+const situacaoOptions = [
+  { label: 'Ativas', value: 1 },
+  { label: 'Inativas', value: 2 },
+  { label: 'Todas', value: null },
 ]
 
-const sortOptions = [
-  { label: 'Alfabética', value: 'marca' },
-  { label: 'Curva ABC (vendas)', value: 'abcposicao' },
+const simNaoOptions = [
+  { label: 'Todas', value: null },
+  { label: 'Sim', value: true },
+  { label: 'Não', value: false },
 ]
 </script>
 
 <template>
   <MgFilterDrawerShell :active-count="store.activeFiltersCount" @clear="clear">
     <MgFilterGroup title="Identificação">
+      <MgInput
+        v-model="store.filters.marca"
+        clearable
+        :bottom-slots="false"
+        label="Marca"
+        class="q-mb-sm"
+      >
+        <template #prepend><q-icon name="sell" /></template>
+      </MgInput>
+
       <MgInputValor
         v-model="store.filters.codmarca"
         :decimals="0"
@@ -39,69 +53,21 @@ const sortOptions = [
         clearable
         :bottom-slots="false"
         label="Código"
-        class="q-mb-sm"
       >
         <template #prepend><q-icon name="numbers" /></template>
       </MgInputValor>
-
-      <MgInput v-model="store.filters.marca" outlined clearable :bottom-slots="false" label="Marca">
-        <template #prepend><q-icon name="sell" /></template>
-      </MgInput>
     </MgFilterGroup>
 
-    <MgFilterGroup title="Ordenação e Status">
-      <q-select
-        v-model="store.filters.sort"
-        :options="sortOptions"
-        emit-value
-        map-options
-        outlined
-        :bottom-slots="false"
-        label="Ordenar por"
-        class="q-mb-sm"
-      >
-        <template #prepend><q-icon name="sort" /></template>
-      </q-select>
-
-      <q-select
-        v-model="store.filters.inativo"
-        :options="statusOptions"
-        emit-value
-        map-options
-        outlined
-        :bottom-slots="false"
-        label="Situação"
-      >
-        <template #prepend><q-icon name="toggle_on" /></template>
-      </q-select>
+    <MgFilterGroup title="Situação">
+      <q-option-group v-model="store.filters.inativo" :options="situacaoOptions" inline />
     </MgFilterGroup>
 
-    <MgFilterGroup title="Estoque">
-      <q-toggle
-        v-model="store.filters.faltando"
-        label="Com itens abaixo do mínimo"
-        color="red-6"
-        class="q-mb-xs"
-      />
-      <q-toggle
-        v-model="store.filters.sobrando"
-        label="Com itens acima do máximo"
-        color="orange-7"
-      />
+    <MgFilterGroup title="No site">
+      <q-option-group v-model="store.filters.site" :options="simNaoOptions" inline />
     </MgFilterGroup>
 
-    <MgFilterGroup title="Curva ABC">
-      <div class="q-px-sm q-pt-md">
-        <q-range
-          v-model="store.filters.abccategoria"
-          :min="0"
-          :max="3"
-          :step="1"
-          markers
-          label-always
-          color="primary"
-        />
-      </div>
+    <MgFilterGroup title="Controlada">
+      <q-option-group v-model="store.filters.controlada" :options="simNaoOptions" inline />
     </MgFilterGroup>
   </MgFilterDrawerShell>
 </template>

@@ -390,6 +390,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // Marca (migrado em 23/05/2026 — planilha-pedido/distribuição ficam proxiadas pro legacy)
     Route::get('marca/autocompletar', [\Mg\Marca\MarcaController::class, 'autocompletar']);
     Route::get('marca/{id}/detalhes', [\Mg\Marca\MarcaController::class, 'detalhes']);
+    Route::get('marca/{id}/fornecedores', [\Mg\Marca\MarcaController::class, 'fornecedores'])->whereNumber('id');
+    // logotipo da marca na midia (TASK-348)
+    Route::get('marca/{id}/logotipo', [\Mg\Marca\MarcaController::class, 'logotipo'])->whereNumber('id');
+    Route::post('marca/{id}/logotipo', [\Mg\Marca\MarcaController::class, 'incluirLogotipo'])->whereNumber('id');
+    Route::delete('marca/{id}/logotipo', [\Mg\Marca\MarcaController::class, 'tirarLogotipo'])->whereNumber('id');
     Route::post('marca/{id}/inativo', [\Mg\Marca\MarcaController::class, 'inativar']);
     Route::delete('marca/{id}/inativo', [\Mg\Marca\MarcaController::class, 'ativar']);
     Route::apiResource('marca', \Mg\Marca\MarcaController::class)->parameters(['marca' => 'id']);
