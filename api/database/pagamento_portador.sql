@@ -88,6 +88,15 @@ insert into tblportador (codportador, portador, tipo) values (998, 'Vale Compras
 insert into tblportador (portador, tipo) values ('Legado', 'O');
 update tblportador set inativo = null where codportador in (202018, 202035);
 
+-- quem cancela e corrige o pagamento em vale e em permuta: os mesmos papeis
+-- do Encontro de Contas, onde o pagamento sem portador era autorizado
+insert into tblportadorusuario (codportador, codusuario, papel)
+select d.codportador, u.codusuario, u.papel
+from tblportadorusuario u
+cross join (values (998), (202065)) d(codportador)
+where u.codportador = 202016
+on conflict (codportador, codusuario) do nothing;
+
 insert into tblportador (portador, tipo, codpessoa, inativo)
 select
     left(coalesce(nullif(trim(pe.fantasia), ''), trim(pe.pessoa)), 50),

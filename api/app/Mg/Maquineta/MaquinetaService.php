@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Mg\Pagamento\Pagamento;
+use Mg\Pagamento\PagamentoTituloService;
 use Mg\PagarMe\PagarMePos;
 use Mg\Saurus\SaurusPdv;
 use Mg\Saurus\SaurusService;
@@ -120,8 +121,18 @@ class MaquinetaService
             $maquineta->codpessoa = config('mg.codpessoa_safra');
         }
 
+        static::exigirAdquirente($maquineta);
         $maquineta->save();
         return $maquineta->fresh(static::RELACOES);
+    }
+
+    // o cartao da maquineta entra no portador da adquirente: sem ele, o PDV
+    // recusaria o cartao na hora da venda
+    protected static function exigirAdquirente(Maquineta $maquineta): void
+    {
+        if (!PagamentoTituloService::portadorDaMaquineta($maquineta)) {
+            abort(422, "A adquirente da maquineta {$maquineta->apelido} não está cadastrada como portador!");
+        }
     }
 
     // Adquirente só muda na manual. Nada é copiado para a operadora (TASK-264).
@@ -134,6 +145,7 @@ class MaquinetaService
         if ($maquineta->ehManual() && !empty($dados['codpessoa'])) {
             $maquineta->codpessoa = $dados['codpessoa'];
         }
+        static::exigirAdquirente($maquineta);
         $maquineta->save();
         return $maquineta->fresh(static::RELACOES);
     }
@@ -147,6 +159,7 @@ class MaquinetaService
 
     public static function ativar(Maquineta $maquineta): Maquineta
     {
+        static::exigirAdquirente($maquineta);
         $maquineta->inativo = null;
         $maquineta->save();
         return $maquineta->fresh(static::RELACOES);
