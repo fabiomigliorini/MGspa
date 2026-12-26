@@ -1,4 +1,4 @@
-FROM node:22.22.0-alpine
+FROM node:22.24.0-alpine
 LABEL maintainer="mgpapelaria.com.br"
 
 WORKDIR /opt/www/MGspa/loja
