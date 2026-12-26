@@ -399,11 +399,13 @@ const ignorarOcorrencia = async (o) => {
 }
 
 // a marca do DSR no dia: o ponto marca na falta do dia e na de turno; o gerente desmarca,
-// e o RH marca e desmarca em qualquer dia, enquanto o período do domingo estiver aberto
+// e o RH marca e desmarca em qualquer dia de trabalho, enquanto o período do domingo
+// estiver aberto
 const mostraDsr = computed(() => {
   const d = pdia.value
   if (!d || !ponto.value) return false
-  return d.dsrsugerido || d.descontadsr || d.dsrdecisao !== null || !!ponto.value.podedsr
+  if (d.dsrsugerido || d.descontadsr || d.dsrdecisao !== null) return true
+  return !!ponto.value.podedsr && (d.situacao === 'trabalho' || d.trabalhado > 0)
 })
 
 // "falta de turno qui 17/12, falta do dia sex 18/12"
@@ -986,6 +988,57 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                 </div>
               </template>
 
+              <!-- O DSR MARCADO NO DIA: a semana desconta se algum dia estiver marcado (TASK-375) -->
+              <q-item v-if="mostraDsr">
+                <q-item-section avatar>
+                  <q-icon name="event_busy" color="grey-6" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>
+                    {{ pdia.descontadsr ? 'Desconta o DSR da semana' : 'Não desconta o DSR' }}
+                  </q-item-label>
+                  <q-item-label caption>{{ textoDsrDia }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <div class="row items-center no-wrap">
+                    <q-btn
+                      v-if="pdia.dsrdecisao !== null && ponto.podedsr"
+                      flat
+                      dense
+                      round
+                      size="sm"
+                      color="grey-7"
+                      icon="undo"
+                      :disable="sPonto.salvando"
+                      @click="desfazerDsr()"
+                    >
+                      <q-tooltip>Voltar ao que o ponto marcou</q-tooltip>
+                    </q-btn>
+                    <q-toggle
+                      :model-value="pdia.descontadsr"
+                      :disable="!ponto.podedsr || sPonto.salvando"
+                      @update:model-value="(v) => decidirDsr(v)"
+                    />
+                  </div>
+                </q-item-section>
+              </q-item>
+
+              <!-- NO DOMINGO, O DSR DESCONTADO DA SEMANA E O QUE DESCONTOU -->
+              <q-item v-if="dsrDomingo">
+                <q-item-section avatar>
+                  <q-icon name="event_busy" color="negative" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>DSR descontado</q-item-label>
+                  <q-item-label caption>
+                    Semana de {{ textoSemana(dsrDomingo.inicio) }}
+                    <template v-if="dsrDomingo.marcados.length">
+                      · {{ textoMarcados(dsrDomingo.marcados) }}
+                    </template>
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+
               <!-- O LUGAR DO DIA -->
               <q-item
                 v-if="det.lugar"
@@ -1055,57 +1108,6 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                   </q-item-section>
                 </q-item>
               </template>
-
-              <!-- O DSR MARCADO NO DIA: a semana desconta se algum dia estiver marcado (TASK-375) -->
-              <q-item v-if="mostraDsr">
-                <q-item-section avatar>
-                  <q-icon name="event_busy" color="grey-6" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>
-                    {{ pdia.descontadsr ? 'Desconta o DSR da semana' : 'Não desconta o DSR' }}
-                  </q-item-label>
-                  <q-item-label caption>{{ textoDsrDia }}</q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <div class="row items-center no-wrap">
-                    <q-btn
-                      v-if="pdia.dsrdecisao !== null && ponto.podedsr"
-                      flat
-                      dense
-                      round
-                      size="sm"
-                      color="grey-7"
-                      icon="undo"
-                      :disable="sPonto.salvando"
-                      @click="desfazerDsr()"
-                    >
-                      <q-tooltip>Voltar ao que o ponto marcou</q-tooltip>
-                    </q-btn>
-                    <q-toggle
-                      :model-value="pdia.descontadsr"
-                      :disable="!ponto.podedsr || sPonto.salvando"
-                      @update:model-value="(v) => decidirDsr(v)"
-                    />
-                  </div>
-                </q-item-section>
-              </q-item>
-
-              <!-- NO DOMINGO, O DSR DESCONTADO DA SEMANA E O QUE DESCONTOU -->
-              <q-item v-if="dsrDomingo">
-                <q-item-section avatar>
-                  <q-icon name="event_busy" color="negative" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label>DSR descontado</q-item-label>
-                  <q-item-label caption>
-                    Semana de {{ textoSemana(dsrDomingo.inicio) }}
-                    <template v-if="dsrDomingo.marcados.length">
-                      · {{ textoMarcados(dsrDomingo.marcados) }}
-                    </template>
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
 
               <!-- O QUE FALTA DECIDIR (gerente e RH) -->
               <template v-if="temDecisao">

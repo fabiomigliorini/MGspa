@@ -81,6 +81,7 @@ class PontoApuracaoService
         'domingo' => 'Domingo sem folga',
     ];
     const INTERVALO_MAXIMO = 120; // art. 71: o intervalo de mais de 2 h pede acordo
+    const FOLGA_AVISO = 10; // intervalo e 6 h direto só avisam quando passam 10 min do limite
     const EXTRA_MAXIMA = 120;     // art. 59: até 2 h extras no dia
     const CONTINUO_MAXIMO = 360;  // art. 71: mais de 6 h pede intervalo
     const DIAS_SEGUIDOS = 7;      // OJ 410 do TST: a folga depois do 7º dia
@@ -623,7 +624,10 @@ class PontoApuracaoService
                 if ($validas) {
                     $longo = 0;
                     for ($i = 1; $i < count($pares); $i++) {
-                        $longo += max(0, $pares[$i][0] - $pares[$i - 1][1] - static::INTERVALO_MAXIMO);
+                        $passou = $pares[$i][0] - $pares[$i - 1][1] - static::INTERVALO_MAXIMO;
+                        if ($passou > static::FOLGA_AVISO) {
+                            $longo += $passou;
+                        }
                     }
                     if ($longo > 0) {
                         $oc['intervalolongo'] = [$longo, null];
@@ -634,7 +638,10 @@ class PontoApuracaoService
                     }
                     $direto = 0;
                     foreach ($pares as [$e, $s]) {
-                        $direto += max(0, $s - $e - static::CONTINUO_MAXIMO);
+                        $passou = $s - $e - static::CONTINUO_MAXIMO;
+                        if ($passou > static::FOLGA_AVISO) {
+                            $direto += $passou;
+                        }
                     }
                     if ($direto > 0) {
                         $oc['continuo'] = [$direto, null];

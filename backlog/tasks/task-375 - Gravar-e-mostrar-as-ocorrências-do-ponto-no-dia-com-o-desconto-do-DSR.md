@@ -80,4 +80,10 @@ Cuidado com o nome: no sistema, Ocorrências já é a tela das batidas a conferi
 - Telas: janela do dia (Ocorrências no card das contas, botão do RH para ignorar, a marca do DSR do dia e, no domingo, o que descontou), escala do mês (Horas falta e os avisos da lei na semana), tela do colaborador (card Horas falta e as ocorrências na linha do dia), dia de todos (coluna Atraso = chegou atrasado + saiu antes), correção das contas (Horas falta; o DSR só no domingo que já tem), espelho (ocorrências, Horas falta com os dias faltados, o domingo com a causa do DSR) e relatório do contador (Atrasos vira Horas falta).
 
 26/12/2026, decidido pelo Fábio: no espelho (cartão ponto) só as ocorrências que pesam no pagamento: falta de turno e Desconta o DSR (com Faltou o dia, Horas falta e o DSR descontado do domingo, que são contas). Chegou atrasado, saiu antes, intervalo maior que 2 h, mais de 6 h direto e os avisos da lei ficam só nas telas. A Portaria 671, art. 84, não obriga nenhuma delas: o espelho exige empregador, trabalhador, período, horário contratual, marcações (com as tratadas) e duração das jornadas.
+
+26/12/2026, depois do commit: no teste da tela, a marca do DSR foi para logo abaixo das ocorrências e, no domingo de folga, sai só o "DSR descontado" (o "Não desconta o DSR" do RH ficava repetido).
+
+26/12/2026, decidido pelo Fábio: intervalo maior que 2 h só avisa quando passa de 2h10 (folga de 10 min, como a da batida); os minutos contam a partir das 2 h. No período 16 do dev eram 43 avisos, 30 deles de menos de 10 min. A mesma folga vale para mais de 6 h direto (só avisa depois de 6h10; com os dados da produção, de 6 avisos ficam 3).
+
+26/12/2026, testado com os dados da produção (cópia do RH num schema à parte do dev, desfeita no fim; o mgsis não mudou): a bateria inteira passou e as telas não deram erro. Nos 80 colaboradores, os 6 dias corrigidos pelo RH não mudaram; as 5 faltas de turno conferem com as batidas; dos 5 DSR que a produção desconta hoje no domingo 20/12 (regra antiga, por qualquer atraso), fica só o da Francilene (falta de turno em 17/12).
 <!-- SECTION:NOTES:END -->
