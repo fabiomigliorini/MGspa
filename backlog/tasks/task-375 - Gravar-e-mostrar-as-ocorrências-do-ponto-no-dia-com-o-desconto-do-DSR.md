@@ -1,11 +1,11 @@
 ---
 id: TASK-375
 title: 'Gravar e mostrar as ocorrências do ponto no dia, com o desconto do DSR'
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-26 17:03'
-updated_date: '2026-12-26 18:18'
+updated_date: '2026-12-26 19:25'
 labels:
   - pessoas
 dependencies: []
@@ -33,7 +33,7 @@ Cuidado com o nome: no sistema, Ocorrências já é a tela das batidas a conferi
 <!-- AC:BEGIN -->
 - [x] #1 Chegou atrasado e saiu antes, separados, com os minutos de cada um
 - [x] #2 Intervalo maior que 2 h
-- [ ] #3 Mais de 10 h no dia e mais de 6 h direto sem intervalo
+- [x] #3 Mais de 2 h extras no dia e mais de 6 h direto sem intervalo
 - [x] #4 Mais de 6 dias seguidos sem folga e mais de 3 semanas sem folga num domingo (mulher: 15 dias)
 - [x] #5 Falta de turno gravada no dia
 - [x] #6 As ocorrências ficam gravadas e se recalculam a cada batida, do relógio, do app ou incluída à mão; o RH ajusta
@@ -86,4 +86,5 @@ Cuidado com o nome: no sistema, Ocorrências já é a tela das batidas a conferi
 26/12/2026, decidido pelo Fábio: intervalo maior que 2 h só avisa quando passa de 2h10 (folga de 10 min, como a da batida); os minutos contam a partir das 2 h. No período 16 do dev eram 43 avisos, 30 deles de menos de 10 min. A mesma folga vale para mais de 6 h direto (só avisa depois de 6h10; com os dados da produção, de 6 avisos ficam 3).
 
 26/12/2026, testado com os dados da produção (cópia do RH num schema à parte do dev, desfeita no fim; o mgsis não mudou): a bateria inteira passou e as telas não deram erro. Nos 80 colaboradores, os 6 dias corrigidos pelo RH não mudaram; as 5 faltas de turno conferem com as batidas; dos 5 DSR que a produção desconta hoje no domingo 20/12 (regra antiga, por qualquer atraso), fica só o da Francilene (falta de turno em 17/12).
+26/12/2026, decidido pelo Fábio: o aviso de jornada é pelas horas extras, não pelas horas do dia (quem faz 12x36 estouraria sempre): avisa quando passa de 2 h extras, carga + 2 h (com 8:24 por dia, depois de 10:24; no dia sem carga, depois de 10 h). Era o que já estava feito.
 <!-- SECTION:NOTES:END -->
