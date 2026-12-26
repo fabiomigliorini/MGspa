@@ -29,7 +29,7 @@ useSeoMeta({
 
 <template>
   <UApp :locale="pt_br">
-    <NuxtLayout name="copias">
+    <NuxtLayout>
       <!-- div: o <main> já é o do layout -->
       <UError
         as="div"

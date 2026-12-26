@@ -2,7 +2,7 @@
 // O pedido de uma senha aberto pelo PDV de cópias ("Alterar pedido" / "Montar pedido"), numa aba
 // nova: o mesmo passo a passo, com o pedido como está. A chave vem depois do # (não vai ao
 // servidor no endereço), fica na aba para o F5 e sai do endereço. Quem abre é o login do PDV.
-definePageMeta({ layout: 'copias' })
+definePageMeta({ secao: { nome: 'Cópias', para: '/copias' } })
 useSeoMeta({ title: 'Pedido do atendimento · MG Papelaria' })
 
 const route = useRoute()

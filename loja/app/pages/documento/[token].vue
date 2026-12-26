@@ -2,7 +2,7 @@
 // Assinar documento pelo celular: o link (ou o QR code) que a empresa mandou abre o texto
 // inteiro e quem assina. Quem abriu assina com o desenho e a selfie; quando todos assinam, a
 // empresa assina por último com o certificado digital e o PDF fica aqui.
-definePageMeta({ layout: 'documento' })
+definePageMeta({ secao: { nome: 'Documentos' } })
 useSeoMeta({ title: 'Assinar documento · MG Papelaria' })
 
 const route = useRoute()

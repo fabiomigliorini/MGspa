@@ -11,7 +11,7 @@ interface Setor {
   longitude: number | null
 }
 
-definePageMeta({ layout: 'copias' })
+definePageMeta({ secao: { nome: 'Cópias', para: '/copias' } })
 useSeoMeta({ title: 'Cópias · MG Papelaria' })
 
 const { emAberto } = usePedidos()

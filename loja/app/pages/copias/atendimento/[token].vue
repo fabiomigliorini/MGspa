@@ -2,7 +2,7 @@
 // A página que o cliente acompanha depois de mandar o pedido, ou pelo QR do papel da senha e o
 // link do WhatsApp: a senha, o lugar na fila, o andamento e o pedido. Quem tem o link vê o
 // atendimento, em qualquer situação, para sempre.
-definePageMeta({ layout: 'copias' })
+definePageMeta({ secao: { nome: 'Cópias', para: '/copias' } })
 useSeoMeta({ title: 'Seu atendimento · MG Papelaria' })
 
 const route = useRoute()

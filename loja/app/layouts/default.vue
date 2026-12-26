@@ -1,108 +1,53 @@
 <script setup lang="ts">
-const title = 'Nuxt Starter Template'
-const description = 'A clean slate for your next Nuxt app. Everything you need to start, nothing you\'ll delete. Nuxt UI, Tailwind CSS, TypeScript and ESLint, configured and ready to go.'
-
-useSeoMeta({
-  title,
-  description,
-  ogTitle: title,
-  ogDescription: description,
-  ogImage: 'https://ui.nuxt.com/assets/templates/nuxt/starter-light.png',
-  twitterCard: 'summary_large_image'
-})
-
-const links = [{
-  label: 'Docs',
-  to: 'https://ui.nuxt.com/docs/getting-started',
-  target: '_blank' as const
-}, {
-  label: 'Components',
-  to: 'https://ui.nuxt.com/docs/components',
-  target: '_blank' as const
-}, {
-  label: 'Templates',
-  to: 'https://ui.nuxt.com/templates',
-  target: '_blank' as const
-}]
+// O único layout da loja: todas as páginas têm o mesmo topo. Cada página diz a seção dela no
+// definePageMeta({ secao }), que aparece à direita.
+//
+// O fundo do topo é o amarelo do logotipo no claro e o azul-marinho da paleta (o 900 do primary)
+// no escuro, sem a linha de baixo; o logotipo é o mesmo nos dois, no quadro amarelo dele, que no
+// escuro aparece com os cantos arredondados. O lado direito segue o UHeader do Nuxt UI: a seção e
+// o claro/escuro, botões neutros sem fundo, do mesmo tamanho. O claro/escuro é o botão só com o
+// ícone; a escolha fica no navegador e, sem escolher, segue o sistema.
+const route = useRoute()
+const secao = computed(() => route.meta.secao)
 </script>
 
 <template>
   <div class="flex flex-col min-h-screen">
-    <UHeader :ui="{ root: 'border-transparent' }">
-      <template #left>
-        <NuxtLink
-          to="/"
-          class="focus-visible:outline-3 outline-primary/25 rounded-md p-1 -ms-1"
+    <UHeader
+      :toggle="false"
+      :ui="{
+        root: 'bg-mg-amarelo dark:bg-primary-900 dark:border-primary-900 backdrop-blur-none'
+      }"
+    >
+      <template #title>
+        <img
+          src="/mg-papelaria.svg"
+          alt="MG Papelaria"
+          class="h-8 w-auto rounded-md"
         >
-          <AppLogo class="w-auto h-6 shrink-0" />
-        </NuxtLink>
-
-        <TemplateMenu />
       </template>
 
       <template #right>
-        <UButton
-          v-for="link in links"
-          :key="link.label"
-          :to="link.to"
-          :label="link.label"
-          :target="link.target"
-          color="neutral"
-          variant="ghost"
-          class="hidden lg:inline-flex font-medium text-muted hover:text-highlighted"
-        />
-
-        <USeparator
-          orientation="vertical"
-          class="hidden lg:block h-5 mx-2"
-        />
-
-        <UButton
-          to="https://github.com/nuxt-ui-templates/starter"
-          target="_blank"
-          icon="i-simple-icons-github"
-          aria-label="GitHub"
-          color="neutral"
-          variant="ghost"
-        />
-
+        <template v-if="secao">
+          <UButton
+            v-if="secao.para"
+            :label="secao.nome"
+            :to="secao.para"
+            color="neutral"
+            variant="ghost"
+          />
+          <!-- a seção sem endereço próprio é só o nome, na letra do botão -->
+          <span
+            v-else
+            class="px-2.5 text-sm font-medium text-default"
+          >{{ secao.nome }}</span>
+        </template>
         <UColorModeButton />
-      </template>
-
-      <template #body>
-        <UNavigationMenu
-          :items="links"
-          orientation="vertical"
-          class="-mx-2.5"
-        />
       </template>
     </UHeader>
 
-    <UMain class="flex-1 flex items-center min-h-0">
+    <UMain class="bg-muted">
       <slot />
     </UMain>
-
-    <UFooter :ui="{ root: 'border-t border-muted', container: 'py-4 lg:py-4' }">
-      <template #left>
-        <p class="text-[13px] text-dimmed">
-          Get started by editing
-          <code class="font-mono text-xs text-toned">app/pages/index.vue</code>
-        </p>
-      </template>
-
-      <template #right>
-        <p class="hidden lg:block text-[13px] text-dimmed">
-          Built with
-          <NuxtLink
-            to="https://ui.nuxt.com"
-            target="_blank"
-            class="font-medium text-toned"
-          >
-            Nuxt UI
-          </NuxtLink>
-          · © {{ new Date().getFullYear() }}
-        </p>
-      </template>
-    </UFooter>
   </div>
 </template>
