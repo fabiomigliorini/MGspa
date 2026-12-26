@@ -128,7 +128,7 @@ const logoBandeira = (pag) => {
   if (!pag.bandeira) {
     return null
   }
-  const parceiro = cartoesManuais.find((p) => p.codpessoa == pag.codpessoa)
+  const parceiro = cartoesManuais.find((p) => p.codpessoa == pag.codpessoaparceiro)
   if (pag.bandeira == 99 && parceiro?.bandeiras.length === 1) {
     return logo(parceiro.logo)
   }

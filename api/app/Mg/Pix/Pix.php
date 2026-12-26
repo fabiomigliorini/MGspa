@@ -9,7 +9,6 @@ namespace Mg\Pix;
 use Mg\MgModel;
 use Mg\Pix\PixDevolucao;
 use Mg\Pix\PixCob;
-use Mg\Pagamento\Pagamento;
 use Mg\Portador\Portador;
 use Mg\Usuario\Usuario;
 use Mg\Pdv\Pdv;
@@ -22,7 +21,6 @@ class Pix extends MgModel
 
     protected $fillable = [
         'cnpj',
-        'codpagamento',
         'codpdv',
         'codpixcob',
         'codportador',
@@ -39,7 +37,6 @@ class Pix extends MgModel
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codpagamento' => 'integer',
         'codpdv' => 'integer',
         'codpix' => 'integer',
         'codpixcob' => 'integer',
@@ -56,12 +53,6 @@ class Pix extends MgModel
 
 
     // Chaves Estrangeiras
-    // o pagamento que usou o PIX (TASK-219)
-    public function Pagamento()
-    {
-        return $this->belongsTo(Pagamento::class, 'codpagamento', 'codpagamento');
-    }
-
     public function Pdv()
     {
         return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');

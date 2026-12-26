@@ -301,7 +301,7 @@ class OcorrenciaService
                     'codpagamento' => $pag->codpagamento,
                     'meio' => $pag->meio,
                     'estado' => $pag->estado,
-                    'total' => (float) $pag->total,
+                    'total' => abs((float) $pag->total),
                     'autorizacao' => $pag->autorizacao,
                 ])
                 ->all(),
@@ -364,7 +364,7 @@ class OcorrenciaService
         $meio = PagamentoService::MEIOS[$pag->meio] ?? $pag->meio;
         $tipo = $vale ? static::TIPO_VALE_ESTORNADO : static::TIPO_PAGAMENTO_ESTORNADO;
         $quem = $pag->Pessoa->fantasia ?? null;
-        $descricao = ($vale ? 'Estornou vale' : 'Estornou recebimento') . " de R$ " . formataNumero($pag->total) . " em {$meio}";
+        $descricao = ($vale ? 'Estornou vale' : 'Estornou recebimento') . " de R$ " . formataNumero(abs($pag->total)) . " em {$meio}";
         if (!empty($quem)) {
             $descricao .= " de {$quem}";
         }

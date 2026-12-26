@@ -11,6 +11,7 @@ use Mg\Negocio\Negocio;
 use Mg\Ocorrencia\OcorrenciaService;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
+use Mg\Pagamento\PagamentoTituloService;
 use Mg\Portador\PortadorMovimentoService;
 use Mg\Portador\PortadorPeriodo;
 use Mg\Portador\PortadorPeriodoService;
@@ -26,7 +27,7 @@ class PagamentoCorrecaoService
 {
     const CAMPOS = [
         'meio', 'principal', 'total', 'codmaquineta', 'codmaquinetalote', 'bandeira',
-        'autorizacao', 'parcelas', 'codportadordestino', 'codportadorperiodo', 'estado', 'indevido',
+        'autorizacao', 'parcelas', 'codportador', 'codportadorperiodo', 'estado', 'indevido',
     ];
 
     // meios que a correcao troca entre si (dinheiro e cartao)
@@ -79,7 +80,7 @@ class PagamentoCorrecaoService
         }
     }
 
-    // valor e meio so' mudam em pagamento de venda ou avulso (o de titulo
+    // valor e meio so' mudam em pagamento de venda (o de titulo
     // tem as linhas do movimento: estorna e lanca de novo)
     private static function exigirSemTitulo(Pagamento $pag): void
     {
@@ -117,7 +118,8 @@ class PagamentoCorrecaoService
 
         $meio = isset($dados['meio']) ? (int) $dados['meio'] : $pag->meio;
         $mudaMeio = $meio != $pag->meio;
-        $mudaValor = isset($dados['principal']) && round((float) $dados['principal'], 2) != round((float) $pag->principal, 2);
+        // o valor vem sem sinal: o pagamento corrigido fica com o sinal dele
+        $mudaValor = isset($dados['principal']) && round(abs((float) $dados['principal']), 2) != round(abs((float) $pag->principal), 2);
         if ($mudaMeio || $mudaValor) {
             static::exigirSemTitulo($pag);
         }
@@ -127,15 +129,15 @@ class PagamentoCorrecaoService
             }
             if ($meio == PagamentoService::MEIO_DINHEIRO) {
                 $sessao = static::sessaoDoDinheiro($pag);
-                $pag->codportadordestino = $sessao->codportador;
+                $pag->codportador = $sessao->codportador;
                 $pag->codportadorperiodo = $sessao->codportadorperiodo;
                 $pag->codmaquineta = null;
                 $pag->bandeira = null;
                 $pag->autorizacao = null;
                 $pag->parcelas = null;
             } elseif ($pag->meio == PagamentoService::MEIO_DINHEIRO) {
-                // era dinheiro de gaveta, virou cartao: sai da gaveta
-                $pag->codportadordestino = null;
+                // era dinheiro de gaveta, virou cartao: sai da gaveta e vai
+                // para a adquirente da maquineta (abaixo)
                 $pag->codportadorperiodo = null;
             }
             $pag->meio = $meio;
@@ -150,6 +152,7 @@ class PagamentoCorrecaoService
             if (empty($pag->codmaquineta)) {
                 abort(422, 'Cartão precisa da maquineta.');
             }
+            $pag->codportador = PagamentoTituloService::codportadorDaMaquineta($pag->codmaquineta);
             foreach (['bandeira', 'autorizacao', 'parcelas'] as $c) {
                 if (array_key_exists($c, $dados)) {
                     $pag->$c = $dados[$c] === '' ? null : $dados[$c];
@@ -158,7 +161,7 @@ class PagamentoCorrecaoService
         }
 
         if ($mudaValor) {
-            $pag->principal = round((float) $dados['principal'], 2);
+            $pag->principal = PagamentoService::sinal((float) $pag->principal) * round(abs((float) $dados['principal']), 2);
             $pag->total = PagamentoService::calcularTotal($pag);
         }
         PagamentoService::validar($pag);
@@ -203,10 +206,12 @@ class PagamentoCorrecaoService
         $pag->transacao = $negocio->lancamento;
         if ($meio == PagamentoService::MEIO_DINHEIRO) {
             $sessao = static::sessaoDoDinheiro($pag);
-            $dados['codportadordestino'] = $sessao->codportador;
+            $dados['codportador'] = $sessao->codportador;
             $dados['codportadorperiodo'] = $sessao->codportadorperiodo;
         } elseif (empty($dados['codmaquineta'])) {
             abort(422, 'Cartão precisa da maquineta.');
+        } else {
+            $dados['codportador'] = PagamentoTituloService::codportadorDaMaquineta((int) $dados['codmaquineta']);
         }
         PagamentoService::preencher($pag, [
             'codnegocio' => $negocio->codnegocio,
@@ -216,12 +221,13 @@ class PagamentoCorrecaoService
             'estado' => PagamentoService::ESTADO_EFETIVADO,
             'efetivacao' => Carbon::now(),
             'transacao' => $negocio->lancamento,
-            'principal' => $dados['principal'] ?? 0,
+            'principal' => PagamentoService::sinalDaVenda($negocio) * abs((float) ($dados['principal'] ?? 0)),
+            'codpessoa' => $negocio->codpessoa,
             'codmaquineta' => $dados['codmaquineta'] ?? null,
             'bandeira' => $dados['bandeira'] ?? null,
             'autorizacao' => $dados['autorizacao'] ?? null,
             'parcelas' => $dados['parcelas'] ?? null,
-            'codportadordestino' => $dados['codportadordestino'] ?? null,
+            'codportador' => $dados['codportador'] ?? null,
             'codportadorperiodo' => $dados['codportadorperiodo'] ?? null,
             'observacoes' => mb_substr("Incluído na conferência: {$justificativa}", 0, 300),
         ]);

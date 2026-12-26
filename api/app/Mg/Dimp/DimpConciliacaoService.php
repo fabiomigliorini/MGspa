@@ -191,15 +191,15 @@ class DimpConciliacaoService
      * Formas de pagamento dos negocios (M4 doc-3): um por pagamento nao
      * cancelado e um por forma a prazo (parcelas agrupadas), no formato
      * antigo: tipo = tPag, valortotal = o que o cliente entregou (com o
-     * troco), valortroco a parte.
+     * troco), valortroco a parte. Aqui so' entra venda (saida): o total do
+     * pagamento ja' tem o sinal (o estorno e' negativo).
      */
     private static function formasSql()
     {
         return "(
             select p.codnegocio,
                    p.meio as tipo,
-                   (case when p.codportadororigem is not null and p.codportadordestino is null then -1 else 1 end)
-                       * (p.total + coalesce(p.valortroco, 0)) as valortotal,
+                   p.total + coalesce(p.valortroco, 0) as valortotal,
                    p.valortroco
             from tblpagamento p
             where p.codnegocio is not null

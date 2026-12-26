@@ -19,8 +19,8 @@ use Mg\Pagamento\PagamentoService;
  * - Automatico: mesmo valor e mesma data, e um so' daquele valor naquele dia
  *   dos dois lados. Tem botao proprio e roda tambem a cada importacao do OFX
  *   (a pedido do Fabio).
- * - Diferenca: o lancamento que fecha a soma (tarifa, taxa, rendimento,
- *   ajuste ou transferencia com o investimento) nasce ja' no casamento.
+ * - Diferenca: o lancamento que fecha a soma (ajuste ou transferencia com o
+ *   investimento) nasce ja' no casamento.
  * - Ignorar: a linha do extrato que nao se casa (credito de cartao), marcada
  *   pelo usuario.
  * - Desfazer: o casamento inteiro. Linha do razao que deixa de valer
@@ -31,16 +31,12 @@ use Mg\Pagamento\PagamentoService;
  */
 class ConciliacaoService
 {
-    const TIPO_TARIFA = 'tarifa';
-    const TIPO_TAXA = 'taxa';
-    const TIPO_RENDIMENTO = 'rendimento';
     const TIPO_AJUSTE = 'ajuste';
     const TIPO_TRANSFERENCIA = 'transferencia';
 
+    // tarifa, taxa e rendimento sairam (TASK-363, 26/12/2026): nao sao
+    // pagamento; voltam a ser pensados quando a conciliacao for retomada
     const TIPOS_DIFERENCA = [
-        self::TIPO_TARIFA => PagamentoService::MOTIVO_TARIFA,
-        self::TIPO_TAXA => PagamentoService::MOTIVO_TAXA,
-        self::TIPO_RENDIMENTO => PagamentoService::MOTIVO_RENDIMENTO,
         self::TIPO_AJUSTE => null,
         self::TIPO_TRANSFERENCIA => null,
     ];
@@ -192,8 +188,8 @@ class ConciliacaoService
 
     // ==== diferenca ====
 
-    // o lancamento que fecha a soma nasce no casamento: tarifa, taxa,
-    // rendimento, ajuste ou transferencia com outro portador (o investimento)
+    // o lancamento que fecha a soma nasce no casamento: ajuste ou
+    // transferencia com outro portador (o investimento)
     public static function diferenca(Portador $portador, array $codextratos, array $codmovimentos, string $tipo, ?int $codportadoroutro = null, ?string $observacoes = null): Conciliacao
     {
         if (!array_key_exists($tipo, static::TIPOS_DIFERENCA)) {
@@ -234,12 +230,6 @@ class ConciliacaoService
                     : PortadorLancamentoService::transferir($outro, $portador, $diferenca, $observacoes, $transacao);
                 $mov = $saida->codportador == $portador->codportador ? $saida : $saida->Par()->first();
                 break;
-            default:
-                $pag = PortadorPeriodoService::lancar($portador, static::TIPOS_DIFERENCA[$tipo], $diferenca, $transacao, $observacoes);
-                $mov = PortadorMovimento::where('codpagamento', $pag->codpagamento)
-                    ->where('codportador', $portador->codportador)
-                    ->whereNull('inativo')
-                    ->first();
         }
         if (!$mov) {
             abort(500, 'O lançamento da diferença não entrou no razão.');

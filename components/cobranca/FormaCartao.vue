@@ -422,7 +422,7 @@ const salvarManual = async () => {
     meio: tipoManual.tpag,
     principal: valor.value,
     juros: plano.value.valorjuros || 0,
-    codpessoa: parceiro.value,
+    codpessoaparceiro: parceiro.value,
     bandeira: bandeira.value,
     autorizacao: aut,
     parcelas: plano.value.parcelas,

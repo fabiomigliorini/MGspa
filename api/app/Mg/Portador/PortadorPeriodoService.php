@@ -11,7 +11,6 @@ use Mg\Caixa\CaixaItemService;
 use Mg\Caixa\CaixaService;
 use Mg\Conferencia\ConferenciaService;
 use Mg\Pagamento\Pagamento;
-use Mg\Pagamento\PagamentoService;
 
 /**
  * Periodos do portador (doc-4, redefinicao do dinheiro).
@@ -26,8 +25,7 @@ use Mg\Pagamento\PagamentoService;
  * corrigir a contagem final. Dividir e unificar.
  *
  * Banco, adquirente, cartao: o periodo corrente nasce sozinho (decisao 18); o
- * gestor fecha com corte e reabre (M12); taxa, tarifa e rendimento sao
- * pagamento avulso (lancar).
+ * gestor fecha com corte e reabre (M12).
  *
  * Papel no portador (PortadorAutorizador): abrir, contar e fechar = operador;
  * reabrir, datas, dividir, unificar = gestor. `$livre` = a gaveta do PDV que
@@ -731,55 +729,5 @@ class PortadorPeriodoService
         $periodo->save();
         static::recalcular($periodo);
         return $periodo;
-    }
-
-    // taxa, tarifa ou rendimento de quem nao e' especie (fora do escopo do
-    // dinheiro: continua pagamento sem pessoa). Valor com sinal: positivo
-    // entrou. Cai no periodo da data
-    public static function lancar(Portador $portador, string $motivo, float $valor, ?Carbon $transacao, ?string $observacoes): Pagamento
-    {
-        if ($portador->ehCaixa()) {
-            abort(422, 'Em espécie não há taxa, tarifa nem rendimento: lance um ajuste.');
-        }
-        PortadorAutorizador::autorizar($portador, PortadorUsuario::PAPEL_OPERADOR, 'Lançar');
-        $valor = round($valor, 2);
-        if ($valor == 0) {
-            abort(422, 'Informe o valor (positivo entrou, negativo saiu).');
-        }
-        $transacao = $transacao ?? Carbon::now();
-        if ($transacao->lt(ConferenciaService::inicio())) {
-            abort(422, 'O razão começa em ' . ConferenciaService::inicio()->format('d/m/Y') . '.');
-        }
-        $lado = $valor > 0 ? 'codportadordestino' : 'codportadororigem';
-        return PagamentoService::criar([
-            $lado => $portador->codportador,
-            'meio' => PagamentoService::MEIO_TRANSFERENCIA,
-            'motivo' => $motivo,
-            'principal' => abs($valor),
-            'estado' => PagamentoService::ESTADO_EFETIVADO,
-            'efetivacao' => Carbon::now(),
-            'codusuarioefetivacao' => Auth::user()->codusuario ?? null,
-            'transacao' => $transacao,
-            'codfilial' => $portador->codfilial,
-            'observacoes' => $observacoes,
-        ]);
-    }
-
-    // cancela a taxa, tarifa ou rendimento; periodo fechado = 422 pelo razao
-    public static function cancelarLancamento(Pagamento $pag, string $justificativa): Pagamento
-    {
-        $portador = $pag->PortadorDestino ?? $pag->PortadorOrigem;
-        if (empty($pag->motivo)
-            || !empty($pag->codnegocio)
-            || $pag->MovimentoTituloS()->exists()
-            || !$portador
-        ) {
-            abort(422, 'Só taxa, tarifa ou rendimento se cancela por aqui.');
-        }
-        PortadorAutorizador::autorizar($portador, PortadorUsuario::PAPEL_OPERADOR, 'Cancelar');
-        if ($pag->estado == PagamentoService::ESTADO_CANCELADO) {
-            abort(422, 'Lançamento já cancelado.');
-        }
-        return PagamentoService::cancelar($pag, $justificativa);
     }
 }

@@ -86,7 +86,8 @@ class PdvNegocioPrazoService
             MovimentoTituloService::lancar(
                 $pag->Titulo,
                 MovimentoTituloService::TIPO_AMORTIZACAO,
-                ($negocio->codoperacao == 2) ? $pag->principal : -$pag->principal,
+                // o principal ja' tem o sinal da venda (a devolucao e' negativa)
+                $pag->principal,
                 [],
                 [
                     'codtitulo' => $pag->codtitulo,

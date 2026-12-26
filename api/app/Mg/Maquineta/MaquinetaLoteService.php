@@ -131,7 +131,9 @@ class MaquinetaLoteService
     // com quantidade e valor. Venda cancelada no proprio periodo fica fora
     // (como no relatorio; conta em `cancelados`). Cancelamento de venda de
     // outro periodo e estorno (contrario, codpagamentoorigem) descontam do
-    // total em `cancelamentos`, sem mudar a quantidade de vendas
+    // total em `cancelamentos`, sem mudar a quantidade de vendas. O total tem
+    // sinal: o estorno ja' e' negativo; o cancelado aqui sai do periodo com
+    // o sinal trocado
     public static function sistema(int $codmaquinetalote): array
     {
         $regs = DB::select("
@@ -160,7 +162,7 @@ class MaquinetaLoteService
             }
             if (!$r->daqui || $r->contrario) {
                 // cancelado aqui (venda de outro periodo) ou estorno daqui
-                $valor = $r->daqui ? -$total : ($r->contrario ? $total : -$total);
+                $valor = $r->daqui ? $total : -$total;
                 $cancelamentos['quantidade']++;
                 $cancelamentos['valor'] = round($cancelamentos['valor'] + $valor, 2);
                 continue;
@@ -216,13 +218,13 @@ class MaquinetaLoteService
             select x.codmaquinetalote, sum(x.valor) as total
             from (
                 select p.codmaquinetalote,
-                    case when p.codpagamentoorigem is null then p.total else -p.total end as valor
+                    p.total as valor
                 from tblpagamento p
                 inner join tblmaquinetalote l on (l.codmaquinetalote = p.codmaquinetalote)
                 where l.codmaquineta = :maq1
                 union all
                 select p.codmaquinetalotecancelamento,
-                    case when p.codpagamentoorigem is null then -p.total else p.total end as valor
+                    -p.total as valor
                 from tblpagamento p
                 inner join tblmaquinetalote l on (l.codmaquinetalote = p.codmaquinetalotecancelamento)
                 where l.codmaquineta = :maq2

@@ -73,29 +73,19 @@ class CaixaService
             ->first();
     }
 
-    // o caixa do pagamento em dinheiro: o destino se for especie, senao a
-    // origem (ajuste e transferencia nao sao pagamento)
+    // o caixa do pagamento em dinheiro: o portador dele, se for especie
+    // (ajuste e transferencia nao sao pagamento)
     public static function gavetaDoPagamento(Pagamento $pag): ?Portador
     {
-        if ($pag->meio != PagamentoService::MEIO_DINHEIRO) {
+        if ($pag->meio != PagamentoService::MEIO_DINHEIRO || empty($pag->codportador)) {
             return null;
         }
-        foreach ([$pag->codportadordestino, $pag->codportadororigem] as $codportador) {
-            if (empty($codportador)) {
-                continue;
-            }
-            $portador = Portador::find($codportador);
-            if ($portador && $portador->ehCaixa()) {
-                return $portador;
-            }
-        }
-        return null;
+        $portador = Portador::find($pag->codportador);
+        return ($portador && $portador->ehCaixa()) ? $portador : null;
     }
 
     // chamado no saving do Pagamento (via ConferenciaService::vincular):
-    // dinheiro de gaveta cai na sessao aberta; sem sessao, 422. Na
-    // transferencia gaveta -> gaveta fica a sessao do destino; a da origem o
-    // razao acha pela data (sessaoDe)
+    // dinheiro de gaveta cai na sessao aberta; sem sessao, 422
     public static function vincular(Pagamento $pag): void
     {
         $portador = static::gavetaDoPagamento($pag);
@@ -120,7 +110,7 @@ class CaixaService
             }
             return;
         }
-        if (!empty($pag->codportadorperiodo) && !$pag->isDirty(['codportadordestino', 'codportadororigem', 'meio'])) {
+        if (!empty($pag->codportadorperiodo) && !$pag->isDirty(['codportador', 'meio'])) {
             return;
         }
         $momento = $pag->transacao ? Carbon::parse($pag->transacao) : Carbon::now();
@@ -201,7 +191,7 @@ class CaixaService
 
     // dinheiro do sistema no periodo: saldo inicial + entradas - saidas, por
     // documento (V venda, I item do caixa, M maquineta de parceiro, T titulo,
-    // A taxa/tarifa, J ajuste, X transferencia), das linhas que valem
+    // J ajuste, X transferencia), das linhas que valem
     public static function dinheiro(PortadorPeriodo $sessao): array
     {
         $regs = DB::select("
@@ -212,7 +202,6 @@ class CaixaService
                     when m.tipo = 'I' then 'I'
                     when m.tipo = 'M' then 'M'
                     when p.codnegocio is not null then 'V'
-                    when p.motivo is not null then 'A'
                     else 'T'
                 end as documento,
                 sum(case when m.valor > 0 then m.valor else 0 end) as entrada,
@@ -251,7 +240,7 @@ class CaixaService
     {
         $fim = $sessao->fim ?? Carbon::now();
         $regs = DB::select("
-            select p.meio, sum(case when p.codpagamentoorigem is null then p.total else -p.total end) as valor, count(*) as quantidade
+            select p.meio, sum(p.total) as valor, count(*) as quantidade
             from tblpagamento p
             inner join tblpdv pdv on (pdv.codpdv = p.codpdv)
             where pdv.codportador = :portador

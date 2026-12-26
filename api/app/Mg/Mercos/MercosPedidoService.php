@@ -169,18 +169,19 @@ class MercosPedidoService
             case 1567559: // Cartão 11x 
             case 1567560: // Cartão 12x 
             case 1193916: // PIX
-                // Mercos Pay: meio outros (tPag 99), destino = portador Mercos
-                // Pay; fica pendente ate' o negocio fechar
+                // Mercos Pay: meio outros (tPag 99) no portador Mercos Pay;
+                // fica pendente ate' o negocio fechar
                 $pag = Pagamento::where('codnegocio', $n->codnegocio)
-                    ->where('codportadordestino', PagamentoService::CODPORTADOR_MERCOSPAY)
+                    ->where('codportador', PagamentoService::CODPORTADOR_MERCOSPAY)
                     ->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)
                     ->first() ?? new Pagamento();
                 PagamentoService::preencher($pag, [
                     'codnegocio' => $n->codnegocio,
                     'codfilial' => $n->codfilial,
                     'meio' => PagamentoService::MEIO_OUTROS,
-                    'principal' => $n->valortotal,
-                    'codportadordestino' => PagamentoService::CODPORTADOR_MERCOSPAY,
+                    'principal' => PagamentoService::sinalDaVenda($n) * $n->valortotal,
+                    'codpessoa' => $n->codpessoa,
+                    'codportador' => PagamentoService::CODPORTADOR_MERCOSPAY,
                 ]);
                 $pag->save();
                 break;

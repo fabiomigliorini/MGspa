@@ -58,7 +58,7 @@ const opcoes = computed(() => {
     },
     {
       label: 'Ajuste',
-      caption: caixa ? 'Lançar movimento manual' : 'Taxa, tarifa, rendimento ou movimento manual',
+      caption: 'Lançar movimento manual',
       icone: 'tune',
       cor: 'blue-grey-5',
       mostra: !store.pdv,

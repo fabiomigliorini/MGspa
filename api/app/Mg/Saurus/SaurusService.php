@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Mg\Filial\Filial;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
+use Mg\Pagamento\PagamentoTituloService;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioService;
 use Mg\Saurus\S2Pay\ApiService;
@@ -397,7 +398,7 @@ class SaurusService
         if (!$pag && !empty($cartao['autorizacao'])) {
             $pag = Pagamento::where('codnegocio', $ped->codnegocio)
                 ->where('autorizacao', $cartao['autorizacao'])
-                ->where('codpessoa', config('mg.codpessoa_safra'))
+                ->where('codportador', $cartao['codportador'])
                 ->first();
         }
         $pag = $pag ?? new Pagamento();
@@ -405,7 +406,7 @@ class SaurusService
             'codnegocio' => $ped->codnegocio,
             'codfilial' => $ped->Negocio->codfilial ?? $ped->SaurusPdv->Maquineta->codfilial ?? null,
             'codpdv' => $ped->Negocio->codpdv ?? null,
-            'codpessoa' => config('mg.codpessoa_safra'),
+            'codpessoa' => $ped->Negocio->codpessoa,
         ]));
         $pag->save();
         if ($pag->estado != PagamentoService::ESTADO_CANCELADO) {
@@ -487,6 +488,10 @@ class SaurusService
             'parcelas' => $ped->parcelas,
             'bandeira' => $bandeira->tband ?? null,
             'codmaquineta' => $maquineta->codmaquineta ?? null,
+            // a adquirente da maquineta; sem ela, a SafraPay
+            'codportador' => ($maquineta
+                ? PagamentoTituloService::portadorDaMaquineta($maquineta)
+                : PagamentoTituloService::portadorDaAdquirente((int) config('mg.codpessoa_safra'), null))->codportador ?? null,
         ];
     }
 

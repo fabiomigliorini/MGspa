@@ -125,7 +125,7 @@ const clicar = (l) => {
     </MgEmptyState>
 
     <div v-if="store.itens.length" class="text-caption text-grey q-mt-md text-center">
-      {{ store.itens.length }} de {{ store.total }}
+      {{ store.itens.length }} carregados
     </div>
 
     <template #loading>

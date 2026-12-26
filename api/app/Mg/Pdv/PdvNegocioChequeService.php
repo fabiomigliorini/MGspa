@@ -63,7 +63,7 @@ class PdvNegocioChequeService
                 'emitente' => $nfp->chequeemitente,
                 'emissao' => Carbon::today(),
                 'vencimento' => $nfp->chequevencimento,
-                'valor' => $nfp->total,
+                'valor' => abs($nfp->total),
                 'indstatus' => 1, // à repassar
                 'transacao' => $nfp->transacao ?? Carbon::now(),
                 'codpagamento' => $nfp->codpagamento,

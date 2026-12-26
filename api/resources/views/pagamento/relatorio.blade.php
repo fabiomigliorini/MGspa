@@ -208,7 +208,7 @@
                     @php
                         $valor = PagamentoListaService::valorComSinal($l);
                         $cancelado = $l->estado == PagamentoService::ESTADO_CANCELADO;
-                        $portador = optional($l->portadorDoPagamento())->portador ?? PagamentoService::MEIOS[$l->meio] ?? '';
+                        $portador = optional($l->Portador)->portador ?? PagamentoService::MEIOS[$l->meio] ?? '';
                         $op = $valor < 0 ? 'CR' : 'DB';
                         $opLow = strtolower($op);
                         $clsEst = $cancelado ? ' estornada' : '';

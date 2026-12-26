@@ -275,14 +275,6 @@ const cancelar = () => {
                 <q-item-label caption>{{ pag.pdv }}</q-item-label>
               </q-item-section>
             </q-item>
-            <q-item v-if="pag.portadororigem || pag.portadordestino">
-              <q-item-section>
-                <q-item-label>
-                  {{ pag.portadororigem || 'fora' }} → {{ pag.portadordestino || 'fora' }}
-                </q-item-label>
-                <q-item-label caption>De → Para</q-item-label>
-              </q-item-section>
-            </q-item>
             <q-item v-if="pag.maquineta || pag.autorizacao">
               <q-item-section>
                 <q-item-label>

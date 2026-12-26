@@ -27,11 +27,9 @@ class PdvPagamentoService
             ->whereIn('meio', [PagamentoService::MEIO_CREDITO, PagamentoService::MEIO_DEBITO, PagamentoService::MEIO_PIX])
             ->where('estado', PagamentoService::ESTADO_EFETIVADO)
             ->whereNull('codpagamentoorigem')
+            ->where('total', '>', 0)
             ->where('transacao', '>=', now()->subYear())
-            ->where(function ($w) use ($codpessoa) {
-                $w->where('codpessoa', $codpessoa)
-                    ->orWhereIn('codnegocio', fn($n) => $n->select('codnegocio')->from('tblnegocio')->where('codpessoa', $codpessoa));
-            })
+            ->where('codpessoa', $codpessoa)
             ->orderBy('transacao', 'desc')
             ->limit(30)
             ->get();
@@ -48,7 +46,7 @@ class PdvPagamentoService
                 'autorizacao' => $p->autorizacao,
                 'parcelas' => $p->parcelas,
                 'total' => (float) $p->total,
-                'disponivel' => round($p->total - $devolvido, 2),
+                'disponivel' => round($p->total - abs($devolvido), 2),
             ];
         })->filter(fn($p) => $p['disponivel'] > 0)->values()->all();
     }
@@ -71,9 +69,8 @@ class PdvPagamentoService
     public static function carregar(Pdv $pdv, int $codpagamento): Pagamento
     {
         $pag = PagamentoListaService::carregar($codpagamento);
-        $daGaveta = !empty($pdv->codportador)
-            && in_array($pdv->codportador, [$pag->codportadororigem, $pag->codportadordestino]);
-        $portador = $pag->codportadorDoPagamento();
+        $daGaveta = !empty($pdv->codportador) && $pdv->codportador == $pag->codportador;
+        $portador = $pag->codportador;
         $temPapel = !empty($portador)
             && \Mg\Portador\PortadorAutorizador::pode((int) $portador, \Mg\Portador\PortadorUsuario::PAPEL_DEPOSITANTE);
         if ($pag->codpdv != $pdv->codpdv && !$daGaveta && !$temPapel) {

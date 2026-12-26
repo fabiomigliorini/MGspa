@@ -26,10 +26,14 @@ use Mg\Titulo\Titulo;
 use Mg\Usuario\Usuario;
 
 /**
- * O ato de o dinheiro se mover (M4 do plano doc-3).
- * Valor sempre positivo; o sentido vem de origem/destino (nulo = fora da
- * empresa). total = principal + juros + multa - desconto (o que ficou);
- * valortroco a parte. Constantes de meio/estado/motivo em PagamentoService.
+ * O ato de o dinheiro se mover (M4 do plano doc-3): um portador so' e o
+ * valor com sinal, positivo = entrou, negativo = saiu (TASK-363). Juros,
+ * multa e desconto sao positivos e o total tem o sinal do principal:
+ * total = principal +/- (juros + multa - desconto). valortroco a parte.
+ * O efetivado sempre tem portador; o meio que nao mexe com dinheiro (vale,
+ * compensacao, folha, permuta, perda) tem o dele, fixo
+ * (PagamentoService::PORTADOR_DO_MEIO). Constantes de meio/estado em
+ * PagamentoService.
  */
 class Pagamento extends MgModel
 {
@@ -38,8 +42,7 @@ class Pagamento extends MgModel
 
     protected $fillable = [
         'uuid',
-        'codportadororigem',
-        'codportadordestino',
+        'codportador',
         'meio',
         'estado',
         'principal',
@@ -58,7 +61,6 @@ class Pagamento extends MgModel
         'codpessoa',
         'codpdv',
         'codfilial',
-        'motivo',
         'codnegocio',
         'codpagamentoorigem',
         'codmaquineta',
@@ -109,8 +111,7 @@ class Pagamento extends MgModel
         'codpessoa' => 'integer',
         'codpix' => 'integer',
         'codpixcob' => 'integer',
-        'codportadordestino' => 'integer',
-        'codportadororigem' => 'integer',
+        'codportador' => 'integer',
         'codsauruspedido' => 'integer',
         'codtitulo' => 'integer',
         'codliquidacaotituloantigo' => 'integer',
@@ -155,37 +156,12 @@ class Pagamento extends MgModel
             || !empty($this->codliopedido);
     }
 
-    // Pagamento de saida (contrario da venda: estorno de cartao, devolucao)
-    public function ehSaida(): bool
+    // a pessoa da adquirente do cartao ou do banco do PIX: o credenciador
+    // da nota e o logo nas telas
+    public function codpessoaCredenciador(): ?int
     {
-        return !empty($this->codportadororigem) && empty($this->codportadordestino);
-    }
-
-    // Portador do pagamento: o destino (recebimento) ou a origem (pagamento).
-    // O cartao da venda nao grava portador: e' o da adquirente da maquineta
-    public function portadorDoPagamento(): ?Portador
-    {
-        return $this->PortadorDestino ?? $this->PortadorOrigem
-            ?? (empty($this->codmaquineta) ? null : PagamentoTituloService::portadorDaMaquineta($this->Maquineta));
-    }
-
-    public function codportadorDoPagamento(): ?int
-    {
-        $cod = $this->codportadordestino ?? $this->codportadororigem ?? optional($this->portadorDoPagamento())->codportador;
+        $cod = $this->Maquineta->codpessoa ?? $this->Portador->codpessoa ?? null;
         return empty($cod) ? null : (int) $cod;
-    }
-
-    // Entrou dinheiro: tem destino e nao tem origem. O cartao da venda (sem
-    // portador gravado) entrou, salvo o cancelamento dele
-    public function entrada(): bool
-    {
-        if (!empty($this->codportadororigem)) {
-            return false;
-        }
-        if (!empty($this->codportadordestino)) {
-            return true;
-        }
-        return !empty($this->codmaquineta) && empty($this->codpagamentoorigem);
     }
 
     // Chaves Estrangeiras
@@ -254,14 +230,9 @@ class Pagamento extends MgModel
         return $this->belongsTo(PixCob::class, 'codpixcob', 'codpixcob');
     }
 
-    public function PortadorDestino()
+    public function Portador()
     {
-        return $this->belongsTo(Portador::class, 'codportadordestino', 'codportador');
-    }
-
-    public function PortadorOrigem()
-    {
-        return $this->belongsTo(Portador::class, 'codportadororigem', 'codportador');
+        return $this->belongsTo(Portador::class, 'codportador', 'codportador');
     }
 
     public function PortadorPeriodo()

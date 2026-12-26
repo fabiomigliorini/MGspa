@@ -243,7 +243,7 @@ class PixController
             'codpessoa' => $codpessoa,
             'utilizacao' => optional($pix->utilizacao)->format('Y-m-d\TH:i:s'),
             'usuarioutilizacao' => optional($pix->UsuarioUtilizacao)->usuario,
-            'codpagamento' => $pix->codpagamento,
+            'codpagamento' => PixUsoService::pagamentoDoPix($pix),
         ];
     }
 

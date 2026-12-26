@@ -39,15 +39,6 @@ use Mg\Titulo\TituloService;
  */
 class PagamentoTituloService
 {
-    // portadores que viraram meio do pagamento (inativos, so' historico)
-    const MEIO_DO_PSEUDOPORTADOR = [
-        202018 => PagamentoService::MEIO_FOLHA,       // Acerto Folha Salarial
-        202007 => PagamentoService::MEIO_PERMUTA,     // Barter
-        202035 => PagamentoService::MEIO_PERDA,       // Perda por Prazo
-        202016 => PagamentoService::MEIO_COMPENSACAO, // Programacao Pagamentos
-        202053 => PagamentoService::MEIO_COMPENSACAO, // Cred Pis/Cofins
-    ];
-
     // meios que andam por conta de banco (so' no contas)
     const MEIOS_BANCO = [
         PagamentoService::MEIO_BOLETO,
@@ -56,30 +47,8 @@ class PagamentoTituloService
         PagamentoService::MEIO_TRANSFERENCIA,
     ];
 
-    // Meio pelo tipo do portador: especie -> dinheiro, banco e adquirente ->
-    // transferencia, cartao da empresa -> credito
-    public static function meioDoPortador(?Portador $portador): int
-    {
-        if (!$portador) {
-            return PagamentoService::MEIO_COMPENSACAO;
-        }
-        if (isset(static::MEIO_DO_PSEUDOPORTADOR[$portador->codportador])) {
-            return static::MEIO_DO_PSEUDOPORTADOR[$portador->codportador];
-        }
-        switch ($portador->tipo) {
-            case Portador::TIPO_ESPECIE:
-                return PagamentoService::MEIO_DINHEIRO;
-            case Portador::TIPO_BANCO:
-            case Portador::TIPO_ADQUIRENTE:
-                return PagamentoService::MEIO_TRANSFERENCIA;
-            case Portador::TIPO_CARTAO:
-                return PagamentoService::MEIO_CREDITO;
-        }
-        return PagamentoService::MEIO_OUTROS;
-    }
-
     // Portador (tipo A) da adquirente da maquineta: e' onde o cartao cai.
-    // Parceiro sem portador (Brasil Card, Le Card...) fica sem destino.
+    // Quem grava o cartao grava este portador (TASK-363).
     public static function portadorDaMaquineta(?Maquineta $maquineta): ?Portador
     {
         if (!$maquineta) {
@@ -96,6 +65,16 @@ class PagamentoTituloService
         // (outro CNPJ, outra conta de repasse) cai no SafraPay da FDF, as da Migliorini no de sempre
         $codfilial = $maquineta->codfilial
             ?? Maquineta::whereKey($maquineta->codmaquineta)->value('codfilial');
+        return static::portadorDaAdquirente((int) $codpessoa, empty($codfilial) ? null : (int) $codfilial);
+    }
+
+    // Portador (tipo A) da adquirente (a pessoa): o da filial antes do sem
+    // filial. A integracao sem maquineta usa direto
+    public static function portadorDaAdquirente(?int $codpessoa, ?int $codfilial): ?Portador
+    {
+        if (empty($codpessoa)) {
+            return null;
+        }
         $chave = "{$codpessoa}|{$codfilial}";
         // lembrado no request: a listagem pergunta uma vez por cartao
         if (!array_key_exists($chave, static::$adquirentes)) {
@@ -112,6 +91,18 @@ class PagamentoTituloService
 
     // {codpessoa: Portador|null} da adquirente
     private static array $adquirentes = [];
+
+    // codportador do cartao lancado na maquineta; a maquineta sem a
+    // adquirente cadastrada como portador recusa
+    public static function codportadorDaMaquineta(int $codmaquineta): int
+    {
+        $maquineta = Maquineta::findOrFail($codmaquineta);
+        $portador = static::portadorDaMaquineta($maquineta);
+        if (!$portador) {
+            abort(422, "A adquirente da maquineta {$maquineta->apelido} não está cadastrada como portador!");
+        }
+        return $portador->codportador;
+    }
 
     // Liquido dos titulos com o sinal do movimento: negativo = entra
     // dinheiro (recebe mais do que paga), positivo = sai
@@ -220,7 +211,7 @@ class PagamentoTituloService
                 $linha['multa'],
                 $linha['desconto'],
                 $dataPagamento,
-                $pag->codportadorDoPagamento(),
+                $pag->codportador,
                 null,
                 $pag->codpagamento
             );
@@ -240,9 +231,9 @@ class PagamentoTituloService
         }
     }
 
-    // Cria o pagamento da forma, com origem e destino pelo meio e por onde
-    // aconteceu. So' o dinheiro: principal =
-    // total. Usado tambem pelo vale/adiantamento (TituloAdiantamentoService).
+    // Cria o pagamento da forma, com o portador pelo meio e por onde
+    // aconteceu e o sinal pelo sentido (positivo entrou). So' o dinheiro:
+    // principal = total. Usado tambem pelo vale/adiantamento (TituloAdiantamentoService).
     public static function pagamentoDaForma(
         array $forma,
         bool $entrada,
@@ -294,7 +285,7 @@ class PagamentoTituloService
             'codpessoa' => (int) $dados['codpessoa'],
             'observacoes' => $dados['observacao'] ?? null,
             'referente' => $dados['referente'] ?? null,
-            'principal' => $total,
+            'principal' => $entrada ? $total : -$total,
             'juros' => 0,
             'multa' => 0,
             'desconto' => 0,
@@ -307,14 +298,15 @@ class PagamentoTituloService
             'codfilial' => $codfilialPdv ?? $codfilialTitulos,
         ];
 
-        // encontro de contas: total zero no portador Encontro de Contas
+        // encontro de contas: total zero, no portador Encontro de Contas
+        // (PagamentoService::preencher), onde tambem mora o papel de quem
+        // autoriza
         if ($compensacao || $meio == PagamentoService::MEIO_COMPENSACAO) {
             // a compensacao com valor (credito de PIS/Cofins, programacao de
             // pagamentos) fica com o valor compensado; o encontro, com zero
             return PagamentoService::criar(array_merge($base, [
                 'meio' => PagamentoService::MEIO_COMPENSACAO,
-                'principal' => $compensacao ? 0 : $total,
-                'codportadordestino' => Portador::ENCONTRO_CONTAS,
+                'principal' => $compensacao ? 0 : $base['principal'],
             ]));
         }
 
@@ -327,22 +319,18 @@ class PagamentoTituloService
             if (!in_array($original->meio, [PagamentoService::MEIO_CREDITO, PagamentoService::MEIO_DEBITO, PagamentoService::MEIO_PIX])) {
                 abort(422, 'Só se registra cancelamento de cartão ou devolução de PIX!');
             }
-            $origem = ($original->meio == PagamentoService::MEIO_PIX)
-                ? $original->codportadordestino
-                : (static::portadorDaMaquineta($original->Maquineta)->codportador ?? $original->codportadordestino);
+            // sai do mesmo portador em que o original entrou
             return PagamentoService::contrario($original, array_merge($base, [
                 'meio' => $original->meio,
                 'codnegocio' => null,
-                'codportadororigem' => $origem,
-                'codportadordestino' => null,
+                'codportador' => $original->codportador,
                 'parcelas' => null,
             ]));
         }
 
         $portador = static::portadorDaForma($forma, $meio, $entrada, $pdv);
         $campos = [
-            'codportadordestino' => $entrada ? ($portador->codportador ?? null) : null,
-            'codportadororigem' => $entrada ? null : ($portador->codportador ?? null),
+            'codportador' => $portador->codportador ?? null,
             'codfilial' => $codfilialPdv ?? $portador->codfilial ?? $codfilialTitulos,
         ];
 
@@ -395,9 +383,7 @@ class PagamentoTituloService
             if (!$original) {
                 return null;
             }
-            return ($original->meio == PagamentoService::MEIO_PIX)
-                ? Portador::find($original->codportadordestino)
-                : (static::portadorDaMaquineta($original->Maquineta) ?? Portador::find($original->codportadordestino));
+            return $original->Portador;
         }
         if (!empty($forma['codportador'])) {
             return Portador::find((int) $forma['codportador']);
@@ -473,7 +459,7 @@ class PagamentoTituloService
                 if (empty($forma['autorizacao'])) {
                     abort(422, 'Informe a autorização do cartão!');
                 }
-                return static::portadorDaMaquineta(Maquineta::findOrFail((int) $forma['codmaquineta']));
+                return Portador::findOrFail(static::codportadorDaMaquineta((int) $forma['codmaquineta']));
         }
 
         if (in_array($meio, static::MEIOS_BANCO)) {
@@ -505,7 +491,7 @@ class PagamentoTituloService
             'emitente' => $pag->chequeemitente,
             'emissao' => Carbon::today(),
             'vencimento' => $pag->chequevencimento,
-            'valor' => $pag->total,
+            'valor' => abs($pag->total),
             'indstatus' => 1, // à repassar
             'transacao' => $pag->transacao ?? Carbon::now(),
             'codpagamento' => $pag->codpagamento,
@@ -533,11 +519,10 @@ class PagamentoTituloService
             ->where('tipo', AuditoriaService::TIPO_DATA_ALTERADA)
             ->exists();
         PagamentoService::preencher($pag, [
-            'codportadordestino' => $entrada ? $codportador : null,
-            'codportadororigem' => $entrada ? null : $codportador,
+            'codportador' => $codportador,
             'meio' => $meio,
             'estado' => PagamentoService::ESTADO_EFETIVADO,
-            'principal' => $principal,
+            'principal' => $entrada ? $principal : -$principal,
             'juros' => (float) $mov->juros,
             'multa' => (float) $mov->multa,
             'desconto' => (float) $mov->desconto,
@@ -584,7 +569,7 @@ class PagamentoTituloService
             || !empty($pag->codnegocio)
             || !empty($pag->codperiodocolaboradoracerto)
             || !empty($pag->codpagamentoorigem)
-            || empty($pag->codportadorDoPagamento())
+            || empty($pag->codportador)
             || !static::manual($pag)) {
             return false;
         }
@@ -592,7 +577,7 @@ class PagamentoTituloService
         if ($meio == PagamentoService::MEIO_DINHEIRO || in_array($meio, static::MEIOS_BANCO)) {
             return true;
         }
-        return in_array($meio, PagamentoService::MEIOS_CARTAO) && !$pag->entrada();
+        return in_array($meio, PagamentoService::MEIOS_CARTAO) && $pag->total < 0;
     }
 
     // O lapis do pagamento: pessoa e observacao; a data so' do
@@ -626,7 +611,7 @@ class PagamentoTituloService
             }
         }
         // depois da data: o portador novo na data nova
-        if (!empty($dados['codportador']) && (int) $dados['codportador'] != $pag->codportadorDoPagamento()) {
+        if (!empty($dados['codportador']) && (int) $dados['codportador'] != $pag->codportador) {
             LancamentoDataService::alterarPortador($pag, (int) $dados['codportador'], $dados['justificativa'] ?? null);
             $pag->refresh();
         }
@@ -735,13 +720,6 @@ class PagamentoTituloService
             ->filter(fn(MovimentoTitulo $m) => !$m->ehEstorno()
                 && (int) $m->codtipomovimentotitulo < 900
                 && !in_array($m->codmovimentotitulo, $estornadas));
-    }
-
-    // Total com o sinal do movimento, como a liquidacao antiga: negativo =
-    // recebeu, positivo = pagou
-    public static function valor(Pagamento $pag): float
-    {
-        return round((float) static::baixas($pag)->sum('total'), 2);
     }
 
     private static function validarLinha(Titulo $titulo, array $t): void

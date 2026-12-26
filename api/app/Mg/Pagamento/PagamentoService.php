@@ -4,8 +4,12 @@ namespace Mg\Pagamento;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Mg\NaturezaOperacao\Operacao;
+use Mg\Negocio\Negocio;
 use Mg\Pix\PixUsoService;
+use Mg\Portador\Portador;
 use Mg\Portador\PortadorMovimentoService;
+use Mg\Portador\PortadorService;
 
 /**
  * Regras do pagamento (M4 do plano doc-3): criar, efetivar, cancelar e o
@@ -49,6 +53,16 @@ class PagamentoService
 
     const MEIOS_CARTAO = [self::MEIO_CREDITO, self::MEIO_DEBITO];
 
+    // meios que nao mexem com dinheiro: cada um tem o seu portador, fora do
+    // razao (TASK-363: todo pagamento efetivado tem portador)
+    const PORTADOR_DO_MEIO = [
+        self::MEIO_VALE => Portador::VALE_COMPRAS,
+        self::MEIO_COMPENSACAO => Portador::ENCONTRO_CONTAS,
+        self::MEIO_FOLHA => PortadorService::FOLHA,
+        self::MEIO_PERMUTA => Portador::PERMUTA,
+        self::MEIO_PERDA => Portador::PERDA,
+    ];
+
     // bandeira do cartao (codigo da NF-e)
     const BANDEIRAS = [
         1 => 'Visa',
@@ -83,8 +97,8 @@ class PagamentoService
         99 => 'Outros'
     ];
 
-    // portador (adquirente) do Mercos Pay: o pagamento dele e' meio 99 com
-    // destino aqui
+    // portador (adquirente) do Mercos Pay: o pagamento dele e' meio 99
+    // nele
     const CODPORTADOR_MERCOSPAY = 202046;
 
     // Descricao do pagamento na nota e nas telas: o meio, ou a integracao
@@ -93,7 +107,7 @@ class PagamentoService
         if (!empty($pag->codpixcob)) {
             return 'PIX QR Code';
         }
-        if ($pag->meio == static::MEIO_OUTROS && $pag->codportadordestino == static::CODPORTADOR_MERCOSPAY) {
+        if ($pag->meio == static::MEIO_OUTROS && $pag->codportador == static::CODPORTADOR_MERCOSPAY) {
             return 'Mercos Pay';
         }
         return static::MEIOS[$pag->meio] ?? 'Outros';
@@ -109,28 +123,31 @@ class PagamentoService
         self::ESTADO_CANCELADO => 'Cancelado',
     ];
 
-    // so' pagamento sem documento (banco; o ajuste e' movimento do
-    // portador, PortadorLancamentoService)
-    const MOTIVO_TAXA = 'T';
-    const MOTIVO_TARIFA = 'F';
-    const MOTIVO_RENDIMENTO = 'R';
+    // mexe com dinheiro: o portador e' onde o dinheiro entrou ou de onde saiu
+    public static function moveDinheiro(int $meio): bool
+    {
+        return !array_key_exists($meio, static::PORTADOR_DO_MEIO);
+    }
 
-    const MOTIVOS = [
-        self::MOTIVO_TAXA => 'Taxa',
-        self::MOTIVO_TARIFA => 'Tarifa',
-        self::MOTIVO_RENDIMENTO => 'Rendimento',
-    ];
+    // -1 saiu, 1 entrou (o zero da compensacao conta como entrada)
+    public static function sinal(float $valor): int
+    {
+        return $valor < 0 ? -1 : 1;
+    }
 
-    // total = principal + juros + multa - desconto
+    // sinal do pagamento da venda: a venda (saida) recebe, a compra e a
+    // devolucao (entrada) pagam. Quem lanca pela venda manda o valor sem
+    // sinal; o que o pagamento pagou da venda e' o total vezes este sinal
+    public static function sinalDaVenda(Negocio $negocio): int
+    {
+        return $negocio->codoperacao == Operacao::ENTRADA ? -1 : 1;
+    }
+
+    // total com o sinal do principal: principal +/- (juros + multa - desconto)
     public static function calcularTotal(Pagamento $pag): float
     {
-        return round(
-            (float) $pag->principal
-                + (float) $pag->juros
-                + (float) $pag->multa
-                - (float) $pag->desconto,
-            2
-        );
+        $acrescimo = (float) $pag->juros + (float) $pag->multa - (float) $pag->desconto;
+        return round((float) $pag->principal + static::sinal((float) $pag->principal) * $acrescimo, 2);
     }
 
     // preenche um pagamento (novo ou existente) e confere as regras; nao salva
@@ -148,6 +165,10 @@ class PagamentoService
         if (empty($pag->estado)) {
             $pag->estado = static::ESTADO_PENDENTE;
         }
+        // o meio que nao mexe com dinheiro vai no portador dele
+        if (empty($pag->codportador) && !static::moveDinheiro((int) $pag->meio)) {
+            $pag->codportador = static::PORTADOR_DO_MEIO[(int) $pag->meio];
+        }
         if (empty($pag->transacao)) {
             $pag->transacao = Carbon::now();
         }
@@ -163,17 +184,17 @@ class PagamentoService
         if (!array_key_exists($pag->estado, static::ESTADOS)) {
             abort(422, "Estado de pagamento {$pag->estado} inválido!");
         }
-        if (!empty($pag->motivo) && !array_key_exists($pag->motivo, static::MOTIVOS)) {
-            abort(422, "Motivo de pagamento {$pag->motivo} inválido!");
-        }
-        if ($pag->principal < 0 || ($pag->principal == 0 && $pag->meio != static::MEIO_COMPENSACAO)) {
-            abort(422, 'O valor do pagamento precisa ser maior que zero!');
+        if ($pag->principal == 0 && $pag->meio != static::MEIO_COMPENSACAO) {
+            abort(422, 'O valor do pagamento não pode ser zero!');
         }
         if ($pag->juros < 0 || $pag->multa < 0 || $pag->desconto < 0 || ($pag->valortroco ?? 0) < 0) {
             abort(422, 'Juros, multa, desconto e troco não podem ser negativos!');
         }
-        if ($pag->total < 0) {
+        if ($pag->total != 0 && static::sinal($pag->total) != static::sinal($pag->principal)) {
             abort(422, 'O desconto não pode ser maior que o valor do pagamento!');
+        }
+        if ($pag->estado == static::ESTADO_EFETIVADO && empty($pag->codportador)) {
+            abort(422, 'Pagamento sem portador: informe onde o dinheiro entrou ou de onde saiu!');
         }
     }
 
@@ -198,6 +219,7 @@ class PagamentoService
         $pag->estado = static::ESTADO_EFETIVADO;
         $pag->efetivacao = $quando ?? Carbon::now();
         $pag->codusuarioefetivacao = Auth::user()->codusuario ?? null;
+        static::validar($pag);
         $pag->save();
         PortadorMovimentoService::sincronizar($pag);
         return $pag;
@@ -223,8 +245,10 @@ class PagamentoService
         return $pag;
     }
 
-    // Pagamento no sentido contrario do original, apontando para ele. O
-    // original nunca muda. Valor limitado ao que ainda nao foi devolvido.
+    // Pagamento no sentido contrario do original, apontando para ele: o
+    // mesmo portador, o valor com o sinal trocado (o principal pode vir sem
+    // sinal). O original nunca muda. Valor limitado ao que ainda nao foi
+    // devolvido.
     public static function contrario(Pagamento $original, array $dados): Pagamento
     {
         if ($original->estado == static::ESTADO_CANCELADO) {
@@ -233,11 +257,13 @@ class PagamentoService
         $jaDevolvido = $original->PagamentoContrarioS()
             ->where('estado', '!=', static::ESTADO_CANCELADO)
             ->sum('total');
-        $disponivel = round($original->total - $jaDevolvido, 2);
+        $disponivel = round(abs($original->total) - abs($jaDevolvido), 2);
+        if (array_key_exists('principal', $dados)) {
+            $dados['principal'] = -static::sinal((float) $original->total) * abs((float) $dados['principal']);
+        }
         $dados = array_merge([
             'meio' => $original->meio,
-            'codportadororigem' => $original->codportadordestino,
-            'codportadordestino' => $original->codportadororigem,
+            'codportador' => $original->codportador,
             'codnegocio' => $original->codnegocio,
             'codpessoa' => $original->codpessoa,
             'codfilial' => $original->codfilial,
@@ -248,7 +274,7 @@ class PagamentoService
             'codpagamentoorigem' => $original->codpagamento,
         ]);
         $pag = static::preencher(new Pagamento(), $dados);
-        if ($pag->total - $disponivel > 0.005) {
+        if (abs($pag->total) - $disponivel > 0.005) {
             abort(422, 'O valor devolvido é maior que o que resta do pagamento original!');
         }
         $pag->save();

@@ -19,7 +19,7 @@ use Mg\Pagamento\PagamentoService;
 // caixa e os precos que ja' passaram pelo portador).
 class PortadorPeriodoResource extends Resource
 {
-    // origem da linha: as do pagamento (V, T, A) e as do movimento
+    // origem da linha: as do pagamento (V, T) e as do movimento
     const ORIGEM_AJUSTE = 'J';
     const ORIGEM_TRANSFERENCIA = 'X';
     const ORIGEM_ITEM = 'I';
@@ -33,7 +33,6 @@ class PortadorPeriodoResource extends Resource
         self::ORIGEM_MAQUINETA => 'Maquinetas de parceiros',
         self::ORIGEM_TRANSFERENCIA => 'Transferências',
         self::ORIGEM_AJUSTE => 'Ajustes',
-        PagamentoListaService::ORIGEM_AVULSO => 'Taxas, tarifas e rendimentos',
     ];
 
     public bool $comLancamentos = false;
@@ -433,10 +432,8 @@ class PortadorPeriodoResource extends Resource
                 // conferido: so' reabrindo a conferencia
                 'podeAlterarData' => $valendo && $mutavel && empty($pag->conferencia)
                     && LancamentoDataService::podeMovimento($l, $livre),
-                // taxa, tarifa, rendimento (banco)
-                'podeCancelar' => $valendo && $mutavel && $operador
-                    && $origem == PagamentoListaService::ORIGEM_AVULSO
-                    && !empty($pag->motivo),
+                // o pagamento se cancela no detalhe dele, nao no periodo
+                'podeCancelar' => false,
             ]);
         })->all();
     }
@@ -486,28 +483,24 @@ class PortadorPeriodoResource extends Resource
         return $saida ? "{$tipo} → {$nome}" : "{$tipo} ← {$nome}";
     }
 
-    // "Venda 123456 · João", "Baixa de 3 titulos · José", "Tarifa · manutencao"
+    // "Venda 123456 · João", "Baixa de 3 titulos · José"
     public static function texto(Pagamento $pag, string $origem): string
     {
         $pessoa = optional(PagamentoListaService::pessoa($pag))->fantasia;
         $comPessoa = fn ($t) => $pessoa ? "{$t} · {$pessoa}" : $t;
-        switch ($origem) {
-            case PagamentoListaService::ORIGEM_VENDA:
-                return $comPessoa('Venda ' . formataCodigo($pag->codnegocio));
-            case PagamentoListaService::ORIGEM_TITULO:
-                $numeros = collect($pag->MovimentoTituloS)
-                    ->filter(fn ($m) => !$m->ehEstorno())
-                    ->map(fn ($m) => optional($m->Titulo)->numero)
-                    ->filter()->unique()->values();
-                if ($numeros->isEmpty()) {
-                    return $comPessoa(!empty($pag->codperiodocolaboradoracerto) ? 'Acerto RH' : 'Títulos');
-                }
-                return $comPessoa($numeros->count() == 1
-                    ? 'Título ' . $numeros->first()
-                    : 'Baixa de ' . $numeros->count() . ' títulos');
+        if ($origem == PagamentoListaService::ORIGEM_VENDA) {
+            return $comPessoa('Venda ' . formataCodigo($pag->codnegocio));
         }
-        $motivo = PagamentoService::MOTIVOS[$pag->motivo] ?? 'Avulso';
-        return $pag->observacoes ? "{$motivo} · {$pag->observacoes}" : $motivo;
+        $numeros = collect($pag->MovimentoTituloS)
+            ->filter(fn ($m) => !$m->ehEstorno())
+            ->map(fn ($m) => optional($m->Titulo)->numero)
+            ->filter()->unique()->values();
+        if ($numeros->isEmpty()) {
+            return $comPessoa(!empty($pag->codperiodocolaboradoracerto) ? 'Acerto RH' : 'Títulos');
+        }
+        return $comPessoa($numeros->count() == 1
+            ? 'Título ' . $numeros->first()
+            : 'Baixa de ' . $numeros->count() . ' títulos');
     }
 
     // entradas e saidas das linhas que valem, por origem

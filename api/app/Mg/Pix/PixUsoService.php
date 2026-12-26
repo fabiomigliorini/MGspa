@@ -14,8 +14,9 @@ use Mg\Titulo\TituloBoleto;
 /**
  * PIX usado ou sem uso (TASK-219). O PIX que caiu na conta nao e' pagamento:
  * usar o PIX e' gravar um pagamento com ele (baixa de titulos, adiantamento,
- * a venda do PIX QR), sempre o PIX inteiro. O PIX guarda quando foi usado,
- * por quem e o pagamento; cancelado o pagamento, o PIX volta a ficar sem
+ * a venda do PIX QR), sempre o PIX inteiro. O PIX guarda quando foi usado
+ * e por quem; o pagamento guarda o PIX (codpix) ou a cobranca dele
+ * (codpixcob). Cancelado o pagamento, o PIX volta a ficar sem
  * uso, na tela PIX. Sem pagamento ligado (baixado antes do sistema pegar o
  * PIX), marca-se e desmarca-se 'a mao.
  */
@@ -44,7 +45,7 @@ class PixUsoService
             'transacao' => Carbon::parse($pix->horario),
             'efetivacao' => Carbon::now(),
             'codusuarioefetivacao' => auth()->user()->codusuario ?? null,
-            'codportadordestino' => $pix->codportador,
+            'codportador' => $pix->codportador,
             'codfilial' => $campos['codfilial'] ?? $pix->Portador->codfilial ?? null,
             'codpdv' => $campos['codpdv'] ?? null,
             'codpix' => $pix->codpix,
@@ -65,21 +66,45 @@ class PixUsoService
         }
         $pix->utilizacao = Carbon::now();
         $pix->codusuarioutilizacao = auth()->user()->codusuario ?? null;
-        $pix->codpagamento = $pag->codpagamento;
         $pix->save();
+    }
+
+    // o pagamento vivo que usou o PIX: o do PIX (codpix) ou o da cobranca
+    // dele (codpixcob). O vinculo mora so' no pagamento (TASK-363)
+    public static function pagamentoDoPix(Pix $pix): ?int
+    {
+        $cod = Pagamento::where('estado', '!=', PagamentoService::ESTADO_CANCELADO)
+            ->where(function ($q) use ($pix) {
+                $q->where('codpix', $pix->codpix);
+                if (!empty($pix->codpixcob)) {
+                    $q->orWhere('codpixcob', $pix->codpixcob);
+                }
+            })
+            ->orderBy('codpagamento')
+            ->value('codpagamento');
+        return empty($cod) ? null : (int) $cod;
     }
 
     // o pagamento foi cancelado (o pagamento, a venda): o PIX volta a ficar
     // sem uso
     public static function pagamentoCancelado(Pagamento $pag): void
     {
-        foreach (Pix::where('codpagamento', $pag->codpagamento)->get() as $pix) {
+        if (empty($pag->codpix) && empty($pag->codpixcob)) {
+            return;
+        }
+        $pixs = Pix::where(function ($q) use ($pag) {
+            $q->where('codpix', $pag->codpix ?? 0);
+            if (!empty($pag->codpixcob)) {
+                $q->orWhere('codpixcob', $pag->codpixcob);
+            }
+        })->get();
+        foreach ($pixs as $pix) {
             static::limpar($pix);
         }
     }
 
     // PIX que pagou um boleto nosso (o txid e' o do QR do boleto): quem baixa
-    // e' o retorno do boleto. Entra usado, e ganha o pagamento da baixa
+    // e' o retorno do boleto. Entra usado, e o pagamento da baixa ganha o PIX
     // quando ela chega. True quando e' de boleto.
     public static function boleto(Pix $pix): bool
     {
@@ -94,15 +119,20 @@ class PixUsoService
             $pix->utilizacao = Carbon::now();
             $pix->codusuarioutilizacao = auth()->user()->codusuario ?? null;
         }
-        if (empty($pix->codpagamento)) {
-            $pix->codpagamento = MovimentoTitulo::where('codtituloboleto', $tb->codtituloboleto)
+        if ($pix->isDirty()) {
+            $pix->save();
+        }
+        if (!static::pagamentoDoPix($pix)) {
+            $codpagamento = MovimentoTitulo::where('codtituloboleto', $tb->codtituloboleto)
                 ->where('codtipomovimentotitulo', MovimentoTituloService::TIPO_LIQUIDACAO)
                 ->whereNotNull('codpagamento')
                 ->orderBy('codmovimentotitulo', 'desc')
                 ->value('codpagamento');
-        }
-        if ($pix->isDirty()) {
-            $pix->save();
+            $pag = $codpagamento ? Pagamento::find($codpagamento) : null;
+            if ($pag && empty($pag->codpix) && $pag->estado != PagamentoService::ESTADO_CANCELADO) {
+                $pag->codpix = $pix->codpix;
+                $pag->save();
+            }
         }
         return true;
     }
@@ -130,7 +160,6 @@ class PixUsoService
         }
         $pix->utilizacao = Carbon::now();
         $pix->codusuarioutilizacao = auth()->user()->codusuario ?? null;
-        $pix->codpagamento = null;
         $pix->save();
         return $pix;
     }
@@ -144,8 +173,8 @@ class PixUsoService
         if (empty($pix->utilizacao)) {
             abort(422, 'Este PIX não está marcado como usado!');
         }
-        if (!empty($pix->codpagamento)) {
-            abort(422, "Este PIX foi usado no pagamento #{$pix->codpagamento}: para liberar o PIX, cancele o pagamento.");
+        if ($codpagamento = static::pagamentoDoPix($pix)) {
+            abort(422, "Este PIX foi usado no pagamento #{$codpagamento}: para liberar o PIX, cancele o pagamento.");
         }
         static::limpar($pix);
         return $pix;
@@ -155,7 +184,6 @@ class PixUsoService
     {
         $pix->utilizacao = null;
         $pix->codusuarioutilizacao = null;
-        $pix->codpagamento = null;
         $pix->save();
     }
 }

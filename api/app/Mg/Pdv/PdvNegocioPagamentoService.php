@@ -13,6 +13,7 @@ use Mg\Negocio\NegocioService;
 use Mg\Ocorrencia\OcorrenciaPdvService;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
+use Mg\Pagamento\PagamentoTituloService;
 
 /**
  * Pagamentos e parcelas do negocio como o PDV manda e le' (M5 do plano
@@ -120,13 +121,16 @@ class PdvNegocioPagamentoService
             'codpdv' => $negocio->codpdv,
             'meio' => $meio,
             'estado' => PagamentoService::ESTADO_PENDENTE,
-            'principal' => $dados['principal'] ?? 0,
+            // o PDV manda o valor sem sinal; quem e' o cliente e onde o
+            // dinheiro entrou o servidor decide
+            'principal' => PagamentoService::sinalDaVenda($negocio) * abs((float) ($dados['principal'] ?? 0)),
             'juros' => $dados['juros'] ?? 0,
             'multa' => 0,
             'desconto' => $dados['desconto'] ?? 0,
             'valortroco' => $dados['valortroco'] ?? null,
             'parcelas' => $dados['parcelas'] ?? null,
-            'codpessoa' => $dados['codpessoa'] ?? null,
+            'codpessoa' => $negocio->codpessoa,
+            'codportador' => empty($dados['codmaquineta']) ? null : PagamentoTituloService::codportadorDaMaquineta((int) $dados['codmaquineta']),
             'bandeira' => $dados['bandeira'] ?? null,
             'autorizacao' => $dados['autorizacao'] ?? null,
             'codmaquineta' => $dados['codmaquineta'] ?? null,
@@ -144,7 +148,7 @@ class PdvNegocioPagamentoService
         if ($reaberta && !$pag->exists) {
             $pag->transacao = $negocio->lancamento;
             if ($meio == PagamentoService::MEIO_DINHEIRO) {
-                $pag->codportadordestino = PdvNegocioReaberturaService::portadorDinheiro($negocio);
+                $pag->codportador = PdvNegocioReaberturaService::portadorDinheiro($negocio);
             }
         }
         $pag->save();
@@ -316,12 +320,13 @@ class PdvNegocioPagamentoService
             'meio' => $pag->meio,
             'meiodescricao' => PagamentoService::MEIOS[$pag->meio] ?? null,
             'estado' => $pag->estado,
-            'saida' => $pag->ehSaida(),
-            'principal' => $pag->principal,
+            // o PDV trabalha com o valor sem sinal e a saida marcada
+            'saida' => $pag->total < 0,
+            'principal' => abs($pag->principal),
             'juros' => $pag->juros,
             'multa' => $pag->multa,
             'desconto' => $pag->desconto,
-            'total' => $pag->total,
+            'total' => abs($pag->total),
             'valortroco' => $pag->valortroco,
             // o PDV nao grava nem apaga: veio de integracao, ou e' um pagamento
             // ja' efetivado na venda aberta. Na venda reaberta o manual muda
@@ -332,7 +337,9 @@ class PdvNegocioPagamentoService
                 && !PdvNegocioReaberturaService::reaberto($pag->Negocio)
             ),
             'codpessoa' => $pag->codpessoa,
-            'parceiro' => $pag->Pessoa->fantasia ?? null,
+            // a adquirente do cartao, o banco do PIX: o portador
+            'codpessoaparceiro' => $pag->codpessoaCredenciador(),
+            'parceiro' => $pag->Portador->portador ?? null,
             'bandeira' => $pag->bandeira,
             'nomebandeira' => PagamentoService::BANDEIRAS[$pag->bandeira] ?? null,
             'autorizacao' => $pag->autorizacao,
@@ -348,7 +355,7 @@ class PdvNegocioPagamentoService
             'codpagarmepedido' => $pag->codpagarmepedido,
             'codsauruspedido' => $pag->codsauruspedido,
             'codliopedido' => $pag->codliopedido,
-            'codportadordestino' => $pag->codportadordestino,
+            'codportador' => $pag->codportador,
             // ja' foi fato: na venda reaberta sai cancelado, nunca apagado (TASK-30)
             'efetivacao' => $pag->efetivacao,
             // logo do banco na listagem do PDV (public/bancos/{codbanco}.svg)

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { notifyError, notifySuccess } from 'src/utils/notify'
-import { hoje, agora, inicioMes } from '@components/utils/datas'
+import { hoje, inicioMes } from '@components/utils/datas'
 
 // Conciliação bancária (TASK-301): o extrato do banco × o razão do portador num período. Cada
 // ação devolve a tela inteira do mesmo período, que substitui a anterior.
@@ -141,28 +141,6 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
       saldobancario === null ? 'Saldo apagado' : 'Saldo informado',
     )
 
-  // investimento: o rendimento do mês (a diferença entre o banco e o razão), pelo lançamento
-  // avulso do portador
-  async function lancarRendimento(dia, valor) {
-    salvando.value = true
-    try {
-      await api.post('v1/portador-periodo/lancamento', {
-        codportador: codportador.value,
-        motivo: 'R',
-        valor,
-        // no fim do dia informado; hoje, agora (não aceita data no futuro)
-        transacao: dia === hoje() ? agora() : `${dia} 23:59:00`,
-        observacoes: 'Rendimento do mês',
-      })
-      notifySuccess('Rendimento lançado')
-    } catch (e) {
-      notifyError(e, 'Erro ao lançar o rendimento')
-    } finally {
-      salvando.value = false
-    }
-    await carregar()
-  }
-
   return {
     codportador,
     de,
@@ -189,6 +167,5 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
     desfazer,
     ignorar,
     informarSaldo,
-    lancarRendimento,
   }
 })

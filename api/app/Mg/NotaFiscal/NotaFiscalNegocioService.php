@@ -395,15 +395,16 @@ class NotaFiscalNegocioService
             ->orderBy('codpagamento')
             ->get();
         foreach ($pags as $pag) {
-            $sinal = $pag->ehSaida() ? -1 : 1;
+            // o total tem sinal (o estorno e' negativo), no sentido da venda
+            $sinal = PagamentoService::sinalDaVenda($negocio);
             $formas->push((object) [
                 'ordem' => $pag->codpagamento,
                 'avista' => true,
                 'tipo' => $pag->meio,
-                'valortotal' => round($sinal * ($pag->total + ($pag->valortroco ?? 0)), 2),
+                'valortotal' => round($sinal * $pag->total + ($pag->valortroco ?? 0), 2),
                 'valortroco' => $pag->valortroco,
                 'integracao' => $pag->ehIntegrado(),
-                'codpessoa' => $pag->Maquineta->codpessoa ?? $pag->codpessoa,
+                'codpessoa' => $pag->codpessoaCredenciador(),
                 'bandeira' => $pag->bandeira,
                 'autorizacao' => $pag->autorizacao,
                 'descricao' => PagamentoService::descricao($pag),

@@ -95,7 +95,7 @@ class TituloService
             $pagamento ? ['total' => (float) $titulo->valor] : [],
             [
                 'codportador'          => $pagamento
-                    ? $pagamento->codportadorDoPagamento()
+                    ? $pagamento->codportador
                     : $titulo->codportador,
                 'codtituloagrupamento' => $titulo->codtituloagrupamento,
                 'transacao'            => $titulo->transacao,

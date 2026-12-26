@@ -26,7 +26,6 @@ const ESTADOS = [
 const ORIGENS = [
   { value: 'V', label: 'Venda' },
   { value: 'T', label: 'Títulos' },
-  { value: 'A', label: 'Taxa, tarifa, rendimento' },
 ]
 
 const OPCOES_MEIO = Object.entries(MEIOS).map(([value, label]) => ({ value: Number(value), label }))

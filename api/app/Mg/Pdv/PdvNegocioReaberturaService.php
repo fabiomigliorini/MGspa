@@ -171,9 +171,9 @@ class PdvNegocioReaberturaService
     {
         $cod = $negocio->PagamentoS()
             ->where('meio', PagamentoService::MEIO_DINHEIRO)
-            ->whereNotNull('codportadordestino')
+            ->whereNotNull('codportador')
             ->orderBy('codpagamento')
-            ->value('codportadordestino');
+            ->value('codportador');
         if ($cod) {
             return (int) $cod;
         }

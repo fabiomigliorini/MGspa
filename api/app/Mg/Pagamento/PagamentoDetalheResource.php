@@ -7,9 +7,9 @@ use Mg\Portador\PortadorPeriodoService;
 use Mg\Titulo\MovimentoTituloService;
 
 // Detalhe de um pagamento (M6.1 doc-3): documento (venda, titulos com as
-// linhas de movimento, transferencia, avulso), meio, maquineta, portadores,
-// estado e o pagamento original/contrarios. operacao: CR entrou, DB saiu,
-// TR transferencia, CP compensacao (sem dinheiro).
+// linhas de movimento), meio, maquineta, portador, estado e o pagamento
+// original/contrarios. operacao: CR entrou, DB saiu, CP compensacao (sem
+// dinheiro); os valores vao sem sinal.
 class PagamentoDetalheResource extends Resource
 {
     public function toArray($request)
@@ -64,7 +64,7 @@ class PagamentoDetalheResource extends Resource
             ->all();
 
         $origem = PagamentoListaService::origem($this->resource);
-        $portador = $this->portadorDoPagamento();
+        $portador = $this->Portador;
         $pessoa = PagamentoListaService::pessoa($this->resource);
         $efetivado = $this->estado == PagamentoService::ESTADO_EFETIVADO;
         $documento = empty($this->codnegocio) && empty($this->codperiodocolaboradoracerto);
@@ -81,10 +81,6 @@ class PagamentoDetalheResource extends Resource
             'fantasia'                  => $pessoa->fantasia ?? null,
             'codportador'               => $portador->codportador ?? null,
             'portador'                  => $portador->portador ?? null,
-            'codportadororigem'         => $this->codportadororigem,
-            'portadororigem'            => optional($this->PortadorOrigem)->portador,
-            'codportadordestino'        => $this->codportadordestino,
-            'portadordestino'           => optional($this->PortadorDestino)->portador,
             'meio'                      => $this->meio,
             'meiodescricao'             => PagamentoService::descricao($this->resource),
             'codmaquineta'              => $this->codmaquineta,
@@ -104,8 +100,6 @@ class PagamentoDetalheResource extends Resource
             'pdv'                       => optional($this->Pdv)->apelido,
             'codfilial'                 => $this->codfilial,
             'filial'                    => optional($this->Filial)->filial,
-            'motivo'                    => $this->motivo,
-            'motivodescricao'           => PagamentoService::MOTIVOS[$this->motivo] ?? null,
             'estado'                    => $this->estado,
             'estadodescricao'           => PagamentoService::ESTADOS[$this->estado] ?? null,
             // a hora de Cuiaba sem fuso: o lapis mostra e devolve a mesma hora
@@ -121,25 +115,26 @@ class PagamentoDetalheResource extends Resource
             'codusuariocriacao'         => $this->codusuariocriacao,
             'codusuarioalteracao'       => $this->codusuarioalteracao,
             'codusuariocancelamento'    => $this->codusuariocancelamento,
-            'principal'                 => (float) $this->principal,
+            // valores sem sinal: a operacao diz se entrou ou saiu
+            'principal'                 => abs((float) $this->principal),
             'juros'                     => (float) $this->juros,
             'multa'                     => (float) $this->multa,
             'desconto'                  => (float) $this->desconto,
-            'total'                     => (float) $this->total,
+            'total'                     => abs((float) $this->total),
             'valortroco'                => $this->valortroco,
             'operacao'                  => PagamentoListaService::operacao($this->resource),
             'codpagamentoorigem'        => $this->codpagamentoorigem,
             'pagamentoorigem'           => $this->PagamentoOrigem ? [
                 'codpagamento' => (int) $this->PagamentoOrigem->codpagamento,
                 'meiodescricao' => PagamentoService::MEIOS[$this->PagamentoOrigem->meio] ?? null,
-                'total' => (float) $this->PagamentoOrigem->total,
+                'total' => abs((float) $this->PagamentoOrigem->total),
                 'transacao' => $this->PagamentoOrigem->transacao,
                 'codnegocio' => $this->PagamentoOrigem->codnegocio,
             ] : null,
             'contrarios'                => collect($this->PagamentoContrarioS)->map(fn($c) => [
                 'codpagamento' => (int) $c->codpagamento,
                 'estado' => $c->estado,
-                'total' => (float) $c->total,
+                'total' => abs((float) $c->total),
                 'transacao' => $c->transacao,
             ])->values()->all(),
             // o que a tela pode fazer (venda pelo negocio, acerto pelo acerto):

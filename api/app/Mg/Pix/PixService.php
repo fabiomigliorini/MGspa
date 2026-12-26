@@ -450,8 +450,8 @@ class PixService
             'codpdv' => $cob->codpdv ?? $cob->Negocio->codpdv ?? null,
             'meio' => PagamentoService::MEIO_PIX,
             'principal' => $valorpagamento,
-            'codportadordestino' => $cob->codportador,
-            'codpessoa' => $cob->Portador->codpessoa,
+            'codportador' => $cob->codportador,
+            'codpessoa' => $cob->Negocio->codpessoa,
             'codpix' => $cob->PixS[0]->codpix,
             'autorizacao' => $cob->PixS[0]->e2eid,
         ]);
@@ -629,7 +629,6 @@ class PixService
                 pix.txid,
                 pix.infopagador,
                 pix.utilizacao,
-                pix.codpagamento,
                 uu.usuario as usuarioutilizacao,
                 cob.criacao as cobrancacriacao,
                 uc.usuario as usuariocobranca,
@@ -655,7 +654,14 @@ class PixService
             left join tblpdv pdv on (pdv.codpdv = cob.codpdv)
         ';
 
-        $sql = "select * from ({$inner}) resultado ";
+        // o pagamento que usou o PIX: o do PIX ou o da cobranca dele
+        // (TASK-363); so' das linhas da pagina
+        $sql = "select resultado.*,
+                (select p.codpagamento from tblpagamento p
+                    where p.estado <> 'C'
+                    and (p.codpix = resultado.codpix or p.codpixcob = resultado.codpixcob)
+                    order by p.codpagamento limit 1) as codpagamento
+            from ({$inner}) resultado ";
 
         $where = 'where';
 

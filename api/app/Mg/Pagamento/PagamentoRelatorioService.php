@@ -2,6 +2,7 @@
 
 namespace Mg\Pagamento;
 
+use Illuminate\Support\Facades\DB;
 use Mpdf\Mpdf;
 
 // Relatorio de pagamentos (M6 doc-3; era o de Liquidacoes): os mesmos
@@ -41,27 +42,29 @@ class PagamentoRelatorioService
         ini_set('memory_limit', '512M');
         set_time_limit(120);
 
-        $q = Pagamento::query()
-            ->select('tblpagamento.*')
-            ->with([
-                'Pessoa:codpessoa,fantasia',
-                'Negocio:codnegocio,codpessoa',
-                'Negocio.Pessoa:codpessoa,fantasia',
-                'PortadorDestino:codportador,portador',
-                'PortadorOrigem:codportador,portador',
-                'UsuarioCriacao:codusuario,usuario',
-                'MovimentoTituloS.TipoMovimentoTitulo:codtipomovimentotitulo,tipomovimentotitulo',
-                'MovimentoTituloS.Titulo:codtitulo,codpessoa,numero,vencimento',
-                'MovimentoTituloS.Titulo.Pessoa:codpessoa,fantasia',
-            ]);
-        PagamentoListaService::filtrar($q, $filtros);
-        if ((clone $q)->count() > static::LIMITE) {
+        // os mesmos filtros da listagem; a linha a mais diz que passou do limite, sem contar
+        [$where, $params] = PagamentoListaService::filtrar($filtros);
+        $params['limite'] = static::LIMITE + 1;
+        $linhas = DB::select("
+            select p.*
+            from tblpagamento p
+            where {$where}
+            order by p.transacao desc, p.codpagamento desc
+            limit :limite
+        ", $params);
+        if (count($linhas) > static::LIMITE) {
             abort(422, 'Mais de ' . static::LIMITE . ' pagamentos: refine os filtros do relatório.');
         }
-        $q->orderBy('tblpagamento.transacao', 'desc')
-            ->orderBy('tblpagamento.codpagamento', 'desc');
 
-        $pags = $q->get();
+        $pags = Pagamento::hydrate($linhas)->load([
+            'Pessoa:codpessoa,fantasia',
+            'Negocio:codnegocio,codpessoa',
+            'Portador:codportador,portador',
+            'UsuarioCriacao:codusuario,usuario',
+            'MovimentoTituloS.TipoMovimentoTitulo:codtipomovimentotitulo,tipomovimentotitulo',
+            'MovimentoTituloS.Titulo:codtitulo,codpessoa,numero,vencimento',
+            'MovimentoTituloS.Titulo.Pessoa:codpessoa,fantasia',
+        ]);
 
         $totalPag = 0.0;
         foreach ($pags as $pag) {

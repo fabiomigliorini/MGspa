@@ -296,7 +296,7 @@ class AcertoService
                 $dataForm,
                 MovimentoTituloService::TIPO_RH,
                 $pag->codpagamento,
-                $pag->portadorDoPagamento()->codportador ?? null
+                $pag->codportador
             );
         }
 
@@ -331,8 +331,8 @@ class AcertoService
     ];
 
     // Pagamento do evento: o saldo (rubricas + créditos - débitos) que andou
-    // pela forma. Dinheiro pede o portador em espécie: saldo positivo saiu
-    // dele (a empresa pagou o colaborador), negativo entrou.
+    // pela forma. Dinheiro pede o portador em espécie. Saldo positivo saiu (a
+    // empresa pagou o colaborador): o pagamento e' negativo; negativo entrou.
     protected static function criarPagamento(PeriodoColaboradorAcerto $acerto, ?int $codpessoa, ?int $codportador = null): Pagamento
     {
         $total = round(abs((float) $acerto->saldo), 2);
@@ -345,11 +345,10 @@ class AcertoService
             }
         }
         return PagamentoService::criar([
-            'codportadororigem' => ($portador && $acerto->saldo > 0) ? $portador->codportador : null,
-            'codportadordestino' => ($portador && $acerto->saldo < 0) ? $portador->codportador : null,
+            'codportador' => $portador->codportador ?? null,
             'meio' => ($total > 0) ? static::MEIO_DA_FORMA[$acerto->forma] : PagamentoService::MEIO_COMPENSACAO,
             'estado' => PagamentoService::ESTADO_EFETIVADO,
-            'principal' => $total,
+            'principal' => $acerto->saldo > 0 ? -$total : $total,
             'transacao' => Carbon::parse($acerto->data),
             'efetivacao' => Carbon::now(),
             'codusuarioefetivacao' => auth()->user()->codusuario ?? null,
@@ -420,7 +419,7 @@ class AcertoService
         $anterior = Pagamento::where('codperiodocolaboradoracerto', $acerto->codperiodocolaboradoracerto)
             ->orderBy('codpagamento', 'desc')
             ->first();
-        $codportador = $anterior ? ($anterior->codportadororigem ?? $anterior->codportadordestino) : null;
+        $codportador = $anterior->codportador ?? null;
         $pag = static::criarPagamento($acerto, null, $codportador);
         $qtd = static::ajustarBaixas($acerto, true, $pag->codpagamento); // reaplica as baixas
         $acerto->inativo = null;

@@ -33,6 +33,12 @@ class Portador extends MgModel
     // api/database/pagamento_amarracao.sql reativa e renomeia)
     const ENCONTRO_CONTAS = 202016;
 
+    // o portador de cada meio que nao mexe com dinheiro (TASK-363: todo
+    // pagamento efetivado tem portador); o da folha e' PortadorService::FOLHA
+    const VALE_COMPRAS = 998;
+    const PERMUTA = 202065;
+    const PERDA = 202035;
+
     // especie do escritorio: quem opera e' o Financeiro (decisao 23)
     const CAIXA_FINANCEIRO = 100;
 

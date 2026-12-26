@@ -10,6 +10,7 @@ use Mg\Negocio\Negocio;
 use Mg\Pessoa\Pessoa;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
+use Mg\Pagamento\PagamentoTituloService;
 use Mg\Maquineta\Maquineta;
 use Mg\Maquineta\MaquinetaService;
 use Mg\Negocio\NegocioService;
@@ -395,7 +396,7 @@ class PagarMeService
             'cancelamento' => null,
             'codusuariocancelamento' => null,
             'justificativa' => null,
-            'codpessoa' => config('services.pagarme.codpessoa'),
+            'codpessoa' => $ped->Negocio->codpessoa,
         ]));
         $pag->save();
         PagamentoService::efetivar($pag);
@@ -488,6 +489,7 @@ class PagarMeService
         // o que andou e' o pago liquido (menos cancelamento); o juros e' do
         // parcelamento, o resto e' principal
         $juros = min(floatval($ped->valorjuros), floatval($ped->valorpagoliquido));
+        $maquineta = $pos->Maquineta ?? null;
         return [
             'meio' => $tipo,
             'principal' => round($ped->valorpagoliquido - $juros, 2),
@@ -498,7 +500,11 @@ class PagarMeService
             'nsu' => $nsu,
             'parcelas' => $ped->parcelas,
             'bandeira' => $bandeira,
-            'codmaquineta' => $pos->Maquineta->codmaquineta ?? null,
+            'codmaquineta' => $maquineta->codmaquineta ?? null,
+            // a adquirente da maquineta; sem ela, a Stone
+            'codportador' => ($maquineta
+                ? PagamentoTituloService::portadorDaMaquineta($maquineta)
+                : PagamentoTituloService::portadorDaAdquirente((int) config('services.pagarme.codpessoa'), null))->codportador ?? null,
         ];
     }
 

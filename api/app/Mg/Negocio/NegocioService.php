@@ -210,13 +210,12 @@ class NegocioService
         return true;
     }
 
-    // Σ total dos pagamentos (contrario subtrai) + Σ parcelas
+    // Σ total dos pagamentos (com sinal: o contrario subtrai), no sentido
+    // da venda, + Σ parcelas
     public static function valorPago(Negocio $negocio): float
     {
-        $pago = 0;
-        foreach ($negocio->PagamentoS()->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)->get() as $pag) {
-            $pago += $pag->ehSaida() ? -$pag->total : $pag->total;
-        }
+        $pago = PagamentoService::sinalDaVenda($negocio)
+            * floatval($negocio->PagamentoS()->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)->sum('total'));
         return round($pago + floatval($negocio->NegocioParcelaS()->sum('valor')), 2);
     }
 

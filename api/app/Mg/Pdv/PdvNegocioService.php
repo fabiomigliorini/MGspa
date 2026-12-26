@@ -518,9 +518,11 @@ class PdvNegocioService
                     PdvNegocioChequeService::validar($negocio, $pag);
                 }
 
-                $sinal = $pag->ehSaida() ? -1 : 1;
+                // o total tem sinal (o contrario e' negativo); a venda conta no
+                // sentido dela (a devolucao paga)
+                $sinal = PagamentoService::sinalDaVenda($negocio);
                 $valorPagamentos += $sinal * $pag->total;
-                $valorJuros += $sinal * $pag->juros;
+                $valorJuros += $sinal * PagamentoService::sinal($pag->total) * $pag->juros;
             }
 
             // 3. Validações das parcelas (prazo); vencimento editado no PDV
@@ -623,9 +625,18 @@ class PdvNegocioService
             // os pagamentos pendentes se efetivam com a venda; o dinheiro vai
             // para a gaveta do PDV, na sessao aberta (M9 doc-3). Na reaberta
             // o novo e' da data da venda, no dinheiro e no lote daquela data
+            // o pagamento da venda e' do cliente dela, inclusive o integrado
+            // que chegou antes de o cliente ser informado (TASK-363)
+            foreach ($negocio->PagamentoS()->where('estado', '!=', PagamentoService::ESTADO_PENDENTE)->get() as $pag) {
+                if ($pag->codpessoa != $negocio->codpessoa) {
+                    $pag->codpessoa = $negocio->codpessoa;
+                    $pag->save();
+                }
+            }
             foreach ($negocio->PagamentoS()->where('estado', PagamentoService::ESTADO_PENDENTE)->get() as $pag) {
-                if ($pag->meio == PagamentoService::MEIO_DINHEIRO && empty($pag->codportadordestino)) {
-                    $pag->codportadordestino = $reaberta
+                $pag->codpessoa = $negocio->codpessoa;
+                if ($pag->meio == PagamentoService::MEIO_DINHEIRO && empty($pag->codportador)) {
+                    $pag->codportador = $reaberta
                         ? (PdvNegocioReaberturaService::portadorDinheiro($negocio)
                             ?? abort(422, 'O PDV desta venda não tem gaveta: não há onde receber o dinheiro.'))
                         : CaixaService::gavetaAberta($pdv)->codportador;

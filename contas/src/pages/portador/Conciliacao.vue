@@ -1,6 +1,6 @@
 <script setup>
 // Conciliação do investimento (TASK-301): não há extrato; o saldo que o app do banco mostra é
-// digitado e a diferença para o razão é o rendimento. A do portador banco fica no detalhe dele
+// digitado e a diferença para o razão aparece. A do portador banco fica no detalhe dele
 // (components/conciliacao/ConciliacaoBanco.vue).
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -58,15 +58,6 @@ function apagarSaldo(s) {
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Apagar', color: 'primary', flat: true },
   }).onOk(() => store.informarSaldo(s.dia, null))
-}
-
-function lancarRendimento(s) {
-  $q.dialog({
-    title: 'Lançar o rendimento',
-    message: `Lançar R$ ${formataNumero(s.diferenca)} de rendimento em ${formataData(s.dia)}?`,
-    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
-    ok: { label: 'Lançar', color: 'primary', flat: true },
-  }).onOk(() => store.lancarRendimento(s.dia, s.diferenca))
 }
 
 const corValor = (v) => (v < 0 ? 'text-red-8' : 'text-blue-8')
@@ -153,19 +144,6 @@ const corValor = (v) => (v < 0 ? 'text-red-8' : 'text-blue-8')
                       {{ s.diferenca === 0 ? 'bate' : formataNumero(s.diferenca) }}
                     </q-item-label>
                     <div class="row items-center no-wrap">
-                      <q-btn
-                        v-if="s.diferenca"
-                        flat
-                        dense
-                        round
-                        size="sm"
-                        color="grey-7"
-                        icon="savings"
-                        :loading="salvando"
-                        @click="lancarRendimento(s)"
-                      >
-                        <q-tooltip>Lançar a diferença como rendimento</q-tooltip>
-                      </q-btn>
                       <q-btn
                         flat
                         dense

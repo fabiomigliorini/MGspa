@@ -132,7 +132,8 @@ class PagamentoReciboService
 
         $baixados = collect($linhas)->whereNull('lancado')->count();
         $baixa = $baixados > 0;
-        $total = $pags->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)->sum('total');
+        // o valor do recibo, sem o sinal (o pagamento a fornecedor e' negativo)
+        $total = round(abs((float) $pags->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)->sum('total')), 2);
         // o que entrou e nao esta amarrado a titulo: a tabela fecha com o valor do recibo
         $livre = $linhas ? round($total - collect($linhas)->sum('total'), 2) : 0;
         $mesmoSentido = collect($linhas)->every(fn($l) => $l['total'] > 0);
@@ -273,7 +274,7 @@ class PagamentoReciboService
                 $p->Maquineta?->apelido,
                 $p->parcelas > 1 ? $p->parcelas . 'x' : null,
                 $p->estado == PagamentoService::ESTADO_CANCELADO ? 'ESTORNADO' : null,
-            ])) . ($pags->count() > 1 ? ' R$ ' . formataNumero($p->total) : ''))->all(),
+            ])) . ($pags->count() > 1 ? ' R$ ' . formataNumero(abs($p->total)) : ''))->all(),
             // a autorizacao vai miuda, embaixo da forma (o E2E do PIX e' comprido)
             'autorizacoes' => $pags->pluck('autorizacao')->filter()->map(fn($a) => 'aut. ' . $a)->values()->all(),
             'transacao' => $primeiro->transacao,

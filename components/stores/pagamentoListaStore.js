@@ -47,7 +47,6 @@ export const pagamentoListaStore = defineStore('pagamentoLista', {
     carregando: false,
     pagina: 1,
     temMais: true,
-    total: 0,
     // detalhe aberto (a página do pagamento, no contas e no PDV)
     pagamento: null,
   }),
@@ -108,8 +107,8 @@ export const pagamentoListaStore = defineStore('pagamentoLista', {
         if (minha !== seq) return
         const linhas = data.data || []
         this.itens = reset ? linhas : [...this.itens, ...linhas]
-        this.total = data.meta?.total ?? this.itens.length
-        this.temMais = this.pagina < (data.meta?.last_page ?? this.pagina)
+        // o servidor não conta o total: a próxima página existe se ele mandou o link dela
+        this.temMais = !!data.links?.next
         this.pagina++
       } finally {
         if (minha === seq) this.carregando = false

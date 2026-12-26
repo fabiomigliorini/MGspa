@@ -27,9 +27,9 @@ class PortadorMovimentoService
         PagamentoService::MEIO_TRANSFERENCIA,
     ];
 
-    // as linhas que o pagamento deveria ter agora: uma por lado com
-    // portador (destino +total, origem -total). Ajuste e transferencia nao
-    // sao pagamento (PortadorLancamentoService)
+    // a linha que o pagamento deveria ter agora: o total, com o sinal, no
+    // portador dele. Ajuste e transferencia nao sao pagamento
+    // (PortadorLancamentoService)
     public static function desejadas(Pagamento $pag): array
     {
         if ($pag->estado != PagamentoService::ESTADO_EFETIVADO) {
@@ -46,24 +46,17 @@ class PortadorMovimentoService
         if ($transacao->lt(ConferenciaService::inicio())) {
             return [];
         }
-        if (!empty($pag->codportadororigem) && $pag->codportadororigem == $pag->codportadordestino) {
+        if (empty($pag->codportador)) {
             return [];
         }
-        $ret = [];
-        foreach ([[$pag->codportadordestino, 1], [$pag->codportadororigem, -1]] as [$codportador, $sinal]) {
-            if (empty($codportador)) {
-                continue;
-            }
-            $portador = Portador::findOrFail($codportador);
-            $ret[] = [
-                'codportador' => (int) $portador->codportador,
-                'codportadorperiodo' => static::periodo($pag, $portador, $transacao)->codportadorperiodo,
-                'valor' => round($sinal * (float) $pag->total, 2),
-                'transacao' => $transacao->format('Y-m-d H:i:s'),
-                'parcela' => null,
-            ];
-        }
-        return $ret;
+        $portador = Portador::findOrFail($pag->codportador);
+        return [[
+            'codportador' => (int) $portador->codportador,
+            'codportadorperiodo' => static::periodo($pag, $portador, $transacao)->codportadorperiodo,
+            'valor' => round((float) $pag->total, 2),
+            'transacao' => $transacao->format('Y-m-d H:i:s'),
+            'parcela' => null,
+        ]];
     }
 
     // caixa (especie): a sessao que o M9 gravou no pagamento (ou a do

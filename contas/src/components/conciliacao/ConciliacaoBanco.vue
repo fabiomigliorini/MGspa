@@ -281,10 +281,8 @@ const tipo = ref(null)
 const codportadoroutro = ref(null)
 const observacoes = ref('')
 
+// tarifa, taxa e rendimento saíram (TASK-363): ficam para quando a conciliação for pensada
 const TIPOS = [
-  { value: 'tarifa', label: 'Tarifa' },
-  { value: 'taxa', label: 'Taxa' },
-  { value: 'rendimento', label: 'Rendimento' },
   { value: 'ajuste', label: 'Ajuste' },
   { value: 'transferencia', label: 'Transferência' },
 ]

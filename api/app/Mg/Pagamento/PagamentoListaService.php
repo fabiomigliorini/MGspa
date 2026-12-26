@@ -3,24 +3,25 @@
 namespace Mg\Pagamento;
 
 use Carbon\Carbon;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Listagem unica de pagamentos (M6.1 doc-3): venda, titulo e avulso (taxa,
- * tarifa, rendimento), em qualquer estado. Ajuste, transferencia e item do
- * caixa nao sao pagamento (movimento do portador). A mesma consulta serve o contas (v1/pagamento,
- * filiais do usuario) e o PDV (v1/pdv/pagamento, travada no PDV).
+ * Listagem unica de pagamentos (M6.1 doc-3): venda e titulo, em qualquer
+ * estado. Ajuste, transferencia e item do caixa nao sao pagamento (movimento
+ * do portador). A mesma consulta serve o contas (v1/pagamento, filiais do
+ * usuario) e o PDV (v1/pdv/pagamento, travada no PDV). Cada filtro e' uma
+ * coluna do pagamento (TASK-363).
  */
 class PagamentoListaService
 {
     // origem do pagamento: o documento que ele quitou
     const ORIGEM_VENDA = 'V';
     const ORIGEM_TITULO = 'T';
-    const ORIGEM_AVULSO = 'A';
 
     const ORIGENS = [
         self::ORIGEM_VENDA => 'Venda',
         self::ORIGEM_TITULO => 'Títulos',
-        self::ORIGEM_AVULSO => 'Avulso',
     ];
 
     const FILTROS = [
@@ -44,202 +45,151 @@ class PagamentoListaService
     const RELACOES = [
         'Pessoa:codpessoa,fantasia',
         'Negocio:codnegocio,codpessoa,lancamento',
-        'Negocio.Pessoa:codpessoa,fantasia',
-        'PortadorDestino:codportador,portador,codfilial,tipo',
-        'PortadorOrigem:codportador,portador,codfilial,tipo',
-        'Maquineta:codmaquineta,apelido,codpessoa',
+        'Portador:codportador,portador,codfilial,tipo',
+        'Maquineta:codmaquineta,apelido,codpessoa,codfilial',
         'Pdv:codpdv,apelido',
         'UsuarioCriacao:codusuario,usuario',
         'MovimentoTituloS:codmovimentotitulo,codpagamento,codtitulo,codtipomovimentotitulo,codmovimentotituloestorno',
         'MovimentoTituloS.Titulo:codtitulo,numero',
     ];
 
-    // Venda, titulo ou avulso (o resto)
+    // Venda ou titulo (o acerto de RH conta como titulo)
     public static function origem(Pagamento $pag): string
     {
-        if (!empty($pag->codnegocio)) {
-            return static::ORIGEM_VENDA;
-        }
-        if ($pag->MovimentoTituloS->isNotEmpty() || !empty($pag->codperiodocolaboradoracerto)) {
-            return static::ORIGEM_TITULO;
-        }
-        return static::ORIGEM_AVULSO;
+        return empty($pag->codnegocio) ? static::ORIGEM_TITULO : static::ORIGEM_VENDA;
     }
 
-    // CR entrou dinheiro, DB saiu, TR transferencia, CP encontro de contas
+    // CR entrou dinheiro, DB saiu, CP encontro de contas: o sinal do total
     public static function operacao(Pagamento $pag): string
     {
-        // encontro de contas e compensacao: no portador Encontro de Contas,
-        // sem dinheiro
         if ((int) $pag->meio == PagamentoService::MEIO_COMPENSACAO) {
             return 'CP';
         }
-        if (!empty($pag->codportadordestino) && !empty($pag->codportadororigem)) {
-            return 'TR';
-        }
-        if (!empty($pag->codportadordestino)) {
-            return 'CR';
-        }
-        if (!empty($pag->codportadororigem)) {
-            return 'DB';
-        }
-        // o cartao (sem portador gravado): entrou, salvo o cancelamento
-        if (!empty($pag->codmaquineta)) {
-            return empty($pag->codpagamentoorigem) ? 'CR' : 'DB';
-        }
-        if (!empty($pag->codnegocio)) {
-            return empty($pag->codpagamentoorigem) ? 'CR' : 'DB';
-        }
-        $valor = PagamentoTituloService::valor($pag);
-        if ($valor < 0) {
-            return 'CR';
-        }
-        return ($valor > 0) ? 'DB' : 'CP';
+        return $pag->total < 0 ? 'DB' : 'CR';
     }
 
     // Valor com o sinal da liquidacao antiga (relatorio): negativo = entrou,
-    // positivo = saiu; titulo pelo movimento, o resto pela operacao
+    // positivo = saiu
     public static function valorComSinal(Pagamento $pag): float
     {
-        if ($pag->MovimentoTituloS->isNotEmpty() && empty($pag->codnegocio)) {
-            return PagamentoTituloService::valor($pag);
-        }
-        switch (static::operacao($pag)) {
-            case 'CR':
-                return -(float) $pag->total;
-            case 'DB':
-                return (float) $pag->total;
-        }
-        return 0;
+        return -(float) $pag->total;
     }
 
-    // Pessoa que aparece: a da venda, ou a do pagamento
+    // Quem pagou ou recebeu (na venda, o cliente)
     public static function pessoa(Pagamento $pag)
     {
-        return optional($pag->Negocio)->Pessoa ?? $pag->Pessoa;
+        return $pag->Pessoa;
     }
 
-    public static function filtrar($q, array $filtros)
+    // O where da listagem e do relatorio, sobre "tblpagamento p" (TASK-363): cada filtro escrito
+    // para cair num indice. Subconsulta so' fora de OR (dentro de OR o Postgres le a tabela
+    // inteira). Devolve [sql, params].
+    public static function filtrar(array $filtros): array
     {
+        $where = [];
+        $params = [];
+
         if (array_key_exists('filiais_permitidas', $filtros) && $filtros['filiais_permitidas'] !== null) {
-            $filiais = $filtros['filiais_permitidas'];
-            if (empty($filiais)) {
-                $q->whereRaw('1 = 0');
-            } else {
-                $q->whereIn('tblpagamento.codfilial', $filiais);
-            }
+            $filiais = static::inteiros($filtros['filiais_permitidas']);
+            $where[] = empty($filiais) ? 'false' : 'p.codfilial in (' . implode(', ', $filiais) . ')';
         }
+
         if (!empty($filtros['codpagamento'])) {
             $cod = preg_replace('/[^0-9]/', '', (string) $filtros['codpagamento']);
-            $q->where(function ($w) use ($cod) {
-                $w->where('tblpagamento.codpagamento', $cod)
-                    ->orWhere('tblpagamento.codliquidacaotituloantigo', $cod);
-            });
-        }
-        // o indice (estado, transacao) atende o periodo: sem filtro de
-        // estado, todos os tres
-        $estados = array_values(array_filter((array) ($filtros['estado'] ?? [])));
-        $q->whereIn('tblpagamento.estado', empty($estados) ? array_keys(PagamentoService::ESTADOS) : $estados);
-        foreach ([
-            'transacao_de' => ['>=', 'startOfDay'],
-            'transacao_ate' => ['<=', 'endOfDay'],
-        ] as $key => [$op, $bound]) {
-            if (!empty($filtros[$key])) {
-                $q->where('tblpagamento.transacao', $op, Carbon::parse($filtros[$key])->{$bound}()->format('Y-m-d H:i:s'));
+            if ($cod === '') {
+                $where[] = 'false';
+            } else {
+                $where[] = '(p.codpagamento = :codpagamento or p.codliquidacaotituloantigo = :codliquidacaotituloantigo)';
+                $params['codpagamento'] = (int) $cod;
+                $params['codliquidacaotituloantigo'] = (int) $cod;
             }
         }
-        // faixa de valor: o total que a linha mostra (nunca negativo)
-        foreach (['valor_de' => '>=', 'valor_ate' => '<='] as $key => $op) {
-            if (isset($filtros[$key]) && is_numeric($filtros[$key])) {
-                $q->where('tblpagamento.total', $op, (float) $filtros[$key]);
-            }
+
+        // estado so' quando escolhido
+        if (!empty($filtros['estado'])) {
+            $estados = array_values(array_intersect(array_keys(PagamentoService::ESTADOS), (array) $filtros['estado']));
+            $where[] = empty($estados) ? 'false' : "p.estado in ('" . implode("', '", $estados) . "')";
         }
-        foreach (['codfilial', 'codpdv', 'codmaquineta', 'codusuariocriacao'] as $col) {
+
+        if (!empty($filtros['transacao_de'])) {
+            $where[] = 'p.transacao >= :transacao_de';
+            $params['transacao_de'] = Carbon::parse($filtros['transacao_de'])->startOfDay()->format('Y-m-d H:i:s');
+        }
+        if (!empty($filtros['transacao_ate'])) {
+            $where[] = 'p.transacao <= :transacao_ate';
+            $params['transacao_ate'] = Carbon::parse($filtros['transacao_ate'])->endOfDay()->format('Y-m-d H:i:s');
+        }
+
+        // faixa de valor: o total que a linha mostra (sem o sinal)
+        if (isset($filtros['valor_de']) && is_numeric($filtros['valor_de'])) {
+            $where[] = 'abs(p.total) >= :valor_de';
+            $params['valor_de'] = (float) $filtros['valor_de'];
+        }
+        if (isset($filtros['valor_ate']) && is_numeric($filtros['valor_ate'])) {
+            $where[] = 'abs(p.total) <= :valor_ate';
+            $params['valor_ate'] = (float) $filtros['valor_ate'];
+        }
+
+        foreach (['codfilial', 'codpdv', 'codportador', 'codpessoa', 'codmaquineta', 'codusuariocriacao'] as $col) {
             if (!empty($filtros[$col])) {
-                $q->where("tblpagamento.{$col}", $filtros[$col]);
+                $where[] = "p.{$col} = :{$col}";
+                $params[$col] = (int) $filtros[$col];
             }
         }
-        if (!empty($filtros['codportador'])) {
-            $q->where(function ($w) use ($filtros) {
-                $w->where('tblpagamento.codportadordestino', $filtros['codportador'])
-                    ->orWhere('tblpagamento.codportadororigem', $filtros['codportador'])
-                    // o cartao da venda nao grava portador: o da adquirente da maquineta
-                    ->orWhereRaw("tblpagamento.codportadordestino is null and tblpagamento.codportadororigem is null
-                        and tblpagamento.codmaquineta in (
-                            select mq.codmaquineta from tblmaquineta mq
-                            join tblportador a on (a.tipo = 'A' and a.codpessoa = mq.codpessoa
-                                -- a adquirente da filial da maquineta antes da sem filial (TASK-292)
-                                and (a.codfilial = mq.codfilial or (a.codfilial is null and not exists (
-                                    select 1 from tblportador af
-                                    where af.tipo = 'A' and af.codpessoa = mq.codpessoa
-                                    and af.codfilial = mq.codfilial and af.inativo is null
-                                ))))
-                            where a.codportador = ?
-                        )", [(int) $filtros['codportador']]);
-            });
-        }
+
         if (!empty($filtros['meio'])) {
-            $q->whereIn('tblpagamento.meio', (array) $filtros['meio']);
+            $meios = static::inteiros($filtros['meio']);
+            $where[] = empty($meios) ? 'false' : 'p.meio in (' . implode(', ', $meios) . ')';
         }
-        if (!empty($filtros['codpessoa'])) {
-            $cod = (int) $filtros['codpessoa'];
-            $q->where(function ($w) use ($cod) {
-                $w->where('tblpagamento.codpessoa', $cod)
-                    ->orWhereExists(fn($e) => $e->selectRaw('1')->from('tblnegocio as n')
-                        ->whereColumn('n.codnegocio', 'tblpagamento.codnegocio')
-                        ->where('n.codpessoa', $cod));
-            });
+
+        // venda ou titulo: as duas juntas e' tudo
+        $origens = array_values(array_intersect(array_keys(static::ORIGENS), (array) ($filtros['origem'] ?? [])));
+        if (count($origens) == 1) {
+            $where[] = $origens[0] == static::ORIGEM_VENDA ? 'p.codnegocio is not null' : 'p.codnegocio is null';
         }
-        if (!empty($filtros['origem'])) {
-            $origens = (array) $filtros['origem'];
-            $q->where(function ($w) use ($origens) {
-                $temTitulo = fn($e) => $e->selectRaw('1')->from('tblmovimentotitulo as mt')
-                    ->whereColumn('mt.codpagamento', 'tblpagamento.codpagamento');
-                foreach ($origens as $origem) {
-                    switch ($origem) {
-                        case static::ORIGEM_VENDA:
-                            $w->orWhereNotNull('tblpagamento.codnegocio');
-                            break;
-                        case static::ORIGEM_TITULO:
-                            $w->orWhere(fn($t) => $t->whereNull('tblpagamento.codnegocio')
-                                ->where(fn($x) => $x->whereExists($temTitulo)
-                                    ->orWhereNotNull('tblpagamento.codperiodocolaboradoracerto')));
-                            break;
-                        case static::ORIGEM_AVULSO:
-                            $w->orWhere(fn($t) => $t->whereNull('tblpagamento.codnegocio')
-                                ->whereNull('tblpagamento.codperiodocolaboradoracerto')
-                                ->whereNotExists($temTitulo));
-                            break;
-                    }
-                }
-            });
-        }
-        // numero do documento: o da venda ou o de um titulo baixado
+
+        // numero do documento: a venda, ou um titulo baixado cujo numero contem o texto
         if (!empty($filtros['documento'])) {
             $doc = trim((string) $filtros['documento']);
             $codnegocio = ltrim($doc, '#');
-            $q->where(function ($w) use ($doc, $codnegocio) {
-                if (ctype_digit($codnegocio)) {
-                    $w->orWhere('tblpagamento.codnegocio', (int) $codnegocio);
-                }
-                $w->orWhereExists(fn($e) => $e->selectRaw('1')->from('tblmovimentotitulo as mt')
-                    ->join('tbltitulo as t', 't.codtitulo', '=', 'mt.codtitulo')
-                    ->whereColumn('mt.codpagamento', 'tblpagamento.codpagamento')
-                    ->where('t.numero', 'ilike', $doc . '%'));
-            });
+            $sql = 'select mt.codpagamento from tblmovimentotitulo mt
+                join tbltitulo t on (t.codtitulo = mt.codtitulo)
+                where t.numero ilike :documento';
+            $params['documento'] = '%' . $doc . '%';
+            if (ctype_digit($codnegocio)) {
+                $sql .= '
+                union
+                select pn.codpagamento from tblpagamento pn where pn.codnegocio = :documento_codnegocio';
+                $params['documento_codnegocio'] = (int) $codnegocio;
+            }
+            $where[] = "p.codpagamento in ({$sql})";
         }
-        return $q;
+
+        return [empty($where) ? 'true' : implode("\n            and ", $where), $params];
     }
 
-    public static function listar(array $filtros, int $porPagina = 50)
+    private static function inteiros($valores): array
     {
-        $q = Pagamento::query()
-            ->select('tblpagamento.*')
-            ->with(static::RELACOES);
-        static::filtrar($q, $filtros);
-        $q->orderBy('tblpagamento.transacao', 'desc')
-            ->orderBy('tblpagamento.codpagamento', 'desc');
-        return $q->paginate($porPagina);
+        return array_values(array_unique(array_map('intval', (array) $valores)));
+    }
+
+    // Uma pagina, a mais recente primeiro. Sem contar o resto: a linha a mais diz se tem
+    // proxima pagina (TASK-363)
+    public static function listar(array $filtros, int $porPagina = 50): Paginator
+    {
+        [$where, $params] = static::filtrar($filtros);
+        $pagina = Paginator::resolveCurrentPage();
+        $params['limite'] = $porPagina + 1;
+        $params['deslocamento'] = ($pagina - 1) * $porPagina;
+        $linhas = DB::select("
+            select p.*
+            from tblpagamento p
+            where {$where}
+            order by p.transacao desc, p.codpagamento desc
+            limit :limite offset :deslocamento
+        ", $params);
+        $pags = Pagamento::hydrate($linhas)->load(static::RELACOES);
+        return new Paginator($pags, $porPagina, $pagina, ['path' => Paginator::resolveCurrentPath()]);
     }
 
     public static function carregar(int $id): Pagamento
@@ -247,9 +197,7 @@ class PagamentoListaService
         return Pagamento::with([
             'Pessoa',
             'Negocio:codnegocio,codpessoa,codfilial,codpdv,lancamento,valortotal,codnegociostatus',
-            'Negocio.Pessoa:codpessoa,fantasia',
-            'PortadorDestino:codportador,portador,codfilial,tipo',
-            'PortadorOrigem:codportador,portador,codfilial,tipo',
+            'Portador:codportador,portador,codfilial,tipo',
             'Maquineta:codmaquineta,apelido,serial,codpessoa',
             'Pdv:codpdv,apelido',
             'Filial:codfilial,filial',

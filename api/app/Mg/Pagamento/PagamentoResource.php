@@ -13,11 +13,11 @@ class PagamentoResource extends JsonResource
         $ret['estadodescricao'] = PagamentoService::ESTADOS[$this->estado] ?? null;
         $ret['nomebandeira'] = PagamentoService::BANDEIRAS[$this->bandeira] ?? null;
         $ret['integrado'] = $this->ehIntegrado();
-        $ret['saida'] = $this->ehSaida();
-        $ret['parceiro'] = $this->Pessoa->fantasia ?? null;
+        $ret['saida'] = $this->total < 0;
+        $ret['codpessoaparceiro'] = $this->codpessoaCredenciador();
+        $ret['parceiro'] = $this->Portador->portador ?? null;
         $ret['maquineta'] = $this->Maquineta->apelido ?? null;
-        $ret['portadororigem'] = $this->PortadorOrigem->portador ?? null;
-        $ret['portadordestino'] = $this->PortadorDestino->portador ?? null;
+        $ret['portador'] = $this->Portador->portador ?? null;
         return $ret;
     }
 }

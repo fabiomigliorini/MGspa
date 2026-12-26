@@ -159,15 +159,10 @@ class LancamentoDataService
 
     // ==== pagamento ====
 
-    // os portadores do pagamento; no cartao (que nao entra no razao do
-    // portador), o da adquirente da maquineta
+    // o portador do pagamento (no cartao, a adquirente)
     private static function portadoresDoPagamento(Pagamento $pag): array
     {
-        $portadores = [$pag->codportadororigem, $pag->codportadordestino];
-        if (!empty($pag->codmaquineta)) {
-            $portadores[] = optional(\Mg\Pagamento\PagamentoTituloService::portadorDaMaquineta($pag->Maquineta))->codportador;
-        }
-        return array_values(array_filter($portadores));
+        return array_values(array_filter([$pag->codportador]));
     }
 
     // os periodos em que o pagamento esta' hoje: as linhas do razao, a sessao
@@ -194,10 +189,8 @@ class LancamentoDataService
             return [MaquinetaLoteService::daData($pag->codmaquineta, $data)];
         }
         $ret = [];
-        foreach (array_filter([$pag->codportadororigem, $pag->codportadordestino]) as $cod) {
-            if (in_array((int) $pag->meio, PortadorMovimentoService::MEIOS)) {
-                $ret[] = static::periodoDaData(Portador::findOrFail($cod), $data);
-            }
+        if (!empty($pag->codportador) && in_array((int) $pag->meio, PortadorMovimentoService::MEIOS)) {
+            $ret[] = static::periodoDaData(Portador::findOrFail($pag->codportador), $data);
         }
         if (!empty($pag->codportadorperiodo)) {
             $ret[] = CaixaService::sessaoDoMomento(PortadorPeriodo::findOrFail($pag->codportadorperiodo)->Portador, $data);
@@ -244,8 +237,7 @@ class LancamentoDataService
     private static function fotoPagamento(Pagamento $pag): array
     {
         return [
-            'codportadororigem' => $pag->codportadororigem,
-            'codportadordestino' => $pag->codportadordestino,
+            'codportador' => $pag->codportador,
             'transacao' => optional($pag->transacao)->format('Y-m-d H:i:s'),
             'codportadorperiodo' => $pag->codportadorperiodo,
             'codmaquinetalote' => $pag->codmaquinetalote,
@@ -281,7 +273,7 @@ class LancamentoDataService
         if (!\Mg\Pagamento\PagamentoTituloService::portadorTrocavel($pag)) {
             abort(422, 'O portador deste pagamento não muda: cancele e use o Duplicar.');
         }
-        $atual = Portador::findOrFail($pag->codportadorDoPagamento());
+        $atual = Portador::findOrFail($pag->codportador);
         $novo = Portador::findOrFail($codportador);
         if ($novo->codportador == $atual->codportador) {
             return $pag;
@@ -298,11 +290,7 @@ class LancamentoDataService
         $antes = static::fotoPagamento($pag);
         $atuais = static::periodosAtuaisDoPagamento($pag);
 
-        if ($pag->entrada()) {
-            $pag->codportadordestino = $novo->codportador;
-        } else {
-            $pag->codportadororigem = $novo->codportador;
-        }
+        $pag->codportador = $novo->codportador;
         // o dinheiro vai para a sessao do caixa novo na hora do pagamento
         if (!empty($pag->codportadorperiodo)) {
             $pag->codportadorperiodo = CaixaService::sessaoDoMomento($novo, $pag->transacao)->codportadorperiodo;
@@ -365,7 +353,7 @@ class LancamentoDataService
         if ($primeiraDevolucao && $data->gt(Carbon::parse($primeiraDevolucao))) {
             abort(422, 'O pagamento não pode ficar depois da devolução dele (' . Carbon::parse($primeiraDevolucao)->format('d/m/Y H:i') . ').');
         }
-        static::travar([$pag->codportadororigem, $pag->codportadordestino]);
+        static::travar([$pag->codportador]);
         // o Conferir da maquineta trava a maquineta: nao entra cartao no
         // periodo que esta' sendo conferido
         if (!empty($pag->codmaquineta)) {

@@ -16,13 +16,11 @@ use Mg\Negocio\NegocioService;
  */
 class VendaConferenciaService
 {
-    // o que foi pago pela venda: pagamento de saida (contrario, devolucao)
-    // entra negativo, como no fechar do PDV
+    // o que foi pago pela venda: o total com sinal (o contrario ja' e'
+    // negativo) no sentido da venda (a compra e a devolucao pagam), como no
+    // fechar do PDV
     const SQL_PAGO = "
-        coalesce((select sum(case
-                when p.codpagamentoorigem is not null
-                    or (p.codportadororigem is not null and p.codportadordestino is null)
-                then -p.total else p.total end)
+        coalesce((select sum(p.total) * (case when n.codoperacao = 1 then -1 else 1 end)
             from tblpagamento p
             where p.codnegocio = n.codnegocio and p.estado = 'E'), 0)
         + coalesce((select sum(np.valor) from tblnegocioparcela np where np.codnegocio = n.codnegocio and np.inativo is null), 0)
@@ -62,10 +60,7 @@ class VendaConferenciaService
         if (!$de && !$ate && $filiais === null) {
             $with = "
                 with pago as (
-                    select p.codnegocio, sum(case
-                            when p.codpagamentoorigem is not null
-                                or (p.codportadororigem is not null and p.codportadordestino is null)
-                            then -p.total else p.total end) as pago
+                    select p.codnegocio, sum(p.total) as pago
                     from tblpagamento p
                     where p.estado = 'E'
                     and p.codnegocio is not null
@@ -81,7 +76,7 @@ class VendaConferenciaService
                 left join pago pg on (pg.codnegocio = n.codnegocio)
                 left join parcela pc on (pc.codnegocio = n.codnegocio)
             ';
-            $diferenca = 'round(n.valortotal - coalesce(pg.pago, 0) - coalesce(pc.parcelas, 0), 2)';
+            $diferenca = 'round(n.valortotal - coalesce(pg.pago, 0) * (case when n.codoperacao = 1 then -1 else 1 end) - coalesce(pc.parcelas, 0), 2)';
         }
         $total = $limite ? ', count(*) over () as total' : '';
         $ordem = $limite ? 'x.lancamento desc, x.codnegocio desc limit ' . (int) $limite : 'x.lancamento';

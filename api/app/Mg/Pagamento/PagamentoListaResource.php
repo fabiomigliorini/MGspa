@@ -7,7 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource as Resource;
 // Linha da listagem unica de pagamentos (M6.1 doc-3)
 class PagamentoListaResource extends Resource
 {
-    // o que o pagamento quitou, numa linha: venda n, titulos, de -> para
+    // o que o pagamento quitou, numa linha: venda n, titulos, acerto
     public static function documento(Pagamento $pag, string $origem): ?string
     {
         switch ($origem) {
@@ -24,13 +24,13 @@ class PagamentoListaResource extends Resource
                 $texto = $numeros->take(2)->implode(', ');
                 return ($numeros->count() > 2) ? $texto . ' +' . ($numeros->count() - 2) : $texto;
         }
-        return PagamentoService::MOTIVOS[$pag->motivo] ?? 'Sem documento';
+        return null;
     }
 
     public function toArray($request)
     {
         $origem = PagamentoListaService::origem($this->resource);
-        $portador = $this->portadorDoPagamento();
+        $portador = $this->Portador;
         $pessoa = PagamentoListaService::pessoa($this->resource);
         return [
             'codpagamento'              => (int) $this->codpagamento,
@@ -53,7 +53,8 @@ class PagamentoListaResource extends Resource
             'maquineta'                 => optional($this->Maquineta)->apelido,
             'codportador'               => $portador->codportador ?? null,
             'portador'                  => $portador->portador ?? null,
-            'total'                     => (float) $this->total,
+            // sem sinal: a operacao diz se entrou ou saiu
+            'total'                     => abs((float) $this->total),
             'valortroco'                => $this->valortroco,
             'operacao'                  => PagamentoListaService::operacao($this->resource),
             'codpdv'                    => $this->codpdv,

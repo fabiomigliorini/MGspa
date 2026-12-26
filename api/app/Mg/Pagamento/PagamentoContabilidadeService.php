@@ -104,16 +104,17 @@ class PagamentoContabilidadeService
             $params['gerencial'] = $filtros['gerencial'] ? 'true' : 'false';
         }
         if (!empty($filtros['codportador'])) {
-            $where .= ' and coalesce(p.codportadordestino, p.codportadororigem) = :codportador';
+            $where .= ' and p.codportador = :codportador';
             $params['codportador'] = (int) $filtros['codportador'];
         }
         $compensacao = PagamentoService::MEIO_COMPENSACAO;
         $folha = PagamentoService::MEIO_FOLHA;
+        $semDinheiro = implode(', ', array_keys(PagamentoService::PORTADOR_DO_MEIO));
         $limite = static::LIMITE + 1;
 
         return DB::select("
             select p.codpagamento, p.transacao, p.meio, p.total as pagamentototal,
-                p.codportadororigem, p.codportadordestino, p.observacoes,
+                p.codportador, p.observacoes,
                 po.portador, pp.pessoa as pagamentopessoa,
                 (select count(*) from tblmovimentotitulo x
                     where x.codpagamento = p.codpagamento and {$ativa('x')}) as linhaspagamento,
@@ -129,7 +130,7 @@ class PagamentoContabilidadeService
             inner join tblfilial f on (f.codfilial = t.codfilial)
             left join tblpessoa pe on (pe.codpessoa = t.codpessoa)
             left join tblcontacontabil cc on (cc.codcontacontabil = t.codcontacontabil)
-            left join tblportador po on (po.codportador = coalesce(p.codportadordestino, p.codportadororigem))
+            left join tblportador po on (po.codportador = p.codportador)
             left join tblpessoa pp on (pp.codpessoa = p.codpessoa)
             where p.estado = 'E'
             and p.codnegocio is null
@@ -140,7 +141,7 @@ class PagamentoContabilidadeService
             -- despesa ou nao; filtrar por tipo de titulo esconde o lancamento errado (TASK-277)
             and (
                 -- saiu dinheiro
-                (p.codportadororigem is not null and p.codportadordestino is null)
+                (p.total < 0 and p.meio not in ({$semDinheiro}))
                 -- encontro de contas e acerto do RH
                 or p.meio in ({$compensacao}, {$folha})
                 -- mexeu em titulo a pagar (baixa contra adiantamento com sobra, devolucao do adiantamento)
@@ -186,7 +187,7 @@ class PagamentoContabilidadeService
                     'pessoa' => $l->pagamentopessoa,
                     'observacoes' => $l->observacoes,
                     // o valor do comprovante com o sinal das linhas: saiu positivo, entrou negativo
-                    'valor' => $operacao == 'R' ? -(float) $l->pagamentototal : (float) $l->pagamentototal,
+                    'valor' => -(float) $l->pagamentototal,
                     'operacao' => $operacao,
                     'linhaspagamento' => (int) $l->linhaspagamento,
                     'linhas' => [],
@@ -328,18 +329,16 @@ class PagamentoContabilidadeService
         return array_filter($dias, fn($dia) => !empty($dia['pagamentos']));
     }
 
-    // E encontro de contas, S saiu dinheiro, R entrou, O o resto (folha sem portador)
+    // E encontro de contas, S saiu dinheiro, R entrou, O o resto (folha, o
+    // que nao mexe com dinheiro)
     public static function operacao($l): string
     {
         if ((int) $l->meio == PagamentoService::MEIO_COMPENSACAO) {
             return 'E';
         }
-        if (!empty($l->codportadororigem) && empty($l->codportadordestino)) {
-            return 'S';
+        if (!PagamentoService::moveDinheiro((int) $l->meio)) {
+            return 'O';
         }
-        if (!empty($l->codportadordestino) && empty($l->codportadororigem)) {
-            return 'R';
-        }
-        return 'O';
+        return $l->pagamentototal < 0 ? 'S' : 'R';
     }
 }

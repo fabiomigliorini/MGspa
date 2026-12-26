@@ -71,13 +71,6 @@ export const dentroDoPeriodo = (periodo, transacao) => {
 export const CEDULAS = ['200', '100', '50', '20', '10', '5', '2']
 export const MOEDAS = ['1', '0.50', '0.25', '0.10', '0.05', '0.01']
 
-// taxa, tarifa e rendimento: só banco (pagamento sem pessoa); o ajuste é movimento do portador
-export const MOTIVOS = [
-  { value: 'T', label: 'Taxa' },
-  { value: 'F', label: 'Tarifa' },
-  { value: 'R', label: 'Rendimento' },
-]
-
 export const PAPEIS = [
   { value: 'D', label: 'Depositante', descricao: 'só manda dinheiro para ele' },
   { value: 'O', label: 'Operador', descricao: 'vê e movimenta' },
@@ -247,7 +240,7 @@ export const periodoStore = defineStore('periodo', {
       )
     },
 
-    // ==== ajuste (qualquer portador) e taxa/tarifa/rendimento (banco) ====
+    // ==== ajuste (qualquer portador): movimento do portador ====
 
     // valor com sinal: positivo entrou; no período da tela
     ajustar({ valor, observacoes, transacao }) {
@@ -259,28 +252,6 @@ export const periodoStore = defineStore('periodo', {
             transacao: transacao || null,
           }),
         'Ajuste lançado',
-      )
-    },
-
-    lancarTaxa({ motivo, valor, observacoes, transacao }) {
-      return this.executar(
-        () =>
-          api.post('v1/portador-periodo/lancamento', {
-            codportador: this.portador.codportador,
-            motivo,
-            valor,
-            transacao: transacao || null,
-            observacoes,
-          }),
-        'Lançamento registrado',
-      )
-    },
-
-    cancelarTaxa(codpagamento, justificativa) {
-      return this.executar(
-        () =>
-          api.post(`v1/portador-periodo/lancamento/${codpagamento}/cancelar`, { justificativa }),
-        'Lançamento cancelado',
       )
     },
 

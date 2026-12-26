@@ -44,7 +44,7 @@ class PagamentoTituloAutorizador
 
     public static function filial(Pagamento $pag): ?int
     {
-        return $pag->portadorDoPagamento()->codfilial ?? $pag->codfilial;
+        return $pag->Portador->codfilial ?? $pag->codfilial;
     }
 
     public static function podeVer(Pagamento $pag, int $codusuario): bool
@@ -52,15 +52,11 @@ class PagamentoTituloAutorizador
         if (self::temAcessoIrrestrito($codusuario)) {
             return true;
         }
-        // transferencia (M11): a filial de qualquer dos dois lados
-        $filiais = array_filter([
-            self::filial($pag),
-            optional($pag->PortadorOrigem)->codfilial,
-        ]);
-        if (empty($filiais)) {
+        $codfilial = self::filial($pag);
+        if (empty($codfilial)) {
             return false;
         }
-        return !empty(array_intersect(array_map('intval', $filiais), self::filiaisRestritas($codusuario)));
+        return in_array((int) $codfilial, array_map('intval', self::filiaisRestritas($codusuario)));
     }
 
     // o papel que o usuario precisa ter no portador, ou o motivo de nao poder
@@ -156,11 +152,11 @@ class PagamentoTituloAutorizador
     }
 
     // Cancelar, corrigir pelo lapis, devolver: operador do
-    // portador do pagamento (o encontro de contas antigo, sem portador, e' do
+    // portador do pagamento (o pendente ainda sem portador fica com o
     // Encontro de Contas)
     public static function motivoBloqueioMutacao(Pagamento $pag, int $codusuario, string $acao = 'Alterar'): ?string
     {
-        $portador = $pag->portadorDoPagamento() ?? Portador::find(Portador::ENCONTRO_CONTAS);
+        $portador = $pag->Portador ?? Portador::find(Portador::ENCONTRO_CONTAS);
         return static::motivoPapel($codusuario, $portador, PortadorUsuario::PAPEL_OPERADOR, $acao);
     }
 

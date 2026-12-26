@@ -7,17 +7,13 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Mg\Caixa\CaixaBorderoService;
-use Mg\Pagamento\Pagamento;
-use Mg\Pagamento\PagamentoDetalheResource;
-use Mg\Pagamento\PagamentoListaService;
-use Mg\Pagamento\PagamentoService;
 use Mg\Usuario\Autorizador;
 
 /**
  * O portador e o periodo no contas (doc-4, redefinicao do dinheiro): a tela
  * /portador/{cod}/{codperiodo} e o que muda o periodo (especie: abrir,
  * contar, fechar, reabrir, datas, dividir, unificar; banco: fechar com corte,
- * reabrir, taxa/tarifa/rendimento). Quem pode: o papel no portador
+ * reabrir). Quem pode: o papel no portador
  * (PortadorAutorizador). O que muda devolve os periodos afetados (R14).
  * O caixa do PDV usa a mesma tela, so' com o periodo aberto da gaveta: com o
  * codpdv dela (livre), ve, abre, conta e imprime o bordero sem papel.
@@ -220,43 +216,5 @@ class PortadorPeriodoController extends Controller
     {
         CaixaBorderoService::imprimir($this->periodoDoBordero($id), $impressora);
         return ['ok' => true];
-    }
-
-    // ==== banco: taxa, tarifa, rendimento ====
-
-    public function lancamento(Request $request)
-    {
-        $dados = $request->validate([
-            'codportador' => 'required|integer|exists:tblportador,codportador',
-            'motivo' => 'required|in:' . implode(',', array_keys(PagamentoService::MOTIVOS)),
-            'valor' => 'required|numeric|not_in:0',
-            'transacao' => 'nullable|date',
-            'observacoes' => 'nullable|string|max:300',
-        ]);
-        $pag = DB::transaction(fn () => PortadorPeriodoService::lancar(
-            Portador::findOrFail($dados['codportador']),
-            $dados['motivo'],
-            (float) $dados['valor'],
-            !empty($dados['transacao']) ? Carbon::parse($dados['transacao']) : null,
-            $dados['observacoes'] ?? null
-        ));
-        return $this->pagamento($pag);
-    }
-
-    public function cancelarLancamento(Request $request, int $codpagamento)
-    {
-        $request->validate(['justificativa' => 'required|string|min:5|max:300']);
-        $pag = DB::transaction(fn () => PortadorPeriodoService::cancelarLancamento(
-            Pagamento::findOrFail($codpagamento),
-            $request->justificativa
-        ));
-        return $this->pagamento($pag);
-    }
-
-    // o pagamento e os periodos que ele mexeu (R14)
-    private function pagamento(Pagamento $pag)
-    {
-        return (new PagamentoDetalheResource(PagamentoListaService::carregar($pag->codpagamento)))
-            ->additional(['periodos' => PortadorPeriodoResource::lista(PortadorPeriodoService::afetados($pag->codpagamento))]);
     }
 }

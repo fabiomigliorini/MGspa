@@ -2165,8 +2165,8 @@ export const negocioStore = defineStore('negocio', {
         }
 
         let parceiro = null
-        if (pag.codpessoa) {
-          const pes = await db.pessoa.get(pag.codpessoa)
+        if (pag.codpessoaparceiro) {
+          const pes = await db.pessoa.get(pag.codpessoaparceiro)
           parceiro = pes?.fantasia ?? null
         }
         const nomebandeira = pag.bandeira
@@ -2186,7 +2186,8 @@ export const negocioStore = defineStore('negocio', {
           total: 0,
           valortroco: pag.valortroco ? arredonda(pag.valortroco) : null,
           integracao: false,
-          codpessoa: pag.codpessoa ?? null,
+          // a adquirente do cartão manual (o logo); o servidor grava o cliente da venda
+          codpessoaparceiro: pag.codpessoaparceiro ?? null,
           parceiro,
           bandeira: pag.bandeira ?? null,
           nomebandeira,

@@ -1489,9 +1489,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::post('portador-periodo/{id}/unificar', '\Mg\Portador\PortadorPeriodoController@unificar')->whereNumber('id');
     Route::get('portador-periodo/{id}/bordero', '\Mg\Portador\PortadorPeriodoController@bordero')->whereNumber('id');
     Route::post('portador-periodo/{id}/bordero/{impressora}', '\Mg\Portador\PortadorPeriodoController@imprimirBordero')->whereNumber('id');
-    // taxa, tarifa e rendimento do banco (pagamento sem pessoa)
-    Route::post('portador-periodo/lancamento', '\Mg\Portador\PortadorPeriodoController@lancamento');
-    Route::post('portador-periodo/lancamento/{codpagamento}/cancelar', '\Mg\Portador\PortadorPeriodoController@cancelarLancamento')->whereNumber('codpagamento');
     // ajuste e transferencia: movimento do portador, nao pagamento
     Route::post('portador-periodo/{id}/ajuste', '\Mg\Portador\PortadorLancamentoController@ajuste')->whereNumber('id');
     Route::post('portador-periodo/{id}/item', '\Mg\Portador\PortadorLancamentoController@item')->whereNumber('id');

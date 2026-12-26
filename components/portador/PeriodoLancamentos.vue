@@ -87,7 +87,7 @@ const dias = computed(() => {
 })
 
 // a origem do lançamento (V venda, T títulos e vales, I item do caixa, M maquineta de parceiro,
-// X transferência, J ajuste, A taxa/tarifa/rendimento)
+// X transferência, J ajuste)
 const ICONE = {
   V: 'shopping_cart',
   T: 'request_quote',
@@ -95,7 +95,6 @@ const ICONE = {
   M: 'point_of_sale',
   X: 'swap_horiz',
   J: 'tune',
-  A: 'account_balance',
 }
 
 const temSaldoColuna = computed(() => $q.screen.gt.xs)
@@ -173,16 +172,13 @@ const avisoTransferencia = (l) =>
   ' não volta sozinho: se ele mudou de gaveta e voltou, lance uma transferência no' +
   ' sentido contrário em vez de cancelar. Motivo:'
 
-// ajuste, item e transferência pelo movimento; taxa/tarifa/rendimento pelo pagamento
+// ajuste, item e transferência pelo movimento (o pagamento se cancela no detalhe dele)
 function cancelar(l) {
   const titulo = l.tipo === 'T' ? 'Cancelar transferência' : 'Cancelar lançamento'
   justificar(
     titulo,
     titulo,
-    (j) =>
-      l.tipo === 'P'
-        ? store.cancelarTaxa(l.codpagamento, j)
-        : store.cancelarMovimento(l.codportadormovimento, j),
+    (j) => store.cancelarMovimento(l.codportadormovimento, j),
     l.tipo === 'T' ? avisoTransferencia(l) : undefined,
   )
 }
