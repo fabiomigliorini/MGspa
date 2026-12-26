@@ -11,8 +11,8 @@
 #   ./deploy.sh -tudo                    roda todas, sem perguntar
 #
 # Etapas: -git -composer -optimize -fila e o nome de cada app (-agro,
-# -atendimento, -contas, -estoque, -negocios, -notas, -pessoas, -quasar). Rodam
-# sempre na ordem abaixo, qualquer que seja a ordem digitada.
+# -atendimento, -contas, -estoque, -loja, -negocios, -notas, -pessoas, -quasar).
+# Rodam sempre na ordem abaixo, qualquer que seja a ordem digitada.
 #
 # A ordem nao e arbitraria:
 #   git pull          -> traz o codigo novo
@@ -31,6 +31,7 @@ PROJECTS=(
   "atendimento:atendimento"
   "contas:contas"
   "estoque:estoque"
+  "loja:loja"
   "negocios:negocios"
   "notas:notas"
   "pessoas:pessoas"
@@ -144,10 +145,21 @@ for entry in "${PROJECTS[@]}"; do
   project="${entry%%:*}"
   service="${entry##*:}"
 
-  if etapa "$project" "Build: $project  (service: $service)" "npm i && quasar build -m pwa"; then
+  # A loja e' Nuxt: o container roda o servidor do Nuxt (docker-compose.prod.yml), que so'
+  # le' o build novo depois de reiniciar.
+  if [[ "$project" == "loja" ]]; then
+    build="npm i && npm run build"
+  else
+    build="npm i && quasar build -m pwa"
+  fi
+
+  if etapa "$project" "Build: $project  (service: $service)" "$build"; then
     cd "$ROOT_DIR/$project"
     docker compose exec -T "$service" \
-      sh -c "cd /opt/www/MGspa/$project && npm i && quasar build -m pwa"
+      sh -c "cd /opt/www/MGspa/$project && $build"
+    if [[ "$project" == "loja" ]]; then
+      docker compose restart "$service"
+    fi
     echo ">>> [$project] finalizado."
   fi
 done

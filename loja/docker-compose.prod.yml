@@ -1,0 +1,14 @@
+# Produção: o container roda o servidor do Nuxt (o build do `npm run build`, em .output) na
+# porta 8090, e o nginx do MGweb (data/nginx/loja.conf) repassa loja.mgpapelaria.com.br para ele.
+# No dev o container fica parado e o `npm run dev` roda por docker exec.
+#
+# Entra por cima do docker-compose.yml pelo COMPOSE_FILE no .env da produção:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+# O mesmo .env leva o NUXT_PUBLIC_API_URL, lido pelo servidor ao subir.
+services:
+  loja:
+    command: node .output/server/index.mjs
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8090
