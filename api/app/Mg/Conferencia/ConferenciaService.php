@@ -104,7 +104,7 @@ class ConferenciaService
                 'tipo' => $r->meio == PagamentoService::MEIO_CHEQUE ? static::TIPO_CHEQUE : static::TIPO_VALE,
                 'id' => $r->codpagamento,
                 'titulo' => ($r->meio == PagamentoService::MEIO_CHEQUE ? 'Cheque' : 'Vale') . ' de ' . ($r->fantasia ?? '—'),
-                'subtitulo' => 'R$ ' . number_format($r->total, 2, ',', '.') . ' · ' . ($r->pdv ?? '') . ' · ' . Carbon::parse($r->transacao)->format('d/m H:i'),
+                'subtitulo' => 'R$ ' . number_format(abs($r->total), 2, ',', '.') . ' · ' . ($r->pdv ?? '') . ' · ' . Carbon::parse($r->transacao)->format('d/m H:i'),
                 'data' => $r->transacao,
                 'codfilial' => $r->codfilial,
                 'filial' => $r->filial,

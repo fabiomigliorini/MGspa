@@ -179,9 +179,9 @@ select
             when tp.codportador is not null then tp.codportador                     -- PIX que aponta o pagamento
             when p.codmaquineta is not null then tm.codportador                     -- cartao: adquirente da maquineta
             when p.meio in (3, 4, 99) and ta.codportador is not null then ta.codportador -- cartao: adquirente do parceiro
+            when p.meio = 2 then 999                                                -- cheque: Carteira
             when p.estado = 'P' then null                                           -- rascunho: o dinheiro ganha no fechamento
             when p.meio = 1 then coalesce(pdv.codportador, cx.codportador, f.legado) -- gaveta do PDV, senao caixa central
-            when p.meio = 2 then 999                                                -- cheque: Carteira
             else f.legado
         end
     ) as codportador,
@@ -191,6 +191,10 @@ select
         -- devolucao (entrada) sai; o estorno ao contrario
         when p.codnegocio is not null then
             (case when n.codoperacao = 1 then -1 else 1 end) * (case when p.codportadororigem is not null then -1 else 1 end)
+        -- compensacao de titulos: desde 09/10 o lado gravado e' sempre o
+        -- destino, para qualquer sentido; vale o movimento dos titulos
+        when p.meio = 91 and p.codperiodocolaboradoracerto is null and mv.s < 0 then 1
+        when p.meio = 91 and p.codperiodocolaboradoracerto is null and mv.s > 0 then -1
         when p.codportadororigem is not null then -1
         when p.codportadordestino is not null then 1
         -- acerto do RH: saldo positivo, a empresa paga

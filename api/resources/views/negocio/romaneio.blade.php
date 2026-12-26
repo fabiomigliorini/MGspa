@@ -209,7 +209,7 @@
 
             <!-- FORMA PAGAMENTO: o entregue (com o troco) -->
             {{ \Mg\Pagamento\PagamentoService::descricao($pag) }}
-            R$ {{ formataNumero($pag->total + ($pag->valortroco ?? 0), 2) }}
+            R$ {{ formataNumero(abs($pag->total) + ($pag->valortroco ?? 0), 2) }}
 
             <!-- TROCO -->
             @if (!empty($pag->valortroco))

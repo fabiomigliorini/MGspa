@@ -15,7 +15,7 @@ class PagamentoResource extends JsonResource
         $ret['integrado'] = $this->ehIntegrado();
         $ret['saida'] = $this->total < 0;
         $ret['codpessoaparceiro'] = $this->codpessoaCredenciador();
-        $ret['parceiro'] = $this->Portador->portador ?? null;
+        $ret['parceiro'] = $this->Maquineta->Pessoa->fantasia ?? $this->Portador->Pessoa->fantasia ?? null;
         $ret['maquineta'] = $this->Maquineta->apelido ?? null;
         $ret['portador'] = $this->Portador->portador ?? null;
         return $ret;

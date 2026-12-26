@@ -225,7 +225,7 @@ class PdvService
 
         $pagamentos = DB::select('
             select
-                pg.codpagamento, pg.transacao, pg.meio, pg.estado, pg.total, pg.valortroco,
+                pg.codpagamento, pg.transacao, pg.meio, pg.estado, abs(pg.total) as total, pg.valortroco,
                 pg.parcelas, pg.codpixcob, pg.codnegocio, p.fantasia
             from tblpagamento pg
             left join tblpessoa p on (p.codpessoa = pg.codpessoa)

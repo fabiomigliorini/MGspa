@@ -15,8 +15,8 @@ const emit = defineEmits(['corrigir', 'indevido'])
 
 const COR_ESTADO = { P: 'amber-8', E: 'green-7', C: 'red-7' }
 
-// contrário (cancelamento parcial) entra negativo
-const valor = (l) => (l.operacao === 'DB' ? -l.total : l.total)
+// o contrário (cancelamento parcial) entra negativo, na venda e na devolução
+const valor = (l) => (l.codpagamentoorigem ? -l.total : l.total)
 
 const legenda = (l) =>
   [

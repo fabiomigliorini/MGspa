@@ -14,6 +14,7 @@ use Mg\Ocorrencia\OcorrenciaPdvService;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
 use Mg\Pagamento\PagamentoTituloService;
+use Mg\Portador\Portador;
 
 /**
  * Pagamentos e parcelas do negocio como o PDV manda e le' (M5 do plano
@@ -114,6 +115,17 @@ class PdvNegocioPagamentoService
         if (!in_array($meio, static::MEIOS_PDV)) {
             abort(422, "Meio de pagamento {$meio} não pode ser lançado pelo PDV!");
         }
+        // cartao na adquirente da maquineta, cheque recebido na Carteira; o
+        // dinheiro ganha a gaveta no fechamento
+        $codportador = null;
+        if (!empty($dados['codmaquineta'])) {
+            $codportador = PagamentoTituloService::codportadorDaMaquineta((int) $dados['codmaquineta']);
+        } elseif ($meio == PagamentoService::MEIO_CHEQUE) {
+            if (PagamentoService::sinalDaVenda($negocio) < 0) {
+                abort(422, 'Cheque da empresa não é emitido no PDV!');
+            }
+            $codportador = Portador::CARTEIRA;
+        }
         PagamentoService::preencher($pag, [
             'uuid' => $dados['uuid'],
             'codnegocio' => $negocio->codnegocio,
@@ -130,7 +142,7 @@ class PdvNegocioPagamentoService
             'valortroco' => $dados['valortroco'] ?? null,
             'parcelas' => $dados['parcelas'] ?? null,
             'codpessoa' => $negocio->codpessoa,
-            'codportador' => empty($dados['codmaquineta']) ? null : PagamentoTituloService::codportadorDaMaquineta((int) $dados['codmaquineta']),
+            'codportador' => $codportador,
             'bandeira' => $dados['bandeira'] ?? null,
             'autorizacao' => $dados['autorizacao'] ?? null,
             'codmaquineta' => $dados['codmaquineta'] ?? null,
@@ -339,7 +351,7 @@ class PdvNegocioPagamentoService
             'codpessoa' => $pag->codpessoa,
             // a adquirente do cartao, o banco do PIX: o portador
             'codpessoaparceiro' => $pag->codpessoaCredenciador(),
-            'parceiro' => $pag->Portador->portador ?? null,
+            'parceiro' => $pag->Maquineta->Pessoa->fantasia ?? $pag->Portador->Pessoa->fantasia ?? null,
             'bandeira' => $pag->bandeira,
             'nomebandeira' => PagamentoService::BANDEIRAS[$pag->bandeira] ?? null,
             'autorizacao' => $pag->autorizacao,

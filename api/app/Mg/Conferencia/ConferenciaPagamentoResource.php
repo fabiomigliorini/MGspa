@@ -12,7 +12,10 @@ class ConferenciaPagamentoResource extends PagamentoListaResource
     public function toArray($request)
     {
         return array_merge(parent::toArray($request), [
-            'principal' => (float) $this->principal,
+            // sem sinal, como o total: o sentido vai na operacao
+            'principal' => abs((float) $this->principal),
+            // o contrario (cancelamento parcial) entra negativo na venda
+            'codpagamentoorigem' => $this->codpagamentoorigem,
             'bandeira' => $this->bandeira,
             'bandeiradescricao' => PagamentoService::BANDEIRAS[$this->bandeira] ?? null,
             'autorizacao' => $this->autorizacao,
