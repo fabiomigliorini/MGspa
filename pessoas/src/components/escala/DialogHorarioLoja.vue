@@ -66,7 +66,7 @@ watch(
     <q-card flat class="column no-wrap" style="width: 800px; max-width: 95vw">
       <q-form class="col column no-wrap" @submit.prevent="salvar()">
         <q-item-label header class="text-h6 ellipsis">
-          Horário da loja{{ descricao ? ' · ' + descricao : '' }}
+          Horário da unidade{{ descricao ? ' · ' + descricao : '' }}
         </q-item-label>
         <q-separator inset />
         <q-card-section class="col scroll">
@@ -102,7 +102,7 @@ watch(
             {{
               abreSabado
                 ? 'O rascunho da escala põe o pessoal para trabalhar no sábado.'
-                : 'Sábado é folga de todos. Para abrir num sábado, use o horário da loja na tela do dia; vale o horário de sábado acima.'
+                : 'Sábado é folga de todos. Para abrir num sábado, use o horário da unidade na tela do dia; vale o horário de sábado acima.'
             }}
           </div>
         </q-card-section>

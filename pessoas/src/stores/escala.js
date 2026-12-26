@@ -254,8 +254,8 @@ export const escalaStore = defineStore('escala', {
     salvarHorarioLoja(codunidadenegocio, dias, abresabado) {
       return this.pedir(
         () => api.put(`v1/escala/unidade/${codunidadenegocio}/horario`, { dias, abresabado }),
-        'Erro ao salvar o horário da loja',
-        'Horário da loja salvo',
+        'Erro ao salvar o horário da unidade',
+        'Horário da unidade salvo',
       )
     },
 
@@ -263,8 +263,8 @@ export const escalaStore = defineStore('escala', {
     salvarHorarioLojaData(codunidadenegocio, data, horario) {
       return this.pedir(
         () => api.post('v1/escala/abertura', { codunidadenegocio, data, horario }),
-        'Erro ao salvar o horário da loja neste dia',
-        'Horário da loja salvo neste dia',
+        'Erro ao salvar o horário da unidade neste dia',
+        'Horário da unidade salvo neste dia',
       )
     },
 
@@ -272,8 +272,8 @@ export const escalaStore = defineStore('escala', {
     excluirHorarioLojaData(codunidadenegocio, data) {
       return this.pedir(
         () => api.delete(`v1/escala/abertura/${codunidadenegocio}/${data}`),
-        'Erro ao tirar o horário da loja deste dia',
-        'Horário da loja deste dia tirado',
+        'Erro ao tirar o horário da unidade deste dia',
+        'Horário da unidade deste dia tirado',
       )
     },
 

@@ -193,7 +193,7 @@ class EscalaCadastroService
         E::autorizaEditar($codunidadenegocio);
         $trechos = EscalaDiaService::normalizaHorario($horario);
         if (empty($trechos)) {
-            throw new \Exception('Informe o horário da loja neste dia.');
+            throw new \Exception('Informe o horário da unidade neste dia.');
         }
         $abertura = EscalaAbertura::firstOrNew([
             'codunidadenegocio' => $codunidadenegocio,

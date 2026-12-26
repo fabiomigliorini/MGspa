@@ -715,7 +715,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <!-- o horário da loja no dia: o da data, o padrão ou fechada -->
                     <tr :class="u.podeeditar ? 'cursor-pointer' : ''" @click="editarLoja()">
                       <td>
-                        <div class="text-weight-medium">Loja</div>
+                        <div class="text-weight-medium">Horário da unidade</div>
                         <div class="text-caption text-grey-7 ellipsis">
                           <template v-if="u.loja.especial">horário deste dia</template>
                           <template v-else-if="!u.abre">fechada</template>

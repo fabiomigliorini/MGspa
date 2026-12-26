@@ -331,7 +331,7 @@ onMounted(carregar)
                 <!-- horas e quantos estão na loja -->
                 <div class="row items-end" :class="celular ? '' : 'no-wrap'">
                   <div class="text-caption text-grey-7" :class="celular ? 'col-12' : 'col-3'">
-                    Na loja
+                    Na unidade
                   </div>
                   <div
                     class="relative-position"
@@ -366,7 +366,7 @@ onMounted(carregar)
                   @click="editarLoja()"
                 >
                   <div class="q-pr-sm overflow-hidden" :class="celular ? 'col' : 'col-3'">
-                    <div class="text-weight-medium">Loja</div>
+                    <div class="text-weight-medium">Horário da unidade</div>
                     <div class="text-caption text-grey-7 ellipsis">
                       <template v-if="lojaFechada">não abre todo sábado</template>
                       <template v-else-if="diasemana === 6">abre todo sábado</template>
@@ -403,7 +403,9 @@ onMounted(carregar)
                     </div>
                     <q-tooltip v-if="trechos(loja).length">
                       {{ textoHorario(trechos(loja)) }}
-                      <template v-if="lojaFechada">· vale no sábado em que a loja abrir</template>
+                      <template v-if="lojaFechada"
+                        >· vale no sábado em que a unidade abrir</template
+                      >
                     </q-tooltip>
                   </div>
                   <div

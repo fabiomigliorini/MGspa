@@ -39,7 +39,7 @@ const montar = () => {
 
 const titulo = computed(() => {
   const dia = formataDiaSemana(props.data, false)
-  return `Horário da loja · ${dia}, ${formataData(props.data, 0)}`
+  return `Horário da unidade · ${dia}, ${formataData(props.data, 0)}`
 })
 
 const explicacao = computed(() => {
@@ -47,14 +47,14 @@ const explicacao = computed(() => {
   const padrao = l.padrao?.length ? textoHorario(l.padrao) : null
   if (l.especial) {
     // aberta antes de existir horário da data: abre, mas sem horário informado
-    if (!l.horario?.length) return 'A loja abre neste dia, mas sem horário informado.'
-    if (!l.abrepadrao) return 'A loja abre neste dia com este horário.'
+    if (!l.horario?.length) return 'A unidade abre neste dia, mas sem horário informado.'
+    if (!l.abrepadrao) return 'A unidade abre neste dia com este horário.'
     return padrao
       ? `Horário só deste dia. O padrão é ${padrao}.`
       : 'Horário só deste dia. Este dia da semana não tem horário padrão.'
   }
   if (l.abrepadrao) return 'Neste dia vale o padrão. Salvar troca o horário só neste dia.'
-  return 'A loja não abre neste dia. Salvar o horário abre a loja.'
+  return 'A unidade não abre neste dia. Salvar o horário abre a unidade.'
 })
 
 const salvar = async () => {
@@ -72,9 +72,9 @@ const salvar = async () => {
 const excluir = () => {
   const fecha = !props.loja?.abrepadrao
   $q.dialog({
-    title: fecha ? 'Fechar a loja' : 'Voltar ao padrão',
+    title: fecha ? 'Fechar a unidade' : 'Voltar ao padrão',
     message: fecha
-      ? 'A loja não abre neste dia e o horário dele é apagado. Continuar?'
+      ? 'A unidade não abre neste dia e o horário dele é apagado. Continuar?'
       : 'O horário deste dia é apagado e volta o padrão. Continuar?',
     cancel: true,
   }).onOk(async () => {
@@ -110,7 +110,7 @@ watch(
             v-if="loja?.especial"
             flat
             color="red-6"
-            :label="loja.abrepadrao ? 'Voltar ao padrão' : 'Fechar a loja'"
+            :label="loja.abrepadrao ? 'Voltar ao padrão' : 'Fechar a unidade'"
             :disable="sEscala.salvando"
             @click="excluir()"
           />
