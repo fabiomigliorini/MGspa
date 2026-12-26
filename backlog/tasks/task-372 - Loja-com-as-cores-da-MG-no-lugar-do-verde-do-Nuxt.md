@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-24 21:51'
-updated_date: '2026-12-26 15:55'
+updated_date: '2026-12-26 16:14'
 labels:
   - loja
 dependencies: []
@@ -29,6 +29,7 @@ Decisão do Fábio (24/12/2026): o app loja saiu com o verde do próprio Nuxt (#
 - [x] #5 Escuro com o fundo preto azulado e o mesmo azul do claro (#0053E2) nos botões, com letra branca
 - [x] #6 Papelaria e ® do logotipo no azul dos botões (#0053E2)
 - [x] #7 No escuro, o topo azul-marinho (mg-azul-900) com o logotipo original no quadro amarelo de cantos arredondados, e o Cópias e os botões do topo em cinza claro
+- [x] #8 Ícone da aba do navegador com o selo da MG no lugar do verde do Nuxt
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -51,4 +52,6 @@ Decisão do Fábio (24/12/2026): o app loja saiu com o verde do próprio Nuxt (#
 26/12: o Fábio pediu o fundo do escuro num preto azulado. Comparados lado a lado o slate de antes (#020618), o GitHub (#0D1117) e três pretos azulados no matiz da paleta (OKLCH 262): escolheu o mais azul, o Forte. main.css, .dark: página #050F26, card #0A1731, elevado #13213C, acentuado #1A2844, borda #303D55 (forte #586478); os textos continuam os do GitHub. O botão sobre o card fica com o mesmo contraste do GitHub (2,8:1). Conferido no navegador, /copias e /copias/setor/centro, claro e escuro.
 
 26/12: reaberta para o topo do escuro (AC 7). O Fábio comparou o topo amarelo, o azul-marinho com o logotipo repintado (Papelaria branco, amarelo, vermelho e azul escuros, tudo no azul do botão) e o amarelo escuro (vira verde-oliva), e escolheu o marinho com o logotipo original no quadro amarelo: um arquivo só de logotipo para os dois temas. layouts/copias.vue: o UHeader com dark:bg-primary-900 e dark:border-primary-900 (#002269, sem a linha de baixo), o logotipo com rounded-md (no claro os cantos somem no amarelo), e o Cópias e a lista do tema só text-toned, que no escuro é o cinza claro #D1D7E0 (saiu o dark:text-inverted). Conferido no navegador, /copias e /copias/setor/centro, claro e escuro.
+
+26/12: reaberta para o ícone da aba (AC 8), que ainda era o verde do Nuxt. public/favicon.ico refeito do logotipo Selo que o Fábio mandou (MG Papelaria Selo.svg): quadrado de fundo amarelo #FFEC00 com o MG #FF0000 e o Papelaria no azul #0053E2, como no logotipo do topo; sem o ®, que nesse tamanho vira um ponto. ICO com 16, 32 e 48 px. Conferido que o servidor de dev entrega o arquivo novo.
 <!-- SECTION:NOTES:END -->
