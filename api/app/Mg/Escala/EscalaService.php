@@ -4,6 +4,7 @@ namespace Mg\Escala;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Ponto\PontoDiaService;
 use Mg\Usuario\Autorizador;
 
 /**
@@ -357,7 +358,8 @@ class EscalaService
      * A linha traz os turnos (cada um no seu setor), o horario ([[entrada, saida]])
      * e o lugar do dia: o do primeiro turno, ou nenhum (o dia sem turno fica no
      * setor do cadastro). O dia sem semana nasceu da batida ou da conta: vale como
-     * publicado. Alterado = mudou depois de a semana ser publicada.
+     * publicado. Alterado = mudou depois de a semana ser publicada; o dia que a
+     * batida criou num dia sem escala não é alteração, até alguém mexer nele.
      */
     public static function diasGravados(array $codcolaboradores, Carbon $ini, Carbon $fim): array
     {
@@ -409,7 +411,8 @@ class EscalaService
                 ?? ($l->codunidadecadastro ? (int) $l->codunidadecadastro : null);
             $l->unidade = $primeiro['unidade'] ?? $l->unidadecadastro;
             unset($l->codsetorcadastro, $l->setorcadastro, $l->codunidadecadastro, $l->unidadecadastro);
-            $l->alterada = $l->publicacao && $l->alteracao && $l->alteracao > $l->publicacao;
+            $daBatida = $l->motivo === PontoDiaService::MOTIVO_BATIDA && $l->alteracao === $l->criacao;
+            $l->alterada = $l->publicacao && $l->alteracao && $l->alteracao > $l->publicacao && !$daBatida;
             $l->antecedencia = $l->alterada
                 ? (int) Carbon::parse($l->alteracao)->startOfDay()->diffInDays(Carbon::parse($l->data), false)
                 : null;
