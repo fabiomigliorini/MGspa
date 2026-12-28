@@ -49,5 +49,9 @@ const secao = computed(() => route.meta.secao)
     <UMain class="bg-muted">
       <slot />
     </UMain>
+
+    <ClientOnly>
+      <InstalarApp v-if="route.meta.instalar" />
+    </ClientOnly>
   </div>
 </template>

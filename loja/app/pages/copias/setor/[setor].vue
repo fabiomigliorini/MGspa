@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // O pedido de cópias pelo celular: o link do setor (/copias/setor/centro), o QR do totem (com o
 // código de presença) e o "Adiantar meu pedido" da senha do papel (?senha=).
-definePageMeta({ secao: { nome: 'Cópias', para: '/copias' } })
+definePageMeta({ secao: { nome: 'Cópias', para: '/copias' }, instalar: true })
 useSeoMeta({ title: 'Imprimir pelo celular · MG Papelaria' })
 
 const route = useRoute()
