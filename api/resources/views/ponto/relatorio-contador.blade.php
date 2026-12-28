@@ -1,4 +1,5 @@
-{{-- Ponto para o contador (TASK-312, TASK-316): os totais do período por pessoa, no empregador. --}}
+{{-- Ponto para o contador (TASK-312, TASK-316): os totais do período por pessoa, no empregador.
+     Primeiro o que se paga, depois o que se desconta. --}}
 <style>
   body { font-family: dejavusanscondensed; font-size: 8pt; color: #222; }
   .titulo { font-size: 13pt; font-weight: bold; }
@@ -7,6 +8,8 @@
   th { font-size: 7pt; font-weight: normal; color: #555; text-align: right; padding: 1.5mm 1mm;
        border-bottom: 0.3mm solid #222; vertical-align: bottom; }
   th.esq, td.esq { text-align: left; }
+  th.grupo { text-align: center; color: #222; font-weight: bold; border-bottom: 0.2mm solid #999; }
+  .sep { border-left: 0.3mm solid #999; }
   td { padding: 1.6mm 1mm; text-align: right; border-bottom: 0.2mm solid #ddd; }
   .nota { margin-top: 5mm; color: #555; font-size: 7.5pt; line-height: 1.5; }
   .aberto { color: #e65100; font-size: 6.5pt; }
@@ -22,17 +25,22 @@
 <table>
   <thead>
     <tr>
+      <th colspan="2" style="border-bottom:none"></th>
+      <th class="grupo sep" colspan="{{ count($percentuais) + 3 }}">A pagar</th>
+      <th class="grupo sep" colspan="4">A descontar</th>
+    </tr>
+    <tr>
       <th class="esq" style="width:14mm">Código</th>
       <th class="esq" style="width:70mm">Colaborador</th>
       @foreach($percentuais as $pct)
-      <th style="width:17mm">Hora extra {{ $pct }}%</th>
+      <th @if($loop->first) class="sep" @endif style="width:17mm">Hora extra {{ $pct }}%</th>
       @endforeach
-      <th style="width:19mm">Indenização intervalo 50%</th>
-      <th style="width:13mm">Faltas (dias)</th>
-      <th style="width:15mm">Horas falta</th>
-      <th style="width:15mm">DSR descontados</th>
+      <th @if(!$percentuais) class="sep" @endif style="width:17mm">Banco pago {{ rtrim(rtrim(number_format($convencao->percentualextra, 2, '.', ''), '0'), '.') }}%</th>
       <th style="width:17mm">Adicional noturno</th>
-      <th style="width:17mm">Banco pago {{ rtrim(rtrim(number_format($convencao->percentualextra, 2, '.', ''), '0'), '.') }}%</th>
+      <th style="width:19mm">Indenização intervalo 50%</th>
+      <th class="sep" style="width:13mm">Faltas (dias)</th>
+      <th style="width:15mm">DSR descontados</th>
+      <th style="width:15mm">Horas falta</th>
       <th style="width:19mm">Banco descontado</th>
     </tr>
   </thead>
@@ -45,14 +53,14 @@
         @if(!empty($l['aberto']))<span class="aberto">· ponto aberto</span>@endif
       </td>
       @foreach($percentuais as $pct)
-      <td>{{ $hm($l['extras'][$pct] ?? 0) }}</td>
+      <td @if($loop->first) class="sep" @endif>{{ $hm($l['extras'][$pct] ?? 0) }}</td>
       @endforeach
-      <td>{{ $hm($l['indenizacao']) }}</td>
-      <td>{{ $l['faltas'] ?: '' }}</td>
-      <td>{{ $hm($l['atrasos']) }}</td>
-      <td>{{ $l['dsr'] ?: '' }}</td>
+      <td @if(!$percentuais) class="sep" @endif>{{ $hm($l['bancopago']) }}</td>
       <td>{{ $hm($l['noturno']) }}</td>
-      <td>{{ $hm($l['bancopago']) }}</td>
+      <td>{{ $hm($l['indenizacao']) }}</td>
+      <td class="sep">{{ $l['faltas'] ?: '' }}</td>
+      <td>{{ $l['dsr'] ?: '' }}</td>
+      <td>{{ $hm($l['atrasos']) }}</td>
       <td>{{ $hm($l['bancodescontado']) }}</td>
     </tr>
     @empty
