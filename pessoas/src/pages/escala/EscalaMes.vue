@@ -735,43 +735,52 @@ onMounted(carregar)
                           </q-btn>
                         </div>
                       </td>
-                      <td
-                        v-for="(cel, i) in c.semanas"
-                        :key="i"
-                        class="cursor-pointer"
-                        :class="corCelula(cel)"
-                        @click="$router.push(rotaSemana(dados.semanas[i].inicio))"
-                      >
-                        <q-badge v-if="cel.afastamento" color="purple-5" :label="cel.afastamento" />
-                        <span v-else-if="!cel.montada" class="text-grey-5">—</span>
-                        <span v-else-if="cel.fixo" class="text-caption text-grey-6">
-                          {{ cel.folgas.map((f) => f.texto.slice(0, 3)).join(' e ') }}
-                        </span>
-                        <template v-else>
-                          <!-- a linha quebra entre uma folga e outra, nunca no meio de uma -->
-                          <span v-if="cel.folgas.length" class="text-body1">
-                            <span
-                              v-for="(p, j) in pedacosFolgas(cel)"
-                              :key="j"
-                              class="inline-block text-no-wrap q-mr-xs"
-                            >
-                              {{ p }}
-                            </span>
-                          </span>
-                          <span v-else class="text-body1">sem folga</span>
-                          <q-icon v-if="cel.alerta" name="warning" color="orange-8" class="q-ml-xs">
-                            <q-tooltip>Sem folga de segunda a sábado nesta semana</q-tooltip>
-                          </q-icon>
-                        </template>
-                        <div
-                          v-for="(a, k) in achados(c, i)"
-                          :key="k"
-                          class="text-caption text-no-wrap"
-                          :class="a.cls"
+                      <td v-for="(cel, i) in c.semanas" :key="i" :class="corCelula(cel)">
+                        <router-link
+                          :to="rotaSemana(dados.semanas[i].inicio)"
+                          class="block"
+                          style="color: inherit; text-decoration: none"
                         >
-                          <q-icon v-if="a.alerta" name="warning" size="13px" />
-                          {{ a.texto }}
-                        </div>
+                          <q-badge
+                            v-if="cel.afastamento"
+                            color="purple-5"
+                            :label="cel.afastamento"
+                          />
+                          <span v-else-if="!cel.montada" class="text-grey-5">—</span>
+                          <span v-else-if="cel.fixo" class="text-caption text-grey-6">
+                            {{ cel.folgas.map((f) => f.texto.slice(0, 3)).join(' e ') }}
+                          </span>
+                          <template v-else>
+                            <!-- a linha quebra entre uma folga e outra, nunca no meio de uma -->
+                            <span v-if="cel.folgas.length" class="text-body1">
+                              <span
+                                v-for="(p, j) in pedacosFolgas(cel)"
+                                :key="j"
+                                class="inline-block text-no-wrap q-mr-xs"
+                              >
+                                {{ p }}
+                              </span>
+                            </span>
+                            <span v-else class="text-body1">sem folga</span>
+                            <q-icon
+                              v-if="cel.alerta"
+                              name="warning"
+                              color="orange-8"
+                              class="q-ml-xs"
+                            >
+                              <q-tooltip>Sem folga de segunda a sábado nesta semana</q-tooltip>
+                            </q-icon>
+                          </template>
+                          <div
+                            v-for="(a, k) in achados(c, i)"
+                            :key="k"
+                            class="text-caption text-no-wrap"
+                            :class="a.cls"
+                          >
+                            <q-icon v-if="a.alerta" name="warning" size="13px" />
+                            {{ a.texto }}
+                          </div>
+                        </router-link>
                       </td>
                       <td class="text-center text-no-wrap">
                         <span :class="c.tiradas < c.devidas ? 'text-orange-8' : ''">

@@ -450,16 +450,20 @@ const dialogCiente = ref(false)
 const codescalaciente = ref(null)
 const qrEspelho = ref(null)
 
+// O espelho é um documento: link de verdade, para abrir em nova aba. O RH vai para o documento; o
+// próprio assina pelo mesmo link do QR code (TASK-341)
+const linkCiente = (c) => {
+  if (c.tipo === 'E') return {}
+  if (!ponto.value.proprio) return { to: { name: 'documento', params: { coddocumento: c.cod } } }
+  return c.link ? { href: c.link, target: '_blank' } : {}
+}
+
+// O que não é link: a janela do ciente da escala e o PDF do espelho que o próprio já assinou
 const abrirCiente = (c) => {
   if (c.tipo === 'E') {
     codescalaciente.value = c.cod
     dialogCiente.value = true
-  } else if (!ponto.value.proprio) {
-    router.push({ name: 'documento', params: { coddocumento: c.cod } })
-  } else if (c.link) {
-    // o espelho é um documento: o próprio assina pelo mesmo link do QR code (TASK-341)
-    window.open(c.link, '_blank')
-  } else {
+  } else if (ponto.value.proprio && !c.link) {
     sDocumento.baixarMeuPdf({ coddocumento: c.cod, titulo: c.descricao })
   }
 }
@@ -472,10 +476,9 @@ const fechouQr = (cod) => {
 const copiarMensagem = (c) => copiarMensagemAssinatura(col.value.pessoa, c.descricao, c.link)
 
 // O aviso do topo abre o primeiro que falta: a janela da escala traz todos os da escala
-const conferirCientes = () => {
-  const e = cientesPendentes.value.find((c) => c.tipo === 'E')
-  abrirCiente(e || cientesPendentes.value[0])
-}
+const primeiroCiente = computed(
+  () => cientesPendentes.value.find((c) => c.tipo === 'E') || cientesPendentes.value[0],
+)
 
 // --- banco de horas: o extrato do período ---
 
@@ -856,7 +859,8 @@ onMounted(carregar)
                   color="orange-8"
                   icon="draw"
                   label="Conferir e assinar"
-                  @click="conferirCientes()"
+                  v-bind="linkCiente(primeiroCiente)"
+                  @click="abrirCiente(primeiroCiente)"
                 />
               </div>
             </q-card>
@@ -1093,6 +1097,7 @@ onMounted(carregar)
                       v-for="c in ponto.cientes"
                       :key="c.tipo + c.cod"
                       clickable
+                      v-bind="linkCiente(c)"
                       @click="abrirCiente(c)"
                     >
                       <q-item-section avatar>
@@ -1119,7 +1124,7 @@ onMounted(carregar)
                             size="sm"
                             color="grey-7"
                             icon="content_copy"
-                            @click.stop="copiarMensagem(c)"
+                            @click.stop.prevent="copiarMensagem(c)"
                           >
                             <q-tooltip>Copiar a mensagem para o WhatsApp</q-tooltip>
                           </q-btn>
@@ -1130,7 +1135,7 @@ onMounted(carregar)
                             size="sm"
                             color="grey-7"
                             icon="qr_code_2"
-                            @click.stop="qrEspelho = c.cod"
+                            @click.stop.prevent="qrEspelho = c.cod"
                           >
                             <q-tooltip>Mostrar o QR code</q-tooltip>
                           </q-btn>
