@@ -9,6 +9,7 @@
   th.esq, td.esq { text-align: left; }
   td { padding: 1.6mm 1mm; text-align: right; border-bottom: 0.2mm solid #ddd; }
   .nota { margin-top: 5mm; color: #555; font-size: 7.5pt; line-height: 1.5; }
+  .aberto { color: #e65100; font-size: 6.5pt; }
 </style>
 
 <div class="titulo">{{ $titulo }}</div>
@@ -39,7 +40,10 @@
     @forelse($linhas as $l)
     <tr>
       <td class="esq">{{ $l['codigo'] }}</td>
-      <td class="esq">{{ mb_strimwidth($l['nome'], 0, 48, '…') }}</td>
+      <td class="esq">
+        {{ mb_strimwidth($l['nome'], 0, 48, '…') }}
+        @if(!empty($l['aberto']))<span class="aberto">· ponto aberto</span>@endif
+      </td>
       @foreach($percentuais as $pct)
       <td>{{ $hm($l['extras'][$pct] ?? 0) }}</td>
       @endforeach
@@ -58,6 +62,9 @@
 </table>
 
 <div class="nota">
+  @if(collect($linhas)->contains('aberto', true))
+    <span class="aberto" style="font-size:7.5pt">Ponto aberto</span>: o RH ainda não fechou o ponto do colaborador no período, e os totais dele podem mudar.<br>
+  @endif
   {{ $convencao->convencao }}: hora extra com {{ (float) $convencao->percentualextra }}%,
   domingo com {{ (float) $convencao->percentualdomingo }}% e feriado com {{ (float) $convencao->percentualferiado }}%.
   A indenização do intervalo é o tempo de almoço que faltou, com 50% (CLT art. 71, §4). Horas falta são as horas

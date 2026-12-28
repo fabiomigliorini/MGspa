@@ -360,9 +360,7 @@ const fechar = () => {
 const reabrir = () => {
   $q.dialog({
     title: 'Reabrir o ponto do período',
-    message:
-      'Os colaboradores continuam fechados: reabra o ponto de quem precisar corrigir. ' +
-      'O relatório do contador sai de novo depois de fechar.',
+    message: 'Os colaboradores continuam fechados: reabra o ponto de quem precisar corrigir.',
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Reabrir', color: 'primary', flat: true },
   }).onOk(async () => {
@@ -410,16 +408,9 @@ onMounted(carregar)
                 size="sm"
                 color="grey-7"
                 icon="summarize"
-                :disable="!periodo.fechado"
                 @click="escolherFilial('contador')"
               >
-                <q-tooltip>
-                  {{
-                    periodo.fechado
-                      ? 'Relatório do contador'
-                      : 'Relatório do contador: sai com o ponto fechado'
-                  }}
-                </q-tooltip>
+                <q-tooltip>Relatório do contador</q-tooltip>
               </q-btn>
               <q-btn
                 flat

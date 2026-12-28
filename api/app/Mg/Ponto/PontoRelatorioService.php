@@ -8,26 +8,24 @@ use Mpdf\Mpdf;
 
 /**
  * Relatórios do ponto para o contador (TASK-312, TASK-316): os totais do período
- * por pessoa, um PDF por filial (o empregador), com o ponto do período fechado e
- * só do gravado; e o da rescisão, só do colaborador, do início do período até a
- * rescisão, com a sobra do banco a pagar (cl. 24 G) e sem descontar o saldo
- * negativo (cl. 24 I). O período não repete quem saiu. Os percentuais da hora
- * extra são os da convenção (tblconvencao), uma coluna por percentual que teve hora.
+ * por pessoa, um PDF por filial (o empregador), do gravado com o ponto do período
+ * fechado e, aberto, dos de agora, com quem ainda não fechou marcado (TASK-380); e o
+ * da rescisão, só do colaborador, do início do período até a rescisão, com a sobra
+ * do banco a pagar (cl. 24 G) e sem descontar o saldo negativo (cl. 24 I). O período
+ * não repete quem saiu. Os percentuais da hora extra são os da convenção
+ * (tblconvencao), uma coluna por percentual que teve hora.
  */
 class PontoRelatorioService
 {
-    /** As filiais com colaborador no ponto do período fechado, para escolher o relatório. */
+    /** As filiais com colaborador no ponto do período, para escolher o relatório. */
     public static function filiais(int $codperiodo): array
     {
         PontoService::autorizaRh();
         $p = PontoService::periodoDoPonto($codperiodo);
-        if (!$p->pontofechado) {
-            return [];
-        }
         $porFilial = [];
-        foreach (PontoFechamentoService::colaboradoresGravados($codperiodo) as $lot) {
-            if (!empty($lot['codfilial'])) {
-                $porFilial[(int) $lot['codfilial']] = ($porFilial[(int) $lot['codfilial']] ?? 0) + 1;
+        foreach (static::filialDeCada($p) as $codfilial) {
+            if ($codfilial) {
+                $porFilial[$codfilial] = ($porFilial[$codfilial] ?? 0) + 1;
             }
         }
         if (!$porFilial) {
@@ -46,16 +44,9 @@ class PontoRelatorioService
     {
         PontoService::autorizaRh();
         $p = PontoService::periodoDoPonto($codperiodo);
-        abort_unless((bool) $p->pontofechado, 422, 'O relatório do contador sai com o ponto do período fechado. Feche primeiro.');
         [$ini, $fim] = PontoService::limites($p);
 
-        // só do gravado: quem estava no fechamento, na filial de quando fechou
-        $cods = [];
-        foreach (PontoFechamentoService::colaboradoresGravados($codperiodo) as $cod => $lot) {
-            if ((int) ($lot['codfilial'] ?? 0) === $codfilial) {
-                $cods[] = $cod;
-            }
-        }
+        $cods = array_keys(array_filter(static::filialDeCada($p), fn($f) => $f === $codfilial));
         $ap = PontoService::apuracoes($cods, $ini, $fim);
         $fechamentos = static::fechamentosDoBanco($cods, $ini->toDateString(), $fim->toDateString());
 
@@ -67,11 +58,32 @@ class PontoRelatorioService
                 continue;
             }
             $f = $fechamentos[$cod] ?? ['P' => 0, 'D' => 0];
-            $linhas[] = static::linha($col, $a['apuracao']['totais'], $f['P'], $f['D']);
+            $linhas[] = static::linha($col, $a['apuracao']['totais'], $f['P'], $f['D'])
+                // o ponto do colaborador ainda não fechado, como na tela do mês
+                + ['aberto' => (string) $a['ctx']['fechadoate'] < $p->fim];
         }
         usort($linhas, fn($a, $b) => strcmp($a['nome'], $b['nome']));
 
         return static::pdf('Ponto para o contador', static::filial($codfilial), $ini, $fim, $linhas, null);
+    }
+
+    /**
+     * A filial (o empregador) de cada um no ponto do período: [codcolaborador =>
+     * codfilial]. Fechado, o gravado: quem estava no fechamento, na filial de quando
+     * fechou. Aberto, os de agora, os mesmos da tela do mês (TASK-380).
+     */
+    private static function filialDeCada(object $p): array
+    {
+        if ($p->pontofechado) {
+            return array_map(fn($lot) => (int) ($lot['codfilial'] ?? 0),
+                PontoFechamentoService::colaboradoresGravados((int) $p->codperiodo));
+        }
+        [$ini, $fim] = PontoService::limites($p);
+        $ret = [];
+        foreach (PontoService::colaboradores($ini, $fim) as $c) {
+            $ret[(int) $c->codcolaborador] = (int) $c->codfilial;
+        }
+        return $ret;
     }
 
     /** O banco pago (P) e o descontado (D) nos fechamentos do banco dentro do período. */
