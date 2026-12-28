@@ -689,31 +689,5 @@ export const pontoStore = defineStore('ponto', {
         return null
       }
     },
-
-    // --- ciente do espelho ---
-
-    async ciente(codpontociente) {
-      try {
-        const ret = await api.get(`v1/ponto/ciente/${codpontociente}`)
-        return ret.data.data
-      } catch (error) {
-        notificaErro(error, 'Erro ao carregar o ciente')
-        return null
-      }
-    },
-
-    async assinarCiente(codpontociente, assinatura) {
-      this.salvando = true
-      try {
-        const ret = await api.post(`v1/ponto/ciente/${codpontociente}/assinatura`, { assinatura })
-        notificaOk('Ciente assinado')
-        return ret.data.data
-      } catch (error) {
-        notificaErro(error, 'Erro ao assinar o ciente')
-        return null
-      } finally {
-        this.salvando = false
-      }
-    },
   },
 })

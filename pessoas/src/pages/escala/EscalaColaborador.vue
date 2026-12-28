@@ -12,6 +12,7 @@ import { formataData, formataDiaSemana, formataTimestamp } from '@components/for
 import { agora, diasEntre, hoje, somaDias } from '@components/utils/datas'
 import { api } from 'src/services/api'
 import { pontoStore } from 'stores/ponto'
+import { documentoStore, copiarMensagemAssinatura } from 'src/stores/documento'
 import { segundaDaSemana } from 'src/utils/escala'
 import {
   corSaldo,
@@ -25,7 +26,7 @@ import ReguaHoras from 'components/ponto/ReguaHoras.vue'
 import ReguaPonto from 'components/ponto/ReguaPonto.vue'
 import DialogDia from 'components/escala/DialogDia.vue'
 import DialogCiente from 'components/escala/DialogCiente.vue'
-import DialogCientePonto from 'components/ponto/DialogCientePonto.vue'
+import DialogQrAssinatura from 'components/documento/DialogQrAssinatura.vue'
 
 // A escala e o ponto do colaborador no período do RH (TASK-316, #29): uma tela só para o
 // colaborador (Minha escala) e para o gerente e o RH. Muda o que cada um vê: as perguntas
@@ -36,6 +37,7 @@ const route = useRoute()
 const router = useRouter()
 const $q = useQuasar()
 const sPonto = pontoStore()
+const sDocumento = documentoStore()
 
 // /minha-escala/{codperiodo}: o colaborador de quem está logado
 const meu = computed(() => route.name === 'minhaEscala')
@@ -446,18 +448,28 @@ const abrirDia = (data) => {
 
 const dialogCiente = ref(false)
 const codescalaciente = ref(null)
-const dialogCientePonto = ref(false)
-const codpontociente = ref(null)
+const qrEspelho = ref(null)
 
 const abrirCiente = (c) => {
   if (c.tipo === 'E') {
     codescalaciente.value = c.cod
     dialogCiente.value = true
+  } else if (!ponto.value.proprio) {
+    router.push({ name: 'documento', params: { coddocumento: c.cod } })
+  } else if (c.link) {
+    // o espelho é um documento: o próprio assina pelo mesmo link do QR code (TASK-341)
+    window.open(c.link, '_blank')
   } else {
-    codpontociente.value = c.cod
-    dialogCientePonto.value = true
+    sDocumento.baixarMeuPdf({ coddocumento: c.cod, titulo: c.descricao })
   }
 }
+
+// fechou o QR code: a pessoa pode ter acabado de assinar
+const fechouQr = (cod) => {
+  if (!cod) carregar()
+}
+
+const copiarMensagem = (c) => copiarMensagemAssinatura(col.value.pessoa, c.descricao, c.link)
 
 // O aviso do topo abre o primeiro que falta: a janela da escala traz todos os da escala
 const conferirCientes = () => {
@@ -1098,6 +1110,32 @@ onMounted(carregar)
                           <template v-else>Falta assinar</template>
                         </q-item-label>
                       </q-item-section>
+                      <q-item-section v-if="c.link && !ponto.proprio" side>
+                        <div class="row items-center no-wrap">
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="content_copy"
+                            @click.stop="copiarMensagem(c)"
+                          >
+                            <q-tooltip>Copiar a mensagem para o WhatsApp</q-tooltip>
+                          </q-btn>
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            color="grey-7"
+                            icon="qr_code_2"
+                            @click.stop="qrEspelho = c.cod"
+                          >
+                            <q-tooltip>Mostrar o QR code</q-tooltip>
+                          </q-btn>
+                        </div>
+                      </q-item-section>
                     </q-item>
                     <q-item v-if="!ponto.cientes.length">
                       <q-item-section class="text-grey-7">Nenhum ciente pedido</q-item-section>
@@ -1344,11 +1382,7 @@ onMounted(carregar)
           :codescalaciente="codescalaciente"
           @assinou="carregar"
         />
-        <DialogCientePonto
-          v-model="dialogCientePonto"
-          :codpontociente="codpontociente"
-          @assinou="carregar"
-        />
+        <DialogQrAssinatura v-model="qrEspelho" @update:model-value="fechouQr" />
       </q-page>
     </template>
   </MGLayout>

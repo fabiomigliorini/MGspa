@@ -191,29 +191,43 @@ class DocumentoService
         );
         abort_if(trim(strip_tags($previa['texto'])) === '', 422, 'O modelo não tem texto.');
 
-        $documento = Documento::create([
+        return static::criar([
             'coddocumentomodelo' => $coddocumentomodelo,
             'codfilial' => $codfilial,
             'titulo' => $previa['titulo'],
             'texto' => $previa['texto'],
-            'hash' => hash('sha256', $previa['texto']),
             'integracao' => $integracao,
             'codcolaborador' => $previa['codcolaborador'],
-        ]);
+        ], $codpessoa, $previa['papel'], $termo ? $codpessoamidia : null);
+    }
+
+    /**
+     * O documento sem modelo, com o texto que o sistema monta (o espelho do ponto): $dados são
+     * codfilial, titulo, texto, integracao, codcolaborador e codperiodo. Assina-se no celular.
+     */
+    public static function emitirTexto(array $dados, int $codpessoa): Documento
+    {
+        return static::criar($dados, $codpessoa);
+    }
+
+    /** Grava o documento, com o hash do texto, e quem assina. */
+    private static function criar(array $dados, int $codpessoa, bool $papel = false, ?int $codpessoamidia = null): Documento
+    {
+        $documento = Documento::create($dados + ['hash' => hash('sha256', $dados['texto'])]);
         // à mão: só a pessoa, sem link; no celular: a pessoa pelo link e a filial por último
         DocumentoAssinatura::create([
             'coddocumento' => $documento->coddocumento,
             'ordem' => 1,
             'codpessoa' => $codpessoa,
-            'papel' => $previa['papel'],
-            'token' => $previa['papel'] ? null : (string) Str::uuid(),
-            'codpessoamidia' => $termo ? $codpessoamidia : null,
+            'papel' => $papel,
+            'token' => $papel ? null : (string) Str::uuid(),
+            'codpessoamidia' => $codpessoamidia,
         ]);
-        if (!$previa['papel']) {
+        if (!$papel) {
             DocumentoAssinatura::create([
                 'coddocumento' => $documento->coddocumento,
                 'ordem' => 2,
-                'codfilial' => $codfilial,
+                'codfilial' => $dados['codfilial'],
             ]);
         }
         return $documento;

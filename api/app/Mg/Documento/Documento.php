@@ -13,7 +13,8 @@ use Mg\Usuario\Usuario;
  * com o certificado; o PDF final fica guardado (arquivo). Cancelado guarda o motivo.
  * À mão: o arquivo é o papel assinado e digitalizado, com o hash (hasharquivo). Integração: a
  * que o documento atende (o termo de adesão), congelada na emissão. Colaborador: o contrato do
- * documento (o acordo 5x2), de onde vêm a admissão e o cargo do texto.
+ * documento (o acordo 5x2), de onde vêm a admissão e o cargo do texto. Período: o do
+ * espelho do ponto (TASK-341), que sai sem modelo, com o texto do ponto.
  */
 class Documento extends MgModel
 {
@@ -34,6 +35,7 @@ class Documento extends MgModel
         'hasharquivo',
         'integracao',
         'codcolaborador',
+        'codperiodo',
     ];
 
     // o caminho do PDF no servidor não sai em resposta nenhuma
@@ -46,6 +48,7 @@ class Documento extends MgModel
         'coddocumentomodelo' => 'integer',
         'codfilial' => 'integer',
         'codcolaborador' => 'integer',
+        'codperiodo' => 'integer',
         'cancelado' => 'datetime',
         'codusuariocancelamento' => 'integer',
         'concluido' => 'datetime',

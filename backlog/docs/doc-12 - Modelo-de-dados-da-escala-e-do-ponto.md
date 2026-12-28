@@ -123,5 +123,8 @@ fechamento) banco e dados. Fechar o período só trava (`tblperiodo.pontofechado
   fechado no período, e nada dele muda. Reabrir apaga a linha.
 - `tblperiodo.pontofechado`: só fecha com todos os que batem ponto fechados.
 - Fechar não envia o espelho: o RH envia para assinar em outro botão, com o ponto dele fechado.
+- O espelho enviado é um documento (`tbldocumento`, `integracao = 'espelho-ponto'`, com `codperiodo` e
+  `codcolaborador`), que se assina pelo QR code, pelo link ou em Meus documentos (TASK-341). Reabrir
+  o ponto cancela o que falta assinar. A `tblpontociente` saiu.
 - `tblpontoconferencia` (codunidadenegocio, data): o RH marcou o dia da unidade como conferido.
   Não trava nada.

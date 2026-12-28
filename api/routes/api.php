@@ -1738,10 +1738,6 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('colaborador/{codcolaborador}/rescisao', "{$c}@relatorioRescisao")->whereNumber('codcolaborador');
         Route::get('meu', "{$c}@meu");
 
-        // o ciente do espelho, com a assinatura
-        Route::get('ciente/{codpontociente}', "{$c}@ciente")->whereNumber('codpontociente');
-        Route::post('ciente/{codpontociente}/assinatura', "{$c}@assinarCiente")->whereNumber('codpontociente');
-
         Route::post('batida', "{$c}@incluirBatida");
         Route::delete('batida/{codbatida}', "{$c}@excluirBatida")->whereNumber('codbatida');
         Route::put('batida/{codbatida}', "{$c}@alterarBatida")->whereNumber('codbatida');

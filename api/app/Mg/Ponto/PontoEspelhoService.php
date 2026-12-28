@@ -73,6 +73,28 @@ class PontoEspelhoService
         return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
+    /**
+     * O espelho como texto do documento que o colaborador assina (TASK-341): sem a régua, com
+     * as marcações escritas, para ler no celular.
+     */
+    public static function texto(array $ponto): string
+    {
+        $dados = static::dados($ponto);
+        $dias = array_values(array_filter($ponto['dias'], fn($d) => $d['data'] >= $ponto['periodo']['inicioponto']));
+        foreach ($dias as $i => $d) {
+            $pares = array_map(fn($p) => ($p['E'] ? static::marca($p['E']) : '?') . '–'
+                . ($p['S'] ? static::marca($p['S']) : '?'), static::pares($d['batidas']));
+            $dados['linhas'][$i]['marcacoes'] = $pares ? implode('  ', $pares) : static::textoDia($d);
+            // aqui nenhuma marcação fica escondida, e o texto quebra em qualquer espaço
+            $dados['linhas'][$i]['ocorrencias'] = str_replace("\u{00A0}", ' ',
+                static::ocorrencias($d, [], $dados['dsr'][$d['data']] ?? null));
+        }
+        $dados['ajustes'] = $dados['banco']
+            ? static::extrato(array_values(array_filter($dados['banco']['extrato'], fn($l) => $l['tipo'] !== 'dia')))
+            : [];
+        return view('ponto.espelho-documento', $dados)->render();
+    }
+
     private static function dados(array $ponto): array
     {
         $col = $ponto['colaborador'];
@@ -152,6 +174,7 @@ class PontoEspelhoService
             'horas' => static::horas($ini, $fim, $largura),
             'larguraOcorrencias' => $oc,
             'linhas' => $linhas,
+            'dsr' => $dsr,
             'totais' => static::totais($ponto['totais']),
             'trabalhado' => array_sum(array_column($linhas, 'trabalhado')),
             'banco' => $banco,

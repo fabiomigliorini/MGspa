@@ -32,6 +32,9 @@ class DocumentoIntegracaoService
     const AUTORIZACAO_RESPONSAVEL = 'autorizacao-responsavel';
     const ACORDO_5X2 = 'acordo-5x2';
 
+    /** O espelho do ponto (TASK-341) não usa modelo: o texto vem do ponto. Fica fora da tela. */
+    const ESPELHO_PONTO = 'espelho-ponto';
+
     /** A idade em que a pessoa deixa de precisar da autorização do responsável. */
     const MAIORIDADE = 18;
 

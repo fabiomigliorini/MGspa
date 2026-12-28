@@ -4,6 +4,8 @@ namespace Mg\Ponto;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Documento\DocumentoIntegracaoService;
+use Mg\Documento\DocumentoService;
 use Mg\Escala\EscalaService as E;
 
 /**
@@ -196,34 +198,36 @@ class PontoVisaoService
             return null;
         }
         $c = PontoCienteService::doPeriodo((int) $p->codperiodo, $codcolaborador, $fechamento->fechado);
-        return $c ? ['codpontociente' => (int) $c->codpontociente, 'assinado' => $c->assinado] : null;
+        return $c ? ['coddocumento' => (int) $c->coddocumento, 'assinado' => $c->assinado] : null;
     }
 
     /**
-     * Os cientes do colaborador, os da escala (semana) e os do ponto (espelho do
-     * período), os pendentes primeiro: o card Meus cientes da tela do colaborador.
+     * Os cientes do colaborador, os da escala (semana) e os do ponto (o documento do
+     * espelho do período), os pendentes primeiro: o card Meus cientes da tela do colaborador.
      */
     private static function cientes(int $codcolaborador): array
     {
         $linhas = DB::select("
             SELECT * FROM (
-                (SELECT 'E' AS tipo, c.codescalaciente AS cod, c.descricao, c.assinado, c.criacao, s.inicio AS data, NULL::bigint AS codperiodo
+                (SELECT 'E' AS tipo, c.codescalaciente AS cod, c.descricao, c.assinado, c.criacao, s.inicio AS data, NULL::bigint AS codperiodo, NULL::uuid AS token
                 FROM tblescalaciente c
                 JOIN tblescalasemana s ON s.codescalasemana = c.codescalasemana
                 WHERE c.codcolaborador = :c1
                 ORDER BY c.assinado IS NULL DESC, c.criacao DESC
                 LIMIT 12)
                 UNION ALL
-                (SELECT 'P', c.codpontociente, c.descricao, c.assinado, c.criacao, p.periodoinicial::date, c.codperiodo
-                FROM tblpontociente c
-                JOIN tblperiodo p ON p.codperiodo = c.codperiodo
-                WHERE c.codcolaborador = :c2
-                ORDER BY c.assinado IS NULL DESC, c.criacao DESC
+                (SELECT 'P', d.coddocumento, d.titulo, a.assinado, d.criacao, p.periodoinicial::date, d.codperiodo, a.token
+                FROM tbldocumento d
+                JOIN tbldocumentoassinatura a ON a.coddocumento = d.coddocumento AND a.codpessoa IS NOT NULL
+                JOIN tblperiodo p ON p.codperiodo = d.codperiodo
+                WHERE d.codcolaborador = :c2 AND d.integracao = :integracao AND d.cancelado IS NULL
+                ORDER BY a.assinado IS NULL DESC, d.criacao DESC
                 LIMIT 6)
             ) x
             ORDER BY assinado IS NULL DESC, criacao DESC
             LIMIT 12
-        ", ['c1' => $codcolaborador, 'c2' => $codcolaborador]);
+        ", ['c1' => $codcolaborador, 'c2' => $codcolaborador,
+            'integracao' => DocumentoIntegracaoService::ESPELHO_PONTO]);
         return array_map(fn($l) => [
             'tipo' => $l->tipo,
             'cod' => (int) $l->cod,
@@ -232,6 +236,8 @@ class PontoVisaoService
             'criacao' => $l->criacao,
             'data' => $l->data,
             'codperiodo' => $l->codperiodo ? (int) $l->codperiodo : null,
+            // o espelho se assina pelo link do documento (TASK-341)
+            'link' => $l->token && !$l->assinado ? DocumentoService::linkDoToken($l->token) : null,
         ], $linhas);
     }
 

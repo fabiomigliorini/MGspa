@@ -35,7 +35,7 @@ use SimpleSoftwareIO\QrCode\Generator;
 class RostoConfirmacaoService
 {
     /** As operações que pedem a selfie. */
-    const OPERACOES = ['escala-ciente', 'ponto-ciente', 'documento'];
+    const OPERACOES = ['escala-ciente', 'documento'];
 
     /**
      * Assinar documento (TASK-337): quem assina não tem usuário. A selfie fica guardada

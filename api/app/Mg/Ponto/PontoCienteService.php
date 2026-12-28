@@ -3,153 +3,84 @@
 namespace Mg\Ponto;
 
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Mg\Rh\MeuPainelService;
+use Mg\Colaborador\Colaborador;
+use Mg\Documento\Documento;
+use Mg\Documento\DocumentoIntegracaoService;
+use Mg\Documento\DocumentoService;
 use Mg\Rosto\RostoConfirmacaoService;
 
 /**
- * Ciente do espelho do ponto (TASK-312, TASK-316, doc-10). Com o ponto do colaborador
- * fechado, o RH envia o espelho para ele assinar (TASK-379); se o ponto dele reabre, o
- * pedido sem assinatura cai, e depois de fechar de novo o RH envia outro.
- * Assina só o próprio colaborador, no login dele (Minha escala), com a selfie quando
- * tem rosto marcado, como o ciente da escala (TASK-320).
+ * O colaborador assina o espelho do ponto (TASK-312, TASK-379, TASK-341). Com o ponto dele
+ * fechado, o RH envia: sai um documento do módulo Documentos (integracao espelho-ponto, com o
+ * codperiodo e o codcolaborador), que ele assina no celular pelo link ou pelo QR code, sem
+ * login, ou por "Meus documentos". Se o ponto reabre, o documento sem assinatura é cancelado,
+ * e depois de fechar de novo o RH envia outro.
  */
 class PontoCienteService
 {
     /** O RH envia o espelho para o colaborador assinar, com o ponto dele fechado. */
-    public static function enviar(int $codperiodo, int $codcolaborador): void
+    public static function enviar(int $codperiodo, int $codcolaborador): Documento
     {
         PontoService::autorizaRh();
         $p = PontoService::periodoDoPonto($codperiodo);
         $f = PontoService::fechamentoDoColaborador($p, $codcolaborador);
         abort_unless($f, 422, 'Feche antes o ponto do colaborador.');
-        $c = DB::selectOne('SELECT bateponto, rescisao FROM tblcolaborador WHERE codcolaborador = :cod',
-            ['cod' => $codcolaborador]);
-        abort_unless($c && $c->bateponto, 422, 'O colaborador não bate ponto.');
-        abort_if($c->rescisao && $c->rescisao < Carbon::today()->toDateString(), 422,
+        $c = Colaborador::findOrFail($codcolaborador);
+        abort_unless($c->bateponto, 422, 'O colaborador não bate ponto.');
+        abort_if($c->rescisao && Carbon::parse($c->rescisao)->lt(Carbon::today()), 422,
             'O colaborador já saiu: não tem como assinar pelo sistema.');
         abort_if((bool) static::doPeriodo($codperiodo, $codcolaborador, $f->fechado), 422,
             'O espelho já foi enviado para o colaborador.');
         [$ini, $fim] = PontoService::limites($p);
-        DB::table('tblpontociente')->insert([
-            'codperiodo' => $codperiodo,
+        return DocumentoService::emitirTexto([
+            'codfilial' => (int) $c->codfilial,
+            'titulo' => 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y'),
+            'texto' => PontoEspelhoService::texto(PontoVisaoService::colaborador($codperiodo, $codcolaborador, false)),
+            'integracao' => DocumentoIntegracaoService::ESPELHO_PONTO,
             'codcolaborador' => $codcolaborador,
-            'descricao' => 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y'),
-            'codusuariocriacao' => Auth::id(),
-            'codusuarioalteracao' => Auth::id(),
-        ]);
+            'codperiodo' => $codperiodo,
+        ], (int) $c->codpessoa);
     }
 
-    /** Na reabertura: cai o pedido sem assinatura; o assinado fica na história. */
+    /** Na reabertura: cancela o documento sem assinatura; o assinado fica na história. */
     public static function descartarPendentes(int $codperiodo, int $codcolaborador): void
     {
-        DB::delete('
-            DELETE FROM tblpontociente WHERE codperiodo = :per AND codcolaborador = :col AND assinado IS NULL
-        ', ['per' => $codperiodo, 'col' => $codcolaborador]);
+        $documentos = Documento::where('codperiodo', $codperiodo)
+            ->where('codcolaborador', $codcolaborador)
+            ->where('integracao', DocumentoIntegracaoService::ESPELHO_PONTO)
+            ->whereNull('cancelado')
+            ->whereDoesntHave('DocumentoAssinaturaS', fn($q) => $q->whereNotNull('codpessoa')->whereNotNull('assinado'))
+            ->lockForUpdate()
+            ->get();
+        foreach ($documentos as $d) {
+            DocumentoService::cancelar($d, 'O ponto foi reaberto para corrigir. O RH envia outro espelho.');
+        }
     }
 
     /**
-     * O pedido do colaborador no período, assinado ou não, enviado depois do fechamento
-     * que vale ($fechado): o assinado antes de reabrir é de outro espelho.
+     * O documento do espelho do colaborador no período, assinado ou não, enviado depois do
+     * fechamento que vale ($fechado): o assinado antes de reabrir é de outro espelho.
      */
     public static function doPeriodo(int $codperiodo, int $codcolaborador, string $fechado): ?object
     {
         $c = DB::selectOne('
-            SELECT c.codpontociente, c.assinado, c.assinatura, c.semrosto, r.confirmado AS rostoconfirmado
-            FROM tblpontociente c
-            LEFT JOIN tblrostoconfirmacao r ON r.codrostoconfirmacao = c.codrostoconfirmacao
-            WHERE c.codperiodo = :per AND c.codcolaborador = :col AND c.criacao >= :fechado
-            ORDER BY c.codpontociente DESC
+            SELECT d.coddocumento, a.assinado, a.assinatura, r.confirmado, r.semelhanca
+            FROM tbldocumento d
+            JOIN tbldocumentoassinatura a ON a.coddocumento = d.coddocumento AND a.codpessoa IS NOT NULL
+            LEFT JOIN tblrostoconfirmacao r ON r.codrostoconfirmacao = a.codrostoconfirmacao
+            WHERE d.integracao = :integracao AND d.codperiodo = :per AND d.codcolaborador = :col
+              AND d.cancelado IS NULL AND d.criacao >= :fechado
+            ORDER BY d.coddocumento DESC
             LIMIT 1
-        ', ['per' => $codperiodo, 'col' => $codcolaborador, 'fechado' => $fechado]);
+        ', ['integracao' => DocumentoIntegracaoService::ESPELHO_PONTO, 'per' => $codperiodo, 'col' => $codcolaborador,
+            'fechado' => $fechado]);
         if ($c) {
-            // "Confirmado pelo rosto em ..." ou "Sem selfie: sem rosto marcado" (TASK-320)
-            $c->rosto = RostoConfirmacaoService::textoCiente($c->rostoconfirmado, (bool) $c->semrosto);
+            // sem rosto no cadastro, a selfie fica guardada mas não tem com o que comparar
+            $c->rosto = $c->confirmado && $c->semelhanca === null
+                ? 'Selfie em ' . Carbon::parse($c->confirmado)->format('d/m/Y H:i')
+                : RostoConfirmacaoService::textoCiente($c->confirmado, false);
         }
         return $c;
-    }
-
-    /** Os cientes que o colaborador ainda não assinou (reabrir o ponto dele os apaga). */
-    public static function pendentes(int $codcolaborador): array
-    {
-        $linhas = DB::select('
-            SELECT c.codpontociente, c.descricao, c.criacao, c.codperiodo
-            FROM tblpontociente c
-            JOIN tblperiodo p ON p.codperiodo = c.codperiodo
-            WHERE c.codcolaborador = :col AND c.assinado IS NULL
-            ORDER BY p.periodoinicial
-        ', ['col' => $codcolaborador]);
-        return array_map(fn($l) => [
-            'codpontociente' => (int) $l->codpontociente,
-            'descricao' => $l->descricao,
-            'criacao' => $l->criacao,
-            'codperiodo' => (int) $l->codperiodo,
-        ], $linhas);
-    }
-
-    /** O ciente para a janela de assinatura. */
-    public static function detalhe(PontoCiente $ciente): array
-    {
-        static::autorizaAcesso($ciente);
-        $col = $ciente->Colaborador()->with('Pessoa:codpessoa,pessoa')->first();
-        return [
-            'codpontociente' => (int) $ciente->codpontociente,
-            'codcolaborador' => (int) $ciente->codcolaborador,
-            'nome' => $col->Pessoa->pessoa ?? null,
-            'descricao' => $ciente->descricao,
-            'codperiodo' => (int) $ciente->codperiodo,
-            'assinado' => $ciente->assinado ? $ciente->assinado->format('Y-m-d H:i:s') : null,
-            'assinatura' => $ciente->assinatura,
-            'rosto' => RostoConfirmacaoService::textoCiente(
-                $ciente->RostoConfirmacao?->confirmado?->format('Y-m-d H:i:s'),
-                (bool) $ciente->semrosto
-            ),
-            // só o próprio colaborador assina, no login dele
-            'podeassinar' => !$ciente->assinado && static::proprio($ciente),
-        ];
-    }
-
-    public static function assinar(PontoCiente $ciente, string $assinatura, ?string $aparelho, ?string $ip): PontoCiente
-    {
-        abort_unless(static::proprio($ciente), 403, 'Só o próprio colaborador assina o ciente, entrando com o usuário dele.');
-        if ($ciente->assinado) {
-            throw new \Exception('Este ciente já foi assinado.');
-        }
-        $p = PontoService::periodo((int) $ciente->codperiodo);
-        if (!PontoService::fechamentoDoColaborador($p, (int) $ciente->codcolaborador)) {
-            throw new \Exception('O seu ponto foi reaberto. O RH envia o espelho de novo quando fechar.');
-        }
-        if (!str_starts_with(trim($assinatura), '<svg') || strlen($assinatura) < 80) {
-            throw new \Exception('Assine no quadro antes de confirmar.');
-        }
-        // quem tem rosto marcado não assina sem a selfie (TASK-320)
-        $rosto = RostoConfirmacaoService::exigir();
-        $ciente->assinatura = $assinatura;
-        $ciente->assinado = Carbon::now();
-        $ciente->aparelho = $aparelho ? mb_substr($aparelho, 0, 500) : null;
-        $ciente->ip = $ip;
-        $ciente->codusuarioassinatura = Auth::user()->codusuario ?? null;
-        $ciente->codrostoconfirmacao = $rosto['codrostoconfirmacao'];
-        $ciente->semrosto = $rosto['semrosto'];
-        $ciente->save();
-        return $ciente->fresh();
-    }
-
-    /** O usuário logado é o colaborador do ciente (a mesma pessoa). */
-    private static function proprio(PontoCiente $ciente): bool
-    {
-        $codpessoa = Auth::user()->codpessoa ?? null;
-        return $codpessoa && (int) $ciente->Colaborador?->codpessoa === (int) $codpessoa;
-    }
-
-    /** Ver: o próprio colaborador, ou o gerente e o RH de quem ele é. */
-    public static function autorizaAcesso(PontoCiente $ciente): void
-    {
-        $meu = MeuPainelService::resolverColaborador();
-        if ($meu && (int) $meu->codcolaborador === (int) $ciente->codcolaborador) {
-            return;
-        }
-        PontoService::autorizaAjustar((int) $ciente->codcolaborador);
     }
 }

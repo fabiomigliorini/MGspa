@@ -175,9 +175,6 @@ class PontoController extends Controller
         }
         $dados = PontoVisaoService::colaborador($codperiodo, $codcolaborador, $ajusta);
         $dados['proprio'] = $proprio;
-        if ($proprio) {
-            $dados['cientespendentes'] = PontoCienteService::pendentes($codcolaborador);
-        }
         return response()->json(['data' => $dados]);
     }
 
@@ -190,7 +187,7 @@ class PontoController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // Espelho e ciente
+    // Espelho
     // ------------------------------------------------------------------
 
     public function espelho(int $codperiodo, int $codcolaborador)
@@ -221,22 +218,6 @@ class PontoController extends Controller
         abort_unless($pontos, 422, 'Ninguém da unidade bate ponto no período.');
         usort($pontos, fn($a, $b) => strcmp($a['colaborador']['pessoa'], $b['colaborador']['pessoa']));
         return static::pdf(PontoEspelhoService::pdf($pontos), "espelhos-{$codperiodo}-{$codunidadenegocio}.pdf");
-    }
-
-    public function ciente(int $codpontociente)
-    {
-        $ciente = PontoCiente::findOrFail($codpontociente);
-        return response()->json(['data' => PontoCienteService::detalhe($ciente)]);
-    }
-
-    public function assinarCiente(int $codpontociente, Request $request)
-    {
-        // um ciente por vez: o da escala (EscalaAssinaturaRequest) exige a lista de cientes
-        $d = $request->validate(['assinatura' => 'required|string|max:200000']);
-        $ciente = PontoCiente::findOrFail($codpontociente);
-        return $this->transacao(fn() => response()->json(['data' => PontoCienteService::detalhe(
-            PontoCienteService::assinar($ciente, $d['assinatura'], $request->userAgent(), $request->ip())
-        )]));
     }
 
     // ------------------------------------------------------------------
