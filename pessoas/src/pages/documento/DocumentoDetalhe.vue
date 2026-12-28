@@ -415,7 +415,9 @@ onMounted(carregar)
                       <q-item-label style="font-family: monospace" class="ellipsis">
                         {{ documento.hash }}
                       </q-item-label>
-                      <q-item-label caption>Hash SHA-256 do texto</q-item-label>
+                      <q-item-label caption>
+                        Hash SHA-256 do {{ documento.original ? 'PDF' : 'texto' }}
+                      </q-item-label>
                     </q-item-section>
                     <q-item-section side>
                       <q-btn
@@ -478,7 +480,7 @@ onMounted(carregar)
           </div>
 
           <!-- TEXTO -->
-          <q-card flat bordered class="q-mb-md">
+          <q-card v-if="!documento.original" flat bordered class="q-mb-md">
             <q-item-label header>Texto</q-item-label>
             <q-card-section class="q-pt-none text-body2">
               <div v-html="documento.texto" />

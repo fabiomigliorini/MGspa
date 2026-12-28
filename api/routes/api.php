@@ -1142,6 +1142,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::withoutMiddleware('auth:api')->prefix('publico/{token}')->whereUuid('token')
             ->group(function () use ($p) {
                 Route::get('/', "{$p}@show")->middleware('throttle:60,1,documento-leitura');
+                Route::get('original', "{$p}@original")->middleware('throttle:60,1,documento-leitura');
                 Route::get('pdf', "{$p}@pdf")->middleware('throttle:60,1,documento-leitura');
                 Route::post('selfie', "{$p}@selfie")->middleware('throttle:20,1,documento-escrita');
                 Route::post('assinatura', "{$p}@assinar")->middleware('throttle:20,1,documento-escrita');

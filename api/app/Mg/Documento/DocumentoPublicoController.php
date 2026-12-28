@@ -57,6 +57,16 @@ class DocumentoPublicoController extends Controller
         return response()->json(['data' => DocumentoService::publico(DocumentoService::doToken($token))]);
     }
 
+    // O PDF que a pessoa vê e assina, no documento que é um PDF (o espelho do ponto)
+    public function original(string $token)
+    {
+        $documento = DocumentoService::doToken($token)->Documento;
+        return response(DocumentoService::original($documento), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . \Illuminate\Support\Str::slug($documento->titulo) . '.pdf"',
+        ]);
+    }
+
     // O PDF final, assinado: só depois de concluído
     public function pdf(string $token)
     {

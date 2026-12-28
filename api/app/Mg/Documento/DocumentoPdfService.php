@@ -11,7 +11,8 @@ use Mpdf\Mpdf;
  * O PDF do documento (TASK-337, doc-11): o texto como foi emitido e a página de evidências,
  * com cada assinatura (quem, quando, de onde, o desenho e a selfie) e o hash do texto. O PDF
  * final sai daqui e a filial assina com o certificado (DocumentoService::concluir). À mão,
- * só o texto, para imprimir e a pessoa assinar no papel.
+ * só o texto, para imprimir e a pessoa assinar no papel. O documento que é um PDF pronto (o
+ * espelho do ponto) entra como foi emitido, no lugar do texto.
  */
 class DocumentoPdfService
 {
@@ -39,6 +40,15 @@ class DocumentoPdfService
             'jSWord' => 1,
         ]);
         $mpdf->SetTitle($documento->titulo);
+        // o documento é um PDF pronto (o espelho do ponto): as páginas dele, como foram emitidas,
+        // e depois a de evidências
+        if ($documento->original) {
+            $paginas = $mpdf->setSourceFile(storage_path("app/{$documento->original}"));
+            for ($i = 1; $i <= $paginas; $i++) {
+                $mpdf->AddPage();
+                $mpdf->useTemplate($mpdf->importPage($i));
+            }
+        }
         $mpdf->WriteHTML(view('documento.pdf', [
             'documento' => $documento,
             'codigo' => formataCodigo($documento->coddocumento),

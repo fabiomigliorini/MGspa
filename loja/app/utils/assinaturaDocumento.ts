@@ -17,8 +17,9 @@ export interface DocumentoPublico {
   empresa: string
   codigo: string
   emitido: string | null
-  // HTML do modelo, montado pelo servidor
-  texto: string
+  // HTML do modelo, montado pelo servidor; nulo quando o documento é um PDF (original)
+  texto: string | null
+  original: boolean
   hash: string | null
   situacao: SituacaoDocumento
   cancelado: string | null

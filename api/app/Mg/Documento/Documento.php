@@ -14,7 +14,8 @@ use Mg\Usuario\Usuario;
  * À mão: o arquivo é o papel assinado e digitalizado, com o hash (hasharquivo). Integração: a
  * que o documento atende (o termo de adesão), congelada na emissão. Colaborador: o contrato do
  * documento (o acordo 5x2), de onde vêm a admissão e o cargo do texto. Período: o do
- * espelho do ponto (TASK-341), que sai sem modelo, com o texto do ponto.
+ * espelho do ponto (TASK-341), que sai sem modelo nem texto: é o
+ * PDF do ponto, congelado na emissão (original).
  */
 class Documento extends MgModel
 {
@@ -26,6 +27,7 @@ class Documento extends MgModel
         'codfilial',
         'titulo',
         'texto',
+        'original',
         'hash',
         'cancelado',
         'codusuariocancelamento',
@@ -38,9 +40,10 @@ class Documento extends MgModel
         'codperiodo',
     ];
 
-    // o caminho do PDF no servidor não sai em resposta nenhuma
+    // o caminho dos PDFs no servidor não sai em resposta nenhuma
     protected $hidden = [
         'arquivo',
+        'original',
     ];
 
     protected $casts = [

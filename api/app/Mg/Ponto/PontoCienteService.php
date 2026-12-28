@@ -12,10 +12,10 @@ use Mg\Rosto\RostoConfirmacaoService;
 
 /**
  * O colaborador assina o espelho do ponto (TASK-312, TASK-379, TASK-341). Com o ponto dele
- * fechado, o RH envia: sai um documento do módulo Documentos (integracao espelho-ponto, com o
- * codperiodo e o codcolaborador), que ele assina no celular pelo link ou pelo QR code, sem
- * login, ou por "Meus documentos". Se o ponto reabre, o documento sem assinatura é cancelado,
- * e depois de fechar de novo o RH envia outro.
+ * fechado, o RH envia: o PDF do espelho vira um documento do módulo Documentos (integracao
+ * espelho-ponto, com o codperiodo e o codcolaborador), que ele assina no celular pelo link ou
+ * pelo QR code, sem login, ou por "Meus documentos". Se o ponto reabre, o documento sem
+ * assinatura é cancelado, e depois de fechar de novo o RH envia outro.
  */
 class PontoCienteService
 {
@@ -33,14 +33,15 @@ class PontoCienteService
         abort_if((bool) static::doPeriodo($codperiodo, $codcolaborador, $f->fechado), 422,
             'O espelho já foi enviado para o colaborador.');
         [$ini, $fim] = PontoService::limites($p);
-        return DocumentoService::emitirTexto([
+        return DocumentoService::emitirPdf([
             'codfilial' => (int) $c->codfilial,
             'titulo' => 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y'),
-            'texto' => PontoEspelhoService::texto(PontoVisaoService::colaborador($codperiodo, $codcolaborador, false)),
             'integracao' => DocumentoIntegracaoService::ESPELHO_PONTO,
             'codcolaborador' => $codcolaborador,
             'codperiodo' => $codperiodo,
-        ], (int) $c->codpessoa);
+        ], (int) $c->codpessoa, PontoEspelhoService::pdf([
+            PontoVisaoService::colaborador($codperiodo, $codcolaborador, false),
+        ]));
     }
 
     /** Na reabertura: cancela o documento sem assinatura; o assinado fica na história. */

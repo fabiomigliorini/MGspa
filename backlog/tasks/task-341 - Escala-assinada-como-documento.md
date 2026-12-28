@@ -24,5 +24,5 @@ Fase 3 da reestruturação da escala e do ponto (doc-12). Quando o RH quiser, em
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A janela do dia não avisa mais "semana publicada: o colaborador dá o ciente" ao alterar um dia: desde a TASK-339 a alteração não pede ciente (pessoas/src/components/escala/DialogAlterarDia.vue, a legenda e o comentário do topo)
-- [x] #2 O espelho do ponto se assina como documento: Enviar para assinar emite, com o QR code e a mensagem no card Cientes, e ele aparece em Meus documentos; reabrir o ponto cancela o que falta assinar
+- [x] #2 O espelho do ponto se assina como documento: Enviar para assinar emite, com o QR code e a mensagem no card Cientes, e ele aparece em Meus documentos; a pessoa vê e assina o próprio PDF do espelho; reabrir o ponto cancela o que falta assinar
 <!-- AC:END -->

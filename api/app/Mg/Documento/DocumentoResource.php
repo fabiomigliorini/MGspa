@@ -47,6 +47,8 @@ class DocumentoResource extends JsonResource
             }
             return $item;
         });
+        // o documento é um PDF, sem texto (o espelho do ponto)
+        $ret['original'] = (bool) $this->original;
         $ret['papel'] = $this->DocumentoAssinaturaS->contains('papel', true);
         $ret['concluivel'] = DocumentoService::prontoParaConcluir($this->resource);
         // as relações saem em snake_case: no lugar delas, só o que a tela usa (acima)

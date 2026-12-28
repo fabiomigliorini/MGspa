@@ -25,5 +25,8 @@ export function useDocumento(token: string) {
   // o PDF assinado abre direto pelo endereço: o token do link é a senha
   const urlPdf = `${config.public.apiUrl}${url}/pdf`
 
-  return { documento, naoEncontrado, error, refresh, pedirSelfie, assinar, urlPdf }
+  // o PDF que a pessoa assina, no documento que é um PDF (o espelho do ponto)
+  const urlOriginal = `${config.public.apiUrl}${url}/original`
+
+  return { documento, naoEncontrado, error, refresh, pedirSelfie, assinar, urlPdf, urlOriginal }
 }

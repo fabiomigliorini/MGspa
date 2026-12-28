@@ -24,11 +24,13 @@
 </style>
 </head>
 <body>
-  @if ($cancelado)
+  @if ($cancelado && !$documento->original)
     <div class="cancelado">DOCUMENTO CANCELADO</div>
   @endif
 
+  @unless ($documento->original)
   {!! $documento->texto !!}
+  @endunless
 
   @unless ($papel)
   <pagebreak />
@@ -38,7 +40,7 @@
     <p>
       <b>{{ $documento->titulo }}</b><br>
       Documento {{ $codigo }}, emitido por {{ $empresa->pessoa }} em {{ $documento->criacao->format('d/m/Y H:i') }}.<br>
-      <span class="cinza">Hash SHA-256 do texto:</span> <span class="hash">{{ $documento->hash }}</span>
+      <span class="cinza">Hash SHA-256 do {{ $documento->original ? 'PDF' : 'texto' }}:</span> <span class="hash">{{ $documento->hash }}</span>
     </p>
     @if ($cancelado)
       <p class="cancelado">

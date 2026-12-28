@@ -2,12 +2,15 @@
 --
 -- tbldocumento.codperiodo  o período do espelho (integracao = 'espelho-ponto'), com o
 --                          codcolaborador que já existe.
+-- tbldocumento.original    o PDF que se assina, no documento sem modelo; ele não tem texto.
 -- tblpontociente           sai: o pedido e a assinatura do espelho ficam no documento. Para
 --                          sem apagar nada se houver espelho já assinado nela.
 
 BEGIN;
 
 ALTER TABLE tbldocumento ADD COLUMN IF NOT EXISTS codperiodo bigint;
+ALTER TABLE tbldocumento ADD COLUMN IF NOT EXISTS original varchar(200);
+ALTER TABLE tbldocumento ALTER COLUMN texto DROP NOT NULL;
 
 DO $$
 BEGIN

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-// Assinar documento pelo celular: o link (ou o QR code) que a empresa mandou abre o texto
-// inteiro e quem assina. Quem abriu assina com o desenho e a selfie; quando todos assinam, a
-// empresa assina por último com o certificado digital e o PDF fica aqui.
+// Assinar documento pelo celular: o link (ou o QR code) que a empresa mandou abre o documento
+// inteiro (o texto ou, no espelho do ponto, o PDF) e quem assina. Quem abriu assina com o desenho
+// e a selfie; quando todos assinam, a empresa assina por último com o certificado digital e o PDF
+// fica aqui.
 definePageMeta({ secao: { nome: 'Documentos' } })
 useSeoMeta({ title: 'Assinar documento · MG Papelaria' })
 
 const route = useRoute()
 const token = String(route.params.token)
 
-const { documento, naoEncontrado, error, refresh, pedirSelfie, assinar, urlPdf } = useDocumento(token)
+const { documento, naoEncontrado, error, refresh, pedirSelfie, assinar, urlPdf, urlOriginal } = useDocumento(token)
 
 const voce = computed(() => documento.value?.assinaturas.find(a => a.voce))
 const podeAssinar = computed(() => documento.value?.situacao === 'pendente' && !documento.value.assinado)
@@ -156,10 +157,15 @@ function selo(a: AssinaturaDocumento) {
             Documento
           </h2>
         </template>
+        <DocumentoPdf
+          v-if="documento.original"
+          :url="urlOriginal"
+        />
         <!-- o HTML do modelo, montado pelo servidor: o reset do Tailwind tira a numeração das
           listas e o tamanho das imagens, que voltam aqui -->
         <!-- eslint-disable vue/no-v-html -->
         <div
+          v-else
           class="text-sm text-highlighted [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:list-disc [&_ul]:ps-6 [&_img]:inline [&_img]:max-w-full"
           v-html="documento.texto"
         />

@@ -196,24 +196,42 @@ class DocumentoService
             'codfilial' => $codfilial,
             'titulo' => $previa['titulo'],
             'texto' => $previa['texto'],
+            'hash' => hash('sha256', $previa['texto']),
             'integracao' => $integracao,
             'codcolaborador' => $previa['codcolaborador'],
         ], $codpessoa, $previa['papel'], $termo ? $codpessoamidia : null);
     }
 
     /**
-     * O documento sem modelo, com o texto que o sistema monta (o espelho do ponto): $dados são
-     * codfilial, titulo, texto, integracao, codcolaborador e codperiodo. Assina-se no celular.
+     * O documento sem modelo, que é um PDF pronto (o espelho do ponto): a pessoa vê e assina
+     * esse PDF no celular, e o final é ele com a página de evidências. $dados são codfilial,
+     * titulo, integracao, codcolaborador e codperiodo; o hash é o do PDF.
      */
-    public static function emitirTexto(array $dados, int $codpessoa): Documento
+    public static function emitirPdf(array $dados, int $codpessoa, string $pdf): Documento
     {
-        return static::criar($dados, $codpessoa);
+        $documento = static::criar($dados + ['hash' => hash('sha256', $pdf)], $codpessoa);
+        $caminho = "documento/original-{$documento->coddocumento}.pdf";
+        $dir = storage_path('app/documento');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents(storage_path("app/{$caminho}"), $pdf);
+        $documento->update(['original' => $caminho]);
+        return $documento;
     }
 
-    /** Grava o documento, com o hash do texto, e quem assina. */
+    /** O PDF que a pessoa assina, como foi emitido, no documento sem modelo. */
+    public static function original(Documento $documento): string
+    {
+        $arquivo = storage_path("app/{$documento->original}");
+        abort_unless($documento->original && is_file($arquivo), 404, 'O documento não tem o PDF.');
+        return file_get_contents($arquivo);
+    }
+
+    /** Grava o documento e quem assina. */
     private static function criar(array $dados, int $codpessoa, bool $papel = false, ?int $codpessoamidia = null): Documento
     {
-        $documento = Documento::create($dados + ['hash' => hash('sha256', $dados['texto'])]);
+        $documento = Documento::create($dados);
         // à mão: só a pessoa, sem link; no celular: a pessoa pelo link e a filial por último
         DocumentoAssinatura::create([
             'coddocumento' => $documento->coddocumento,
@@ -400,6 +418,8 @@ class DocumentoService
             'codigo' => formataCodigo($documento->coddocumento),
             'emitido' => $documento->criacao?->format('Y-m-d H:i:s'),
             'texto' => $documento->texto,
+            // o documento é um PDF (GET .../original), sem texto
+            'original' => (bool) $documento->original,
             'hash' => $documento->hash,
             'situacao' => static::situacao($documento),
             'cancelado' => $documento->cancelado?->format('Y-m-d H:i:s'),
