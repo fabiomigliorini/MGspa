@@ -8,8 +8,6 @@ namespace Mg\Marca;
 
 use Mg\MgModel;
 use Mg\Produto\Produto;
-use Mg\Produto\ProdutoBarra;
-use Mg\Produto\ProdutoVariacao;
 use Mg\GrupoEconomico\GrupoEconomico;
 use Mg\Imagem\Imagem;
 use Mg\Midia\Midia;
@@ -106,16 +104,6 @@ class Marca extends MgModel
     public function ProdutoS()
     {
         return $this->hasMany(Produto::class, 'codmarca', 'codmarca');
-    }
-
-    public function ProdutoBarraS()
-    {
-        return $this->hasMany(ProdutoBarra::class, 'codmarca', 'codmarca');
-    }
-
-    public function ProdutoVariacaoS()
-    {
-        return $this->hasMany(ProdutoVariacao::class, 'codmarca', 'codmarca');
     }
 
 }

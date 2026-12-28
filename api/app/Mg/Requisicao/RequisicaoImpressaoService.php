@@ -73,7 +73,6 @@ class RequisicaoImpressaoService
     {
         $req->loadMissing(array_merge(RequisicaoResource::RELACOES, [
             'RequisicaoItemS.ProdutoBarra.Produto.Marca',
-            'RequisicaoItemS.ProdutoBarra.ProdutoVariacao.Marca',
         ]));
         $a5 = $formato === static::FORMATO_A5;
         $itens = $req->RequisicaoItemS->where('quantidade', '>', 0)
@@ -89,8 +88,7 @@ class RequisicaoImpressaoService
                     'unidade' => $um->sigla . ($pe ? ' C/' . intval($pe->quantidade) : ''),
                     'quantidade' => rtrim(rtrim(number_format($i->quantidade, 3, ',', '.'), '0'), ','),
                     'localizacao' => static::localizacao($req->codestoquelocalrequisitada, $pb->codprodutovariacao),
-                    // a variacao pode ter marca propria; senao, a do produto
-                    'marca' => ($pb->ProdutoVariacao->Marca ?? $pb->Produto->Marca)?->marca ?? 'Sem marca',
+                    'marca' => $pb->Produto->Marca?->marca ?? 'Sem marca',
                     'imagem' => ($a5 && $codimagem)
                         ? config('services.mglara.imagens_url') . "/{$codimagem}.jpg"
                         : null,

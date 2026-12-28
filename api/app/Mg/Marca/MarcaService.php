@@ -337,7 +337,7 @@ class MarcaService extends MgService
                 ) sld on (sld.codprodutovariacao = pv.codprodutovariacao)
             left join tblprodutoimagem pi on (pi.codprodutoimagem = coalesce(pv.codprodutoimagem, p.codprodutoimagem))
             left join tblimagem i on (i.codimagem = pi.codimagem)
-            where coalesce(pv.codmarca, p.codmarca) = {$model->codmarca}
+            where p.codmarca = {$model->codmarca}
             and p.inativo is null
             ";
 

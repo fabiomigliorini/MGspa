@@ -173,7 +173,6 @@ class ProdutoVariacaoService
         foreach ($pv_origem->ProdutoBarraS as $pb) {
             $pb->variacao = $pb->variacao ?? $pv_origem->variacao;
             $pb->referencia = $pb->referencia ?? $pv_origem->referencia;
-            $pb->codmarca = $pb->codmarca ?? $pv_origem->codmarca;
             $pb->codprodutovariacao = $codprodutovariacaodestino;
             $pb->save();
         }

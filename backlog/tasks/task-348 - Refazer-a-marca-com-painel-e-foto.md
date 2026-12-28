@@ -1,11 +1,11 @@
 ---
 id: TASK-348
 title: Refazer a marca com foto
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-20 22:21'
-updated_date: '2026-12-26 20:14'
+updated_date: '2026-12-28 20:05'
 labels:
   - estoque
 dependencies: []
@@ -37,7 +37,7 @@ Decisão do Fábio em 25/10/2026: eliminar a marca da variação; vale só a mar
 - [x] #2 O detalhe da marca mostra a quantidade de produtos (ativos, no site, inativos, sem foto) com link para a listagem de produtos filtrada pela marca, e os fornecedores da marca
 - [x] #3 A foto da marca vai para a midia, sem quebrar o Woo e o Mercos
 - [x] #4 O formulário não grava mais os campos calculados da tblmarca
-- [ ] #5 A marca da variação sai do sistema: as variações com marca própria têm destino decidido e todas as telas usam só a marca do produto (ex-TASK-259)
+- [x] #5 A marca da variação sai do sistema: as variações com marca própria têm destino decidido e todas as telas usam só a marca do produto (ex-TASK-259)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -63,4 +63,14 @@ Testes (24/12): bateria da API (~60 verificações) e das telas (47, navegador s
 26/12: testes repetidos sobre o código atual (API, telas, comando de conversão, build de produção) e a lixeira de fotos do Pessoas testada na tela com o logotipo da marca: tudo passando.
 
 26/12: o Limpar dos filtros do Saldo de estoque tinha o mesmo defeito do painel de produtos (o painel guardava o objeto antigo); corrigido no estoqueSaldoStore a pedido do Fábio, sem task nova.
+
+28/12/2026, critério #5 (decisão do Fábio): apagar as colunas tblprodutovariacao.codmarca e tblprodutobarra.codmarca, e o MGLara para de ler as duas (o MGsis está abandonado e não foi mexido). O acerto dos 11 produtos com variação de outra marca fica para o go-live, antes do deploy.
+
+O que mudou no critério #5:
+- api/database/produto_variacao_sem_marca.sql: recusa enquanto houver variação com marca diferente da do produto (diz quais produtos), refaz a vwprodutobarra só com a marca do produto e apaga as duas colunas. Saem junto os índices e chaves delas, inclusive o único (codproduto, variacao, codmarca), que não volta: já existem variações repetidas no mesmo produto. Na produção, o único objeto preso às colunas, além dos índices e chaves, é a vwprodutobarra.
+- API: ProdutoVariacao e ProdutoBarra sem codmarca nem Marca(); Marca sem ProdutoVariacaoS/ProdutoBarraS; o filtro de marca do Saldo de estoque, o comparativo de vendas e a impressão da requisição usam a marca do produto; o índice do gerador de models sem as quatro relações.
+- Estoque: a janela da variação perde o campo "Marca específica".
+- MGLara: models, formulário e listagens da variação sem marca; ProdutoBarra->Marca é sempre a do produto; filtros e relatórios do saldo pela marca do produto.
+
+Testado no dev com as colunas já apagadas: variação criada, editada e apagada pela API e pela tela (a marca enviada é ignorada); saldo filtrado por marca, comparativo de vendas e PDF da requisição (térmica e A5); no MGLara, produto, listagem por marca, formulário da variação, saldo, análise, comparativo e transferências. O físico × fiscal do MGLara não abriu no dev por falta de memória do Postgres (/dev/shm de 64 MB), sem ligação com a mudança: a consulta dele não foi mexida.
 <!-- SECTION:NOTES:END -->

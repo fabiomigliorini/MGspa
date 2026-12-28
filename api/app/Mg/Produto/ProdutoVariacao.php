@@ -12,7 +12,6 @@ use Mg\Mercos\MercosProduto;
 use Mg\Produto\ProdutoBarra;
 use Mg\Produto\ProdutoImagemProdutoVariacao;
 use Mg\Woo\WooProduto;
-use Mg\Marca\Marca;
 use Mg\Produto\Produto;
 use Mg\Produto\ProdutoImagem;
 use Mg\Usuario\Usuario;
@@ -24,7 +23,6 @@ class ProdutoVariacao extends MgModel
 
 
     protected $fillable = [
-        'codmarca',
         'codopencart',
         'codproduto',
         'codprodutoimagem',
@@ -51,7 +49,6 @@ class ProdutoVariacao extends MgModel
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codmarca' => 'integer',
         'codopencart' => 'integer',
         'codproduto' => 'integer',
         'codprodutoimagem' => 'integer',
@@ -80,11 +77,6 @@ class ProdutoVariacao extends MgModel
 
 
     // Chaves Estrangeiras
-    public function Marca()
-    {
-        return $this->belongsTo(Marca::class, 'codmarca', 'codmarca');
-    }
-
     public function Produto()
     {
         return $this->belongsTo(Produto::class, 'codproduto', 'codproduto');

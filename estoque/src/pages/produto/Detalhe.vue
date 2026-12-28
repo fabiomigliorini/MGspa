@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from 'src/utils/notify'
-import MgAutocomplete from 'src/components/MgAutocomplete.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgInputValor from '@components/MgInputValor.vue'
@@ -47,7 +46,7 @@ const varNovo = ref(true)
 
 const abrirVarNovo = () => {
   varNovo.value = true
-  varModel.value = { variacao: '', codmarca: null, referencia: '', optMarca: null }
+  varModel.value = { variacao: '', referencia: '' }
   dlgVar.value = true
 }
 const abrirVarEditar = (v) => {
@@ -55,9 +54,7 @@ const abrirVarEditar = (v) => {
   varModel.value = {
     codprodutovariacao: v.codprodutovariacao,
     variacao: v.variacao || '',
-    codmarca: v.codmarca,
     referencia: v.referencia || '',
-    optMarca: v.codmarca ? { label: v.variacao, value: v.codmarca } : null,
   }
   dlgVar.value = true
 }
@@ -65,7 +62,6 @@ const salvarVar = async () => {
   savingVar.value = true
   const payload = {
     variacao: varModel.value.variacao || null,
-    codmarca: varModel.value.codmarca || null,
     referencia: varModel.value.referencia || null,
   }
   try {
@@ -1271,13 +1267,6 @@ onMounted(async () => {
               outlined
               label="Variação (vazio = sem variação)"
               autofocus
-            />
-            <MgAutocomplete
-              v-model="varModel.codmarca"
-              endpoint="v1/marca/autocompletar"
-              search-param="marca"
-              label="Marca específica (opcional)"
-              :initial-option="varModel.optMarca"
             />
             <MgInput v-model="varModel.referencia" outlined label="Referência" maxlength="50" />
           </q-card-section>

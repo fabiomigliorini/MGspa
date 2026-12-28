@@ -33,7 +33,7 @@ class ProdutoVariacaoController extends MgController
 
         $this->validar($request, $produto, $request->all(), $pv->codprodutovariacao);
 
-        $pv->fill($request->only(['variacao', 'codmarca', 'referencia']));
+        $pv->fill($request->only(['variacao', 'referencia']));
         $pv->save();
         return new ProdutoVariacaoResource($pv->load('ProdutoBarraS'));
     }
@@ -69,11 +69,9 @@ class ProdutoVariacaoController extends MgController
 
         $request->validate([
             'variacao' => ['nullable', 'max:100', $unico],
-            'codmarca' => ['nullable', 'numeric', Rule::notIn([$produto->codmarca])],
             'referencia' => ['nullable', 'max:50'],
         ], [
             'variacao.unique' => 'Já existe esta variação neste produto',
-            'codmarca.not_in' => 'A marca da variação deve ser diferente da marca do produto',
         ]);
     }
 }

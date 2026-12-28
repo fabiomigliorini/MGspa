@@ -15,7 +15,6 @@ use Mg\Produto\Prancheta;
 use Mg\Vale\ValeModeloProdutoBarra;
 use Mg\Negocio\NegocioValeProdutoBarra;
 use Mg\Woo\WooProduto;
-use Mg\Marca\Marca;
 use Mg\Produto\Produto;
 use Mg\Produto\ProdutoEmbalagem;
 use Mg\Produto\ProdutoVariacao;
@@ -29,7 +28,6 @@ class ProdutoBarra extends MgModel
 
     protected $fillable = [
         'barras',
-        'codmarca',
         'codproduto',
         'codprodutoembalagem',
         'codprodutovariacao',
@@ -39,7 +37,6 @@ class ProdutoBarra extends MgModel
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codmarca' => 'integer',
         'codproduto' => 'integer',
         'codprodutobarra' => 'integer',
         'codprodutoembalagem' => 'integer',
@@ -51,11 +48,6 @@ class ProdutoBarra extends MgModel
 
 
     // Chaves Estrangeiras
-    public function Marca()
-    {
-        return $this->belongsTo(Marca::class, 'codmarca', 'codmarca');
-    }
-
     public function Produto()
     {
         return $this->belongsTo(Produto::class, 'codproduto', 'codproduto');

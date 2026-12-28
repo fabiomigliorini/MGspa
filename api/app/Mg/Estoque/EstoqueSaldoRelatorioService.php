@@ -133,7 +133,7 @@ class EstoqueSaldoRelatorioService
             left join tblestoquelocalprodutovariacao elpv_filial on (elpv_filial.codprodutovariacao = iq.codprodutovariacao and elpv_filial.codestoquelocal = {$filial})
             left join tblestoquesaldo es_filial on (es_filial.codestoquelocalprodutovariacao = elpv_filial.codestoquelocalprodutovariacao and es_filial.fiscal = false)
             left join tblproduto p on (p.codproduto = pv.codproduto)
-            left join tblmarca m on (m.codmarca = coalesce(pv.codmarca, p.codmarca))
+            left join tblmarca m on (m.codmarca = p.codmarca)
             {$whereSql}
             order by m.marca, p.produto, pv.variacao nulls first
         ";

@@ -2531,11 +2531,6 @@
     "classe": "ProdutoBarra",
     "arquivo": "/opt/www/MGspa/api/app/Mg/Produto/ProdutoBarra.php",
     "belongsTo": {
-      "codmarca": {
-        "tabela": "tblmarca",
-        "coluna": "codmarca",
-        "metodo": "Marca"
-      },
       "codproduto": {
         "tabela": "tblproduto",
         "coluna": "codproduto",
@@ -4544,11 +4539,6 @@
     "classe": "ProdutoVariacao",
     "arquivo": "/opt/www/MGspa/api/app/Mg/Produto/ProdutoVariacao.php",
     "belongsTo": {
-      "codmarca": {
-        "tabela": "tblmarca",
-        "coluna": "codmarca",
-        "metodo": "Marca"
-      },
       "codproduto": {
         "tabela": "tblproduto",
         "coluna": "codproduto",
@@ -4661,16 +4651,6 @@
         "tabela": "tblproduto",
         "coluna": "codmarca",
         "metodo": "ProdutoS"
-      },
-      "tblprodutobarra.codmarca": {
-        "tabela": "tblprodutobarra",
-        "coluna": "codmarca",
-        "metodo": "ProdutoBarraS"
-      },
-      "tblprodutovariacao.codmarca": {
-        "tabela": "tblprodutovariacao",
-        "coluna": "codmarca",
-        "metodo": "ProdutoVariacaoS"
       }
     }
   },

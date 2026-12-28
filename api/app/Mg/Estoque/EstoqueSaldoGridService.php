@@ -117,10 +117,7 @@ class EstoqueSaldoGridService extends MgService
             $q->where('elpv.bloco', $filtro['bloco']);
         }
         if (!empty($filtro['codmarca'])) {
-            $q->where(function ($q2) use ($filtro) {
-                $q2->where('p.codmarca', $filtro['codmarca'])
-                    ->orWhere('pv.codmarca', $filtro['codmarca']);
-            });
+            $q->where('p.codmarca', $filtro['codmarca']);
         }
 
         if (!empty($filtro['saldo']) || !empty($filtro['minimo']) || !empty($filtro['maximo'])) {
