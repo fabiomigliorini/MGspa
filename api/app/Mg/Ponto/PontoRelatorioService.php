@@ -157,9 +157,10 @@ class PontoRelatorioService
             'nome' => $col->pessoa,
             'extras' => $t['extras'],
             'indenizacao' => $t['indenizacao'],
-            'faltas' => $t['faltas'],
-            'atrasos' => $t['atrasofolha'],
-            'dsr' => $t['dsr'],
+            // o dia faltado e a conta atraso numa coluna só, como no espelho (TASK-375)
+            'atrasos' => $t['faltashoras'] + $t['atrasofolha'],
+            // em horas, como no espelho: um dia de carga por semana descontada
+            'dsr' => $t['dsrhoras'],
             'noturno' => $t['noturno'],
             'bancopago' => $bancoPago,
             'bancodescontado' => $bancoDescontado,
@@ -186,7 +187,7 @@ class PontoRelatorioService
         }
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
-            'format' => 'A4-L',
+            'format' => 'A4',
             'margin_left' => 10,
             'margin_right' => 10,
             'margin_top' => 12,

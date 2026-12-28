@@ -59,8 +59,9 @@ use Mg\Escala\EscalaService as E;
  *   dia (Lei 605/49, art. 6º): o ponto marca a falta do dia e a de um turno; o
  *   gerente ou o RH marca e desmarca (o RH em qualquer dia), enquanto o período do
  *   domingo estiver aberto. A semana desconta se algum dia estiver marcado, e vale
- *   a carga do domingo. Atraso não desconta, nem o almoço fora da escala. O dsr
- *   gravado num domingo antes da TASK-375 continua valendo.
+ *   um dia de trabalho, a carga semanal ÷ 6 (Portaria MTE 2.041/2026). Atraso não
+ *   desconta, nem o almoço fora da escala. O dsr gravado num domingo antes da
+ *   TASK-375 continua valendo.
  */
 class PontoApuracaoService
 {
@@ -1146,8 +1147,12 @@ class PontoApuracaoService
                 'marcados' => $marcados,
                 'dsr' => $dsr,
                 'sugestao' => $sugerido ? 'desconta' : null,
-                // o DSR descontado vale um dia de carga
-                'carga' => (int) static::cargaNoDia($ctx['cargos'], $domingo)['carga'],
+                // o DSR descontado vale um dia de trabalho, a carga semanal ÷ 6: os dois
+                // repousos valem um dia só, e a falta perde esse valor único (Portaria MTE
+                // 2.041/2026, arts. 11 e 12). Fechado, o gravado no domingo.
+                'carga' => $fechado && $dom
+                    ? (int) $dom['dsr']
+                    : (int) round(static::cargaNoDia($ctx['cargos'], $domingo)['carga'] * 5 / 6),
                 'fechado' => (bool) $fechado,
                 'mudou' => false,
                 'decidido' => $decididos ? $dsr : null,
