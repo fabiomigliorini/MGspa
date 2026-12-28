@@ -435,15 +435,15 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // volta à conta do ponto
+    // recalcular: apaga a correção do RH e volta à conta do ponto
     async desfazerCorrecao(codcolaborador, data) {
       this.salvando = true
       try {
         await api.delete(`v1/ponto/correcao/${codcolaborador}/${data}`)
-        notificaOk('Voltou à conta do ponto')
+        notificaOk('Recalculado')
         return true
       } catch (error) {
-        notificaErro(error, 'Erro ao voltar à conta do ponto')
+        notificaErro(error, 'Erro ao recalcular')
         return null
       } finally {
         this.salvando = false

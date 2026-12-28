@@ -440,11 +440,12 @@ Vale para quem bate ponto (`tblcolaborador.bateponto`) e tem PIS. Quem não bate
 - **Tolerância** (art. 58 e Súmula 366): só existe quando o dia tem escala. Se cada batida ficou a
   até 5 min do horário escalado, e a soma do dia não passou de 10 min, o trabalhado é o escalado.
   Passou disso, conta tudo. Sem escala não há tolerância nem atraso: conta só o total do dia.
-- **Almoço curto**: menos de 1 h numa jornada de mais de 6 h, ou menos de 15 min numa de 4 a 6 h.
-  O tempo que faltou vai à folha como indenização com 50% (art. 71, §4). Esses minutos não viram
-  saldo positivo: o saldo do dia diminui por eles, no máximo até zero.
+- **Almoço curto**: menos de 1 h numa jornada de mais de 6 h, ou menos de 15 min numa de 4 a 6 h,
+  com 15 min de tolerância nos dois limites (6:15 ainda pede 15 min). O tempo que faltou vai à
+  folha como indenização com 50% (art. 71, §4), e a hora trabalhada fica inteira no saldo
+  (TASK-379, 28/12/2026).
 - **Menos de 11 h entre uma jornada e a seguinte**: o tempo que faltou vai à folha como hora extra
-  com 60% (OJ 355) e não vira saldo positivo, pela mesma conta do almoço curto.
+  com 60% (OJ 355), e a hora trabalhada também fica inteira no saldo.
 - **Adicional noturno**: as horas entre 22h e 5h, com a hora reduzida de 52min30s (art. 73).
 - **Falta** é um dia de trabalho sem nenhuma batida, sem abono e sem atestado. Vai à folha como
   falta, e o banco não muda nesse dia.

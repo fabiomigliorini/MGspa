@@ -18,7 +18,7 @@ import {
 // do saldo (banco, hora extra por percentual da convenção, falta, atraso, abono e
 // desconsiderado) têm que somar o trabalhado menos a carga, a única recusa; os de fora
 // do saldo (adicional noturno, intervalo não feito, interjornada e DSR) o RH altera
-// livre. Grava na hora; "Usar a sugestão" volta à conta do ponto.
+// livre. Grava na hora; "Recalcular" apaga a correção e volta à conta do ponto.
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -160,7 +160,7 @@ const gravar = async () => {
   aberto.value = false
 }
 
-const usarSugestao = async () => {
+const recalcular = async () => {
   if (!(await sPonto.desfazerCorrecao(props.codcolaborador, props.data))) return
   emit('gravou')
   aberto.value = false
@@ -302,10 +302,10 @@ const semSinal = (v) => (lerHoras(v) ?? 0) >= 0 || 'Sem sinal'
           <q-btn
             v-if="corr.corrigida || corr.mudou"
             flat
-            label="Usar a sugestão"
+            label="Recalcular"
             color="primary"
             :disable="sPonto.salvando"
-            @click="usarSugestao()"
+            @click="recalcular()"
           />
           <q-space />
           <q-btn flat label="Voltar" color="grey-8" tabindex="-1" v-close-popup />

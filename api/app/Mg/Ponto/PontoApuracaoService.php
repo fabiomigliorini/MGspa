@@ -29,10 +29,11 @@ use Mg\Escala\EscalaService as E;
  *   leva a diferença para lá, a mais e a menos (TASK-379).
  * - Batida repetida (menos de 5 min da anterior): na entrada vale a primeira, na
  *   saída a segunda. O gerente ou o RH troca (desconsiderada true/false).
- * - Almoço curto (art. 71, §4): intervalo, a indenizar; o que ele deu a mais
- *   no saldo é desconsiderado. Menos de 11 h entre jornadas: interjornada, a
- *   pagar como extra; o que deu a mais no saldo também é desconsiderado. Quem faltou
- *   um dos turnos da escala não leva o intervalo de 15 min (TASK-379).
+ * - Almoço curto (art. 71, §4): intervalo, a indenizar à parte; a hora trabalhada
+ *   fica no saldo, inteira. Menos de 11 h entre jornadas: interjornada, a pagar à
+ *   parte, e a hora trabalhada também fica no saldo (TASK-379). Os limites de 4 h e
+ *   6 h têm 15 min de tolerância. Quem faltou um dos turnos da escala não leva o
+ *   intervalo de 15 min (TASK-379).
  * - Falta (dia de trabalho sem batida): falta, ou abono até as horas do atestado.
  *   Atestado de dia inteiro com batida, abono de horas e amamentação: abono até a
  *   carga; o que passar da carga no atestado de dia inteiro é desconsiderado.
@@ -85,7 +86,8 @@ class PontoApuracaoService
         'domingo' => 'Domingo sem folga',
     ];
     const INTERVALO_MAXIMO = 120; // art. 71: o intervalo de mais de 2 h pede acordo
-    const FOLGA_AVISO = 10; // intervalo e 6 h direto só avisam quando passam 10 min do limite
+    const FOLGA_AVISO = 10; // o intervalo de mais de 2 h só avisa quando passa 10 min do limite
+    const TOLERANCIA_INTERVALO = 15; // os limites de 4 h e 6 h do intervalo e o aviso de 6 h direto (TASK-379)
     const EXTRA_MAXIMA = 120;     // art. 59: até 2 h extras no dia
     const CONTINUO_MAXIMO = 360;  // art. 71: mais de 6 h pede intervalo
     const DIAS_SEGUIDOS = 7;      // OJ 410 do TST: a folga depois do 7º dia
@@ -576,37 +578,29 @@ class PontoApuracaoService
                     $rest += $a;
                 }
 
-                // almoço curto (art. 71, §4): indenizado à parte; não vira saldo. Quem faltou
-                // um dos turnos da escala, com atestado ou não, não tinha o intervalo de 15 min
-                // a fazer (TASK-379); o de mais de 6 h trabalhadas continua devido
+                // almoço curto (art. 71, §4): indenizado à parte; a hora trabalhada fica no
+                // saldo. Os limites de 4 h e 6 h têm 15 min de tolerância. Quem faltou um dos
+                // turnos da escala, com atestado ou não, não tinha o intervalo de 15 min a
+                // fazer; o de mais de 6 h trabalhadas continua devido (TASK-379)
                 $faltouTurno = $escalado && $validas && static::turnosFaltados($escalado, $pares);
-                if ($real > 360 || ($real > 240 && !$faltouTurno)) {
+                $seisHoras = $real > 360 + static::TOLERANCIA_INTERVALO;
+                if ($seisHoras || ($real > 240 + static::TOLERANCIA_INTERVALO && !$faltouTurno)) {
                     $intervalo = 0;
                     for ($i = 1; $i < count($pares); $i++) {
                         $intervalo += $pares[$i][0] - $pares[$i - 1][1];
                     }
-                    $minimo = $real > 360 ? 60 : 15;
+                    $minimo = $seisHoras ? 60 : 15;
                     $dia['intervalo'] = $intervalo;
                     if ($intervalo < $minimo) {
                         $t['intervalo'] = $minimo - $intervalo;
-                        if ($rest > 0) {
-                            $x = min($rest, $t['intervalo']);
-                            $t['desconsiderado'] += $x;
-                            $rest -= $x;
-                        }
                     }
                 }
 
-                // menos de 11 h entre jornadas: pago à parte; não vira saldo
+                // menos de 11 h entre jornadas: pago à parte; a hora trabalhada fica no saldo
                 if ($validas && $anterior && ($anterior['ultimasaida'] ?? null) !== null) {
                     $descansou = $validas[0] + 1440 - $anterior['ultimasaida'];
                     if ($descansou < static::INTERJORNADA) {
                         $t['interjornada'] = static::INTERJORNADA - $descansou;
-                        if ($rest > 0) {
-                            $x = min($rest, $t['interjornada']);
-                            $t['desconsiderado'] += $x;
-                            $rest -= $x;
-                        }
                     }
                 }
                 $t['noturno'] = $noturno;
@@ -653,7 +647,7 @@ class PontoApuracaoService
                     $direto = 0;
                     foreach ($pares as [$e, $s]) {
                         $passou = $s - $e - static::CONTINUO_MAXIMO;
-                        if ($passou > static::FOLGA_AVISO) {
+                        if ($passou > static::TOLERANCIA_INTERVALO) {
                             $direto += $passou;
                         }
                     }
