@@ -2,28 +2,19 @@
 -- e a do código de barras (tblprodutobarra.codmarca); a vwprodutobarra, que o MGLara lê,
 -- passa a usar só a marca do produto.
 --
--- Antes de rodar: acertar as variações com marca diferente da do produto. O script recusa
--- enquanto sobrar alguma e diz quais produtos são. A marca do código de barras some sem
--- conferência (decisão do Fábio, 28/12/2026).
+-- As variações com marca diferente da do produto ficam guardadas em _bkp_produtovariacaomarca,
+-- para o Fábio acertar esses produtos depois do deploy. A marca do código de barras some sem
+-- conferência (decisões do Fábio, 28/12/2026).
 
 begin;
 
-do $$
-declare
-    qtd integer;
-    produtos text;
-begin
-    select count(*), string_agg(distinct lpad(pv.codproduto::text, 6, '0'), ', ')
-      into qtd, produtos
-      from tblprodutovariacao pv
-      join tblproduto p on (p.codproduto = pv.codproduto)
-     where pv.codmarca is not null
-       and pv.codmarca <> p.codmarca;
-    if qtd > 0 then
-        raise exception '% variações com marca diferente da do produto. Acerte antes os produtos: %', qtd, produtos;
-    end if;
-end
-$$;
+drop table if exists _bkp_produtovariacaomarca;
+create table _bkp_produtovariacaomarca as
+select pv.codprodutovariacao, pv.codproduto, pv.variacao, pv.codmarca
+  from tblprodutovariacao pv
+  join tblproduto p on (p.codproduto = pv.codproduto)
+ where pv.codmarca is not null
+   and pv.codmarca <> p.codmarca;
 
 create or replace view vwprodutobarra as
 SELECT tblprodutobarra.codprodutobarra,

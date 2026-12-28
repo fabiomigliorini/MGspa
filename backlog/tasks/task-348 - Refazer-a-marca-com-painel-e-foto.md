@@ -64,10 +64,10 @@ Testes (24/12): bateria da API (~60 verificações) e das telas (47, navegador s
 
 26/12: o Limpar dos filtros do Saldo de estoque tinha o mesmo defeito do painel de produtos (o painel guardava o objeto antigo); corrigido no estoqueSaldoStore a pedido do Fábio, sem task nova.
 
-28/12/2026, critério #5 (decisão do Fábio): apagar as colunas tblprodutovariacao.codmarca e tblprodutobarra.codmarca, e o MGLara para de ler as duas (o MGsis está abandonado e não foi mexido). O acerto dos 11 produtos com variação de outra marca fica para o go-live, antes do deploy.
+28/12/2026, critério #5 (decisão do Fábio): apagar as colunas tblprodutovariacao.codmarca e tblprodutobarra.codmarca, e o MGLara para de ler as duas (o MGsis está abandonado e não foi mexido). Os 11 produtos com variação de outra marca não seguram o deploy: o script guarda essas variações em _bkp_produtovariacaomarca (codprodutovariacao, codproduto, variacao, codmarca) e o Fábio acerta os produtos depois (decisão dele, 28/12).
 
 O que mudou no critério #5:
-- api/database/produto_variacao_sem_marca.sql: recusa enquanto houver variação com marca diferente da do produto (diz quais produtos), refaz a vwprodutobarra só com a marca do produto e apaga as duas colunas. Saem junto os índices e chaves delas, inclusive o único (codproduto, variacao, codmarca), que não volta: já existem variações repetidas no mesmo produto. Na produção, o único objeto preso às colunas, além dos índices e chaves, é a vwprodutobarra.
+- api/database/produto_variacao_sem_marca.sql: guarda as variações com marca diferente da do produto em _bkp_produtovariacaomarca, refaz a vwprodutobarra só com a marca do produto e apaga as duas colunas. Saem junto os índices e chaves delas, inclusive o único (codproduto, variacao, codmarca), que não volta: já existem variações repetidas no mesmo produto. Na produção, o único objeto preso às colunas, além dos índices e chaves, é a vwprodutobarra.
 - API: ProdutoVariacao e ProdutoBarra sem codmarca nem Marca(); Marca sem ProdutoVariacaoS/ProdutoBarraS; o filtro de marca do Saldo de estoque, o comparativo de vendas e a impressão da requisição usam a marca do produto; o índice do gerador de models sem as quatro relações.
 - Estoque: a janela da variação perde o campo "Marca específica".
 - MGLara: models, formulário e listagens da variação sem marca; ProdutoBarra->Marca é sempre a do produto; filtros e relatórios do saldo pela marca do produto.
