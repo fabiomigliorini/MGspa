@@ -21,8 +21,14 @@ class MaquinetaController extends Controller
             'codmaquineta', 'texto', 'codfilial', 'codpessoa', 'integracao', 'inativo',
         ]));
         // situacao dos periodos (conferencia do cartao, M9.8)
-        $resumo = MaquinetaLoteService::resumo($maquinetas->pluck('codmaquineta')->all());
-        $maquinetas->each(fn ($m) => $m->periodos = $resumo[$m->codmaquineta] ?? null);
+        $cods = $maquinetas->pluck('codmaquineta')->all();
+        $resumo = MaquinetaLoteService::resumo($cods);
+        // as filiais dos PDVs dela: a tela mostra a maquineta nelas tambem (TASK-276)
+        $filiaisPdv = MaquinetaService::filiaisDosPdvs($cods);
+        $maquinetas->each(function ($m) use ($resumo, $filiaisPdv) {
+            $m->periodos = $resumo[$m->codmaquineta] ?? null;
+            $m->filiaispdv = $filiaisPdv[$m->codmaquineta] ?? [];
+        });
         return MaquinetaResource::collection($maquinetas);
     }
 

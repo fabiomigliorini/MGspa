@@ -133,7 +133,8 @@ class LancamentoDataService
     // nao mexe no outro. Gestor altera com o periodo aberto ou pendente;
     // operador so' com o periodo de onde sai e o para onde vai abertos (Fabio,
     // 10/10/2026). Fechado, ninguem.
-    // `$livre`: a gaveta do PDV ja' resolvida (0 = nenhuma; null = do request)
+    // `$livre`: a gaveta do PDV ja' resolvida (0 = nenhuma; null = do request);
+    // livre so' no papel de operador, o de gestor continua pedindo (TASK-276)
     private static function podePortadores(array $codportadores, ?int $livre = null, string $papel = PortadorUsuario::PAPEL_GESTOR): bool
     {
         $cods = array_unique(array_filter($codportadores));
@@ -141,6 +142,7 @@ class LancamentoDataService
             return false;
         }
         $livre ??= PortadorAutorizador::livre();
+        $livre = $papel == PortadorUsuario::PAPEL_GESTOR ? 0 : $livre;
         foreach ($cods as $cod) {
             if ($cod != $livre && !PortadorAutorizador::pode((int) $cod, $papel)) {
                 return false;

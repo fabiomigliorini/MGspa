@@ -8,7 +8,6 @@ use Mg\Anexo\FotoService;
 use Mg\Caixa\CaixaItem;
 use Mg\Caixa\CaixaItemService;
 use Mg\Caixa\CaixaService;
-use Mg\Usuario\Autorizador;
 
 /**
  * Ajuste, transferencia e item (doc-4, redefinicao do dinheiro e "Itens do
@@ -22,7 +21,8 @@ use Mg\Usuario\Autorizador;
  *   Transferencia: sai de um portador e entra no outro, duas linhas ligadas
  *   pelo par, com o mesmo estado (este service mantem as duas iguais). Nasce
  *   feita se quem registra e' gestor do destino; senao fica a confirmar ate'
- *   um gestor do destino confirmar.
+ *   um gestor do destino confirmar. Em especie, so' para um destino da lista
+ *   do portador (PortadorFluxoService, TASK-276).
  * Cancelar so' com justificativa (fica em "Mostrar cancelados"), com o
  * periodo nao fechado (nos dois lados). No contas o lancamento cai no periodo
  * da tela; o outro lado da transferencia, pela data. `$livre` = a gaveta do
@@ -284,12 +284,12 @@ class PortadorLancamentoService
         FotoService::excluir(static::DISCO_FOTO, static::pastaFoto($mov->codportadormovimento), $arquivo);
     }
 
-    // ve a foto quem opera o portador (e o caixa do PDV da gaveta) e o
-    // financeiro (conta corrente da maquineta)
+    // ve a foto quem opera o portador (e o caixa do PDV da gaveta) e quem o
+    // consulta (Financeiro, Gerente da filial; TASK-276)
     public static function mostrarFoto(PortadorMovimento $mov, string $arquivo, ?int $livre = null)
     {
         if (!static::pode($mov->Portador, PortadorUsuario::PAPEL_OPERADOR, $livre)) {
-            Autorizador::autoriza(['Administrador', 'Financeiro']);
+            PortadorAutorizador::autorizarConsultar($mov->Portador);
         }
         return FotoService::mostrar(static::DISCO_FOTO, static::pastaFoto($mov->codportadormovimento), $arquivo);
     }
@@ -344,12 +344,8 @@ class PortadorLancamentoService
         if ($valor <= 0) {
             abort(422, 'O valor da transferência precisa ser maior que zero.');
         }
-        if (!static::pode($origem, PortadorUsuario::PAPEL_OPERADOR, $livre)) {
-            PortadorAutorizador::autorizar($origem, PortadorUsuario::PAPEL_OPERADOR, 'Transferir saindo');
-        }
-        if (!static::pode($destino, PortadorUsuario::PAPEL_DEPOSITANTE, $livre)) {
-            PortadorAutorizador::autorizar($destino, PortadorUsuario::PAPEL_DEPOSITANTE, 'Transferir chegando');
-        }
+        // em especie, so' para um destino da lista (TASK-276)
+        PortadorFluxoService::autorizarTransferencia($origem, $destino, $livre);
         static::travar([$origem->codportador, $destino->codportador]);
         if ($tela) {
             $tela->refresh();

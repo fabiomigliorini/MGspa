@@ -1,8 +1,10 @@
 <script setup>
 // Transferência (doc-4, redefinição do dinheiro): não é pagamento; o saldo sai de um portador e
 // entra no outro (sangria, reforço, envio ao financeiro, depósito). Cai no período da tela, com a
-// data dentro dele (do início ao fim; aberto, até agora); o outro lado, pela data. Só os portadores
-// do usuário: destino = depositante, origem = operador. Nasce feita quando quem registra é gestor
+// data dentro dele (do início ao fim; aberto, até agora); o outro lado, pela data. As listas vêm do
+// servidor (v1/portador/{cod}/transferencia, TASK-276): em espécie, só os destinos da lista do
+// portador, sem pedir papel no destino; a origem pede operador (a gaveta do PDV, não); o banco
+// segue o papel (origem operador, destino depositante). Nasce feita quando quem registra é gestor
 // do destino; senão fica a confirmar.
 // Uma opção só no Lançar, Transferência (Sangria / Reforço): o lado não se presume (TASK-252).
 // Wizard: 1) de onde sai o dinheiro (este portador no topo); 2) para onde vai, só quando sai deste
@@ -18,12 +20,10 @@ import MgInputData from '@components/MgInputData.vue'
 import ListaOpcoes from '@components/cobranca/ListaOpcoes.vue'
 import { logo } from '@components/cobranca/logos.js'
 import { formataTimestampIso } from '@components/formatters'
-import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 import { periodoStore, limitePeriodo, dentroDoPeriodo } from '@components/stores/periodoStore'
 
 const $q = useQuasar()
 const store = periodoStore()
-const cache = useSelectCacheStore()
 const caixa = computed(() => !!store.portador?.ehCaixa)
 const este = computed(() => store.portador?.codportador)
 // a data fica dentro do período da tela (do início ao fim; aberto, até agora)
@@ -43,14 +43,14 @@ const vazio = () => ({
 })
 const form = ref(vazio())
 
-// os portadores em espécie e banco em que o usuário tem papel (o mesmo v1/select/portador do
-// MgSelectPortador): a origem pede operador, o destino depositante
-const NIVEL = { D: 1, O: 2, G: 3 }
-const portadores = ref([])
+// de onde pode vir (origens) e para onde pode ir (destinos) o dinheiro deste portador, e se pode
+// sair dele (podeSair)
+const fluxo = ref({ podeSair: false, origens: [], destinos: [] })
 const nome = (codportador) =>
   codportador === este.value
     ? store.portador?.portador
-    : portadores.value.find((p) => p.codportador === codportador)?.portador
+    : [...fluxo.value.origens, ...fluxo.value.destinos].find((p) => p.codportador === codportador)
+        ?.portador
 
 const opcao = (p) => ({
   valor: p.codportador,
@@ -60,19 +60,13 @@ const opcao = (p) => ({
   cor: 'blue-8',
 })
 
-// os outros portadores com o papel mínimo: os desta filial primeiro, depois um grupo por filial e
-// os sem filial no fim (espécie antes de banco)
-const outros = (papel) => {
+// os outros portadores da lista: os desta filial primeiro, depois um grupo por filial e os sem
+// filial no fim (espécie antes de banco)
+const outros = (lista) => {
   const codfilial = Number(store.portador?.codfilial)
   const daFilial = (p) => Number(p.codfilial) === codfilial
   const ordem = (p) => (daFilial(p) ? 0 : p.filial ? 1 : 2)
-  return portadores.value
-    .filter(
-      (p) =>
-        ['E', 'B'].includes(p.tipo) &&
-        p.codportador !== este.value &&
-        (NIVEL[p.papel] ?? 0) >= NIVEL[papel],
-    )
+  return [...lista]
     .sort(
       (a, b) =>
         ordem(a) - ordem(b) ||
@@ -94,15 +88,31 @@ const passo = ref(1)
 const cardRef = ref(null)
 const listaRef = ref(null)
 
-// passo 1: este portador no topo, sem grupo; passo 2: para onde vai (sai deste)
+// passo 1: este portador no topo (se pode sair dele), sem grupo; passo 2: para onde vai (sai
+// deste)
 const opcoesPasso = computed(() =>
   passo.value === 1
     ? [
-        { ...opcao(store.portador ?? {}), caption: caixa.value ? 'Este caixa' : 'Este portador' },
-        ...outros('O'),
+        ...(fluxo.value.podeSair
+          ? [
+              {
+                ...opcao(store.portador ?? {}),
+                caption: caixa.value ? 'Este caixa' : 'Este portador',
+              },
+            ]
+          : []),
+        ...outros(fluxo.value.origens),
       ]
-    : outros('D'),
+    : outros(fluxo.value.destinos),
 )
+
+// a lista vazia: o porquê
+const semOpcoes = computed(() => {
+  if (passo.value === 1) return 'Nenhum portador de onde você possa trazer dinheiro.'
+  return caixa.value
+    ? 'Este caixa não tem destinos. Os destinos de cada caixa ficam no cadastro do portador, com o Financeiro.'
+    : 'Nenhum portador em que você possa depositar.'
+})
 
 // o filtro do cabeçalho (só no desktop): nome, caption ou filial; zera a cada passo
 const filtro = ref('')
@@ -164,11 +174,8 @@ watch(
     form.value = vazio()
     passo.value = 1
     filtro.value = ''
-    try {
-      portadores.value = await cache.loadList('portador', 'v1/select/portador')
-    } catch {
-      portadores.value = []
-    }
+    fluxo.value = { podeSair: false, origens: [], destinos: [] }
+    fluxo.value = await store.buscarTransferencia()
   },
 )
 
@@ -262,9 +269,7 @@ async function salvar() {
             <div v-else-if="opcoesPasso.length" class="text-grey-6 text-italic q-pa-sm">
               Nada encontrado
             </div>
-            <div v-else class="text-caption text-grey-7">
-              Nenhum portador em que você possa depositar.
-            </div>
+            <div v-else class="text-caption text-grey-7">{{ semOpcoes }}</div>
           </q-card-section>
 
           <!-- PASSO 3: DATA, VALOR E OBSERVAÇÃO -->

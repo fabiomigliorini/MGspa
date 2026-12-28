@@ -8,7 +8,8 @@ use Mg\Usuario\Autorizador;
 
 /**
  * Quem confere o que o caixa movimentou (M9 doc-3): Financeiro e
- * Administrador em todas as filiais; Gerente na filial dele.
+ * Administrador em todas as filiais; Gerente na filial dele (e na maquineta
+ * ligada a um PDV da filial dele).
  */
 class ConferenciaAutorizador
 {
@@ -33,12 +34,20 @@ class ConferenciaAutorizador
     }
 
     // maquineta compartilhada aparece em todas as filiais: qualquer gerente
-    // confere
+    // confere. A ligada a PDV, tambem o gerente da filial do PDV (TASK-276)
     public static function autorizarMaquineta(\Mg\Maquineta\Maquineta $maquineta): void
     {
         if (!$maquineta->compartilhada) {
-            static::autorizar($maquineta->codfilial);
-            return;
+            if (static::pode($maquineta->codfilial)) {
+                return;
+            }
+            $dosPdvs = \Mg\Maquineta\MaquinetaService::filiaisDosPdvs([$maquineta->codmaquineta]);
+            foreach ($dosPdvs[$maquineta->codmaquineta] ?? [] as $f) {
+                if (static::pode($f['codfilial'])) {
+                    return;
+                }
+            }
+            abort(403, 'Só Financeiro, Administrador ou Gerente da filial!');
         }
         if (static::filiais() === []) {
             abort(403, 'Só Financeiro, Administrador ou Gerente!');

@@ -11,8 +11,9 @@ use Mg\Caixa\CaixaItem;
 /**
  * Ajuste, transferencia e item (doc-4, redefinicao do dinheiro): movimento do
  * portador, nao pagamento. Rotas v1/portador-movimento. Devolvem a linha e os
- * periodos afetados (R14). Com o codpdv da gaveta (PortadorAutorizador::livre),
- * o caixa do PDV transfere (sangria, reforco), lanca o bordero da maquineta e
+ * periodos afetados (R14). Na gaveta do PDV (o dispositivo do X-Pdv,
+ * PortadorAutorizador::livre), o caixa transfere (sangria, reforco, para um
+ * destino da lista da gaveta; TASK-276), lanca o bordero da maquineta e
  * cancela a transferencia a confirmar e o bordero sem validar o papel; ajuste
  * e item, so' quem opera o portador.
  */

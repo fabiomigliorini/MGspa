@@ -52,8 +52,8 @@ class PdvPagamentoService
     }
 
     // Baixa pelo PDV: pelo papel do usuario no portador da forma (o
-    // dinheiro entra = depositante; sai = operador); a gaveta do PDV so' vem
-    // pre-selecionada
+    // dinheiro entra = depositante; sai = operador); a gaveta do PDV nao pede
+    // papel (TASK-276)
     public static function baixar(Pdv $pdv, array $dados): array
     {
         $bloqueio = PagamentoTituloAutorizador::motivoBloqueioBaixa(Auth::user()->codusuario, $dados, $pdv);

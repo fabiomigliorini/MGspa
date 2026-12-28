@@ -100,10 +100,13 @@ export const periodoStore = defineStore('periodo', {
     dialogItem: false,
     dialogMaquineta: false,
     dialogUsuarios: false,
+    dialogDestinos: false,
     // o sentido escolhido no Lançar ao abrir o dialog do item: 1 (entrada) ou -1 (saída)
     sentido: null,
     // a lista de usuários do portador (cadeado)
     usuarios: [],
+    // os destinos do dinheiro do portador em espécie (TASK-276, Financeiro)
+    destinos: [],
   }),
 
   getters: {
@@ -466,6 +469,49 @@ export const periodoStore = defineStore('periodo', {
         })
         this.usuarios = data.data
         avisar(true, 'Usuários salvos')
+        return true
+      } catch (error) {
+        avisar(false, erro(error))
+        return false
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // ==== o fluxo do dinheiro (TASK-276) ====
+
+    // a janela Transferir: de onde pode vir e para onde pode ir o dinheiro deste portador, para
+    // quem está lançando ({ podeSair, origens, destinos }); no PDV, a gaveta não pede papel
+    async buscarTransferencia() {
+      try {
+        const { data } = await api.get(`v1/portador/${this.portador.codportador}/transferencia`)
+        return data.data
+      } catch (error) {
+        avisar(false, erro(error))
+        return { podeSair: false, origens: [], destinos: [] }
+      }
+    },
+
+    // a lista dos destinos do portador em espécie (o Financeiro mantém)
+    async buscarDestinos() {
+      try {
+        const { data } = await api.get(`v1/portador/${this.portador.codportador}/destino`)
+        this.destinos = data.data
+      } catch (error) {
+        this.destinos = []
+        avisar(false, erro(error))
+      }
+    },
+
+    // a lista inteira de uma vez: o servidor tira quem saiu e inclui quem entrou
+    async salvarDestinos(destinos) {
+      this.salvando = true
+      try {
+        const { data } = await api.put(`v1/portador/${this.portador.codportador}/destino`, {
+          destinos: destinos.map((d) => d.codportador),
+        })
+        this.destinos = data.data
+        avisar(true, 'Destinos salvos')
         return true
       } catch (error) {
         avisar(false, erro(error))

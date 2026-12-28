@@ -61,7 +61,7 @@ class PortadorService
     // da filial, TASK-203)
     public static function painel(?int $codfilial, bool $inativos, bool $doUsuario = true): array
     {
-        $meus = $doUsuario ? PortadorAutorizador::codportadores(PortadorUsuario::PAPEL_OPERADOR) : null;
+        $meus = $doUsuario ? PortadorAutorizador::codportadoresConsulta() : null;
         $portadores = Portador::with('Filial:codfilial,filial')
             ->when(!$inativos, fn ($q) => $q->whereNull('inativo'))
             ->when($codfilial, fn ($q) => $q->where('codfilial', $codfilial))

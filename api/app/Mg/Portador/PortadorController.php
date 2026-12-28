@@ -26,7 +26,7 @@ class PortadorController extends MgController
         return PortadorResource::collection($portadores);
     }
 
-    // so' os portadores em que o usuario e' operador ou gestor
+    // so' os portadores que o usuario consulta (PortadorAutorizador::podeConsultar)
     public function painel(Request $request)
     {
         $request->validate([

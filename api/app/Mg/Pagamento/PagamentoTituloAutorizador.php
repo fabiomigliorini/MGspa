@@ -14,7 +14,9 @@ use Mg\Usuario\UsuarioService;
 // PDV). Mexer no dinheiro e' pelo PAPEL DO USUARIO NO PORTADOR (conceito do
 // Fabio, 09/10/2026; doc-4): o dinheiro entra num portador = depositante;
 // sai, cancela ou corrige = operador; alterar data e data de antes do
-// go-live = gestor. O PDV so' pre-seleciona o portador dele, nao da' permissao.
+// go-live = gestor. Pelo negocios, a gaveta do proprio PDV nao pede papel,
+// menos o de gestor (TASK-276); o resto da forma (cartao digitado, cheque,
+// vale) continua pelo papel no portador dela.
 // O PIX QR Code e o cartao da maquininha integrada nao pedem papel, como na venda.
 // Ver a listagem continua pela filial (Admin/Financeiro/Cobranca em tudo;
 // Gerente e Caixa nas filiais deles).
@@ -63,6 +65,11 @@ class PagamentoTituloAutorizador
     public static function motivoPapel(int $codusuario, ?Portador $portador, string $papel, string $acao): ?string
     {
         if (!$portador) {
+            return null;
+        }
+        // a gaveta do PDV que esta' pedindo nao pede papel, menos o de gestor
+        // (TASK-276)
+        if ($papel != PortadorUsuario::PAPEL_GESTOR && $portador->codportador == PortadorAutorizador::livre()) {
             return null;
         }
         if (PortadorAutorizador::pode($portador->codportador, $papel, $codusuario)) {

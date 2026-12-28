@@ -1478,6 +1478,10 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // usuarios do portador e o papel de cada um (doc-4, redefinicao do dinheiro)
     Route::get('portador/{codportador}/usuario', '\Mg\Portador\PortadorUsuarioController@index')->whereNumber('codportador');
     Route::put('portador/{codportador}/usuario', '\Mg\Portador\PortadorUsuarioController@update')->whereNumber('codportador');
+    // destinos do dinheiro e a janela Transferir (TASK-276)
+    Route::get('portador/{codportador}/destino', '\Mg\Portador\PortadorFluxoController@index')->whereNumber('codportador');
+    Route::put('portador/{codportador}/destino', '\Mg\Portador\PortadorFluxoController@update')->whereNumber('codportador');
+    Route::get('portador/{codportador}/transferencia', '\Mg\Portador\PortadorFluxoController@transferencia')->whereNumber('codportador');
     // periodo do portador (doc-4): especie abre, conta, fecha (tolerancia ou
     // pendente), reabre, datas, divide, unifica; banco fecha com corte
     Route::post('portador/{codportador}/periodo/abrir', '\Mg\Portador\PortadorPeriodoController@abrir')->whereNumber('codportador');

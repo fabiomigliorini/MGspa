@@ -28,7 +28,7 @@ import { hoje, somaMeses, fimMes } from '@components/utils/datas'
 const router = useRouter()
 const $q = useQuasar()
 const store = periodoStore()
-const { portador, periodo, periodos, salvando, gestor, pdv } = storeToRefs(store)
+const { portador, periodo, periodos, salvando, gestor, pdv, pode } = storeToRefs(store)
 
 const caixa = computed(() => !!portador.value?.ehCaixa)
 const situacao = computed(() => periodo.value?.situacao)
@@ -325,8 +325,8 @@ async function fecharCorte() {
           >
             <q-tooltip>Imprimir borderô</q-tooltip>
           </q-btn>
-          <!-- desabilitado o botão não mostra a dica: ela fica no span -->
-          <span v-else-if="naoFechado">
+          <!-- desabilitado o botão não mostra a dica: ela fica no span; só quem opera -->
+          <span v-else-if="naoFechado && pode.operar">
             <q-btn
               flat
               dense

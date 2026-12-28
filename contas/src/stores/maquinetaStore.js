@@ -47,16 +47,13 @@ export const useMaquinetaStore = defineStore(
       return count
     })
 
-    // filial → adquirente → maquinetas; a compartilhada fica na filial do cadastro
+    // filial → adquirente → maquinetas; a compartilhada fica na filial do cadastro; a ligada a um
+    // PDV de outra filial (a da FDF nas cópias) aparece também na filial do PDV (TASK-276)
     const filiais = computed(() => {
       const porFilial = new Map()
-      for (const m of items.value) {
-        const f = porFilial.get(m.codfilial) ?? {
-          codfilial: m.codfilial,
-          filial: m.filial,
-          adquirentes: new Map(),
-        }
-        porFilial.set(m.codfilial, f)
+      const colocar = (codfilial, filial, m) => {
+        const f = porFilial.get(codfilial) ?? { codfilial, filial, adquirentes: new Map() }
+        porFilial.set(codfilial, f)
         const a = f.adquirentes.get(m.codpessoa) ?? {
           codpessoa: m.codpessoa,
           adquirente: m.adquirente,
@@ -65,13 +62,26 @@ export const useMaquinetaStore = defineStore(
         f.adquirentes.set(m.codpessoa, a)
         a.maquinetas.push(m)
       }
+      for (const m of items.value) {
+        colocar(m.codfilial, m.filial, m)
+        for (const fp of m.filiaispdv ?? []) colocar(fp.codfilial, fp.filial, m)
+      }
       const nome = (x) => x ?? ''
-      return [...porFilial.values()].map((f) => ({
-        ...f,
-        adquirentes: [...f.adquirentes.values()].sort((a, b) =>
-          nome(a.adquirente).localeCompare(nome(b.adquirente)),
-        ),
-      }))
+      // na ordem da filial e, dentro da adquirente, do apelido: a do PDV entra no meio
+      const ordem = (f) => f.codfilial ?? Infinity
+      return [...porFilial.values()]
+        .sort((a, b) => ordem(a) - ordem(b))
+        .map((f) => ({
+          ...f,
+          adquirentes: [...f.adquirentes.values()]
+            .sort((a, b) => nome(a.adquirente).localeCompare(nome(b.adquirente)))
+            .map((a) => ({
+              ...a,
+              maquinetas: [...a.maquinetas].sort((x, y) =>
+                nome(x.apelido).localeCompare(nome(y.apelido)),
+              ),
+            })),
+        }))
     })
 
     async function fetchItems() {

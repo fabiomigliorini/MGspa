@@ -15,8 +15,8 @@ use Mg\Usuario\Autorizador;
  * contar, fechar, reabrir, datas, dividir, unificar; banco: fechar com corte,
  * reabrir). Quem pode: o papel no portador
  * (PortadorAutorizador). O que muda devolve os periodos afetados (R14).
- * O caixa do PDV usa a mesma tela, so' com o periodo aberto da gaveta: com o
- * codpdv dela (livre), ve, abre, conta e imprime o bordero sem papel.
+ * O caixa do PDV usa a mesma tela, so' com o periodo aberto da gaveta: o
+ * dispositivo do X-Pdv (livre) ve, abre, conta e imprime o bordero sem papel.
  */
 class PortadorPeriodoController extends Controller
 {
@@ -34,14 +34,14 @@ class PortadorPeriodoController extends Controller
 
     // tela /portador/{cod}/{codperiodo}: o portador, as abas (todos os
     // periodos, sem lancamentos) e o periodo escolhido (sem ele, o ultimo).
-    // So' operador ou gestor do portador; no PDV, a gaveta dele (sem as acoes
-    // de gestor)
+    // Quem consulta o portador (PortadorAutorizador::podeConsultar); mexe so'
+    // o operador; no PDV, a gaveta dele (sem as acoes de gestor)
     public function tela(int $codportador, ?int $codportadorperiodo = null)
     {
         $portador = Portador::with(['Banco', 'Filial'])->findOrFail($codportador);
         $pdv = PortadorAutorizador::livre() == $codportador;
         if (!$pdv) {
-            PortadorAutorizador::autorizar($portador, PortadorUsuario::PAPEL_OPERADOR, 'Ver');
+            PortadorAutorizador::autorizarConsultar($portador);
         }
         $periodos = PortadorPeriodo::where('codportador', $codportador)
             ->with(['UsuarioAbertura:codusuario,usuario', 'UsuarioFechamento:codusuario,usuario'])
@@ -59,9 +59,10 @@ class PortadorPeriodoController extends Controller
             'papel' => $pdv ? PortadorUsuario::PAPEL_OPERADOR : PortadorAutorizador::papel($codportador),
             'pode' => [
                 'cadastro' => !$pdv && Autorizador::pode(['Financeiro']),
-                'operar' => true,
+                'operar' => $pdv || PortadorAutorizador::pode($codportador, PortadorUsuario::PAPEL_OPERADOR),
                 'gestor' => $gestor,
                 'usuarios' => $gestor,
+                'destinos' => !$pdv && PortadorFluxoService::podeManter($portador),
             ],
             'periodos' => PortadorPeriodoResource::collection($periodos),
             'periodo' => $periodo ? (new PortadorPeriodoResource($periodo))->comLancamentos() : null,
@@ -197,7 +198,7 @@ class PortadorPeriodoController extends Controller
     {
         $periodo = $this->periodo($id);
         if (PortadorAutorizador::livre() != $periodo->codportador) {
-            PortadorAutorizador::autorizar($periodo->Portador, PortadorUsuario::PAPEL_OPERADOR, 'Ver');
+            PortadorAutorizador::autorizarConsultar($periodo->Portador);
         }
         return $periodo;
     }

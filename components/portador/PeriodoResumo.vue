@@ -15,7 +15,7 @@ import { periodoStore } from '@components/stores/periodoStore'
 const emit = defineEmits(['contar'])
 
 const store = periodoStore()
-const { periodo, filtroOrigem } = storeToRefs(store)
+const { periodo, filtroOrigem, pode } = storeToRefs(store)
 
 const podeContar = computed(() => !!periodo.value?.contagem)
 const contado = (momento) => {
@@ -94,7 +94,7 @@ const saldoInicialSaida = computed(() =>
             </td>
             <td class="text-right">
               <q-btn
-                v-if="l.bloco"
+                v-if="l.bloco && pode.operar"
                 flat
                 dense
                 round
@@ -111,7 +111,7 @@ const saldoInicialSaida = computed(() =>
             </td>
             <td class="text-right">
               <q-btn
-                v-if="l.bloco"
+                v-if="l.bloco && pode.operar"
                 flat
                 dense
                 round

@@ -16,6 +16,45 @@ class MaquinetaService
 {
     const RELACOES = ['Filial', 'Pessoa', 'SaurusPdv'];
 
+    // a maquineta de cada PDV ativo e a filial do PDV, pelo setor
+    // (tblpdv.codsetor -> tblsetor -> tblunidadenegocio), nao pelo local de
+    // estoque: as copias usam o local da FDF (TASK-276)
+    private const SQL_PDV_FILIAL = '
+        select pdv.codmaquineta
+          from tblpdv pdv
+          join tblsetor st on (st.codsetor = pdv.codsetor)
+          join tblunidadenegocio un on (un.codunidadenegocio = st.codunidadenegocio)
+         where pdv.inativo is null
+           and pdv.codmaquineta is not null
+    ';
+
+    // {codmaquineta: [{codfilial, filial}]}: as filiais dos PDVs ativos
+    // ligados a cada maquineta, fora a filial do cadastro dela
+    public static function filiaisDosPdvs(array $codmaquinetas): array
+    {
+        $cods = array_values(array_filter(array_map('intval', $codmaquinetas)));
+        if (empty($cods)) {
+            return [];
+        }
+        $regs = DB::select('
+            select distinct pdv.codmaquineta, un.codfilial, f.filial
+              from tblpdv pdv
+              join tblsetor st on (st.codsetor = pdv.codsetor)
+              join tblunidadenegocio un on (un.codunidadenegocio = st.codunidadenegocio)
+              join tblfilial f on (f.codfilial = un.codfilial)
+              join tblmaquineta m on (m.codmaquineta = pdv.codmaquineta)
+             where pdv.inativo is null
+               and pdv.codmaquineta in (' . implode(',', $cods) . ')
+               and un.codfilial <> m.codfilial
+             order by pdv.codmaquineta, un.codfilial
+        ');
+        $ret = [];
+        foreach ($regs as $r) {
+            $ret[(int) $r->codmaquineta][] = ['codfilial' => (int) $r->codfilial, 'filial' => $r->filial];
+        }
+        return $ret;
+    }
+
     // Admin e Financeiro em qualquer filial; Gerente só na própria
     public static function podeGerenciar(?int $codfilial): bool
     {
@@ -44,10 +83,14 @@ class MaquinetaService
             });
         }
 
-        // filial: as dela e as compartilhadas (que também aparecem no PDV dela)
+        // filial: as dela, as compartilhadas (que também aparecem no PDV dela) e
+        // as ligadas a um PDV dela, pelo setor do PDV (TASK-276: a da FDF nas
+        // cópias de cada filial)
         if (!empty($filtros['codfilial'])) {
             $q->where(function ($q) use ($filtros) {
-                $q->where('codfilial', $filtros['codfilial'])->orWhere('compartilhada', true);
+                $q->where('codfilial', $filtros['codfilial'])
+                    ->orWhere('compartilhada', true)
+                    ->orWhereRaw('codmaquineta in (' . static::SQL_PDV_FILIAL . ' and un.codfilial = ?)', [$filtros['codfilial']]);
             });
         }
 

@@ -17,6 +17,7 @@ import { hoje } from '@components/utils/datas'
 import { periodoStore } from '@components/stores/periodoStore'
 import PortadorDialog from 'components/portador/PortadorDialog.vue'
 import PortadorUsuariosDialog from 'components/portador/PortadorUsuariosDialog.vue'
+import PortadorDestinosDialog from 'components/portador/PortadorDestinosDialog.vue'
 import { usePortadorStore } from 'src/stores/portadorStore'
 import { portadorTipoLabel, portadorTipoColor } from 'src/constants/portadorTipo'
 import { PERMISSOES } from 'src/constants/permissoes'
@@ -122,10 +123,13 @@ function excluir() {
   })
 }
 
-// ---- abrir novo período (espécie; só um aberto por portador): só confirma; o início quem decide
-// é o servidor ----
+// ---- abrir novo período (espécie; só um aberto por portador; quem opera o portador): só
+// confirma; o início quem decide é o servidor ----
 const podeAbrir = computed(
-  () => !!portador.value?.ehCaixa && !periodos.value.some((p) => p.situacao === 'aberto'),
+  () =>
+    !!pode.value.operar &&
+    !!portador.value?.ehCaixa &&
+    !periodos.value.some((p) => p.situacao === 'aberto'),
 )
 
 function abrirPeriodo() {
@@ -189,6 +193,18 @@ function abrirPeriodo() {
               :to="{ name: 'portador-conciliacao', params: { codportador } }"
             >
               <q-tooltip v-if="$q.screen.xs">Conciliação</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="pode.destinos"
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              icon="alt_route"
+              @click="store.dialogDestinos = true"
+            >
+              <q-tooltip>Destinos do dinheiro</q-tooltip>
             </q-btn>
             <q-btn
               v-if="pode.usuarios"
@@ -329,6 +345,7 @@ function abrirPeriodo() {
           <template v-else>
             <div class="row justify-end q-pa-sm">
               <q-btn
+                v-if="pode.operar"
                 flat
                 no-caps
                 color="primary"
@@ -357,6 +374,7 @@ function abrirPeriodo() {
     <q-inner-loading :showing="carregando" color="primary" />
 
     <PortadorUsuariosDialog />
+    <PortadorDestinosDialog />
     <PortadorDialog />
   </q-page>
 </template>
