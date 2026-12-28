@@ -154,11 +154,11 @@ class PontoVisaoService
                 'texto' => PontoApuracaoService::textoPendencia($t),
             ], $dia['pendencias'] ?? []) : [],
             'fechado' => $fechado,
-            // o DSR é do período do domingo: a marca do dia muda enquanto ele estiver aberto,
-            // pelo gerente no dia com falta, pelo RH em qualquer dia (TASK-375)
+            // a marca do DSR no dia muda com o dia e o domingo abertos (TASK-381), pelo gerente
+            // no dia com falta, pelo RH em qualquer dia (TASK-375)
             'dsrfechado' => $dsrfechado,
-            'podedsr' => $ajusta && $dia && !$dsrfechado && $dia['codpontodia'] && $dia['situacao'] !== 'fora'
-                && !$dia['futuro'] && ($dia['dsrsugerido'] || PontoService::ehRh()),
+            'podedsr' => $ajusta && $dia && !$fechado && !$dsrfechado && $dia['codpontodia']
+                && $dia['situacao'] !== 'fora' && !$dia['futuro'] && ($dia['dsrsugerido'] || PontoService::ehRh()),
             'ajusta' => $ajusta && !$fechado,
             'rh' => $ajusta && PontoService::ehRh() && !$fechado,
             'pis' => (bool) $ap['ctx']['colaborador']->pispasep,
@@ -185,6 +185,8 @@ class PontoVisaoService
             $dia = $ap['apuracao']['dias'][0] ?? null;
             if ($dia) {
                 $dia['pis'] = (bool) $ap['ctx']['colaborador']->pispasep;
+                // o cadeado ao lado do nome: o ponto dele fechado no dia (TASK-381)
+                $dia['fechado'] = $ap['ctx']['fechadoate'] && $data <= $ap['ctx']['fechadoate'];
                 $ret[$cod] = $dia;
             }
         }

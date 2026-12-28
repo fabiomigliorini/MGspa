@@ -399,8 +399,8 @@ const ignorarOcorrencia = async (o) => {
 }
 
 // a marca do DSR no dia: o ponto marca na falta do dia e na de turno; o gerente desmarca,
-// e o RH marca e desmarca em qualquer dia de trabalho, enquanto o período do domingo
-// estiver aberto
+// e o RH marca e desmarca em qualquer dia de trabalho, com o dia e o domingo abertos
+// (TASK-381); fechado, só mostra
 const mostraDsr = computed(() => {
   const d = pdia.value
   if (!d || !ponto.value) return false
@@ -1015,8 +1015,9 @@ const obrigatorio = (v) => !!v || 'Preenchimento obrigatório'
                       <q-tooltip>Voltar ao que o ponto marcou</q-tooltip>
                     </q-btn>
                     <q-toggle
+                      v-if="ponto.podedsr"
                       :model-value="pdia.descontadsr"
-                      :disable="!ponto.podedsr || sPonto.salvando"
+                      :disable="sPonto.salvando"
                       @update:model-value="(v) => decidirDsr(v)"
                     />
                   </div>

@@ -658,8 +658,13 @@ onBeforeUnmount(() => clearInterval(timer))
                         @click="abrir(p)"
                       >
                         <td style="max-width: 200px">
-                          <div class="ellipsis">
-                            <router-link :to="rotaNome(p)" class="text-primary" @click.stop>
+                          <!-- o nome encurta e os ícones ficam sempre à vista -->
+                          <div class="row items-center no-wrap">
+                            <router-link
+                              :to="rotaNome(p)"
+                              class="text-primary ellipsis"
+                              @click.stop
+                            >
                               {{ p.nome }}
                             </router-link>
                             <q-icon
@@ -670,6 +675,16 @@ onBeforeUnmount(() => clearInterval(timer))
                               class="q-ml-xs"
                             >
                               <q-tooltip>Escala alterada</q-tooltip>
+                            </q-icon>
+                            <!-- o ponto dele fechado no dia (TASK-381) -->
+                            <q-icon
+                              v-if="p.ponto?.fechado"
+                              name="lock"
+                              size="14px"
+                              color="grey-6"
+                              class="q-ml-xs"
+                            >
+                              <q-tooltip>Ponto fechado</q-tooltip>
                             </q-icon>
                           </div>
                           <div class="text-caption ellipsis">
@@ -743,6 +758,9 @@ onBeforeUnmount(() => clearInterval(timer))
                   <span class="q-ml-sm"><span class="text-italic">12:00</span> digitada à mão</span>
                   <span class="q-ml-sm">
                     <q-icon name="edit" size="12px" color="primary" /> escala alterada
+                  </span>
+                  <span class="q-ml-sm">
+                    <q-icon name="lock" size="12px" color="grey-6" /> ponto fechado
                   </span>
                   <span v-if="agora >= 0 && agora < 1440" class="q-ml-sm">
                     <span

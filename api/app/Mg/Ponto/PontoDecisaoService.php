@@ -266,9 +266,9 @@ class PontoDecisaoService
 
     /**
      * O dia desconta ou não desconta o DSR da semana, no lugar do que o ponto marcou
-     * (a falta do dia ou de um turno). A semana é do período do domingo: a marca muda
-     * enquanto ele estiver aberto, mesmo com o dia já fechado. No dia sem falta, só
-     * o RH marca (TASK-374).
+     * (a falta do dia ou de um turno). A marca muda só com o dia e o domingo da semana
+     * abertos (TASK-381): fechado, nada do período muda. No dia sem falta, só o RH
+     * marca (TASK-374).
      */
     public static function dsr(int $codcolaborador, string $data, bool $desconta): object
     {
@@ -291,14 +291,14 @@ class PontoDecisaoService
     }
 
     /**
-     * O dia apurado para marcar o DSR, com o domingo aberto: o gerente no dia com falta
-     * do dia ou de turno, o RH em qualquer dia.
+     * O dia apurado para marcar o DSR, com o dia e o domingo abertos: o gerente no dia
+     * com falta do dia ou de turno, o RH em qualquer dia.
      */
     private static function diaDoDsr(int $codcolaborador, string $data): array
     {
         $data = Carbon::parse($data)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $data);
-        PontoService::recusaDiaFechado($codcolaborador, E::segunda($data)->addDays(6)->toDateString());
+        PontoService::recusaPeriodoFechado($codcolaborador, $data, E::segunda($data)->addDays(6)->toDateString());
         $dia = static::apurado($codcolaborador, $data);
         abort_if($dia['situacao'] === 'fora' || $dia['futuro'], 422, 'Este dia não conta para o DSR.');
         abort_unless($dia['codpontodia'], 422, 'O dia não está na escala.');
