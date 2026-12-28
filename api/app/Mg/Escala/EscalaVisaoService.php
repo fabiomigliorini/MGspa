@@ -492,6 +492,8 @@ class EscalaVisaoService
         $passou = $data < Carbon::today()->toDateString();
         // o ponto do dia de cada um (TASK-316): a tela do dia é uma só para escala e ponto
         $ponto = \Mg\Ponto\PontoVisaoService::diaTodos($cols, $data);
+        // as unidades que o RH já conferiu no dia (TASK-379)
+        $conferidas = \Mg\Ponto\PontoConferenciaService::doDia($data);
         $comRelogio = array_flip(DB::table('tblrelogioponto')->whereNull('inativo')->pluck('codunidadenegocio')->all());
         $unidadesTodas = E::unidades();
         $nomeUnidade = [];
@@ -626,6 +628,7 @@ class EscalaVisaoService
                 'loja' => EscalaLojaService::naData($u, $data, $aberturas, $horariosData, $padroes),
                 'podeeditar' => E::podeEditar($cod),
                 'temrelogio' => isset($comRelogio[$cod]),
+                'conferencia' => $conferidas[$cod] ?? null,
                 'semana' => $g,
                 'setores' => $setores,
                 'trabalham' => $n['trabalham'],

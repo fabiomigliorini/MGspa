@@ -74,7 +74,7 @@ export const pontoStore = defineStore('ponto', {
       }
     },
 
-    // Só o RH; recusa com a lista de quem tem pendência
+    // Só o RH; recusa com a lista de quem falta fechar
     async fechar(codperiodo) {
       this.salvando = true
       try {
@@ -101,6 +101,71 @@ export const pontoStore = defineStore('ponto', {
         return ret.data.data
       } catch (error) {
         notificaErro(error, 'Erro ao reabrir o ponto do período')
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    // O ponto de um colaborador no período (TASK-379): fechar, reabrir e enviar o espelho
+    // para ele assinar, cada um no seu botão
+    async acaoColaborador(metodo, codperiodo, codcolaborador, acao, ok, erro) {
+      this.salvando = true
+      try {
+        await api[metodo](`v1/ponto/periodo/${codperiodo}/colaborador/${codcolaborador}/${acao}`)
+        notificaOk(ok)
+        return true
+      } catch (error) {
+        notificaErro(error, erro)
+        return null
+      } finally {
+        this.salvando = false
+      }
+    },
+
+    fecharColaborador(codperiodo, codcolaborador) {
+      return this.acaoColaborador(
+        'post',
+        codperiodo,
+        codcolaborador,
+        'fechado',
+        'Ponto do colaborador fechado',
+        'Erro ao fechar o ponto do colaborador',
+      )
+    },
+
+    reabrirColaborador(codperiodo, codcolaborador) {
+      return this.acaoColaborador(
+        'delete',
+        codperiodo,
+        codcolaborador,
+        'fechado',
+        'Ponto do colaborador reaberto',
+        'Erro ao reabrir o ponto do colaborador',
+      )
+    },
+
+    enviarCiente(codperiodo, codcolaborador) {
+      return this.acaoColaborador(
+        'post',
+        codperiodo,
+        codcolaborador,
+        'ciente',
+        'Espelho enviado para o colaborador assinar',
+        'Erro ao enviar o espelho',
+      )
+    },
+
+    // O dia conferido pelo RH, por unidade: só a marca, não trava nada (TASK-379)
+    async conferirDia(codunidadenegocio, data, conferido) {
+      this.salvando = true
+      try {
+        const url = `v1/ponto/unidade/${codunidadenegocio}/dia/${data}/conferido`
+        await (conferido ? api.post(url) : api.delete(url))
+        notificaOk(conferido ? 'Dia conferido' : 'Dia não está mais conferido')
+        return true
+      } catch (error) {
+        notificaErro(error, 'Erro ao marcar o dia')
         return null
       } finally {
         this.salvando = false

@@ -86,9 +86,11 @@ class PontoEspelhoService
         $padrao = E::horariosPadrao([$col['codcolaborador']])[$col['codcolaborador']] ?? [];
 
         $periodo = $ponto['periodo'];
-        $fechado = (bool) $periodo['fechado'];
+        // o ponto do colaborador fechado, por ele ou com o período (TASK-379)
+        $fechado = (bool) $ponto['fechamento'];
         $ciente = $fechado
-            ? PontoCienteService::doPeriodo((int) $periodo['codperiodo'], (int) $col['codcolaborador'])
+            ? PontoCienteService::doPeriodo((int) $periodo['codperiodo'], (int) $col['codcolaborador'],
+                $ponto['fechamento']['fechado'])
             : null;
         $banco = $col['bancohoras'] && $ponto['banco'] ? $ponto['banco'] : null;
 

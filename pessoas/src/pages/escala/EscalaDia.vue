@@ -1,10 +1,8 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useQuasar } from 'quasar'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
-import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
@@ -40,11 +38,10 @@ import ReguaHoras from 'components/ponto/ReguaHoras.vue'
 // Diário: a régua de cada um com a escala no fundo e as batidas por cima, e as contas do
 // dia (Trab., Saldo, Extra, Atraso) com os totais no cabeçalho. Quem folga, está afastado
 // ou ainda não tem escala fica na linha do próprio setor. A barra abre a janela do dia
-// (ou a diária); o nome, a tela do colaborador. O RH digita as batidas que faltam aqui.
+// (ou a diária); o nome, a tela do colaborador. O RH marca o dia conferido.
 
 const route = useRoute()
 const router = useRouter()
-const $q = useQuasar()
 const user = useAuthStore()
 const sEscala = escalaStore()
 const sPonto = pontoStore()
@@ -248,7 +245,6 @@ const ocorrencia = (p) => {
 }
 
 const classeLinha = (p) => {
-  if (editando.value === chave(p)) return 'bg-yellow-1'
   if (p.afastamento) return 'bg-purple-1'
   if (p.ausencia === 'Folga' || p.ausencia === 'Feriado') return 'bg-green-1'
   return ''
@@ -331,106 +327,19 @@ const rotaNome = (p) => {
   return { name: 'pessoaView', params: { id: p.codpessoa } }
 }
 
-// --- digitação rápida de batidas (RH) ---
+const chave = (p) => (p.coddiaria ? `d${p.coddiaria}` : `c${p.codcolaborador}`)
+
+// --- o dia conferido, por unidade (RH, TASK-379) ---
 
 const rh = computed(() => user.temPermissao('Recursos Humanos'))
-const ROTULOS = ['Ent 1', 'Saí 1', 'Ent 2', 'Saí 2', 'Ent 3', 'Saí 3']
 
-const chave = (p) => (p.coddiaria ? `d${p.coddiaria}` : `c${p.codcolaborador}`)
-const editavel = (p) => rh.value && !!p.ponto && !p.diaria && agora.value >= 0
-
-const podeDigitar = computed(() => pessoasDaAba.value.some(editavel))
-const digitando = ref(false)
-const editando = ref(null)
-const horasDigitadas = ref([])
-const gravando = ref(false)
-const campos = ref([])
-
-const motivoPadrao = computed(() =>
-  unidade.value?.temrelogio ? 'Esqueceu de bater' : 'Unidade sem relógio: lançado pelo RH',
-)
-const motivo = ref('')
-
-// as batidas que já existem, na ordem; ficam só para leitura
-const existentes = (p) =>
-  (p.ponto?.batidas || [])
-    .filter((b) => b.tipo === 'E' || b.tipo === 'S')
-    .sort((a, b) => a.min - b.min)
-    .map((b) => ({ hora: b.hora, incluida: b.origem === 'I' }))
-
-const linhasEditaveis = computed(() =>
-  setoresFiltrados.value.flatMap((s) => s.pessoas).filter(editavel),
+// só o dia que já acabou, a partir do início do ponto
+const passouComPonto = computed(
+  () => data.value < hoje() && !!periodo.value && data.value >= periodo.value.inicioponto,
 )
 
-const focaPrimeiroVazio = async () => {
-  await nextTick()
-  const i = horasDigitadas.value.findIndex((h, k) => !h && !campoExistente(k))
-  campos.value[i >= 0 ? i : 0]?.focus()
-}
-
-const editar = (p) => {
-  editando.value = chave(p)
-  const ja = existentes(p)
-  horasDigitadas.value = ROTULOS.map((_, i) => ja[i]?.hora || '')
-  focaPrimeiroVazio()
-}
-
-const pessoaEditando = computed(
-  () => pessoasDaAba.value.find((p) => chave(p) === editando.value) || null,
-)
-const campoExistente = (i) => !!pessoaEditando.value && i < existentes(pessoaEditando.value).length
-const campoIncluido = (i) =>
-  !!pessoaEditando.value && !!existentes(pessoaEditando.value)[i]?.incluida
-
-const alternarDigitacao = () => {
-  digitando.value = !digitando.value
-  if (!digitando.value) {
-    editando.value = null
-    return
-  }
-  motivo.value = motivoPadrao.value
-  const primeira = linhasEditaveis.value[0]
-  if (primeira) editar(primeira)
-}
-
-const horaValida = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h)
-
-// Enter: grava as horas novas da linha, uma a uma, como incluídas, e desce para a próxima.
-// Antes das 5h a batida é da madrugada seguinte (a virada do dia do ponto).
-const gravarLinha = async () => {
-  const p = pessoaEditando.value
-  if (!p || gravando.value) return
-  const novas = horasDigitadas.value.filter((h, i) => h && !campoExistente(i))
-  const erradas = novas.filter((h) => !horaValida(h))
-  if (erradas.length) {
-    $q.notify({ color: 'red-5', message: `Hora que não existe: ${erradas.join(', ')}` })
-    return
-  }
-  if (!motivo.value.trim()) {
-    $q.notify({ color: 'red-5', message: 'Diga o motivo das batidas digitadas' })
-    return
-  }
-  gravando.value = true
-  let ok = true
-  for (const h of novas) {
-    const dia = h < '05:00' ? somaDias(data.value, 1) : data.value
-    const ret = await sPonto.incluirBatida(p.codcolaborador, `${dia} ${h}`, motivo.value.trim())
-    if (!ret) {
-      ok = false
-      break
-    }
-  }
-  gravando.value = false
-  if (novas.length) await carregar()
-  if (!ok) return
-  const lista = linhasEditaveis.value
-  const i = lista.findIndex((x) => chave(x) === chave(p))
-  const proxima = lista[i + 1]
-  if (proxima) editar(proxima)
-  else {
-    editando.value = null
-    digitando.value = false
-  }
+const conferir = async (u) => {
+  if (await sPonto.conferirDia(u.codunidadenegocio, data.value, !u.conferencia)) carregar()
 }
 
 // --- janelas ---
@@ -442,10 +351,6 @@ const diariaAberta = ref(null)
 const inicialDiaria = ref({})
 
 const abrir = (p) => {
-  if (digitando.value && editavel(p)) {
-    if (editando.value !== chave(p)) editar(p)
-    return
-  }
   if (p.diaria) {
     diariaAberta.value = p.registro
     dialogDiaria.value = true
@@ -468,14 +373,8 @@ const novaDiaria = (u) => {
 }
 
 watch(data, () => {
-  digitando.value = false
-  editando.value = null
   filtro.value = 'todos'
   carregar()
-})
-watch(codunidade, () => {
-  digitando.value = false
-  editando.value = null
 })
 onMounted(() => {
   carregar()
@@ -592,20 +491,33 @@ onBeforeUnmount(() => clearInterval(timer))
                     <template v-if="u.semana?.status === 'P'">publicada</template>
                     <template v-else-if="u.semana?.status === 'R'">rascunho</template>
                     <template v-else>sem escala</template>
+                    <template v-if="passouComPonto">
+                      ·
+                      <span v-if="u.conferencia" class="text-green-8">
+                        ponto conferido em {{ formataData(u.conferencia.conferido, 0) }} por
+                        {{ u.conferencia.usuario }}
+                      </span>
+                      <span v-else class="text-orange-9">ponto não conferido</span>
+                    </template>
                   </span>
                 </span>
                 <q-space />
                 <q-btn
-                  v-if="podeDigitar"
+                  v-if="rh && passouComPonto"
                   flat
                   dense
                   round
                   size="sm"
-                  :color="digitando ? 'primary' : 'grey-7'"
-                  icon="keyboard"
-                  @click="alternarDigitacao"
+                  color="grey-7"
+                  :icon="u.conferencia ? 'remove_done' : 'done_all'"
+                  :disable="sPonto.salvando"
+                  @click="conferir(u)"
                 >
-                  <q-tooltip>{{ digitando ? 'Parar de digitar' : 'Digitar batidas' }}</q-tooltip>
+                  <q-tooltip>
+                    {{
+                      u.conferencia ? 'Desmarcar o dia conferido' : 'Marcar o dia como conferido'
+                    }}
+                  </q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="u.podeeditar"
@@ -645,34 +557,6 @@ onBeforeUnmount(() => clearInterval(timer))
                     />
                   </q-chip>
                 </div>
-
-                <!-- digitação: o motivo das batidas digitadas -->
-                <q-banner v-if="digitando" rounded class="bg-blue-1 text-grey-9 q-mb-sm">
-                  <template #avatar><q-icon name="edit_note" color="primary" /></template>
-                  Batida digitada entra como
-                  <span class="text-primary text-italic">incluída</span>, com o motivo
-                  <q-chip
-                    square
-                    clickable
-                    color="white"
-                    text-color="grey-9"
-                    icon-right="arrow_drop_down"
-                    class="q-mx-xs"
-                  >
-                    {{ motivo || 'diga o motivo' }}
-                    <q-popup-edit v-slot="scope" v-model="motivo" auto-save>
-                      <MgInput
-                        v-model="scope.value"
-                        label="Motivo"
-                        maxlength="150"
-                        autofocus
-                        style="width: 300px"
-                        @keyup.enter="scope.set"
-                      />
-                    </q-popup-edit>
-                  </q-chip>
-                  · <b>Enter</b> grava a linha e desce · <b>Tab</b> anda nas batidas
-                </q-banner>
 
                 <q-markup-table flat bordered separator="cell" class="q-mb-sm">
                   <thead>
@@ -826,30 +710,6 @@ onBeforeUnmount(() => clearInterval(timer))
                               p.diaria ? (diariaExecutada(p) ? 'executada' : 'executar') : null
                             "
                           />
-                          <div
-                            v-if="editando === chave(p)"
-                            class="row no-wrap q-gutter-xs q-mt-xs"
-                            @click.stop
-                          >
-                            <MgInput
-                              v-for="(r, i) in ROTULOS"
-                              :key="i"
-                              :ref="(el) => (campos[i] = el)"
-                              v-model="horasDigitadas[i]"
-                              :placeholder="r"
-                              mask="##:##"
-                              :readonly="campoExistente(i)"
-                              :input-class="
-                                'text-center ' +
-                                (campoIncluido(i) || !campoExistente(i)
-                                  ? 'text-primary text-italic'
-                                  : '')
-                              "
-                              :disable="gravando"
-                              style="width: 78px"
-                              @keydown.enter.prevent="gravarLinha"
-                            />
-                          </div>
                         </td>
                         <td class="text-right">
                           <div>{{ p.ponto ? vazio(p.ponto.trabalhado) : '' }}</div>

@@ -78,7 +78,8 @@ class EscalaDiaService
             'codunidadenegocio' => $col->codunidadenegocio,
             'data' => $data,
             'passou' => $data < Carbon::today()->toDateString(),
-            'podeeditar' => $podeEditar,
+            // com o ponto do dia fechado a janela só mostra (TASK-379)
+            'podeeditar' => $podeEditar && !\Mg\Ponto\PontoService::diaFechado($codcolaborador, $data),
             'proprio' => $proprio,
             'afastamento' => E::afastamentoNoDia($afast[$codcolaborador] ?? [], $data),
             'padrao' => $padrao,
@@ -165,7 +166,7 @@ class EscalaDiaService
         $col = static::colaborador((int) $dados['codcolaborador'], $data);
         E::autorizaEditar($col->codunidadenegocio);
         // o dia do ponto é o dia da escala: fechado, não se altera (TASK-316)
-        \Mg\Ponto\PontoService::recusaEscalaFechada($data);
+        \Mg\Ponto\PontoService::recusaEscalaFechada((int) $col->codcolaborador, $data);
 
         $dia = PontoDia::where('codcolaborador', $col->codcolaborador)->where('data', $data)->first();
         if (!$dia) {
@@ -269,7 +270,7 @@ class EscalaDiaService
     private static function virar(PontoDia $dia, object $col, string $tipo, string $motivo): void
     {
         $data = $dia->data->toDateString();
-        \Mg\Ponto\PontoService::recusaEscalaFechada($data);
+        \Mg\Ponto\PontoService::recusaEscalaFechada((int) $col->codcolaborador, $data);
         $dow = Carbon::parse($data)->dayOfWeekIso;
         $dia->tipo = $tipo;
         $dia->motivo = $motivo;

@@ -91,9 +91,9 @@ documento assinado.
 | Alterar a escala, realocar jornada, trocar folga, convocar outro | tipo e turnos dos dias |
 | Folga descontada do banco | dia F com carga → banco negativo |
 | Abonar falta parcial ou total | abono, com ou sem atestado (o tblatestado só sugere) |
-| Banco ou hora extra | banco / extra com o percentual |
+| Banco ou hora extra | banco / extra com o percentual; a sugestão põe até 2 h por dia no banco e o resto em extra (TASK-379) |
 | Adicional noturno, intervalo, interjornada | totalizadores à parte |
-| Tolerância, almoço já indenizado, horas pagas na diária | desconsiderado |
+| Tolerância (só de quem não tem banco; quem tem leva os minutos para o banco, TASK-379), almoço já indenizado, horas pagas na diária | desconsiderado |
 | Feriado trabalhado | pago: carga 0 e extra; folga: outro dia F com codpontodiacompensada |
 | DSR | liga ou desliga o totalizador dsr (no domingo da semana) |
 | Batida no dia errado, esquecida, repetida | muda o codpontodia, inclui manual, desconsidera |
@@ -116,3 +116,12 @@ documento assinado.
 tblescalasemana, tblescalaalteracao, tblescalaciente e tblpontociente (viram documento),
 tblpontodsr, tblescaladiatotalizador, tbldiaria.ponto, e da tblpontodia de hoje (a foto do
 fechamento) banco e dados. Fechar o período só trava (`tblperiodo.pontofechado`).
+
+## Fechamento e conferência (TASK-379)
+
+- `tblpontofechamento` (codperiodo, codcolaborador): a linha existe = o ponto do colaborador está
+  fechado no período, e nada dele muda. Reabrir apaga a linha.
+- `tblperiodo.pontofechado`: só fecha com todos os que batem ponto fechados.
+- Fechar não envia o espelho: o RH envia para assinar em outro botão, com o ponto dele fechado.
+- `tblpontoconferencia` (codunidadenegocio, data): o RH marcou o dia da unidade como conferido.
+  Não trava nada.

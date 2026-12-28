@@ -92,7 +92,7 @@ class PontoDecisaoService
     {
         $d = static::pontoDia($codpontodia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaDiaFechado($d->data);
+        PontoService::recusaDiaFechado((int) $d->codcolaborador, $d->data);
         abort_unless(static::descanso($d->data), 422, 'Paga ou Folga é só no domingo e no feriado.');
         if ($compensacao !== 'F') {
             $folga = DB::selectOne('
@@ -117,7 +117,7 @@ class PontoDecisaoService
     {
         $d = static::pontoDia($codpontodia);
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaDiaFechado($d->data);
+        PontoService::recusaDiaFechado((int) $d->codcolaborador, $d->data);
         abort_unless($d->tipo === 'F', 422, 'Só a folga compensa o domingo ou o feriado.');
         if ($codcompensada) {
             $ok = collect(static::compensaveis((int) $d->codcolaborador, $d->data, $codpontodia))
@@ -230,7 +230,7 @@ class PontoDecisaoService
         // a conta só lê a diária executada: decidir antes travaria o dia na conta sem ela
         abort_unless($ponto === null || $d->execucao, 422, 'A diária não está executada: não entra no ponto.');
         PontoService::autorizaAjustar((int) $d->codcolaborador, $d->data);
-        PontoService::recusaDiaFechado($d->data);
+        PontoService::recusaDiaFechado((int) $d->codcolaborador, $d->data);
         $codpontodia = PontoDiaService::codpontodia((int) $d->codcolaborador, $d->data);
         abort_unless($codpontodia, 422, 'O dia da diária não está na escala.');
         $pd = static::pontoDia($codpontodia);
@@ -256,7 +256,7 @@ class PontoDecisaoService
         if (!$pd->correcao) {
             return;
         }
-        PontoService::recusaDiaFechado($data);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         static::voltarSugestao($pd);
     }
 
@@ -298,7 +298,7 @@ class PontoDecisaoService
     {
         $data = Carbon::parse($data)->toDateString();
         PontoService::autorizaAjustar($codcolaborador, $data);
-        PontoService::recusaDiaFechado(E::segunda($data)->addDays(6)->toDateString());
+        PontoService::recusaDiaFechado($codcolaborador, E::segunda($data)->addDays(6)->toDateString());
         $dia = static::apurado($codcolaborador, $data);
         abort_if($dia['situacao'] === 'fora' || $dia['futuro'], 422, 'Este dia não conta para o DSR.');
         abort_unless($dia['codpontodia'], 422, 'O dia não está na escala.');
@@ -348,7 +348,7 @@ class PontoDecisaoService
     {
         PontoService::autorizaRh();
         $data = Carbon::parse($data)->toDateString();
-        PontoService::recusaDiaFechado($data);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         abort_unless(isset(PontoApuracaoService::OCORRENCIAS[$ocorrencia]), 422, "Ocorrência {$ocorrencia} não existe.");
         $dia = static::apurado($codcolaborador, $data);
         $o = collect($dia['ocorrencias'])->firstWhere('ocorrencia', $ocorrencia);
@@ -371,7 +371,7 @@ class PontoDecisaoService
     {
         PontoService::autorizaRh();
         $data = Carbon::parse($data)->toDateString();
-        PontoService::recusaDiaFechado($data);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         $dia = static::apurado($codcolaborador, $data);
         abort_if($dia['impar'] && !$dia['hoje'], 422, 'O dia tem batida ímpar: acerte as batidas antes de corrigir as contas.');
         $corr = $dia['correcao'] ?? null;
@@ -413,7 +413,7 @@ class PontoDecisaoService
     {
         PontoService::autorizaRh();
         $data = Carbon::parse($data)->toDateString();
-        PontoService::recusaDiaFechado($data);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         if ($codpontodia = PontoDiaService::codpontodia($codcolaborador, $data)) {
             static::voltarSugestao(static::pontoDia($codpontodia));
         }

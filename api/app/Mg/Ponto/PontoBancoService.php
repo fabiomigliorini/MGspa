@@ -188,7 +188,7 @@ class PontoBancoService
         abort_unless(in_array($tipo, ['I', 'A'], true), 422, 'Daqui só se lança o saldo inicial ou o ajuste.');
         $col = static::colaborador($codcolaborador);
         abort_unless($col->bancohoras, 422, 'O colaborador não tem acordo de banco de horas.');
-        PontoService::recusaDiaFechado($data);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         $f = static::ultimoFechamento($codcolaborador);
         if ($f && $f->data >= $data) {
             abort(422, 'O banco foi fechado em ' . Carbon::parse($f->data)->format('d/m/Y') . ': lance depois disso.');
@@ -213,7 +213,7 @@ class PontoBancoService
         $l = DB::selectOne('SELECT * FROM tblbancohoras WHERE codbancohoras = :cod', ['cod' => $codbancohoras]);
         abort_unless($l, 404, 'Lançamento não encontrado.');
         abort_unless(in_array($l->tipo, ['I', 'A'], true), 422, 'Daqui só se exclui o saldo inicial ou o ajuste.');
-        PontoService::recusaDiaFechado($l->data);
+        PontoService::recusaDiaFechado((int) $l->codcolaborador, $l->data);
         $f = static::ultimoFechamento((int) $l->codcolaborador);
         abort_if($f && $f->data >= $l->data, 422, 'O banco já foi fechado depois deste lançamento.');
         DB::delete('DELETE FROM tblbancohoras WHERE codbancohoras = :cod', ['cod' => $codbancohoras]);

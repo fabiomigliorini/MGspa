@@ -8,8 +8,8 @@ use Mg\Escala\EscalaService as E;
 
 /**
  * O que as telas de escala e ponto mostram do ponto (TASK-312, TASK-316): o ponto
- * do colaborador no período do RH e o do período de todos. Com o período aberto, a
- * apuração é feita na hora; fechado, vale o gravado.
+ * do colaborador no período do RH e o do período de todos. Com o ponto aberto, a
+ * apuração é feita na hora; fechado (o período ou o do colaborador), vale o gravado.
  */
 class PontoVisaoService
 {
@@ -44,6 +44,7 @@ class PontoVisaoService
         $ctx = $ap['ctx'];
         $apuracao = $ap['apuracao'];
         $col = $ctx['colaborador'];
+        $fechamento = PontoService::fechamentoDoColaborador($p, $codcolaborador);
 
         $hoje = Carbon::today()->toDateString();
         $ant = PontoService::anterior($p);
@@ -112,10 +113,12 @@ class PontoVisaoService
                 'folgastiradas' => $folgasTiradas,
                 'mudou' => (object) $mudou,
             ],
-            'ciente' => static::ciente($p, $codcolaborador),
+            // o ponto dele fechado: por ele ou com o período (TASK-379)
+            'fechamento' => $fechamento ? ['fechado' => $fechamento->fechado, 'usuario' => $fechamento->usuario] : null,
+            'ciente' => static::ciente($p, $codcolaborador, $fechamento),
             'cientes' => static::cientes($codcolaborador),
             'convencao' => static::convencao($fim->toDateString()),
-            'ajusta' => $ajusta && !$p->pontofechado,
+            'ajusta' => $ajusta && !$fechamento,
             'rh' => $ajusta && PontoService::ehRh(),
         ];
     }
@@ -139,8 +142,8 @@ class PontoVisaoService
         $dia = $ap['apuracao']['dias'][0] ?? null;
         $semana = collect($ap['apuracao']['semanas'])->firstWhere('fim', $domingo->toDateString());
         $pDomingo = PontoService::periodoDaData($domingo->toDateString());
-        $fechado = (bool) $p->pontofechado;
-        $dsrfechado = $pDomingo ? (bool) $pDomingo->pontofechado : false;
+        $fechado = (bool) PontoService::fechamentoDoColaborador($p, $codcolaborador);
+        $dsrfechado = $pDomingo && PontoService::fechamentoDoColaborador($pDomingo, $codcolaborador);
         return [
             'dia' => $dia,
             'semana' => $semana,
@@ -186,13 +189,13 @@ class PontoVisaoService
         return $ret;
     }
 
-    /** O ciente do espelho do período, se o ponto fechou: assinado ou não. */
-    private static function ciente(object $p, int $codcolaborador): ?array
+    /** O ciente do espelho do período, se o ponto dele fechou e o RH enviou: assinado ou não. */
+    private static function ciente(object $p, int $codcolaborador, ?object $fechamento): ?array
     {
-        if (!$p->pontofechado) {
+        if (!$fechamento) {
             return null;
         }
-        $c = PontoCienteService::doPeriodo((int) $p->codperiodo, $codcolaborador);
+        $c = PontoCienteService::doPeriodo((int) $p->codperiodo, $codcolaborador, $fechamento->fechado);
         return $c ? ['codpontociente' => (int) $c->codpontociente, 'assinado' => $c->assinado] : null;
     }
 
@@ -214,7 +217,7 @@ class PontoVisaoService
                 (SELECT 'P', c.codpontociente, c.descricao, c.assinado, c.criacao, p.periodoinicial::date, c.codperiodo
                 FROM tblpontociente c
                 JOIN tblperiodo p ON p.codperiodo = c.codperiodo
-                WHERE c.codcolaborador = :c2 AND p.pontofechado IS NOT NULL
+                WHERE c.codcolaborador = :c2
                 ORDER BY c.assinado IS NULL DESC, c.criacao DESC
                 LIMIT 6)
             ) x
@@ -304,6 +307,7 @@ class PontoVisaoService
                 'rescisao' => $col->rescisao,
                 'totais' => $apu['totais'],
                 'pendencias' => count($apu['pendencias']),
+                'fechado' => (string) $a['ctx']['fechadoate'] >= $p->fim,
                 'banco' => $b ? ['saldo' => $b['saldo'], 'estemes' => $b['estemes'],
                     'mespassado' => $b['mespassado'] ?? null, 'aviso' => $b['aviso']] : null,
                 'semanas' => static::resumoSemanas($apu, $ini, $fim),

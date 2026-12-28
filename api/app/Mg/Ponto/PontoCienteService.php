@@ -9,50 +9,60 @@ use Mg\Rh\MeuPainelService;
 use Mg\Rosto\RostoConfirmacaoService;
 
 /**
- * Ciente do espelho do ponto (TASK-312, TASK-316, doc-10). Quando o ponto do período
- * fecha, cada um que bate ponto e não saiu antes recebe o pedido; se o período
- * reabre, o pedido que ninguém assinou cai, e o próximo fechamento pede outro.
+ * Ciente do espelho do ponto (TASK-312, TASK-316, doc-10). Com o ponto do colaborador
+ * fechado, o RH envia o espelho para ele assinar (TASK-379); se o ponto dele reabre, o
+ * pedido sem assinatura cai, e depois de fechar de novo o RH envia outro.
  * Assina só o próprio colaborador, no login dele (Minha escala), com a selfie quando
  * tem rosto marcado, como o ciente da escala (TASK-320).
  */
 class PontoCienteService
 {
-    /** No fechamento do período: um pedido para cada colaborador. */
-    public static function pedir(object $p, array $codcolaboradores): void
+    /** O RH envia o espelho para o colaborador assinar, com o ponto dele fechado. */
+    public static function enviar(int $codperiodo, int $codcolaborador): void
     {
+        PontoService::autorizaRh();
+        $p = PontoService::periodoDoPonto($codperiodo);
+        $f = PontoService::fechamentoDoColaborador($p, $codcolaborador);
+        abort_unless($f, 422, 'Feche antes o ponto do colaborador.');
+        $c = DB::selectOne('SELECT bateponto, rescisao FROM tblcolaborador WHERE codcolaborador = :cod',
+            ['cod' => $codcolaborador]);
+        abort_unless($c && $c->bateponto, 422, 'O colaborador não bate ponto.');
+        abort_if($c->rescisao && $c->rescisao < Carbon::today()->toDateString(), 422,
+            'O colaborador já saiu: não tem como assinar pelo sistema.');
+        abort_if((bool) static::doPeriodo($codperiodo, $codcolaborador, $f->fechado), 422,
+            'O espelho já foi enviado para o colaborador.');
         [$ini, $fim] = PontoService::limites($p);
-        $descricao = 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y');
-        $linhas = array_map(fn($cod) => [
-            'codperiodo' => $p->codperiodo,
-            'codcolaborador' => (int) $cod,
-            'descricao' => $descricao,
+        DB::table('tblpontociente')->insert([
+            'codperiodo' => $codperiodo,
+            'codcolaborador' => $codcolaborador,
+            'descricao' => 'Espelho do ponto de ' . $ini->format('d/m/Y') . ' a ' . $fim->format('d/m/Y'),
             'codusuariocriacao' => Auth::id(),
             'codusuarioalteracao' => Auth::id(),
-        ], $codcolaboradores);
-        foreach (array_chunk($linhas, 500) as $lote) {
-            DB::table('tblpontociente')->insert($lote);
-        }
-    }
-
-    /** Na reabertura: cai o pedido sem assinatura; o assinado fica na história. */
-    public static function descartarPendentes(int $codperiodo): void
-    {
-        DB::delete('DELETE FROM tblpontociente WHERE codperiodo = :cod AND assinado IS NULL', [
-            'cod' => $codperiodo,
         ]);
     }
 
-    /** O último pedido do período para o colaborador, assinado ou não. */
-    public static function doPeriodo(int $codperiodo, int $codcolaborador): ?object
+    /** Na reabertura: cai o pedido sem assinatura; o assinado fica na história. */
+    public static function descartarPendentes(int $codperiodo, int $codcolaborador): void
+    {
+        DB::delete('
+            DELETE FROM tblpontociente WHERE codperiodo = :per AND codcolaborador = :col AND assinado IS NULL
+        ', ['per' => $codperiodo, 'col' => $codcolaborador]);
+    }
+
+    /**
+     * O pedido do colaborador no período, assinado ou não, enviado depois do fechamento
+     * que vale ($fechado): o assinado antes de reabrir é de outro espelho.
+     */
+    public static function doPeriodo(int $codperiodo, int $codcolaborador, string $fechado): ?object
     {
         $c = DB::selectOne('
             SELECT c.codpontociente, c.assinado, c.assinatura, c.semrosto, r.confirmado AS rostoconfirmado
             FROM tblpontociente c
             LEFT JOIN tblrostoconfirmacao r ON r.codrostoconfirmacao = c.codrostoconfirmacao
-            WHERE c.codperiodo = :per AND c.codcolaborador = :col
+            WHERE c.codperiodo = :per AND c.codcolaborador = :col AND c.criacao >= :fechado
             ORDER BY c.codpontociente DESC
             LIMIT 1
-        ', ['per' => $codperiodo, 'col' => $codcolaborador]);
+        ', ['per' => $codperiodo, 'col' => $codcolaborador, 'fechado' => $fechado]);
         if ($c) {
             // "Confirmado pelo rosto em ..." ou "Sem selfie: sem rosto marcado" (TASK-320)
             $c->rosto = RostoConfirmacaoService::textoCiente($c->rostoconfirmado, (bool) $c->semrosto);
@@ -60,14 +70,14 @@ class PontoCienteService
         return $c;
     }
 
-    /** Os cientes que o colaborador ainda não assinou, dos períodos fechados. */
+    /** Os cientes que o colaborador ainda não assinou (reabrir o ponto dele os apaga). */
     public static function pendentes(int $codcolaborador): array
     {
         $linhas = DB::select('
             SELECT c.codpontociente, c.descricao, c.criacao, c.codperiodo
             FROM tblpontociente c
             JOIN tblperiodo p ON p.codperiodo = c.codperiodo
-            WHERE c.codcolaborador = :col AND c.assinado IS NULL AND p.pontofechado IS NOT NULL
+            WHERE c.codcolaborador = :col AND c.assinado IS NULL
             ORDER BY p.periodoinicial
         ', ['col' => $codcolaborador]);
         return array_map(fn($l) => [
@@ -107,8 +117,8 @@ class PontoCienteService
             throw new \Exception('Este ciente já foi assinado.');
         }
         $p = PontoService::periodo((int) $ciente->codperiodo);
-        if (!$p->pontofechado) {
-            throw new \Exception('O ponto do período foi reaberto. O ciente sai de novo quando o RH fechar.');
+        if (!PontoService::fechamentoDoColaborador($p, (int) $ciente->codcolaborador)) {
+            throw new \Exception('O seu ponto foi reaberto. O RH envia o espelho de novo quando fechar.');
         }
         if (!str_starts_with(trim($assinatura), '<svg') || strlen($assinatura) < 80) {
             throw new \Exception('Assine no quadro antes de confirmar.');

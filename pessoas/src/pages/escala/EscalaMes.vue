@@ -332,8 +332,11 @@ const naoFecha = computed(() => {
   if (!p) return null
   if (p.fim >= hoje()) return `O ponto só fecha depois do dia ${formataData(p.fim, 0)}`
   if (!p.anteriorfechado) return 'Feche antes o ponto do período anterior'
-  const pend = soma(Object.values(pontoPorColaborador.value), (c) => c.pendencias)
-  if (pend) return 'O período tem batida ímpar ou decisão pendente'
+  // fecha com todos os que batem ponto fechados, um a um (TASK-379)
+  const abertos = Object.values(pontoPorColaborador.value)
+    .filter((c) => c.bateponto && !c.fechado)
+    .map((c) => c.fantasia || c.pessoa)
+  if (abertos.length) return `Falta fechar o ponto de ${textoNomes(abertos)}`
   return null
 })
 
@@ -345,8 +348,8 @@ const fechar = () => {
   $q.dialog({
     title: 'Fechar o ponto do período',
     message:
-      'Fechado, nada do período muda: batida, abono, DSR e as decisões do dia. Cada colaborador ' +
-      'recebe o espelho para dar o ciente. O RH reabre para corrigir.',
+      'Fechado, nada do período muda: batida, abono, DSR e as decisões do dia. ' +
+      'O RH reabre para corrigir.',
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Fechar o ponto', color: 'primary', flat: true },
   }).onOk(async () => {
@@ -357,7 +360,9 @@ const fechar = () => {
 const reabrir = () => {
   $q.dialog({
     title: 'Reabrir o ponto do período',
-    message: 'Reaberto, a apuração volta a ser calculada na hora, e o relatório sai de novo.',
+    message:
+      'Os colaboradores continuam fechados: reabra o ponto de quem precisar corrigir. ' +
+      'O relatório do contador sai de novo depois de fechar.',
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Reabrir', color: 'primary', flat: true },
   }).onOk(async () => {
@@ -714,6 +719,15 @@ onMounted(carregar)
                               <router-link :to="rotaColaborador(c)" class="text-primary">
                                 {{ c.nome }}
                               </router-link>
+                              <q-icon
+                                v-if="ponto(c)?.bateponto && ponto(c).fechado"
+                                name="lock"
+                                size="14px"
+                                color="grey-6"
+                                class="q-ml-xs"
+                              >
+                                <q-tooltip>Ponto fechado</q-tooltip>
+                              </q-icon>
                             </div>
                             <div class="text-caption text-grey-7">{{ c.cargo }}</div>
                           </div>

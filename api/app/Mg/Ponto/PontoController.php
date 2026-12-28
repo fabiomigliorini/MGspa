@@ -61,7 +61,7 @@ class PontoController extends Controller
         return response()->json(['data' => PontoVisaoService::periodoTodos($codperiodo)]);
     }
 
-    /** Fecha o ponto do período: só o RH, sem pendência, em ordem. */
+    /** Fecha o ponto do período: só o RH, com todos os colaboradores fechados, em ordem. */
     public function fechar(int $codperiodo)
     {
         return $this->transacao(fn() => response()->json(['data' => PontoService::periodoJson(
@@ -74,6 +74,49 @@ class PontoController extends Controller
         return $this->transacao(fn() => response()->json(['data' => PontoService::periodoJson(
             PontoFechamentoService::reabrir($codperiodo)
         )]));
+    }
+
+    /** Fecha o ponto de um colaborador no período (TASK-379). */
+    public function fecharColaborador(int $codperiodo, int $codcolaborador)
+    {
+        return $this->transacao(function () use ($codperiodo, $codcolaborador) {
+            PontoFechamentoService::fecharColaborador($codperiodo, $codcolaborador);
+            return response()->json(['data' => true]);
+        });
+    }
+
+    public function reabrirColaborador(int $codperiodo, int $codcolaborador)
+    {
+        return $this->transacao(function () use ($codperiodo, $codcolaborador) {
+            PontoFechamentoService::reabrirColaborador($codperiodo, $codcolaborador);
+            return response()->json(['data' => true]);
+        });
+    }
+
+    /** Envia o espelho do ponto fechado para o colaborador assinar. */
+    public function enviarCiente(int $codperiodo, int $codcolaborador)
+    {
+        return $this->transacao(function () use ($codperiodo, $codcolaborador) {
+            PontoCienteService::enviar($codperiodo, $codcolaborador);
+            return response()->json(['data' => true]);
+        });
+    }
+
+    /** O RH conferiu o ponto da unidade no dia: só a marca, não trava nada. */
+    public function conferirDia(int $codunidadenegocio, string $data)
+    {
+        return $this->transacao(function () use ($codunidadenegocio, $data) {
+            PontoConferenciaService::conferir($codunidadenegocio, $data);
+            return response()->json(['data' => true]);
+        });
+    }
+
+    public function desmarcarDia(int $codunidadenegocio, string $data)
+    {
+        return $this->transacao(function () use ($codunidadenegocio, $data) {
+            PontoConferenciaService::desmarcar($codunidadenegocio, $data);
+            return response()->json(['data' => true]);
+        });
     }
 
     // ------------------------------------------------------------------

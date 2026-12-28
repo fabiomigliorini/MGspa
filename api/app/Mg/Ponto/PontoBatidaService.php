@@ -85,7 +85,7 @@ class PontoBatidaService
         abort_if($dia < $col->contratacao, 422, 'A batida é de antes da admissão.');
         abort_if($col->rescisao && $dia > $col->rescisao, 422, 'A batida é de depois da rescisão.');
         abort_if(Carbon::parse($batida)->isFuture(), 422, 'Não dá para incluir batida no futuro.');
-        PontoService::recusaDiaFechado($dia);
+        PontoService::recusaDiaFechado($codcolaborador, $dia);
         abort_if(trim($motivo) === '', 422, 'Diga por que a batida foi incluída.');
 
         // a batida nasce no dia, que diz de quem ela é; o dia sem escala nasce com o
@@ -110,8 +110,8 @@ class PontoBatidaService
         $b = static::buscar($codbatida);
         abort_unless($b->origem === 'I', 422, 'A batida do relógio não se exclui: desconsidere.');
         $dia = static::diaDe($b);
-        PontoService::recusaDiaFechado($dia);
         $codcolaborador = static::colaboradorDaBatida($b);
+        PontoService::recusaDiaFechado($codcolaborador, $dia);
         DB::delete('DELETE FROM tblbatida WHERE codbatida = :cod', ['cod' => $codbatida]);
         PontoDiaService::apagarSemBatida($b->codpontodia ? (int) $b->codpontodia : null);
         PontoDiaService::recalcular([[$codcolaborador, $dia]]);
@@ -142,7 +142,7 @@ class PontoBatidaService
         abort_if($b->origem === 'I', 422, 'A batida incluída não se desconsidera: exclua.');
         $dia = static::diaDe($b);
         $codcolaborador = static::colaboradorDaBatida($b);
-        PontoService::recusaDiaFechado($dia);
+        PontoService::recusaDiaFechado($codcolaborador, $dia);
         if ($desconsiderada === true) {
             abort_unless(trim((string) $motivo) !== '', 422, 'Diga por que a batida não vale.');
         }
@@ -174,9 +174,9 @@ class PontoBatidaService
         if ($antes === $data && $b->codpontodia) {
             return $b;
         }
-        PontoService::recusaDiaFechado($antes);
-        PontoService::recusaDiaFechado($data);
         $codcolaborador = static::colaboradorDaBatida($b);
+        PontoService::recusaDiaFechado($codcolaborador, $antes);
+        PontoService::recusaDiaFechado($codcolaborador, $data);
         $codpontodia = PontoDiaService::criar($codcolaborador, $data, 'T', PontoDiaService::MOTIVO_BATIDA, true);
         abort_unless($codpontodia, 404, 'Colaborador não encontrado.');
         DB::update('UPDATE tblbatida SET codpontodia = :d WHERE codbatida = :cod', ['d' => $codpontodia, 'cod' => $codbatida]);

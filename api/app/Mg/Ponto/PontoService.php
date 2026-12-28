@@ -104,6 +104,26 @@ class PontoService
         ')->fim ?? null;
     }
 
+    /**
+     * O fechamento do ponto do colaborador no período (TASK-379): o dele ou, sem ele, o do
+     * período. Null = aberto.
+     */
+    public static function fechamentoDoColaborador(object $p, int $codcolaborador): ?object
+    {
+        $f = DB::selectOne('
+            SELECT f.criacao AS fechado, u.usuario
+            FROM tblpontofechamento f
+            LEFT JOIN tblusuario u ON u.codusuario = f.codusuariocriacao
+            WHERE f.codperiodo = :per AND f.codcolaborador = :col
+        ', ['per' => $p->codperiodo, 'col' => $codcolaborador]);
+        if ($f) {
+            return $f;
+        }
+        return $p->pontofechado
+            ? (object) ['fechado' => $p->pontofechado, 'usuario' => $p->usuariopontofechamento ?? null]
+            : null;
+    }
+
     public static function periodoJson(object $p): array
     {
         return [
@@ -192,40 +212,62 @@ class PontoService
         return $cod ? (int) $cod->codunidadenegocio : null;
     }
 
-    /** Recusa se algum dia de [ini, fim] cai num período com o ponto fechado, ou se tudo é antes do início. */
-    public static function recusaPeriodoFechado(string $ini, string $fim): void
+    /**
+     * Por que o ponto do colaborador não muda em [ini, fim]: o período fechado, ou o
+     * ponto dele fechado no período (TASK-379). Null = aberto.
+     */
+    private static function motivoFechado(int $codcolaborador, string $ini, string $fim): ?string
     {
-        abort_if($fim < static::inicio(), 422, static::textoInicio());
-        $fechado = DB::selectOne('
-            SELECT codperiodo FROM tblperiodo
-            WHERE pontofechado IS NOT NULL AND periodoinicial <= :fim AND periodofinal >= :ini
+        $p = DB::selectOne('
+            SELECT p.pontofechado
+            FROM tblperiodo p
+            WHERE p.periodoinicial <= :fim AND p.periodofinal >= :ini
+              AND (p.pontofechado IS NOT NULL OR EXISTS (
+                  SELECT 1 FROM tblpontofechamento f
+                  WHERE f.codperiodo = p.codperiodo AND f.codcolaborador = :col))
+            ORDER BY p.pontofechado IS NULL
             LIMIT 1
-        ', ['ini' => $ini . ' 00:00:00', 'fim' => $fim . ' 23:59:59']);
-        abort_if((bool) $fechado, 422, 'O período do ponto está fechado. O RH reabre para corrigir.');
+        ', ['ini' => $ini . ' 00:00:00', 'fim' => $fim . ' 23:59:59', 'col' => $codcolaborador]);
+        if (!$p) {
+            return null;
+        }
+        return $p->pontofechado
+            ? 'O período do ponto está fechado. O RH reabre para corrigir.'
+            : 'O ponto do colaborador está fechado neste período. O RH reabre para corrigir.';
     }
 
-    /** O dia de período fechado não muda: recusa, e recusa antes do início do ponto. */
-    public static function recusaDiaFechado(string $data): void
+    /** Recusa se algum dia de [ini, fim] está fechado para o colaborador, ou se tudo é antes do início. */
+    public static function recusaPeriodoFechado(int $codcolaborador, string $ini, string $fim): void
     {
-        static::recusaPeriodoFechado($data, $data);
+        abort_if($fim < static::inicio(), 422, static::textoInicio());
+        $motivo = static::motivoFechado($codcolaborador, $ini, $fim);
+        abort_if($motivo !== null, 422, (string) $motivo);
+    }
+
+    /** O dia fechado não muda: recusa, e recusa antes do início do ponto. */
+    public static function recusaDiaFechado(int $codcolaborador, string $data): void
+    {
+        static::recusaPeriodoFechado($codcolaborador, $data, $data);
     }
 
     /**
-     * Para a escala: o dia de período com o ponto fechado não se altera (TASK-316).
+     * Para a escala: o dia com o ponto fechado não se altera (TASK-316).
      * Antes do início do ponto, a escala segue livre.
      */
-    public static function recusaEscalaFechada(string $data): void
+    public static function recusaEscalaFechada(int $codcolaborador, string $data): void
     {
         if ($data < static::inicio()) {
             return;
         }
-        $fechado = DB::selectOne('
-            SELECT 1 FROM tblperiodo
-            WHERE pontofechado IS NOT NULL AND periodoinicial <= :fim AND periodofinal >= :ini
-        ', ['ini' => $data . ' 00:00:00', 'fim' => $data . ' 23:59:59']);
-        if ($fechado) {
-            throw new \Exception('O ponto do período deste dia está fechado: o dia não se altera. O RH reabre para corrigir.');
+        if ($motivo = static::motivoFechado($codcolaborador, $data, $data)) {
+            throw new \Exception($motivo);
         }
+    }
+
+    /** O dia está com o ponto fechado para o colaborador? Antes do início do ponto, nunca. */
+    public static function diaFechado(int $codcolaborador, string $data): bool
+    {
+        return $data >= static::inicio() && static::motivoFechado($codcolaborador, $data, $data) !== null;
     }
 
     // ------------------------------------------------------------------
@@ -427,7 +469,18 @@ class PontoService
 
         $convencoes = static::convencoes();
 
+        // até quando o ponto de cada um está fechado: o período ou o dele (TASK-379)
         $fechadoate = static::ultimoDiaFechado();
+        $fechadoCol = [];
+        foreach (DB::select("
+            SELECT f.codcolaborador, max(p.periodofinal)::date AS fim
+            FROM tblpontofechamento f
+            JOIN tblperiodo p ON p.codperiodo = f.codperiodo
+            WHERE f.codcolaborador IN ({$in})
+            GROUP BY f.codcolaborador
+        ") as $l) {
+            $fechadoCol[(int) $l->codcolaborador] = $l->fim;
+        }
         $ret = [];
         foreach ($cols as $c) {
             $cod = (int) $c->codcolaborador;
@@ -451,7 +504,7 @@ class PontoService
                 'compensadas' => $compensadas,
                 'convencoes' => $convencoes,
                 'batidas' => $batidas,
-                'fechadoate' => $fechadoate,
+                'fechadoate' => max($fechadoate, $fechadoCol[$cod] ?? null),
             ];
         }
         return $ret;

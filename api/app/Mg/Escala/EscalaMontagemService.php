@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Mg\Escala\EscalaService as E;
 use Mg\Ponto\PontoDia;
 use Mg\Ponto\PontoDiaService;
+use Mg\Ponto\PontoService;
 
 /**
  * "Montar rascunho" (doc-10): só segue a fila de cada grupo de rodízio.
@@ -103,7 +104,9 @@ class EscalaMontagemService
                     $tipo = 'T';
                     $horario = $c->horario[$dow] ?? [];
                 }
-                if (isset($jaGravados[$c->codcolaborador][$data])) {
+                // o ponto fechado não ganha dia (TASK-379)
+                if (isset($jaGravados[$c->codcolaborador][$data])
+                    || PontoService::diaFechado((int) $c->codcolaborador, $data)) {
                     continue;
                 }
                 $dia = new PontoDia([
@@ -173,8 +176,8 @@ class EscalaMontagemService
 
     /**
      * Apaga os dias do rascunho: os da semana, ou os dos colaboradores no rascunho
-     * de outra unidade. Fica o dia com batida, o corrigido pelo RH e a folga que
-     * compensa um domingo ou feriado trabalhado.
+     * de outra unidade. Fica o dia com batida, o corrigido pelo RH, o do ponto fechado
+     * e a folga que compensa um domingo ou feriado trabalhado.
      */
     private static function apagarDias(?int $codescalasemana, array $cods = [], ?string $ini = null,
         ?string $fim = null, ?int $codunidadeFora = null): void
@@ -189,13 +192,14 @@ class EscalaMontagemService
             $params = ['ini' => $ini, 'fim' => $fim, 'uni' => $codunidadeFora];
         }
         $dias = DB::select("
-            SELECT d.codpontodia, d.correcao IS NOT NULL OR d.codpontodiacompensada IS NOT NULL
+            SELECT d.codpontodia, d.codcolaborador, d.data, d.correcao IS NOT NULL OR d.codpontodiacompensada IS NOT NULL
                 OR EXISTS (SELECT 1 FROM tblbatida b WHERE b.codpontodia = d.codpontodia) AS fica
             FROM tblpontodia d
             JOIN tblescalasemana s ON s.codescalasemana = d.codescalasemana
             WHERE {$onde}
         ", $params);
-        $apaga = array_map(fn($d) => (int) $d->codpontodia, array_filter($dias, fn($d) => !$d->fica));
+        $apaga = array_map(fn($d) => (int) $d->codpontodia, array_filter($dias,
+            fn($d) => !$d->fica && !PontoService::diaFechado((int) $d->codcolaborador, $d->data)));
         if ($apaga) {
             DB::delete('DELETE FROM tblpontodia WHERE codpontodia IN (' . implode(',', $apaga) . ')');
         }

@@ -320,7 +320,8 @@ class PeriodoService
     {
         $ponto = DB::selectOne('
             SELECT p.pontofechado,
-                EXISTS (SELECT 1 FROM tblpontociente c WHERE c.codperiodo = p.codperiodo) AS cientes
+                EXISTS (SELECT 1 FROM tblpontociente c WHERE c.codperiodo = p.codperiodo)
+                    OR EXISTS (SELECT 1 FROM tblpontofechamento f WHERE f.codperiodo = p.codperiodo) AS cientes
             FROM tblperiodo p WHERE p.codperiodo = :cod
         ', ['cod' => $periodo->codperiodo]);
         if ($ponto && ($ponto->pontofechado || $ponto->cientes)) {

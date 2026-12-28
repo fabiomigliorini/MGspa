@@ -109,7 +109,16 @@ const ondeTrabalha = computed(() => {
   return [...new Set([c.cargo, c.setor, c.unidade].filter(Boolean))].join(' · ')
 })
 
-const subtituloPeriodo = computed(() => situacaoPonto(periodo.value))
+// o ponto dele fechado (por ele ou com o período) e a assinatura do espelho (TASK-379)
+const fechamento = computed(() => ponto.value?.fechamento || null)
+const subtituloPeriodo = computed(() => {
+  const f = fechamento.value
+  if (!f) return situacaoPonto(periodo.value)
+  const c = ponto.value.ciente
+  const partes = [`ponto fechado em ${formataData(f.fechado, 0)}`]
+  if (c) partes.push(c.assinado ? 'espelho assinado' : 'espera a assinatura')
+  return partes.join(' · ')
+})
 
 const comPonto = computed(() => !!periodo.value?.ponto && !!col.value?.bateponto)
 
@@ -133,6 +142,50 @@ const relatorioRescisao = () =>
     {},
     { title: `Ponto da rescisão · ${col.value.fantasia || col.value.pessoa}` },
   )
+
+// --- fechar, reabrir e enviar para assinar (RH) ---
+
+// Por que ainda não fecha; null quando fecha (o servidor confere de novo)
+const naoFecha = computed(() => {
+  if (periodo.value.fim >= diaHoje.value) {
+    return `O ponto só fecha depois do dia ${formataData(periodo.value.fim, 0)}`
+  }
+  if (ponto.value.pendencias.length) return 'Falta resolver batida ímpar, Paga ou Folga ou diária'
+  return null
+})
+
+const fecharPonto = () => {
+  $q.dialog({
+    title: 'Fechar o ponto',
+    message: `Fechado, nada do ponto de ${col.value.pessoa} muda no período. O RH reabre para corrigir.`,
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Fechar o ponto', color: 'primary', flat: true },
+  }).onOk(async () => {
+    if (await sPonto.fecharColaborador(codperiodo.value, codcolaborador.value)) carregar()
+  })
+}
+
+const reabrirPonto = () => {
+  $q.dialog({
+    title: 'Reabrir o ponto',
+    message:
+      `Reabre o ponto de ${col.value.pessoa} no período. ` +
+      'O espelho precisa ser enviado de novo para assinar.',
+    cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
+    ok: { label: 'Reabrir', color: 'primary', flat: true },
+  }).onOk(async () => {
+    if (await sPonto.reabrirColaborador(codperiodo.value, codcolaborador.value)) carregar()
+  })
+}
+
+const podeEnviar = computed(() => {
+  const r = col.value.rescisao?.substring(0, 10)
+  return !!fechamento.value && !ponto.value.ciente && !(r && r < diaHoje.value)
+})
+
+const enviarParaAssinar = async () => {
+  if (await sPonto.enviarCiente(codperiodo.value, codcolaborador.value)) carregar()
+}
 
 // --- hoje e agora ---
 
@@ -196,6 +249,11 @@ const resumoPonto = computed(() => {
 })
 
 const banco = computed(() => ponto.value?.banco || null)
+
+// os dias com batida ímpar, para o card do topo (TASK-379)
+const diasImpares = computed(() =>
+  (ponto.value?.dias || []).filter((d) => (d.pendencias || []).includes('impar')),
+)
 
 // --- as semanas, de segunda a domingo, com os dias do período ---
 
@@ -697,6 +755,52 @@ onMounted(carregar)
               >
                 <q-tooltip>Relatório da rescisão, para o contador</q-tooltip>
               </q-btn>
+              <template v-if="rh && comPonto">
+                <q-btn
+                  v-if="podeEnviar"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="send"
+                  class="q-ml-sm"
+                  :disable="sPonto.salvando"
+                  @click="enviarParaAssinar()"
+                >
+                  <q-tooltip>Enviar para assinar</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="fechamento"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="lock_open"
+                  class="q-ml-sm"
+                  :disable="sPonto.salvando || !!periodo.fechado"
+                  @click="reabrirPonto()"
+                >
+                  <q-tooltip>
+                    {{ periodo.fechado ? 'Reabra antes o ponto do período' : 'Reabrir o ponto' }}
+                  </q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-else
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  color="grey-7"
+                  icon="lock"
+                  class="q-ml-sm"
+                  :disable="sPonto.salvando || !!naoFecha"
+                  @click="fecharPonto()"
+                >
+                  <q-tooltip>{{ naoFecha || 'Fechar o ponto' }}</q-tooltip>
+                </q-btn>
+              </template>
               <q-btn
                 v-if="comPonto"
                 flat
@@ -783,7 +887,18 @@ onMounted(carregar)
 
             <!-- PONTO: o período até ontem -->
             <div v-if="comPonto" class="row q-col-gutter-md q-mb-md">
-              <div class="col-6 col-sm-3">
+              <div v-if="gestor" class="col-12 col-sm">
+                <q-card bordered flat class="q-py-sm text-center full-height">
+                  <div class="text-caption text-grey-7">Batida ímpar</div>
+                  <div class="text-h6" :class="diasImpares.length ? 'text-orange-8' : ''">
+                    {{ diasImpares.length }}
+                  </div>
+                  <div class="text-caption text-grey-7 q-px-sm">
+                    {{ diasImpares.map((d) => formataData(d.data, 0)).join(', ') || 'nenhuma' }}
+                  </div>
+                </q-card>
+              </div>
+              <div class="col-6 col-sm">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Trabalhadas</div>
                   <div class="text-h6">{{ formataHora(resumoPonto.trabalhado) }}</div>
@@ -795,7 +910,7 @@ onMounted(carregar)
                   </div>
                 </q-card>
               </div>
-              <div class="col-6 col-sm-3">
+              <div class="col-6 col-sm">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Banco de horas</div>
                   <template v-if="banco">
@@ -817,7 +932,7 @@ onMounted(carregar)
                   </template>
                 </q-card>
               </div>
-              <div class="col-6 col-sm-3">
+              <div class="col-6 col-sm">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Hora extra</div>
                   <div class="text-h6" :class="resumoPonto.extra ? 'text-blue-8' : ''">
@@ -832,7 +947,7 @@ onMounted(carregar)
                   </div>
                 </q-card>
               </div>
-              <div class="col-6 col-sm-3">
+              <div class="col-6 col-sm">
                 <q-card bordered flat class="q-py-sm text-center full-height">
                   <div class="text-caption text-grey-7">Horas falta</div>
                   <div class="text-h6" :class="resumoPonto.horasFalta ? 'text-negative' : ''">

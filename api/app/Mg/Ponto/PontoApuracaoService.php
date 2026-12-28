@@ -25,21 +25,24 @@ use Mg\Escala\EscalaService as E;
  *   dia trabalhado sem escala. Trabalhado = o que as batidas dão, com a hora
  *   noturna (22h às 5h) reduzida: 52min30s valem 1 h.
  * - Tolerância (art. 58): só com escala; cada batida a até 5 min do escalado e a
- *   soma até 10 min: a diferença para o escalado é desconsiderada.
+ *   soma até 10 min: a diferença para o escalado é desconsiderada. Quem tem banco
+ *   leva a diferença para lá, a mais e a menos (TASK-379).
  * - Batida repetida (menos de 5 min da anterior): na entrada vale a primeira, na
  *   saída a segunda. O gerente ou o RH troca (desconsiderada true/false).
  * - Almoço curto (art. 71, §4): intervalo, a indenizar; o que ele deu a mais
  *   no saldo é desconsiderado. Menos de 11 h entre jornadas: interjornada, a
- *   pagar como extra; o que deu a mais no saldo também é desconsiderado.
+ *   pagar como extra; o que deu a mais no saldo também é desconsiderado. Quem faltou
+ *   um dos turnos da escala não leva o intervalo de 15 min (TASK-379).
  * - Falta (dia de trabalho sem batida): falta, ou abono até as horas do atestado.
  *   Atestado de dia inteiro com batida, abono de horas e amamentação: abono até a
  *   carga; o que passar da carga no atestado de dia inteiro é desconsiderado.
  * - Domingo e feriado trabalhados: com a folga a mais marcada (codpontodiacompensada)
  *   a carga é a do dia e o que passar dela é extra com o percentual do domingo ou do
  *   feriado; sem ela, carga zero e tudo extra (paga), com a pendência até o RH decidir.
- * - Saldo vai ao banco para quem tem acordo; sem banco, positivo = hora extra e
- *   negativo = atraso. Menor de 18, gestante (até 5 meses depois do parto) e banco
- *   no domingo ou feriado: só aviso (TASK-336).
+ * - Saldo vai ao banco para quem tem acordo, até 2 h por dia; o que passar é hora
+ *   extra (TASK-379). Sem banco, positivo = hora extra e negativo = atraso. Menor de
+ *   18, gestante (até 5 meses depois do parto) e banco no domingo ou feriado: só aviso
+ *   (TASK-336).
  * - Diária de CLT com batida: a conta normal, com a pendência até o RH decidir se as
  *   horas ficam com a diária (desconsiderado) ou no ponto.
  * - Os percentuais vêm da convenção vigente no dia (tblconvencao).
@@ -522,9 +525,12 @@ class PontoApuracaoService
                     }
                     if ($dentro && $soma <= static::TOLERANCIA_DIA) {
                         $dia['tolerancia'] = true;
-                        $dif = $real - E::minutos($escalado);
-                        $t['desconsiderado'] += $dif;
-                        $rest -= $dif;
+                        // quem tem banco leva os minutos para lá, a mais e a menos (TASK-379)
+                        if (!$dia['temBanco'] || $descanso) {
+                            $dif = $real - E::minutos($escalado);
+                            $t['desconsiderado'] += $dif;
+                            $rest -= $dif;
+                        }
                     } else {
                         $dia['atraso'] = $atraso;
                     }
@@ -569,8 +575,11 @@ class PontoApuracaoService
                     $rest += $a;
                 }
 
-                // almoço curto (art. 71, §4): indenizado à parte; não vira saldo
-                if ($real > 240) {
+                // almoço curto (art. 71, §4): indenizado à parte; não vira saldo. Quem faltou
+                // um dos turnos da escala, com atestado ou não, não tinha o intervalo de 15 min
+                // a fazer (TASK-379); o de mais de 6 h trabalhadas continua devido
+                $faltouTurno = $escalado && $validas && static::turnosFaltados($escalado, $pares);
+                if ($real > 360 || ($real > 240 && !$faltouTurno)) {
                     $intervalo = 0;
                     for ($i = 1; $i < count($pares); $i++) {
                         $intervalo += $pares[$i][0] - $pares[$i - 1][1];
@@ -612,8 +621,12 @@ class PontoApuracaoService
                         $t['atraso'] = -$rest;
                     }
                 } elseif ($dia['temBanco'] && !($dia['turnofaltado'] && $rest < 0)) {
-                    // o turno faltado vai para horas falta, também de quem tem banco
-                    $t['banco'] = $rest;
+                    // o turno faltado vai para horas falta, também de quem tem banco; no banco
+                    // entram até 2 h por dia, e o que passar é hora extra (TASK-379)
+                    $t['banco'] = min($rest, static::EXTRA_MAXIMA);
+                    if ($rest > static::EXTRA_MAXIMA) {
+                        $t['extras'][static::chavePercentual((float) $conv->percentualextra)] = $rest - static::EXTRA_MAXIMA;
+                    }
                 } elseif ($rest > 0) {
                     $t['extras'][static::chavePercentual((float) $conv->percentualextra)] = $rest;
                 } else {

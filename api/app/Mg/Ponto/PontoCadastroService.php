@@ -51,10 +51,11 @@ class PontoCadastroService
             $dias[] = [(int) $atestado->codcolaborador, $atestado->fim->toDateString()];
             // quem altera precisa poder mexer no que era e no que fica
             static::autorizaAtestado((int) $atestado->codcolaborador, $atestado->tipo, $atestado->inicio->toDateString());
-            PontoService::recusaPeriodoFechado($atestado->inicio->toDateString(), $atestado->fim->toDateString());
+            PontoService::recusaPeriodoFechado((int) $atestado->codcolaborador, $atestado->inicio->toDateString(),
+                $atestado->fim->toDateString());
         }
         static::autorizaAtestado($cod, $dados['tipo'], $dados['inicio']);
-        PontoService::recusaPeriodoFechado($dados['inicio'], $dados['fim']);
+        PontoService::recusaPeriodoFechado($cod, $dados['inicio'], $dados['fim']);
         // CID, médico e CRM só o RH grava; o gerente não vê nem apaga (TASK-316)
         $rh = PontoService::ehRh();
         if ($dados['tipo'] === 'amamentacao' && !empty($dados['horainicio'])) {
@@ -110,7 +111,8 @@ class PontoCadastroService
     public static function excluirAtestado(Atestado $atestado): void
     {
         static::autorizaAtestado((int) $atestado->codcolaborador, $atestado->tipo, $atestado->inicio->toDateString());
-        PontoService::recusaPeriodoFechado($atestado->inicio->toDateString(), $atestado->fim->toDateString());
+        PontoService::recusaPeriodoFechado((int) $atestado->codcolaborador, $atestado->inicio->toDateString(),
+            $atestado->fim->toDateString());
         $arquivo = $atestado->arquivo;
         $atestado->delete();
         PontoDiaService::recalcular([

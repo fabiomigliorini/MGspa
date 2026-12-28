@@ -14,7 +14,7 @@ use Mg\Escala\EscalaService as E;
  *
  * A conta do ponto é a sugestão. Sem correcao, o ponto regrava a carga e os
  * totalizadores do dia do período aberto; com correcao, ficam os do RH. No
- * período fechado nada se regrava.
+ * período fechado, ou com o ponto do colaborador fechado, nada se regrava.
  */
 class PontoDiaService
 {
@@ -201,9 +201,14 @@ class PontoDiaService
         foreach (array_chunk($codcolaboradores, 50) as $lote) {
             $ap = PontoService::apuracoes($lote, Carbon::parse($ini), Carbon::parse($fim));
             foreach ($ap as $cod => $a) {
+                $fechadoate = $a['ctx']['fechadoate'];
                 foreach ($a['apuracao']['dias'] as $d) {
                     // o dia de hoje e o futuro ainda não têm conta
                     if ($d['futuro'] || $d['hoje'] || $d['data'] < $ini || $d['data'] > $fim) {
+                        continue;
+                    }
+                    // o ponto do colaborador fechado não muda (TASK-379)
+                    if ($fechadoate && $d['data'] <= $fechadoate) {
                         continue;
                     }
                     $codpontodia = $d['codpontodia'] ?? null;

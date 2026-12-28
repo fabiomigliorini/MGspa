@@ -1723,6 +1723,18 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             ->whereNumber(['codperiodo', 'codcolaborador']);
         Route::get('periodo/{codperiodo}/colaborador/{codcolaborador}/espelho', "{$c}@espelho")
             ->whereNumber(['codperiodo', 'codcolaborador']);
+        // o fechamento do colaborador e o envio do espelho para ele assinar (TASK-379)
+        Route::post('periodo/{codperiodo}/colaborador/{codcolaborador}/fechado', "{$c}@fecharColaborador")
+            ->whereNumber(['codperiodo', 'codcolaborador']);
+        Route::delete('periodo/{codperiodo}/colaborador/{codcolaborador}/fechado', "{$c}@reabrirColaborador")
+            ->whereNumber(['codperiodo', 'codcolaborador']);
+        Route::post('periodo/{codperiodo}/colaborador/{codcolaborador}/ciente', "{$c}@enviarCiente")
+            ->whereNumber(['codperiodo', 'codcolaborador']);
+        // o dia conferido pelo RH, por unidade (TASK-379)
+        Route::post('unidade/{codunidadenegocio}/dia/{data}/conferido', "{$c}@conferirDia")
+            ->whereNumber('codunidadenegocio')->where('data', '\\d{4}-\\d{2}-\\d{2}');
+        Route::delete('unidade/{codunidadenegocio}/dia/{data}/conferido', "{$c}@desmarcarDia")
+            ->whereNumber('codunidadenegocio')->where('data', '\\d{4}-\\d{2}-\\d{2}');
         Route::get('colaborador/{codcolaborador}/rescisao', "{$c}@relatorioRescisao")->whereNumber('codcolaborador');
         Route::get('meu', "{$c}@meu");
 
