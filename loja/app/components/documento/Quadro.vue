@@ -5,7 +5,8 @@
 // girado: o quadro está desenhado de lado (90 graus no sentido do relógio), para assinar com o
 // celular deitado mesmo com a rotação da tela travada. O dedo chega nas coordenadas da tela e o
 // ponto se converte para as do quadro.
-const props = defineProps<{ girado?: boolean }>()
+// mouse: no computador, o quadro é mais alto e o texto fala do mouse em vez do dedo.
+const props = defineProps<{ girado?: boolean, mouse?: boolean }>()
 
 const vazio = defineModel<boolean>('vazio', { default: true })
 
@@ -95,7 +96,7 @@ defineExpose({ svg, limpar })
   <div class="flex flex-col">
     <div class="flex items-center justify-between gap-2 mb-1">
       <p class="text-sm text-muted">
-        Assine com o dedo no quadro
+        Assine com o {{ mouse ? 'mouse' : 'dedo' }} no quadro
       </p>
       <UTooltip text="Limpar">
         <UButton
@@ -110,7 +111,7 @@ defineExpose({ svg, limpar })
     <canvas
       ref="canvas"
       class="w-full rounded-lg ring ring-default touch-none"
-      :class="girado ? 'flex-1 min-h-0' : 'h-45'"
+      :class="girado ? 'flex-1 min-h-0' : mouse ? 'h-60' : 'h-45'"
       @pointerdown.prevent="inicio"
       @pointermove.prevent="move"
       @pointerup="fim"

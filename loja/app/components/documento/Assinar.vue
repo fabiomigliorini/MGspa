@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// O Assinar da página do documento: o quadro em tela cheia (de lado com o celular em pé, para
-// assinar com ele deitado), depois a selfie e, conferida, a assinatura gravada.
+// O Assinar da página do documento: o quadro em tela cheia no celular (de lado com o celular em
+// pé, para assinar com ele deitado) e numa janela no computador, depois a selfie e, conferida, a
+// assinatura gravada.
 const props = defineProps<{
   nome: string
   titulo: string
@@ -10,6 +11,9 @@ const props = defineProps<{
 
 const toast = useToast()
 
+// no computador (mouse), o quadro abre numa janela e nunca gira
+const mouse = useMediaQuery('(pointer: fine)')
+
 const quadro = ref(false)
 useTravaZoom(quadro)
 const girado = ref(false)
@@ -18,7 +22,7 @@ const quadroRef = useTemplateRef<{ svg: () => string }>('quadroRef')
 let desenho = ''
 
 function abrirQuadro() {
-  girado.value = window.innerHeight > window.innerWidth
+  girado.value = !mouse.value && window.innerHeight > window.innerWidth
   vazio.value = true
   quadro.value = true
 }
@@ -62,7 +66,9 @@ function fecharSelfie(aberta: boolean) {
 <template>
   <div class="space-y-3">
     <p class="text-sm text-center text-muted">
-      Ao tocar em Assinar, abre o quadro para assinar com o celular deitado.
+      {{ mouse
+        ? 'Ao clicar em Assinar, abre o quadro para assinar com o mouse.'
+        : 'Ao tocar em Assinar, abre o quadro para assinar com o celular deitado.' }}
     </p>
     <UButton
       label="Assinar"
@@ -74,7 +80,7 @@ function fecharSelfie(aberta: boolean) {
 
     <Teleport to="body">
       <div
-        v-if="quadro"
+        v-if="quadro && !mouse"
         class="fixed z-50 flex flex-col gap-2 p-4 bg-default"
         :class="girado
           ? 'top-0 left-0 w-dvh h-[100vw] origin-top-left [transform:rotate(90deg)_translateY(-100%)]'
@@ -113,6 +119,39 @@ function fecharSelfie(aberta: boolean) {
         </div>
       </div>
     </Teleport>
+
+    <UModal
+      :open="quadro && mouse"
+      :title="nome"
+      :description="titulo"
+      :ui="{ content: 'sm:max-w-2xl' }"
+      @update:open="quadro = $event"
+    >
+      <template #body>
+        <DocumentoQuadro
+          ref="quadroRef"
+          v-model:vazio="vazio"
+          mouse
+        />
+      </template>
+      <template #footer>
+        <p class="flex-1 text-sm text-muted">
+          Em seguida, o computador pede uma selfie pela câmera para confirmar que é você.
+        </p>
+        <UButton
+          label="Cancelar"
+          color="neutral"
+          variant="ghost"
+          @click="quadro = false"
+        />
+        <UButton
+          label="Confirmar"
+          icon="i-lucide-pen-line"
+          :disabled="vazio"
+          @click="confirmarQuadro"
+        />
+      </template>
+    </UModal>
 
     <UModal
       :open="!!selfie"
