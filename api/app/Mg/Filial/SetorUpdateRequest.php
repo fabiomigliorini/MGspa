@@ -21,6 +21,8 @@ class SetorUpdateRequest extends FormRequest
             'indicadorvendedor' => 'boolean',
             'indicadorcaixa' => 'boolean',
             'indicadorcoletivo' => 'boolean',
+            // atende por fila de senhas: libera o totem e o pedido pelo celular (TASK-332)
+            'indicadorfila' => 'boolean',
             // telefones do setor, no orcamento do PDV (TASK-292)
             'telefone' => 'nullable|string|max:50',
             'celular' => 'nullable|string|max:50',

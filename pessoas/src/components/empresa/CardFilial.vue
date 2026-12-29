@@ -496,7 +496,10 @@ function avisaErro(error, fallback) {
               </q-item-label>
               <q-item-label
                 v-else-if="
-                  setor.indicadorvendedor || setor.indicadorcaixa || setor.indicadorcoletivo
+                  setor.indicadorvendedor ||
+                  setor.indicadorcaixa ||
+                  setor.indicadorcoletivo ||
+                  setor.indicadorfila
                 "
                 caption
               >
@@ -507,7 +510,13 @@ function avisaErro(error, fallback) {
                   class="q-mr-xs"
                 />
                 <q-badge v-if="setor.indicadorcaixa" color="purple" label="Caixa" class="q-mr-xs" />
-                <q-badge v-if="setor.indicadorcoletivo" color="teal" label="Coletivo" />
+                <q-badge
+                  v-if="setor.indicadorcoletivo"
+                  color="teal"
+                  label="Coletivo"
+                  class="q-mr-xs"
+                />
+                <q-badge v-if="setor.indicadorfila" color="orange" label="Fila" />
               </q-item-label>
             </q-item-section>
             <q-item-section side>

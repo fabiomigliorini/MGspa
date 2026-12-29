@@ -37,6 +37,7 @@ watch(
       indicadorvendedor: s.indicadorvendedor || false,
       indicadorcaixa: s.indicadorcaixa || false,
       indicadorcoletivo: s.indicadorcoletivo || false,
+      indicadorfila: s.indicadorfila || false,
       telefone: s.telefone || null,
       celular: s.celular || null,
       slug: s.slug || null,
@@ -137,6 +138,8 @@ const salvar = async () => {
               <q-toggle v-model="model.indicadorvendedor" label="Indicador Vendedor" />
               <q-toggle v-model="model.indicadorcaixa" label="Indicador Caixa" />
               <q-toggle v-model="model.indicadorcoletivo" label="Indicador Coletivo" />
+              <!-- libera o totem e o pedido pelo celular (tblsetor.indicadorfila, TASK-332) -->
+              <q-toggle v-model="model.indicadorfila" label="Fila de atendimento" />
             </div>
           </div>
         </q-card-section>
