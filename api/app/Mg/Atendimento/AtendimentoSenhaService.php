@@ -141,9 +141,11 @@ class AtendimentoSenhaService
 
     /**
      * O número da senha: entra na fila do setor com a espera contando da emissão. Segue o
-     * contador da fila (tblatendimentonumero) e não reaproveita o que ficou para trás: a senha que
-     * troca de fila e o adiantado desfeito largam o número deles. Depois do contador zerado no PDV
-     * o número volta, pulando o que ainda está em aberto. Quem chama grava o evento.
+     * contador da fila (tblatendimentonumero), que fica na filanumero (a letra da senha), e não
+     * reaproveita o que ficou para trás: o adiantado desfeito larga o número dele. A senha que
+     * passa para outra fila depois não é numerada de novo: continua com o número do papel
+     * (TASK-386). Depois do contador zerado no PDV o número volta, pulando o que ainda está em
+     * aberto. Quem chama grava o evento.
      */
     public static function numerar(Atendimento $atendimento, Carbon $emissao): void
     {
@@ -156,7 +158,7 @@ class AtendimentoSenhaService
                     select coalesce(max(numero), 0) + 1
                     from tblatendimento
                     where codsetor = :codsetor2
-                    and fila = :fila2
+                    and filanumero = :fila2
                 ))
                 on conflict (codsetor, fila) do update set numero = tblatendimentonumero.numero + 1
                 returning numero
@@ -169,6 +171,7 @@ class AtendimentoSenhaService
         } while (static::numeroEmUso($atendimento->codsetor, $atendimento->fila, $numero, $atendimento->codatendimento));
         $atendimento->update([
             'numero' => $numero,
+            'filanumero' => $atendimento->fila,
             'emissao' => $emissao,
         ]);
     }
@@ -177,7 +180,7 @@ class AtendimentoSenhaService
     protected static function numeroEmUso(int $codsetor, string $fila, int $numero, ?int $exceto = null): bool
     {
         return Atendimento::where('codsetor', $codsetor)
-            ->where('fila', $fila)
+            ->where('filanumero', $fila)
             ->where('numero', $numero)
             ->whereNull('atendida')
             ->whereNull('cancelada')
@@ -195,7 +198,7 @@ class AtendimentoSenhaService
             return;
         }
         abort_if(
-            static::numeroEmUso($atendimento->codsetor, $atendimento->fila, $atendimento->numero, $atendimento->codatendimento),
+            static::numeroEmUso($atendimento->codsetor, $atendimento->filanumero, $atendimento->numero, $atendimento->codatendimento),
             422,
             "A senha {$atendimento->senha} já foi dada a outro cliente depois que o contador foi zerado."
         );
@@ -234,7 +237,7 @@ class AtendimentoSenhaService
                 select count(*) + 1
                 from tblatendimento
                 where codsetor = :codsetor
-                and fila = :fila
+                and filanumero = :fila
                 and numero is not null
                 and atendida is null
                 and cancelada is null
@@ -243,7 +246,7 @@ class AtendimentoSenhaService
                 select 1
                 from tblatendimento a
                 where a.codsetor = :codsetor2
-                and a.fila = :fila2
+                and a.filanumero = :fila2
                 and a.numero = n
                 and a.atendida is null
                 and a.cancelada is null
@@ -354,7 +357,7 @@ class AtendimentoSenhaService
     // A ordem da fila
     // ------------------------------------------------------------------
 
-    /** A senha impressa (N005) a partir da fila e do número. */
+    /** A senha impressa (N005) a partir da fila do contador (a filanumero) e do número. */
     public static function rotulo(string $fila, int $numero): string
     {
         return (Atendimento::PREFIXOS[$fila] ?? '?') . str_pad((string) $numero, 3, '0', STR_PAD_LEFT);
@@ -509,6 +512,7 @@ class AtendimentoSenhaService
             );
             $atendimento->update([
                 'numero' => null,
+                'filanumero' => null,
                 'emissao' => null,
                 'retorno' => null,
                 'chamada' => null,
@@ -903,12 +907,13 @@ class AtendimentoSenhaService
             )';
         $linhas = DB::select('
             select
-                a.codatendimento, a.fila, a.numero, a.emissao, coalesce(a.retorno, a.emissao) as desde,
+                a.codatendimento, a.fila, a.filanumero, a.numero, a.emissao,
+                coalesce(a.retorno, a.emissao) as desde,
                 a.retorno, a.chamada, a.pronto, a.codatendimentoorigem, a.criacao,
                 na.codnegocio, na.codnegocioaberto,
                 na.temfechado and na.codnegocioaberto is null as negociofechado,
                 a.codusuariochamada, uc.usuario as usuariochamada, pc.apelido as pdvchamada,
-                up.usuario as usuariopronto, o.fila as origemfila, o.numero as origemnumero,
+                up.usuario as usuariopronto, o.filanumero as origemfilanumero, o.numero as origemnumero,
                 nao.codnegocio as codnegocioorigem, nao.codnegocioaberto as codnegocioabertoorigem,
                 nao.temfechado and nao.codnegocioaberto is null as negociofechadoorigem
             from tblatendimento a
@@ -949,7 +954,7 @@ class AtendimentoSenhaService
         $retiradas = [];
         foreach ($linhas as $l) {
             if ($l->codatendimentoorigem) {
-                $retiradas[(int) $l->codatendimentoorigem] = static::rotulo($l->fila, (int) $l->numero);
+                $retiradas[(int) $l->codatendimentoorigem] = static::rotulo($l->filanumero, (int) $l->numero);
             }
         }
         foreach ($linhas as $l) {
@@ -966,7 +971,7 @@ class AtendimentoSenhaService
         $data = fn($v) => $v ? Carbon::parse($v)->format('Y-m-d H:i:s') : null;
         return [
             'codatendimento' => (int) $s->codatendimento,
-            'senha' => $s->numero !== null ? static::rotulo($s->fila, (int) $s->numero) : null,
+            'senha' => $s->numero !== null ? static::rotulo($s->filanumero, (int) $s->numero) : null,
             'fila' => $s->fila,
             'descricao' => Atendimento::FILAS[$s->fila],
             'emissao' => $data($s->emissao),
@@ -991,7 +996,7 @@ class AtendimentoSenhaService
             'negociofechado' => (bool) ($s->negociofechado ?? false),
             'negociofechadoorigem' => (bool) ($s->negociofechadoorigem ?? false),
             // a senha de retirada: a do servico pronto que ela vem buscar
-            'origem' => $s->codatendimentoorigem ? static::rotulo($s->origemfila, (int) $s->origemnumero) : null,
+            'origem' => $s->codatendimentoorigem ? static::rotulo($s->origemfilanumero, (int) $s->origemnumero) : null,
             'codatendimentoorigem' => $s->codatendimentoorigem ? (int) $s->codatendimentoorigem : null,
             // o pronto cujo cliente ja' tirou a senha de retirada
             'retirada' => $s->retirada,
@@ -1008,7 +1013,7 @@ class AtendimentoSenhaService
     {
         $linhas = DB::select('
             select
-                a.codatendimento, a.fila, a.numero, d.codatendimento as codpedido, d.nome,
+                a.codatendimento, a.fila, a.filanumero, a.numero, d.codatendimento as codpedido, d.nome,
                 d.celular, d.indicadorwhatsapp, coalesce(a.cancelada, a.atendida) as fim,
                 a.cancelada is not null as cancelado
             from tblatendimento a
@@ -1029,7 +1034,7 @@ class AtendimentoSenhaService
         $data = fn($v) => Carbon::parse($v)->format('Y-m-d H:i:s');
         return array_map(fn($l) => [
             'codatendimento' => (int) $l->codatendimento,
-            'senha' => $l->numero !== null ? static::rotulo($l->fila, (int) $l->numero) : null,
+            'senha' => $l->numero !== null ? static::rotulo($l->filanumero, (int) $l->numero) : null,
             'fila' => $l->fila,
             'nome' => $l->nome,
             'celular' => $l->celular,

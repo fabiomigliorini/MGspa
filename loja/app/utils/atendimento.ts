@@ -45,8 +45,6 @@ export interface Atendimento {
   unidade: string | null
   situacao: SituacaoAtendimento
   senha: string | null
-  // a senha impressa, quando mudou depois (a normal que passou para a rápida)
-  senhapapel: string | null
   fila: FilaAtendimento
   descricao: string
   nome: string | null
@@ -70,7 +68,7 @@ export interface Atendimento {
   uf: string | null
 }
 
-// enquanto espera: o cancelar, o aviso de prazo e o da senha que mudou só valem aqui
+// enquanto espera: o cancelar e o aviso de prazo só valem aqui
 export const ESPERANDO: SituacaoAtendimento[] = ['aberto', 'fila', 'chamado']
 
 // o que ainda muda sozinho (o atendente adianta, chama, deixa pronto): a página continua consultando

@@ -99,7 +99,7 @@ const mensagem = computed(() => {
   let texto: string
   if (senha.value) {
     texto = senha.value.situacao === 'fila' && senha.value.fila === 'normal' && o.fila === 'rapido'
-      ? 'Você passa para a fila rápida, sem perder o tempo que já esperou.'
+      ? `Você passa para a fila rápida com a mesma senha${senha.value.senha ? ` ${senha.value.senha}` : ''}, sem perder o tempo que já esperou.`
       : `O pedido fica na sua senha${senha.value.senha ? ` ${senha.value.senha}` : ''}: a sua vez continua a mesma.`
   } else if (!naLoja.value) {
     texto = `Quando chegar na loja, toque em "Já estou na loja" na página do pedido para entrar na ${fila}.`

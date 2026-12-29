@@ -980,7 +980,8 @@ class AtendimentoPedidoService
      * a espera contada da leitura. Quem disse que está na loja (naloja) também entra, com a espera
      * contada do envio, como no "Já estou na loja" da página do atendimento. O pedido feito pela
      * página da senha do papel (senha = o token dela) fica naquele atendimento, com a espera do
-     * papel: a senha normal passa para a fila rápida quando o pedido cabe nela.
+     * papel: a senha normal passa para a fila rápida quando o pedido cabe nela, com o número do
+     * papel (TASK-386).
      */
     public static function criar(int $codsetor, array $dados): Atendimento
     {
@@ -1025,18 +1026,16 @@ class AtendimentoPedidoService
                 'paginas' => $orcamento['paginas'],
                 'valor' => $orcamento['valor'],
             ]);
-            // quem adianta pela senha normal vai para a fila rapida quando o pedido cabe nela: a
-            // senha N vira uma R, com a emissao do papel (nao perde o que ja' esperou). A ja'
-            // chamada esta' sendo atendida e fica como esta'. A do papel fica guardada para o
-            // cliente saber que ela mudou.
+            // quem adianta pela senha normal vai para a fila rapida quando o pedido cabe nela, com
+            // a emissao do papel (nao perde o que ja' esperou). O numero e' o do papel: a N003
+            // continua N003, porque e' ela que o atendente chama e o cliente tem na mao (TASK-386).
+            // A ja' chamada esta' sendo atendida e fica como esta'.
             if (
                 $papel->fila === Atendimento::FILA_NORMAL
                 && $orcamento['fila'] === Atendimento::FILA_RAPIDO
                 && !$papel->chamada
             ) {
-                $papel->senhapapel = $papel->senha;
-                $papel->fila = Atendimento::FILA_RAPIDO;
-                AtendimentoSenhaService::numerar($papel, $papel->emissao);
+                $papel->update(['fila' => Atendimento::FILA_RAPIDO]);
             }
             static::gravarArquivos($papel, $modelos, $orcamento, $enviados, $fontes);
             AtendimentoEventoService::registrar(AtendimentoEvento::ARQUIVOS, $papel);
@@ -1555,8 +1554,6 @@ class AtendimentoPedidoService
             'unidade' => $setor->unidade,
             'situacao' => $situacao,
             'senha' => $atendimento->senha,
-            // a senha do papel, quando ela mudou depois (a normal que passou para a fila rapida)
-            'senhapapel' => $atendimento->senhapapel,
             'fila' => $atendimento->fila,
             'descricao' => Atendimento::FILAS[$atendimento->fila],
             'nome' => $atendimento->nome,

@@ -79,7 +79,6 @@ async function cancelar() {
       />
       <CopiasAtendimentoVez
         v-else-if="atendimento.vez"
-        :atendimento="atendimento"
         :vez="atendimento.vez"
       />
       <UEmpty

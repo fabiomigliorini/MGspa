@@ -142,7 +142,7 @@ class AtendimentoEventoService
             select
                 e.codatendimentoevento, e.codatendimento, e.evento, e.codnegocio, e.criacao,
                 e.codusuariocriacao, u.usuario, pdv.apelido as pdv,
-                a.fila, a.numero, o.fila as origemfila, o.numero as origemnumero
+                a.filanumero, a.numero, o.filanumero as origemfilanumero, o.numero as origemnumero
             from tblatendimentoevento e
             inner join tblatendimento a on a.codatendimento = e.codatendimento
             left join tblatendimento o on o.codatendimento = a.codatendimentoorigem
@@ -172,9 +172,9 @@ class AtendimentoEventoService
      */
     protected static function descricao(object $e, Atendimento $atendimento, bool $cliente, bool $fora): string
     {
-        $rotulo = $e->numero !== null ? AtendimentoSenhaService::rotulo($e->fila, (int) $e->numero) : null;
+        $rotulo = $e->numero !== null ? AtendimentoSenhaService::rotulo($e->filanumero, (int) $e->numero) : null;
         $origem = $e->origemnumero !== null
-            ? AtendimentoSenhaService::rotulo($e->origemfila, (int) $e->origemnumero)
+            ? AtendimentoSenhaService::rotulo($e->origemfilanumero, (int) $e->origemnumero)
             : null;
         $negocio = static::numeroNegocio($e->codnegocio);
         $doCliente = $e->codusuariocriacao === null;

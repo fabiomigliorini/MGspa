@@ -20,6 +20,10 @@ use Mg\Usuario\Usuario;
  * número sai quando ele entra na fila ("Já estou na loja", o QR do totem, o Adiantar do
  * atendente). O valor é a estimativa do envio: o atendente confere no balcão.
  *
+ * A fila é onde a senha está (a ordem, a meta, o ícone); a filanumero é a do contador que deu o
+ * número, a letra da senha. Só diferem na senha normal do papel que adianta um pedido pequeno:
+ * ela passa para a fila rápida e continua N003, como no papel (TASK-386).
+ *
  * A senha de retirada é outra linha, que aponta para o atendimento pronto que ela vem buscar. A
  * história fica na tblatendimentoevento e os negócios, na tblatendimentonegocio (TASK-331).
  */
@@ -72,6 +76,7 @@ class Atendimento extends MgModel
         'codusuariopronto',
         'emissao',
         'fila',
+        'filanumero',
         'fisica',
         'indicadorwhatsapp',
         'nome',
@@ -81,7 +86,6 @@ class Atendimento extends MgModel
         'paginas',
         'pronto',
         'retorno',
-        'senhapapel',
         'token',
         'valor',
     ];
@@ -119,15 +123,15 @@ class Atendimento extends MgModel
     ];
 
     /**
-     * A senha como sai no papel e o atendente fala: a letra da fila e o número (N0123). O pedido
-     * de quem ainda está fora da loja não tem.
+     * A senha como sai no papel e o atendente fala: a letra da fila do contador e o número
+     * (N0123). O pedido de quem ainda está fora da loja não tem.
      */
     public function getSenhaAttribute(): ?string
     {
         if ($this->numero === null) {
             return null;
         }
-        return (self::PREFIXOS[$this->fila] ?? '?') . str_pad((string) $this->numero, 3, '0', STR_PAD_LEFT);
+        return (self::PREFIXOS[$this->filanumero] ?? '?') . str_pad((string) $this->numero, 3, '0', STR_PAD_LEFT);
     }
 
     // Chaves Estrangeiras

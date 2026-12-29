@@ -7,7 +7,7 @@ const props = defineProps<{
 }>()
 
 // só a normal que ainda espera troca de fila: o servidor passa para a rápida no envio quando o
-// pedido cabe. A já chamada está sendo atendida e fica como está.
+// pedido cabe, com o mesmo número do papel. A já chamada está sendo atendida e fica como está.
 const texto = computed(() => {
   const a = props.atendimento
   return 'Adiante seu pedido daqui mesmo, enquanto espera.' + (a.fila === 'normal' && a.situacao === 'fila'

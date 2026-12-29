@@ -28,7 +28,8 @@ class AtendimentoListagemService
     // os atendimentos, sem as retiradas que vieram buscar um pronto (TASK-343: uma tabela so')
     const SQL = '
         select
-            a.codatendimento, a.codsetor, a.fila, a.numero, a.criacao as inicio, a.emissao, a.chamada,
+            a.codatendimento, a.codsetor, a.fila, a.filanumero, a.numero, a.criacao as inicio, a.emissao,
+            a.chamada,
             a.pronto, a.atendida, a.cancelada, a.codusuariochamada, a.codusuariopronto,
             a.codusuarioatendida, a.nome, a.celular, a.valor, a.paginas, a.indicadorwhatsapp, a.chegada,
             a.observacoes, a.observacoesatendimento,
@@ -55,7 +56,7 @@ class AtendimentoListagemService
                 $bind[$campo] = $filtros[$campo];
             }
         }
-        // a senha como sai no papel (N005) ou so' o numero
+        // a senha como sai no papel (N005) ou so' o numero; a letra e' a do contador (TASK-386)
         $senha = strtoupper(trim((string) ($filtros['senha'] ?? '')));
         if ($senha !== '') {
             if (preg_match('/^([A-Z])?\s*0*(\d+)$/', $senha, $m)) {
@@ -63,7 +64,7 @@ class AtendimentoListagemService
                 $bind['numero'] = (int) $m[2];
                 if ($m[1] !== '') {
                     $fila = array_search($m[1], Atendimento::PREFIXOS, true);
-                    $where[] = 'l.fila = :filasenha';
+                    $where[] = 'l.filanumero = :filasenha';
                     $bind['filasenha'] = $fila === false ? '-' : $fila;
                 }
             } else {
@@ -107,7 +108,7 @@ class AtendimentoListagemService
         $data = fn($v) => $v ? Carbon::parse($v)->format('Y-m-d H:i:s') : null;
         return [
             'codatendimento' => (int) $l->codatendimento,
-            'senha' => $l->numero !== null ? AtendimentoSenhaService::rotulo($l->fila, (int) $l->numero) : null,
+            'senha' => $l->numero !== null ? AtendimentoSenhaService::rotulo($l->filanumero, (int) $l->numero) : null,
             'fila' => $l->fila,
             'filadescricao' => Atendimento::FILAS[$l->fila],
             'codsetor' => (int) $l->codsetor,

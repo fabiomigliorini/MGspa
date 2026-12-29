@@ -2,16 +2,10 @@
 // A senha que o cliente acompanha e a vez dela. A senha é o que mais aparece na página: é o que
 // ele confere no painel e diz no balcão.
 const props = defineProps<{
-  atendimento: Atendimento
   vez: VezAtendimento
 }>()
 
 const emissao = computed(() => dataEHora(props.vez.emissao))
-
-// a senha normal que passou para a rápida: a do papel não vale mais
-const mudou = computed(() =>
-  !!props.atendimento.senhapapel && ESPERANDO.includes(props.atendimento.situacao)
-)
 </script>
 
 <template>
@@ -35,14 +29,6 @@ const mudou = computed(() =>
       >
         Emitida em {{ emissao.data }} às {{ emissao.hora }}
       </p>
-      <UAlert
-        v-if="mudou"
-        icon="i-lucide-info"
-        color="warning"
-        variant="subtle"
-        :description="`Sua senha mudou: era ${atendimento.senhapapel} no papel, agora é ${vez.senha}, na fila rápida.`"
-        class="mt-3 text-left"
-      />
     </UCard>
 
     <UCard
