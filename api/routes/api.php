@@ -737,9 +737,13 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // PDV (público)
     Route::group(['prefix' => 'pdv'], function () {
-        // cadastrar o navegador como dispositivo exige usuario logado; o que roda sem usuario
-        // (sincronizacao, quiosque) fica no bloco PDV mais abaixo
-        Route::post('dispositivo', '\Mg\Pdv\PdvController@postDispositivo');
+        // cadastrar o dispositivo nao exige usuario logado (TASK-332): o MGpos, app do Gertec, nao
+        // tem login. Ele nasce inativo e so' o Administrador ativa; o limite segura quem tentar
+        // encher a tabela. O que roda sem usuario (sincronizacao, quiosque) fica no bloco PDV
+        // mais abaixo
+        Route::post('dispositivo', '\Mg\Pdv\PdvController@postDispositivo')
+            ->withoutMiddleware('auth:api')
+            ->middleware('throttle:10,1,pdv-cadastro');
         Route::get('negocio/{codnegocio}/romaneio', '\Mg\Pdv\PdvController@romaneio')
             ->name('pdv.negocio.romaneio')
             ->withoutMiddleware('auth:api')->middleware('auth_or_signed');

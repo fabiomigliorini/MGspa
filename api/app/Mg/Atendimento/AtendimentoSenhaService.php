@@ -336,11 +336,9 @@ class AtendimentoSenhaService
     public static function pdf(Atendimento $atendimento): string
     {
         $atendimento->loadMissing('Setor');
-        $unidade = SetorService::unidade($atendimento->codsetor);
         $qr = 'data:image/svg+xml;base64,' . base64_encode(static::qrSvg(static::urlPublica($atendimento)));
         $html = view('atendimento.senha-termica', [
             'senha' => $atendimento,
-            'unidade' => $unidade?->descricao,
             'qr' => $qr,
         ])->render();
         $dompdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false]);
