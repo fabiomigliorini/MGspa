@@ -1,6 +1,7 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgSelect from '@components/MgSelect.vue'
 import { formataDataAbreviada, formataNumero } from '@components/formatters'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
@@ -506,6 +507,7 @@ watch(
           <span v-if="colaborador.vinculo == 901">Estagiário</span>
           <span v-if="colaborador.vinculo == 90">Terceirizado</span>
           <span v-if="colaborador.vinculo == 91">Diarista</span>
+          <span v-if="colaborador.vinculo == 723">Sócio (pró-labore)</span>
           em {{ colaborador.Filial }}
         </span>
         <q-space />
@@ -789,8 +791,9 @@ watch(
 
             <!-- VINCULO -->
             <div class="col-6">
-              <q-select
-                outlined
+              <!-- O sócio é contribuinte individual no eSocial: 723 é o código da
+                   categoria dele, como o 901 do Estagiário (TASK-394). -->
+              <MgSelect
                 v-model="modelColaborador.vinculo"
                 label="Vinculo"
                 :options="[
@@ -799,6 +802,7 @@ watch(
                   { label: 'Estagiário', value: 901 },
                   { label: 'Terceirizado', value: 90 },
                   { label: 'Diarista', value: 91 },
+                  { label: 'Sócio (pró-labore)', value: 723 },
                 ]"
                 map-options
                 emit-value
