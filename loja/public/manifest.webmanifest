@@ -5,7 +5,6 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0F4EA8",
-  "theme_color": "#FFEC00",
   "start_url": "/",
   "id": "com.mgpapelaria.loja",
   "scope": "/",

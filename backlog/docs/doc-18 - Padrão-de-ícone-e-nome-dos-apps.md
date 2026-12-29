@@ -113,7 +113,9 @@ O loja (Nuxt) põe as mesmas tags no `useHead` do `app/app.vue`.
 
 - `background_color`: `#0F4EA8`, o azul do login, que é a cor da splash do Android.
 - `theme_color` (a barra do celular e da janela do app instalado): a cor do topo do app. Nos apps
-  Quasar, o azul da barra (`#1976D2`); no loja, o amarelo do topo (no escuro, o `app.vue` troca para o
-  azul-marinho `#002269`).
+  Quasar, o azul da barra (`#1976D2`). O **loja não tem `theme_color` no manifest**: o Android pinta com
+  ele a faixa de baixo (a dos botões), numa cor só para o claro e o escuro, e sem ele a faixa segue o
+  tema do celular. A barra de cima do loja sai do `theme-color` do `app.vue`: o amarelo do topo no
+  claro, o azul-marinho `#002269` no escuro.
 - `msapplication-TileColor`: o amarelo. Cor da aba fixada do Safari (`mask-icon`): a do `theme_color`
   nos apps; o vermelho do MG no loja, que no amarelo do topo sumiria.
