@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
 import { useAuthStore } from 'src/stores'
@@ -29,9 +29,6 @@ const sPessoa = pessoaStore()
 const user = useAuthStore()
 
 const usuariosAtivos = computed(() => (sPessoa.item?.UsuarioS || []).filter((u) => !u.inativo))
-
-// o avatar do cabeçalho abre a principal na janela da galeria (sem foto, escolhe uma)
-const galeria = ref(null)
 
 // Quanto do limite de crédito o em aberto já usa, em %. Sem limite, não tem o que medir.
 const usoCredito = computed(() => {
@@ -81,8 +78,6 @@ watch(
             <MgAvatarPessoa
               :codpessoa="sPessoa.item.codpessoa"
               :size="$q.screen.lt.sm ? '72px' : '96px'"
-              class="cursor-pointer"
-              @click="galeria?.abrirPrincipal()"
             />
             <div class="col q-ml-md overflow-hidden">
               <div class="text-h5 ellipsis">{{ sPessoa.item.fantasia }}</div>
@@ -204,7 +199,7 @@ watch(
 
                 <!-- FOTOS -->
                 <div class="col-12">
-                  <MgGaleriaPessoa ref="galeria" :codpessoa="sPessoa.item.codpessoa" />
+                  <MgGaleriaPessoa :codpessoa="sPessoa.item.codpessoa" />
                 </div>
 
                 <!-- CLIENTE -->

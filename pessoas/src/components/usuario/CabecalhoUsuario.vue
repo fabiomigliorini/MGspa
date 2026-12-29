@@ -156,8 +156,6 @@ const ativar = async (codusuario) => {
         v-if="sUsuario.detalheUsuarios.codpessoa"
         :codpessoa="sUsuario.detalheUsuarios.codpessoa"
         :size="$q.screen.lt.sm ? '72px' : '96px'"
-        class="cursor-pointer"
-        @click="dialogFoto = true"
       />
       <q-avatar
         v-else

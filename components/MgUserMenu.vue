@@ -91,7 +91,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
 
 <template>
   <q-btn v-if="usuario" flat dense round aria-label="Usuário">
-    <MgAvatarPessoa v-if="codpessoa" :codpessoa="codpessoa" size="28px">
+    <MgAvatarPessoa v-if="codpessoa" :codpessoa="codpessoa" size="28px" sem-janela>
       <q-icon name="person" size="24px" />
     </MgAvatarPessoa>
     <q-icon v-else name="person" size="24px" />
