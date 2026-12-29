@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@fabio'
 created_date: '2026-09-12 15:53'
-updated_date: '2026-12-29 16:21'
+updated_date: '2026-12-29 16:29'
 labels:
   - pessoas
   - api
@@ -61,6 +61,7 @@ Fazer em ordem: (1) mapear de-para dos campos, (2) migrar/recriar o historico e 
 - [x] #4 Backend app/Mg/Meta, requests, commands, agendamentos e rotas removidos; sem referencia orfa em Filial, UnidadeNegocio, Pessoa, Negocio, NegocioProdutoBarra e Cargo
 - [x] #5 Tabelas antigas dropadas (as vazias direto; as com dados so depois da migracao conferida), com script DDL versionado para rodar em producao
 - [ ] #6 Movimentação (vendido e comissão) gerada nos períodos do histórico
+- [x] #7 Programação de férias do ano lista só quem teve contrato ativo em algum dia do ano (o filtro da rescisão estava com o sinal trocado e, com o histórico, passou a listar mais 150 contratos)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -103,4 +104,6 @@ Revisão do backlog com o Fábio (10/10/2026, 2ª varredura): AC #2 ajustado: tb
 Para a movimentação (AC #6), achados no código: (1) as vendas de antes de 2024 não têm tblnegocio.codsetor e o ProcessarVendaService ignora venda sem setor; (2) o ProcessarVendaService::resolverPeriodo só usa período aberto: venda de período fechado cai no próximo período aberto; (3) o resolverColaboradorPorPessoa não olha a contratação e pega o menor codcolaborador com rescisão nula ou depois da venda: para quem tem contrato do histórico e contrato novo, uma venda antiga cai no contrato novo.
 
 29/12/2026: o Fábio rodou a conversão na produção pelos comandos do chat (saída igual à do dev: 109 metas, 107 períodos novos, 150 contratos, 2.709 pessoas-mês, 2.734 indicadores, 7.287 rubricas). Conferido com o claude_ro: metas R$ 144.140.000 (unidades) e R$ 138.844.356 (vendedores), nenhum contrato novo ativo, dez/2023 com Botânico R$ 485 mil e Sinopel R$ 65 mil, schema meta_legado apagado.
+
+29/12/2026: AC #7: FeriasService::programacaoFerias filtrava rescisão até o ano (<=) em vez de a partir do ano (>=). No dev, 2026 foi de 443 para 139 contratos (nenhum do histórico, nenhum encerrado antes do ano); 2020 lista 55, 33 do histórico.
 <!-- SECTION:NOTES:END -->
