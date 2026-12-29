@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-18 22:58'
-updated_date: '2026-12-29 14:59'
+updated_date: '2026-12-29 15:21'
 labels:
   - negocios
 dependencies: []
@@ -35,6 +35,7 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 - [x] #3 O totem roda no Gertec como app Android nativo, com as telas do /totem e a mesma API
 - [x] #4 Totem do tablet (Negócios /totem) com a mesma tela do Gertec: cabeçalho só com o setor, textos dos cards, card Ganhe tempo e desconto e a tela dos passos com o QR
 - [x] #5 Setor com fila de atendimento marcado na janela Editar Setor (Pessoas > Empresas), com o selo Fila no card do setor
+- [ ] #6 Ao ligar o Gertec antes do Wi-Fi subir, o totem tenta falar com o servidor de novo sozinho, contando no botão Tentar de novo
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -55,4 +56,6 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 29/12: tela do Gertec refeita (commit e127677 no MGpos): cabeçalho só com o setor, título maior, cards com texto curto e iguais na altura (12dp nas laterais, entre eles e embaixo), o card Ganhe tempo e desconto (ícone de celular) no lugar do QR, e a explicação com as etiquetas Menos espera e Com desconto, os 4 passos para imprimir PDFs e fotos, o QR e o Voltar contando 15 s. O tablet (negocios/src/pages/TotemPage.vue) ficou com os mesmos textos e etapas, no arranjo dele: os 3 cards lado a lado e, numa linha inteira embaixo, o Ganhe tempo e desconto com as etiquetas, que abre a explicação em duas colunas (passos à esquerda, QR e Voltar à direita). O 2x2 dividindo a tela foi testado e descartado (feio na tela grande). A grade ganhou um div de fora com a largura: o full-width na própria grade anulava o recuo do q-col-gutter e deslocava os cards para a direita. O papel de 80 mm já estava igual ao do Gertec desde o 0ff7f209b.
 
 29/12: AC #5. A janela Editar Setor do Pessoas (Empresas) ganhou a chave 'Fila de atendimento' (tblsetor.indicadorfila, que já existia desde o setor_fila.sql e só se marcava à mão); SetorStoreRequest e SetorUpdateRequest aceitam o indicadorfila; o card do setor mostra o selo Fila.
+
+29/12: ao ligar, o Wi-Fi sobe depois do app e o totem dava Não consegui falar com o servidor. Agora, quando o erro é de comunicação (Api.Erro status 0: sem rede, sem resposta ou resposta inesperada), o Tentar de novo conta 10 s e tenta sozinho até conseguir; os avisos que dependem do Administrador (inativo, não habilitado, setor sem fila) continuam esperando o toque, e abrir o Servidor para a contagem. Testado no Gertec com o Wi-Fi desligado e religado: entrou sozinho.
 <!-- SECTION:NOTES:END -->
