@@ -235,6 +235,11 @@ dependente fica para o seguinte. Um commit por milestone, depois da validação 
 - **PIX pela chave** confirmado pelo banco vira pagamento sem documento no razão do banco. Na
   venda, a forma "PIX pela chave" continua (parcela a receber); na baixa de títulos e no vale, não
   existe.
+- **PIX do QR da nota a prazo** (TASK-389, 29/12/2026) é a exceção a "o pagamento só nasce numa
+  tela que sabe para que serve" (TASK-219/220). O PIX que chega na conta marcada "Recebe o PIX das
+  notas" baixa sozinho o título quando a regra acha um só: pelo identificador do QR (cliente e nota)
+  ou, no BB, pelo CPF/CNPJ de quem pagou. O que a regra não acha fica Sem uso, como qualquer PIX. A
+  regra está na task.
 - **Permissão = papel do usuário no portador** (doc-4):
   - **depositante:** receber;
   - **operador:** pagar, desamarrar, cancelar, corrigir, devolver;

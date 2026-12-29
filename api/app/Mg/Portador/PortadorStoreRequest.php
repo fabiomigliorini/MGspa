@@ -29,6 +29,8 @@ class PortadorStoreRequest extends FormRequest
             'carteira' => 'nullable|integer',
             'carteiravariacao' => 'nullable|integer',
             'pixdict' => 'nullable|string|max:77',
+            // a conta do QR PIX das notas a prazo, uma por empresa (TASK-389)
+            'recebepixnota' => 'boolean',
             'tolerancia' => 'nullable|numeric|min:0',
         ];
     }

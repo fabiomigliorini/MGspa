@@ -406,13 +406,15 @@ class PixService
         }
 
         // o PIX nao vira pagamento sozinho (TASK-219): so' o PIX QR da venda
-        // paga a venda; o do boleto ja' entra usado (quem baixa e' o retorno)
+        // paga a venda; o do boleto ja' entra usado (quem baixa e' o retorno);
+        // o do QR da nota a prazo (ou o do CPF de quem pagou, no BB) baixa o
+        // titulo quando a regra acha um so' (TASK-389), uma vez, ao chegar
         if (!empty($pix->codpixcob)) {
             // PIX gravado: a cobranca dele esta' paga (TASK-328)
             static::conferirStatus($pix->PixCob);
             static::processarPixCobNegocio($pix->PixCob);
-        } else {
-            PixUsoService::boleto($pix);
+        } elseif (!PixUsoService::boleto($pix) && $pix->wasRecentlyCreated) {
+            PixNotaService::amarrar($pix);
         }
         return $pix;
     }

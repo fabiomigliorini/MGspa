@@ -82,6 +82,7 @@ class Portador extends MgModel
         'inativo',
         'pixdict',
         'portador',
+        'recebepixnota',
         'tipo',
         'tolerancia'
     ];
@@ -106,6 +107,7 @@ class Portador extends MgModel
         'emiteboleto' => 'boolean',
         'inativo' => 'datetime',
         'pixconsultadoate' => 'datetime',
+        'recebepixnota' => 'boolean',
         'saldo' => 'float',
         'tolerancia' => 'float'
     ];

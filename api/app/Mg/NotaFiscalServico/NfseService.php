@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Mg\NFePHP\NFePHPPathService;
 use Mg\NotaFiscalServico\Mail\NfseAutorizadaMail;
-use NFePHP\DA\NFSe\Danfse;
+use Mg\Pix\PixNotaService;
 
 /**
  * Emissao, consulta, cancelamento, DANFSe e e-mail da NFS-e Nacional (TASK-279).
@@ -404,7 +404,17 @@ class NfseService
         if (!in_array($nfs->status, [NotaFiscalServico::STATUS_AUTORIZADA, NotaFiscalServico::STATUS_CANCELADA])) {
             abort(422, 'O DANFSe só existe para nota autorizada ou cancelada.');
         }
-        $pdf = static::renderDanfse(static::xml($nfs, 'nfse'), $nfs->status == NotaFiscalServico::STATUS_CANCELADA);
+        $cancelada = $nfs->status == NotaFiscalServico::STATUS_CANCELADA;
+        // QR PIX da nota a prazo (TASK-389): se der erro, o DANFSe sai sem ele
+        $pix = null;
+        if (!$cancelada) {
+            try {
+                $pix = PixNotaService::qrNfse($nfs);
+            } catch (\Throwable $e) {
+                Log::warning('DANFSe sem o QR PIX', ['codnotafiscalservico' => $nfs->codnotafiscalservico, 'erro' => $e->getMessage()]);
+            }
+        }
+        $pdf = static::renderDanfse(static::xml($nfs, 'nfse'), $cancelada, $pix);
         $path = NFePHPPathService::pathDanfse($nfs, true);
         file_put_contents($path, $pdf);
         return $path;
@@ -412,11 +422,12 @@ class NfseService
 
     /**
      * PDF do DANFSe a partir do XML da NFS-e: o da nossa nota e o de qualquer NFS-e da caixa
-     * do ADN (NfseDistribuicaoService::danfse).
+     * do ADN (NfseDistribuicaoService::danfse). O QR PIX (PixNotaService::qrNfse) so vem na nossa.
      */
-    public static function renderDanfse(string $xml, bool $cancelada): string
+    public static function renderDanfse(string $xml, bool $cancelada, ?array $pix = null): string
     {
-        $danfse = new Danfse(static::xmlParaDanfse($xml));
+        $danfse = new DanfseMg(static::xmlParaDanfse($xml));
+        $danfse->setPix($pix);
         if ($cancelada) {
             $danfse->setAsCanceled();
         }

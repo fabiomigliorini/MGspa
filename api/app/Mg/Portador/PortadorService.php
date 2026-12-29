@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Filial\Filial;
 use RuntimeException;
 
 class PortadorService
@@ -137,7 +138,9 @@ class PortadorService
         if (array_key_exists('tolerancia', $dados) && $dados['tolerancia'] === null) {
             unset($dados['tolerancia']);
         }
-        $portador = Portador::create($dados);
+        $portador = new Portador($dados);
+        static::validarPixNota($portador);
+        $portador->save();
         // quem cria e' gestor (senao nem ve o portador)
         PortadorUsuario::firstOrCreate(
             ['codportador' => $portador->codportador, 'codusuario' => Auth::user()->codusuario],
@@ -156,10 +159,36 @@ class PortadorService
             abort(422, 'O portador não pode ser vinculado a ele mesmo.');
         }
         $portador->fill($dados);
+        static::validarPixNota($portador);
         $portador->save();
         $portador->refresh();
         $portador->load(['Banco', 'Filial']);
         return $portador;
+    }
+
+    // A conta do QR PIX das notas a prazo (TASK-389): uma por empresa, que
+    // sai da filial do portador, e com a chave PIX que vai no QR. Marcar a
+    // segunda recusa: quem troca desmarca a outra antes.
+    private static function validarPixNota(Portador $portador): void
+    {
+        if (!$portador->recebepixnota || !empty($portador->inativo)) {
+            return;
+        }
+        if (empty($portador->pixdict)) {
+            abort(422, 'Informe a chave PIX: é ela que vai no QR das notas.');
+        }
+        $codempresa = Filial::where('codfilial', $portador->codfilial)->value('codempresa');
+        if (empty($codempresa)) {
+            abort(422, 'Informe a filial: a empresa da conta do PIX das notas sai dela.');
+        }
+        $outro = Portador::where('recebepixnota', true)
+            ->whereNull('inativo')
+            ->where('codportador', '!=', $portador->codportador ?? 0)
+            ->whereIn('codfilial', Filial::where('codempresa', $codempresa)->select('codfilial'))
+            ->first();
+        if ($outro) {
+            abort(422, "A conta {$outro->portador} já recebe o PIX das notas desta empresa. Desmarque nela antes.");
+        }
     }
 
     public static function inativar(Portador $portador): Portador
@@ -174,6 +203,7 @@ class PortadorService
     public static function ativar(Portador $portador): Portador
     {
         $portador->inativo = null;
+        static::validarPixNota($portador);
         $portador->save();
         $portador->refresh();
         $portador->load(['Banco', 'Filial']);

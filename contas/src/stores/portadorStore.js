@@ -25,6 +25,8 @@ const vazio = () => ({
   carteiravariacao: null,
   pixdict: '',
   emiteboleto: false,
+  // a conta da empresa que recebe o PIX do QR das notas a prazo (TASK-389)
+  recebepixnota: false,
   // diferença de contagem que fecha o período (espécie)
   tolerancia: 2,
   // investimento e cartão de crédito: a conta corrente (TASK-301)
@@ -102,6 +104,7 @@ export const usePortadorStore = defineStore('portador', () => {
   function editar(p) {
     form.value = Object.fromEntries(Object.keys(vazio()).map((k) => [k, p[k] ?? vazio()[k]]))
     form.value.emiteboleto = !!p.emiteboleto
+    form.value.recebepixnota = !!p.recebepixnota
     dialog.value = true
   }
 

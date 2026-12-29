@@ -11,6 +11,11 @@ import MgSelectPortador from '@components/MgSelectPortador.vue'
 import { usePortadorStore } from 'src/stores/portadorStore'
 import { PORTADOR_TIPO_OPTIONS } from 'src/constants/portadorTipo'
 
+const RECEBE_PIX_NOTA_OPTIONS = [
+  { label: 'Não recebe', value: false },
+  { label: 'Recebe o PIX das notas desta empresa', value: true },
+]
+
 const store = usePortadorStore()
 const { form, dialog, salvando, isNovo } = storeToRefs(store)
 </script>
@@ -94,6 +99,16 @@ const { form, dialog, salvando, isNovo } = storeToRefs(store)
               </div>
               <div class="col-12">
                 <MgInput v-model="form.pixdict" label="Chave Pix" maxlength="77" />
+              </div>
+              <!-- a conta da empresa que vai no QR PIX das NF-e e NFS-e a prazo (TASK-389) -->
+              <div class="col-12">
+                <q-item-label caption>PIX das notas a prazo</q-item-label>
+                <q-option-group
+                  v-model="form.recebepixnota"
+                  type="radio"
+                  inline
+                  :options="RECEBE_PIX_NOTA_OPTIONS"
+                />
               </div>
             </template>
             <div v-if="form.tipo === 'E'" class="col-12 col-sm-6">

@@ -18,7 +18,7 @@ use NFePHP\Common\Exception\SoapException;
 use NFePHP\NFe\Complements;
 use NFePHP\NFe\Common\Standardize;
 use NFePHP\Common\Strings;
-use NFePHP\DA\NFe\Danfe;
+use Mg\Pix\PixNotaService;
 
 class NFePHPService extends MgService
 {
@@ -1187,7 +1187,14 @@ class NFePHPService extends MgService
 
         // Instancia DANFE (Modelo 55) ou DANFCE (Modelo65)
         if ($nf->modelo == NotaFiscalService::MODELO_NFE) {
-            $danfe = new Danfe($xml);
+            // DanfeMg em vez da Danfe da sped-da: o QR PIX da nota a prazo no
+            // rodape (TASK-389). O QR nunca impede a impressao da nota.
+            $danfe = new DanfeMg($xml);
+            try {
+                $danfe->setPix(PixNotaService::qrNfe($nf));
+            } catch (\Throwable $e) {
+                Log::warning('QR PIX da NF-e nao saiu', ['codnotafiscal' => $nf->codnotafiscal, 'erro' => $e->getMessage()]);
+            }
             // margem de 5 pro chrome não cortar na impressao
             $danfe->printParameters('P', 'A4', 5, 5);
         } else {
