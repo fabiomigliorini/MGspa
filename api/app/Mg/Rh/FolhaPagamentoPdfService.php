@@ -16,7 +16,9 @@ use Smalot\PdfParser\Parser;
  *     rótulo "Código", o código do funcionário no escritório;
  *   - acima do nome ficam a empresa, o CNPJ (ou o CEI, na Fazenda), o tipo
  *     ("Folha Mensal", "13o. Adiantamento") e a referência ("Novembro de 2026");
- *   - "Valor Líquido": o valor fica à direita, na mesma altura.
+ *   - "Valor Líquido": o valor fica à direita, na mesma altura. O rótulo pode
+ *     vir partido ("Va" + "lor Líquido", desde dezembro/2026), então vale o
+ *     pedaço que termina em "Líquido".
  * Cada holerite vem duas vezes (as duas vias); quem deduplica é quem chama.
  */
 class FolhaPagamentoPdfService
@@ -101,7 +103,7 @@ class FolhaPagamentoPdfService
                 $tipo = $tipo ?? $i['t'];
             } elseif (preg_match(static::REGEX_REFERENCIA, $i['t'])) {
                 $referencia = $referencia ?? $i['t'];
-            } elseif ($i['t'] === 'Valor Líquido') {
+            } elseif (str_ends_with($i['t'], 'Líquido')) {
                 $rotuloValor = $i;
             }
         }
