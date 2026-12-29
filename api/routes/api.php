@@ -1476,6 +1476,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // painel e tela do portador e do periodo (doc-4)
     Route::get('portador/painel', '\Mg\Portador\PortadorController@painel');
     Route::get('portador/{codportador}/periodo/{codportadorperiodo?}', '\Mg\Portador\PortadorPeriodoController@tela')->whereNumber(['codportador', 'codportadorperiodo']);
+    // os lancamentos do periodo, de 100 em 100 (TASK-390)
+    Route::get('portador-periodo/{id}/lancamento', '\Mg\Portador\PortadorPeriodoController@lancamentos')->whereNumber('id');
     Route::post('portador', '\Mg\Portador\PortadorController@store');
     Route::put('portador/{codportador}', '\Mg\Portador\PortadorController@update');
     Route::delete('portador/{codportador}', '\Mg\Portador\PortadorController@destroy');

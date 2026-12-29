@@ -1,6 +1,8 @@
 <script setup>
 // Conciliação do portador banco (TASK-301), no lugar do resumo e dos lançamentos do período: uma
-// linha do tempo só (hora, trilho com o ícone, linhas ligadas), cada evento com o razão à
+// linha do tempo só, do mais novo para o mais antigo, de 100 em 100 linhas ao rolar (TASK-390; o
+// placar de conciliadas e pendentes é o do período inteiro), com a hora, o trilho com o ícone e as
+// linhas ligadas, cada evento com o razão à
 // esquerda e o extrato do banco à direita. O que casou fica lado a lado no mesmo evento (ícone
 // verde, clica para desfazer); o pendente fica com o ícone laranja; o ignorado, cinza. Tudo
 // aparece, sem abas. O seletor Razão | Extrato escolhe por qual data a linha do tempo se
@@ -38,7 +40,7 @@ const props = defineProps({
 
 const $q = useQuasar()
 const store = useConciliacaoStore()
-const { tela, portador, salvando, extratos, movimentos } = storeToRefs(store)
+const { tela, portador, salvando, extratos, movimentos, versao } = storeToRefs(store)
 const sPeriodo = periodoStore()
 const { periodo, gestor } = storeToRefs(sPeriodo)
 
@@ -49,10 +51,16 @@ watch(
     store.codportador = cod
     store.de = de
     store.ate = ate
-    store.carregar()
+    store.carregar(true)
   },
   { immediate: true },
 )
+
+// mais dias, ao rolar
+async function carregarMais(index, done) {
+  const ok = await store.carregarMais()
+  done(!ok || !store.temMais)
+}
 
 // ---- a ordem: pela data do razão (padrão) ou pela do extrato ----
 const ordem = ref('razao')
@@ -67,16 +75,16 @@ const pendenteRazao = (l) => !l.codconciliacao && !l.fora
 const quandoExtrato = (l) => l.movimento ?? `${l.transacao} 00:00:00`
 const quandoRazao = (l) => l.transacao
 
-// ---- o resumo ----
+// ---- o resumo: o período inteiro, não só os dias que já estão na tela ----
 const resumo = computed(() => {
-  const lista = (tela.value?.extratos ?? []).filter((l) => !l.fora && !l.antes && !l.ignorado)
-  const conciliadas = lista.filter((l) => l.codconciliacao).length
   const r = tela.value?.resumo
+  const total = r?.extratoTotal ?? 0
+  const conciliadas = r?.extratoConciliado ?? 0
   return {
-    total: lista.length,
+    total,
     conciliadas,
     pendentes: r ? r.extratoPendente + r.razaoPendente : 0,
-    progresso: lista.length ? conciliadas / lista.length : 1,
+    progresso: total ? conciliadas / total : 1,
   }
 })
 
@@ -117,18 +125,23 @@ const dias = computed(() => {
   }
   eventos.sort((a, b) => (a.quando < b.quando ? -1 : a.quando > b.quando ? 1 : 0))
 
-  // o saldo corrente de cada lado, na ordem da tela
+  // o saldo corrente de cada lado, do mais antigo para o mais novo; a tela mostra do mais novo
+  // para o mais antigo (o evento e as linhas dentro dele)
   let saldoR = tela.value.saldoInicial?.razao ?? 0
   let saldoE = tela.value.saldoInicial?.banco ?? 0
   const arred = (v) => Math.round(v * 100) / 100
-  const ret = []
   for (const ev of eventos) {
     ev.razao = [...ev.movimentos]
       .sort((a, b) => (quandoRazao(a) < quandoRazao(b) ? -1 : 1))
       .map((l) => ({ l, saldo: l.fora ? null : (saldoR = arred(saldoR + l.valor)) }))
+      .reverse()
     ev.extrato = [...ev.extratos]
       .sort((a, b) => (quandoExtrato(a) < quandoExtrato(b) ? -1 : 1))
       .map((l) => ({ l, saldo: l.fora ? null : (saldoE = arred(saldoE + l.valor)) }))
+      .reverse()
+  }
+  const ret = []
+  for (const ev of eventos.reverse()) {
     const dia = ev.quando.slice(0, 10)
     if (ret.at(-1)?.dia !== dia) {
       const extenso = formataDataCompleta(dia)
@@ -272,7 +285,7 @@ async function consultarApiBB() {
   } finally {
     buscandoApi.value = false
   }
-  await store.carregar()
+  await store.carregar(true)
 }
 
 // ---- diferença ----
@@ -405,106 +418,114 @@ async function lancarDiferenca() {
       </div>
     </q-card-section>
 
-    <MgEmptyState v-if="!dias.length" icon="receipt_long" plain>Nada no período.</MgEmptyState>
-    <q-card-section v-else class="q-pt-none">
-      <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
-      <div class="row no-wrap text-caption text-grey-7">
-        <div style="width: 92px" />
-        <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
-          <div class="col">Razão</div>
-          <div class="text-right" style="width: 96px">Valor</div>
-          <div style="width: 32px" />
-          <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
-        </div>
-        <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
-          <div class="col">Extrato do banco</div>
-          <div class="text-right" style="width: 96px">Valor</div>
-          <div style="width: 32px" />
-          <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
-        </div>
-      </div>
-
-      <div v-for="d in dias" :key="d.dia" class="q-mt-sm">
-        <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ d.titulo }}</div>
-
-        <div v-for="(ev, i) in d.eventos" :key="ev.chave" class="row no-wrap">
-          <!-- hora -->
-          <div
-            class="row items-center justify-end text-caption text-grey-7 q-pr-sm"
-            style="width: 48px; height: 58px"
-          >
-            {{ hora(ev) }}
+    <q-infinite-scroll :key="versao" :offset="250" @load="carregarMais">
+      <MgEmptyState v-if="!dias.length" icon="receipt_long" plain>Nada no período.</MgEmptyState>
+      <q-card-section v-else class="q-pt-none">
+        <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
+        <div class="row no-wrap text-caption text-grey-7">
+          <div style="width: 92px" />
+          <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
+            <div class="col">Razão</div>
+            <div class="text-right" style="width: 96px">Valor</div>
+            <div style="width: 32px" />
+            <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
           </div>
+          <div class="row no-wrap q-px-sm" style="flex: 1 1 0; min-width: 0">
+            <div class="col">Extrato do banco</div>
+            <div class="text-right" style="width: 96px">Valor</div>
+            <div style="width: 32px" />
+            <div v-if="mostrarSaldo" class="text-right" style="width: 96px">Saldo</div>
+          </div>
+        </div>
 
-          <!-- trilho: o estado do evento, ligado ao anterior e ao próximo do dia -->
-          <div class="column items-center no-wrap" style="width: 36px">
-            <div style="width: 2px; height: 11px" :class="i ? 'bg-grey-3' : ''" />
-            <q-btn
-              round
-              unelevated
-              size="13px"
-              :color="AVATAR[estado(ev)].cor"
-              :text-color="AVATAR[estado(ev)].texto"
-              :icon="AVATAR[estado(ev)].icone"
-              :class="estado(ev) === 'ok' || estado(ev) === 'ign' ? '' : 'no-pointer-events'"
-              @click="clicarTrilho(ev)"
-            >
-              <q-tooltip v-if="estado(ev) === 'ok'">
-                Conciliado
-                <template v-if="conciliacao(ev.codconciliacao)">
-                  por {{ conciliacao(ev.codconciliacao).usuariocriacao }} em
-                  {{ formataTimestamp(conciliacao(ev.codconciliacao).criacao) }}
-                </template>
-                · clique para desfazer
-              </q-tooltip>
-              <q-tooltip v-else-if="estado(ev) === 'ign'">
-                Ignorada · clique para voltar para as pendentes
-              </q-tooltip>
-            </q-btn>
+        <div v-for="d in dias" :key="d.dia" class="q-mt-sm">
+          <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ d.titulo }}</div>
+
+          <div v-for="(ev, i) in d.eventos" :key="ev.chave" class="row no-wrap">
+            <!-- hora -->
             <div
-              class="col"
-              style="width: 2px; min-height: 11px"
-              :class="i < d.eventos.length - 1 ? 'bg-grey-3' : ''"
-            />
-          </div>
+              class="row items-center justify-end text-caption text-grey-7 q-pr-sm"
+              style="width: 48px; height: 58px"
+            >
+              {{ hora(ev) }}
+            </div>
 
-          <!-- razão à esquerda, extrato à direita -->
-          <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
-            <LinhaConciliacao
-              v-for="r in ev.razao"
-              :key="r.l.codportadormovimento"
-              :titulo="r.l.texto"
-              :caption="captionRazao(r.l, d.dia)"
-              :valor="r.l.valor"
-              :saldo="r.saldo"
-              :mostrar-saldo="mostrarSaldo"
-              :cinza="r.l.fora"
-              :marcavel="pendenteRazao(r.l)"
-              :marcado="movimentos.includes(r.l.codportadormovimento)"
-              :to="rotaRazao(r.l)"
-              @marcar="store.alternarMovimento(r.l.codportadormovimento)"
-              @abrir="abrirRazao(r.l)"
-            />
-          </div>
-          <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
-            <LinhaConciliacao
-              v-for="e in ev.extrato"
-              :key="e.l.codextratobancario"
-              :titulo="tituloExtrato(e.l)"
-              :caption="captionExtrato(e.l, d.dia)"
-              :valor="e.l.valor"
-              :saldo="e.saldo"
-              :mostrar-saldo="mostrarSaldo"
-              :cinza="!!(e.l.ignorado || e.l.antes || e.l.fora)"
-              :marcavel="pendenteExtrato(e.l)"
-              :marcado="extratos.includes(e.l.codextratobancario)"
-              @marcar="store.alternarExtrato(e.l.codextratobancario)"
-              @abrir="abrirExtrato(e.l)"
-            />
+            <!-- trilho: o estado do evento, ligado ao anterior e ao próximo do dia -->
+            <div class="column items-center no-wrap" style="width: 36px">
+              <div style="width: 2px; height: 11px" :class="i ? 'bg-grey-3' : ''" />
+              <q-btn
+                round
+                unelevated
+                size="13px"
+                :color="AVATAR[estado(ev)].cor"
+                :text-color="AVATAR[estado(ev)].texto"
+                :icon="AVATAR[estado(ev)].icone"
+                :class="estado(ev) === 'ok' || estado(ev) === 'ign' ? '' : 'no-pointer-events'"
+                @click="clicarTrilho(ev)"
+              >
+                <q-tooltip v-if="estado(ev) === 'ok'">
+                  Conciliado
+                  <template v-if="conciliacao(ev.codconciliacao)">
+                    por {{ conciliacao(ev.codconciliacao).usuariocriacao }} em
+                    {{ formataTimestamp(conciliacao(ev.codconciliacao).criacao) }}
+                  </template>
+                  · clique para desfazer
+                </q-tooltip>
+                <q-tooltip v-else-if="estado(ev) === 'ign'">
+                  Ignorada · clique para voltar para as pendentes
+                </q-tooltip>
+              </q-btn>
+              <div
+                class="col"
+                style="width: 2px; min-height: 11px"
+                :class="i < d.eventos.length - 1 ? 'bg-grey-3' : ''"
+              />
+            </div>
+
+            <!-- razão à esquerda, extrato à direita -->
+            <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
+              <LinhaConciliacao
+                v-for="r in ev.razao"
+                :key="r.l.codportadormovimento"
+                :titulo="r.l.texto"
+                :caption="captionRazao(r.l, d.dia)"
+                :valor="r.l.valor"
+                :saldo="r.saldo"
+                :mostrar-saldo="mostrarSaldo"
+                :cinza="r.l.fora"
+                :marcavel="pendenteRazao(r.l)"
+                :marcado="movimentos.includes(r.l.codportadormovimento)"
+                :to="rotaRazao(r.l)"
+                @marcar="store.alternarMovimento(r.l.codportadormovimento)"
+                @abrir="abrirRazao(r.l)"
+              />
+            </div>
+            <div class="q-pl-sm q-mb-xs" style="flex: 1 1 0; min-width: 0">
+              <LinhaConciliacao
+                v-for="e in ev.extrato"
+                :key="e.l.codextratobancario"
+                :titulo="tituloExtrato(e.l)"
+                :caption="captionExtrato(e.l, d.dia)"
+                :valor="e.l.valor"
+                :saldo="e.saldo"
+                :mostrar-saldo="mostrarSaldo"
+                :cinza="!!(e.l.ignorado || e.l.antes || e.l.fora)"
+                :marcavel="pendenteExtrato(e.l)"
+                :marcado="extratos.includes(e.l.codextratobancario)"
+                @marcar="store.alternarExtrato(e.l.codextratobancario)"
+                @abrir="abrirExtrato(e.l)"
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </q-card-section>
+      </q-card-section>
+
+      <template #loading>
+        <div class="row justify-center q-my-md">
+          <q-spinner-dots color="primary" size="32px" />
+        </div>
+      </template>
+    </q-infinite-scroll>
   </q-card>
   <!-- espaço para a barra das marcadas não cobrir o fim da lista -->
   <div v-if="store.temMarcado" style="height: 96px" />

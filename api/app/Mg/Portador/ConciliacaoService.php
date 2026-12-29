@@ -335,19 +335,27 @@ class ConciliacaoService
 
     // ==== tela ====
 
-    public static function tela(Portador $portador, Carbon $de, Carbon $ate): array
+    // a tela de `de` a `ate`. As linhas sao as da janela de `desde` a `ate`
+    // (sem `desde`, o periodo inteiro; com `limite`, os dias mais novos ate'
+    // juntar as linhas: o portador banco carrega de 100 em 100, TASK-390); o
+    // resumo e' do periodo inteiro. `temMais`: ha' dias antes da janela
+    public static function tela(Portador $portador, Carbon $de, Carbon $ate, ?Carbon $desde = null, ?int $limite = null): array
     {
         $de = $de->copy()->startOfDay();
         $ate = $ate->copy()->endOfDay()->startOfSecond();
         $inicio = static::inicio();
+        if ($limite) {
+            $desde = static::desde($portador, $de, $ate, $limite);
+        }
+        $desde = $desde ? $desde->copy()->startOfDay()->max($de) : $de;
 
         $extratos = ExtratoBancario::where('codportador', $portador->codportador)
-            ->whereBetween('transacao', [$de, $ate])
+            ->whereBetween('transacao', [$desde, $ate])
             ->with('UsuarioIgnorado:codusuario,usuario')
             ->orderBy('transacao')->orderBy('codextratobancario')
             ->get();
         $movimentos = PortadorMovimento::where('codportador', $portador->codportador)
-            ->whereBetween('transacao', [$de, $ate])
+            ->whereBetween('transacao', [$desde, $ate])
             ->whereNull('inativo')
             ->whereRaw("coalesce(estado, 'E') <> 'C'")
             ->orderBy('transacao')->orderBy('codportadormovimento')
@@ -387,10 +395,10 @@ class ConciliacaoService
             'ignorado' => optional($e->ignorado)->format('Y-m-d H:i:s'),
             'usuarioignorado' => optional($e->UsuarioIgnorado)->usuario,
             'antes' => $e->transacao->lt($inicio),
-            'fora' => $e->transacao->lt($de) || $e->transacao->gt($ate),
+            'fora' => $e->transacao->lt($desde) || $e->transacao->gt($ate),
         ])->values();
 
-        $linhasRazao = $movimentos->map(function (PortadorMovimento $m) use ($portador, $de, $ate) {
+        $linhasRazao = $movimentos->map(function (PortadorMovimento $m) use ($portador, $desde, $ate) {
             $m->setRelation('Portador', $portador);
             return [
                 'codportadormovimento' => $m->codportadormovimento,
@@ -403,17 +411,17 @@ class ConciliacaoService
                 'detalhe' => static::detalhe($m),
                 'estado' => $m->estado,
                 'codconciliacao' => $m->codconciliacao,
-                'fora' => $m->transacao->lt($de) || $m->transacao->gt($ate),
+                'fora' => $m->transacao->lt($desde) || $m->transacao->gt($ate),
             ];
         })->values();
 
-        $pendExtrato = $linhasExtrato->filter(fn ($l) => !$l['codconciliacao'] && !$l['ignorado'] && !$l['antes'] && !$l['fora']);
-        $pendRazao = $linhasRazao->filter(fn ($l) => !$l['codconciliacao'] && !$l['fora']);
         $ret = [
             'portador' => static::portador($portador),
             'inicio' => $inicio->format('Y-m-d'),
             'de' => $de->format('Y-m-d'),
             'ate' => $ate->format('Y-m-d'),
+            'desde' => $desde->format('Y-m-d'),
+            'temMais' => $desde->gt($de),
             'extratos' => $linhasExtrato,
             'movimentos' => $linhasRazao,
             'conciliacoes' => $conciliacoes->map(fn (Conciliacao $c) => [
@@ -421,20 +429,127 @@ class ConciliacaoService
                 'criacao' => $c->criacao->format('Y-m-d H:i:s'),
                 'usuariocriacao' => optional($c->UsuarioCriacao)->usuario,
             ])->values(),
-            'resumo' => [
-                'extratoPendente' => $pendExtrato->count(),
-                'extratoPendenteValor' => round($pendExtrato->sum('valor'), 2),
-                'razaoPendente' => $pendRazao->count(),
-                'razaoPendenteValor' => round($pendRazao->sum('valor'), 2),
-                'conciliacoes' => $conciliacoes->count(),
-                'ignoradas' => $linhasExtrato->filter(fn ($l) => $l['ignorado'] && !$l['fora'])->count(),
-                'antes' => $linhasExtrato->filter(fn ($l) => $l['antes'] && !$l['fora'])->count(),
-            ],
-            'saldos' => static::saldos($portador, $de, $ate),
-            // de onde parte a coluna Saldo de cada lado: o do fim do dia anterior ao periodo
-            'saldoInicial' => static::saldoInicial($portador, $de),
+            'resumo' => static::resumo($portador, $de, $ate, $inicio),
+            'saldos' => static::saldos($portador, $desde, $ate),
+            // de onde parte a coluna Saldo de cada lado: o do fim do dia anterior a' janela
+            'saldoInicial' => static::saldoInicial($portador, $desde),
         ];
         return $ret;
+    }
+
+    // o comeco da janela: os dias mais novos ate' juntar `limite` linhas (as
+    // do extrato e as do razao que valem), sem passar de `de`
+    private static function desde(Portador $portador, Carbon $de, Carbon $ate, int $limite): Carbon
+    {
+        $dias = DB::select("
+            select x.dia, sum(x.n) as n
+            from (
+                select e.transacao::date as dia, count(*) as n
+                from tblextratobancario e
+                where e.codportador = :codportador_e
+                and e.transacao between :de_e and :ate_e
+                group by 1
+                union all
+                select m.transacao::date, count(*)
+                from tblportadormovimento m
+                where m.codportador = :codportador_m
+                and m.transacao between :de_m and :ate_m
+                and m.inativo is null
+                and coalesce(m.estado, 'E') <> 'C'
+                group by 1
+            ) x
+            group by x.dia
+            order by x.dia desc
+        ", [
+            'codportador_e' => $portador->codportador,
+            'de_e' => $de,
+            'ate_e' => $ate,
+            'codportador_m' => $portador->codportador,
+            'de_m' => $de,
+            'ate_m' => $ate,
+        ]);
+        $soma = 0;
+        foreach ($dias as $d) {
+            $soma += (int) $d->n;
+            if ($soma >= $limite) {
+                return Carbon::parse($d->dia)->max($de);
+            }
+        }
+        return $de;
+    }
+
+    // o que casou e o que falta no periodo inteiro (de a ate): as linhas do
+    // extrato (sem as ignoradas e as de antes do inicio da conciliacao) e as
+    // do razao que valem
+    private static function resumo(Portador $portador, Carbon $de, Carbon $ate, Carbon $inicio): array
+    {
+        $extrato = DB::selectOne('
+            select
+                count(*) filter (where e.ignorado is null and e.transacao >= :inicio_t) as total,
+                count(*) filter (where e.ignorado is null and e.transacao >= :inicio_c and e.codconciliacao is not null) as conciliado,
+                count(*) filter (where e.ignorado is null and e.transacao >= :inicio_p and e.codconciliacao is null) as pendente,
+                coalesce(sum(e.valor) filter (where e.ignorado is null and e.transacao >= :inicio_v and e.codconciliacao is null), 0) as pendentevalor,
+                count(*) filter (where e.ignorado is not null) as ignoradas,
+                count(*) filter (where e.transacao < :inicio_a) as antes
+            from tblextratobancario e
+            where e.codportador = :codportador
+            and e.transacao between :de and :ate
+        ', [
+            'inicio_t' => $inicio,
+            'inicio_c' => $inicio,
+            'inicio_p' => $inicio,
+            'inicio_v' => $inicio,
+            'inicio_a' => $inicio,
+            'codportador' => $portador->codportador,
+            'de' => $de,
+            'ate' => $ate,
+        ]);
+        $razao = DB::selectOne("
+            select
+                count(*) filter (where m.codconciliacao is null) as pendente,
+                coalesce(sum(m.valor) filter (where m.codconciliacao is null), 0) as pendentevalor
+            from tblportadormovimento m
+            where m.codportador = :codportador
+            and m.transacao between :de and :ate
+            and m.inativo is null
+            and coalesce(m.estado, 'E') <> 'C'
+        ", ['codportador' => $portador->codportador, 'de' => $de, 'ate' => $ate]);
+        $conciliacoes = DB::selectOne("
+            select count(distinct x.codconciliacao) as n
+            from (
+                select e.codconciliacao
+                from tblextratobancario e
+                where e.codportador = :codportador_e
+                and e.transacao between :de_e and :ate_e
+                and e.codconciliacao is not null
+                union all
+                select m.codconciliacao
+                from tblportadormovimento m
+                where m.codportador = :codportador_m
+                and m.transacao between :de_m and :ate_m
+                and m.codconciliacao is not null
+                and m.inativo is null
+                and coalesce(m.estado, 'E') <> 'C'
+            ) x
+        ", [
+            'codportador_e' => $portador->codportador,
+            'de_e' => $de,
+            'ate_e' => $ate,
+            'codportador_m' => $portador->codportador,
+            'de_m' => $de,
+            'ate_m' => $ate,
+        ]);
+        return [
+            'extratoTotal' => (int) $extrato->total,
+            'extratoConciliado' => (int) $extrato->conciliado,
+            'extratoPendente' => (int) $extrato->pendente,
+            'extratoPendenteValor' => round((float) $extrato->pendentevalor, 2),
+            'razaoPendente' => (int) $razao->pendente,
+            'razaoPendenteValor' => round((float) $razao->pendentevalor, 2),
+            'conciliacoes' => (int) $conciliacoes->n,
+            'ignoradas' => (int) $extrato->ignoradas,
+            'antes' => (int) $extrato->antes,
+        ];
     }
 
     private static function saldoInicial(Portador $portador, Carbon $de): array

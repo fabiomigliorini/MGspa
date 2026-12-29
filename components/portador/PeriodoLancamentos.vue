@@ -1,5 +1,7 @@
 <script setup>
-// Lançamentos do período (doc-4, R10) como extrato: agrupados por dia, uma linha do tempo à
+// Lançamentos do período (doc-4, R10) como extrato, do mais novo para o mais antigo, de 100 em 100
+// ao rolar (TASK-390; o filtro do resumo e os cancelados quem aplica é o servidor, e o saldo de
+// cada linha é o do período inteiro): agrupados por dia, uma linha do tempo à
 // esquerda (hora e o ícone da origem) e, à direita, o valor e o saldo corrente sempre na mesma
 // coluna (no celular, o saldo embaixo do valor). Pagamento leva ao negócio (venda) ou, sem negócio
 // (título, vale), ao pagamento; ajuste, transferência e item (entrada ou saída de item do caixa, em
@@ -12,7 +14,7 @@
 // pagamento noutro dia mostra a data da venda (a da NFC-e).
 // Lançar é um FAB no canto da tela que abre a lista do que fazer (LancarCaixaDialog). No caixa do
 // PDV (negocios) o que é do contas (pagamento, outro portador) abre por :href.
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import MgEmptyState from '@components/MgEmptyState.vue'
@@ -29,7 +31,17 @@ import { periodoStore } from '@components/stores/periodoStore'
 
 const $q = useQuasar()
 const store = periodoStore()
-const { portador, pode, periodo, filtroOrigem, pdv } = storeToRefs(store)
+const {
+  portador,
+  pode,
+  periodo,
+  filtroOrigem,
+  pdv,
+  lancamentos,
+  temMaisLancamentos,
+  mostrarCancelados,
+  chaveLancamentos,
+} = storeToRefs(store)
 
 // lançar (o FAB) no período da tela, não fechado
 const podeMovimentar = computed(
@@ -40,7 +52,7 @@ const podeMovimentar = computed(
 const fotosDe = ref(null)
 const dialogFotos = ref(false)
 const linhaFotos = computed(() =>
-  (periodo.value?.lancamentos ?? []).find((l) => l.codportadormovimento === fotosDe.value),
+  lancamentos.value.find((l) => l.codportadormovimento === fotosDe.value),
 )
 function abrirFotos(l) {
   fotosDe.value = l.codportadormovimento
@@ -48,19 +60,27 @@ function abrirFotos(l) {
 }
 
 // os cancelados (riscados) só aparecem no toggle
-const mostrarCancelados = ref(false)
-const cancelados = computed(
-  () => (periodo.value?.lancamentos ?? []).filter((l) => l.cancelado).length,
+const cancelados = computed(() => periodo.value?.cancelados ?? 0)
+
+// outro filtro: a lista recomeça
+watch([filtroOrigem, mostrarCancelados], () => store.recomecarLancamentos())
+
+// a primeira página vem logo que a lista abre ou recomeça: a rolagem só pede quando a tela chega
+// no fim, e na espécie o quadro ao lado é mais alto que a tela
+watch(
+  chaveLancamentos,
+  () => {
+    if (!lancamentos.value.length) store.maisLancamentos()
+  },
+  { immediate: true },
 )
-const lista = computed(() =>
-  (periodo.value?.lancamentos ?? []).filter(
-    (l) =>
-      (!filtroOrigem.value ||
-        l.origem === filtroOrigem.value ||
-        `${l.origem}:${l.codcaixaitem}` === filtroOrigem.value) &&
-      (mostrarCancelados.value || !l.cancelado),
-  ),
-)
+
+// a página seguinte, ao rolar
+async function carregarMais(index, done) {
+  const ok = await store.maisLancamentos()
+  done(!ok || !store.temMaisLancamentos)
+}
+
 // o rótulo do filtro: a linha do quadro (na espécie: a origem ou a movimentação de um item ou
 // maquineta, "I:cod"/"M:cod") ou a origem do resumo
 const filtro = computed(() => {
@@ -72,10 +92,10 @@ const filtro = computed(() => {
   )
 })
 
-// os lançamentos (já em ordem de transação) agrupados por dia
+// os lançamentos (já do mais novo para o mais antigo) agrupados por dia
 const dias = computed(() => {
   const ret = []
-  for (const l of lista.value) {
+  for (const l of lancamentos.value) {
     const data = formataData(l.transacao)
     if (ret.at(-1)?.data !== data) {
       const extenso = formataDataCompleta(l.transacao)
@@ -207,168 +227,182 @@ function cancelar(l) {
       />
     </q-card-section>
 
-    <q-card-section v-if="lista.length" class="q-pt-none">
-      <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
-      <div v-if="temSaldoColuna" class="row no-wrap text-caption text-grey-7">
-        <div style="width: 92px" />
-        <div class="col row no-wrap q-px-sm">
-          <div class="col" />
-          <div class="text-right q-pl-md" style="width: 112px">Valor</div>
-          <div class="text-right q-pl-md" style="width: 112px">Saldo</div>
-        </div>
-      </div>
-
-      <div v-for="dia in dias" :key="dia.data" class="q-mt-sm">
-        <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ dia.titulo }}</div>
-
-        <div v-for="(l, i) in dia.linhas" :key="l.codportadormovimento" class="row no-wrap">
-          <!-- hora -->
-          <div
-            class="row items-center justify-end text-caption text-grey-7 q-pr-sm"
-            style="width: 48px; height: 56px"
-          >
-            {{ formataHora(l.transacao) }}
+    <q-infinite-scroll :key="chaveLancamentos" :offset="250" @load="carregarMais">
+      <q-card-section v-if="lancamentos.length" class="q-pt-none">
+        <!-- cabeçalho das colunas: o mesmo esqueleto da linha, para alinhar -->
+        <div v-if="temSaldoColuna" class="row no-wrap text-caption text-grey-7">
+          <div style="width: 92px" />
+          <div class="col row no-wrap q-px-sm">
+            <div class="col" />
+            <div class="text-right q-pl-md" style="width: 112px">Valor</div>
+            <div class="text-right q-pl-md" style="width: 112px">Saldo</div>
           </div>
+        </div>
 
-          <!-- trilho: o ícone da origem, ligado ao anterior e ao próximo do dia -->
-          <div class="column items-center no-wrap" style="width: 36px">
-            <div style="width: 2px; height: 10px" :class="i ? 'bg-grey-3' : ''" />
-            <q-avatar
-              size="36px"
-              font-size="20px"
-              :color="corAvatar(l)"
-              :text-color="corIcone(l)"
-              :icon="ICONE[l.origem]"
-            />
+        <div v-for="dia in dias" :key="dia.data" class="q-mt-sm">
+          <div class="text-caption text-weight-bold text-grey-8 q-py-xs">{{ dia.titulo }}</div>
+
+          <div v-for="(l, i) in dia.linhas" :key="l.codportadormovimento" class="row no-wrap">
+            <!-- hora -->
             <div
-              class="col"
-              style="width: 2px; min-height: 10px"
-              :class="i < dia.linhas.length - 1 ? 'bg-grey-3' : ''"
-            />
+              class="row items-center justify-end text-caption text-grey-7 q-pr-sm"
+              style="width: 48px; height: 56px"
+            >
+              {{ formataHora(l.transacao) }}
+            </div>
+
+            <!-- trilho: o ícone da origem, ligado ao anterior e ao próximo do dia -->
+            <div class="column items-center no-wrap" style="width: 36px">
+              <div style="width: 2px; height: 10px" :class="i ? 'bg-grey-3' : ''" />
+              <q-avatar
+                size="36px"
+                font-size="20px"
+                :color="corAvatar(l)"
+                :text-color="corIcone(l)"
+                :icon="ICONE[l.origem]"
+              />
+              <div
+                class="col"
+                style="width: 2px; min-height: 10px"
+                :class="i < dia.linhas.length - 1 ? 'bg-grey-3' : ''"
+              />
+            </div>
+
+            <!-- o lançamento -->
+            <q-item
+              :clickable="!!(link(l).to || link(l).href)"
+              v-bind="link(l)"
+              class="col rounded-borders q-px-sm q-ml-sm q-mb-xs"
+              :class="pendente(l) ? 'bg-amber-1' : ''"
+              style="min-height: 56px"
+            >
+              <q-item-section>
+                <q-item-label :class="cancelado(l) ? 'text-strike text-grey-6' : ''">
+                  {{ l.texto }}
+                </q-item-label>
+                <q-item-label caption class="row items-center q-gutter-x-xs">
+                  <span v-if="l.detalhe">{{ l.detalhe }}</span>
+                  <q-badge v-if="pendente(l)" color="amber-8" label="a confirmar" />
+                  <q-badge v-if="cancelado(l)" color="grey-5" label="cancelado" />
+                  <q-badge v-if="l.semBordero" color="orange-8" label="sem borderô" />
+                  <q-badge
+                    v-if="l.dataVenda"
+                    color="orange-8"
+                    :label="`venda de ${formataData(l.dataVenda)}`"
+                  >
+                    <q-tooltip>
+                      A venda (e a NFC-e) é de {{ formataTimestamp(l.dataVenda) }}; o pagamento está
+                      noutra data
+                    </q-tooltip>
+                  </q-badge>
+                  <q-btn
+                    v-if="l.fotos?.length || l.podeAnexar"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="photo_camera"
+                    @click.stop.prevent="abrirFotos(l)"
+                  >
+                    <q-tooltip>{{
+                      l.fotos?.length ? 'Ver a foto do borderô' : 'Anexar a foto'
+                    }}</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="l.contraparte"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="open_in_new"
+                    v-bind="contraparte(l.contraparte)"
+                    @click.stop
+                  >
+                    <q-tooltip>Ver em {{ l.contraparte.portador }}</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="l.podeConfirmar"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="done"
+                    @click.stop.prevent="store.confirmarTransferencia(l.codportadormovimento)"
+                  >
+                    <q-tooltip>Confirmar o recebimento</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="l.podeAlterarData"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    @click.stop.prevent="abrirEditar(l)"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="l.podeCancelar"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="block"
+                    @click.stop.prevent="cancelar(l)"
+                  >
+                    <q-tooltip>Cancelar</q-tooltip>
+                  </q-btn>
+                </q-item-label>
+                <q-item-label v-if="l.dataAlterada" caption class="text-grey-7">
+                  <q-icon name="event" size="xs" />
+                  era {{ formataTimestamp(l.dataAlterada.de) }}: {{ l.dataAlterada.justificativa }}
+                  <template v-if="l.dataAlterada.usuario"> · {{ l.dataAlterada.usuario }}</template>
+                </q-item-label>
+                <q-item-label v-if="cancelado(l) && l.justificativa" caption class="text-grey-7">
+                  {{ l.justificativa }}
+                  <template v-if="l.usuariocancelamento"> · {{ l.usuariocancelamento }}</template>
+                </q-item-label>
+              </q-item-section>
+
+              <q-item-section side top style="width: 112px">
+                <q-item-label class="text-weight-bold" :class="corValor(l)">
+                  {{ valor(l) }}
+                </q-item-label>
+                <q-item-label v-if="!temSaldoColuna && l.saldo !== null" caption>
+                  saldo {{ formataNumero(l.saldo) }}
+                </q-item-label>
+              </q-item-section>
+
+              <q-item-section v-if="temSaldoColuna" side top style="width: 112px">
+                <q-item-label :class="l.saldo < 0 ? 'text-red-8' : 'text-grey-8'">
+                  {{ l.saldo !== null ? formataNumero(l.saldo) : '' }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
           </div>
-
-          <!-- o lançamento -->
-          <q-item
-            :clickable="!!(link(l).to || link(l).href)"
-            v-bind="link(l)"
-            class="col rounded-borders q-px-sm q-ml-sm q-mb-xs"
-            :class="pendente(l) ? 'bg-amber-1' : ''"
-            style="min-height: 56px"
-          >
-            <q-item-section>
-              <q-item-label :class="cancelado(l) ? 'text-strike text-grey-6' : ''">
-                {{ l.texto }}
-              </q-item-label>
-              <q-item-label caption class="row items-center q-gutter-x-xs">
-                <span v-if="l.detalhe">{{ l.detalhe }}</span>
-                <q-badge v-if="pendente(l)" color="amber-8" label="a confirmar" />
-                <q-badge v-if="cancelado(l)" color="grey-5" label="cancelado" />
-                <q-badge v-if="l.semBordero" color="orange-8" label="sem borderô" />
-                <q-badge
-                  v-if="l.dataVenda"
-                  color="orange-8"
-                  :label="`venda de ${formataData(l.dataVenda)}`"
-                >
-                  <q-tooltip>
-                    A venda (e a NFC-e) é de {{ formataTimestamp(l.dataVenda) }}; o pagamento está
-                    noutra data
-                  </q-tooltip>
-                </q-badge>
-                <q-btn
-                  v-if="l.fotos?.length || l.podeAnexar"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="photo_camera"
-                  @click.stop.prevent="abrirFotos(l)"
-                >
-                  <q-tooltip>{{
-                    l.fotos?.length ? 'Ver a foto do borderô' : 'Anexar a foto'
-                  }}</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="l.contraparte"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="open_in_new"
-                  v-bind="contraparte(l.contraparte)"
-                  @click.stop
-                >
-                  <q-tooltip>Ver em {{ l.contraparte.portador }}</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="l.podeConfirmar"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="done"
-                  @click.stop.prevent="store.confirmarTransferencia(l.codportadormovimento)"
-                >
-                  <q-tooltip>Confirmar o recebimento</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="l.podeAlterarData"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="edit"
-                  @click.stop.prevent="abrirEditar(l)"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-                <q-btn
-                  v-if="l.podeCancelar"
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="block"
-                  @click.stop.prevent="cancelar(l)"
-                >
-                  <q-tooltip>Cancelar</q-tooltip>
-                </q-btn>
-              </q-item-label>
-              <q-item-label v-if="l.dataAlterada" caption class="text-grey-7">
-                <q-icon name="event" size="xs" />
-                era {{ formataTimestamp(l.dataAlterada.de) }}: {{ l.dataAlterada.justificativa }}
-                <template v-if="l.dataAlterada.usuario"> · {{ l.dataAlterada.usuario }}</template>
-              </q-item-label>
-              <q-item-label v-if="cancelado(l) && l.justificativa" caption class="text-grey-7">
-                {{ l.justificativa }}
-                <template v-if="l.usuariocancelamento"> · {{ l.usuariocancelamento }}</template>
-              </q-item-label>
-            </q-item-section>
-
-            <q-item-section side top style="width: 112px">
-              <q-item-label class="text-weight-bold" :class="corValor(l)">
-                {{ valor(l) }}
-              </q-item-label>
-              <q-item-label v-if="!temSaldoColuna && l.saldo !== null" caption>
-                saldo {{ formataNumero(l.saldo) }}
-              </q-item-label>
-            </q-item-section>
-
-            <q-item-section v-if="temSaldoColuna" side top style="width: 112px">
-              <q-item-label :class="l.saldo < 0 ? 'text-red-8' : 'text-grey-8'">
-                {{ l.saldo !== null ? formataNumero(l.saldo) : '' }}
-              </q-item-label>
-            </q-item-section>
-          </q-item>
         </div>
-      </div>
-    </q-card-section>
+      </q-card-section>
 
-    <MgEmptyState v-else plain icon="receipt_long">Nenhum lançamento.</MgEmptyState>
+      <MgEmptyState v-else-if="!temMaisLancamentos" plain icon="receipt_long">
+        Nenhum lançamento.
+      </MgEmptyState>
+      <!-- a primeira página chegando -->
+      <div v-else class="row justify-center q-my-md">
+        <q-spinner-dots color="primary" size="32px" />
+      </div>
+
+      <template #loading>
+        <div v-if="lancamentos.length" class="row justify-center q-my-md">
+          <q-spinner-dots color="primary" size="32px" />
+        </div>
+      </template>
+    </q-infinite-scroll>
 
     <AlterarDataDialog
       v-model="dialogEditar"

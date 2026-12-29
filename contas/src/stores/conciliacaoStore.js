@@ -5,7 +5,16 @@ import { notifyError, notifySuccess } from 'src/utils/notify'
 import { hoje, inicioMes } from '@components/utils/datas'
 
 // Conciliação bancária (TASK-301): o extrato do banco × o razão do portador num período. Cada
-// ação devolve a tela inteira do mesmo período, que substitui a anterior.
+// ação devolve a tela inteira do mesmo período, que substitui a anterior. O portador banco carrega
+// de 100 em 100 (TASK-390, `carregar(true)`): a tela traz os dias mais novos até juntar as linhas, e
+// rolar pede mais 100 (a tela volta inteira, do dia mais antigo que já está nela até o fim); as
+// ações mantêm os dias que estão na tela (`desde`). Sem limite (o investimento), o período todo.
+const POR_PAGINA = 100
+// `seq` descarta a resposta que ficou velha (outro período); `buscando` é o "carregar mais" em
+// andamento
+let seq = 0
+let buscando = null
+
 export const useConciliacaoStore = defineStore('conciliacao', () => {
   const codportador = ref(null)
   const de = ref(inicioMes(hoje()))
@@ -13,6 +22,11 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
   const tela = ref(null)
   const carregando = ref(false)
   const salvando = ref(false)
+  // de quantas em quantas linhas a tela carrega (null: o período todo)
+  const limite = ref(null)
+  const temMais = computed(() => !!limite.value && !!tela.value?.temMais)
+  // muda a cada tela que recomeça (a rolagem volta a buscar)
+  const versao = ref(0)
 
   // linhas marcadas
   const extratos = ref([])
@@ -46,22 +60,62 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
   const alternarExtrato = (cod) => alternar(extratos, cod)
   const alternarMovimento = (cod) => alternar(movimentos, cod)
 
-  const periodo = () => ({ de: de.value, ate: ate.value })
+  // o período e, carregando de 100 em 100, os dias que estão na tela
+  const periodo = () => ({
+    de: de.value,
+    ate: ate.value,
+    ...(limite.value && tela.value?.desde ? { desde: tela.value.desde } : {}),
+  })
 
-  async function carregar() {
+  // `paginar`: de 100 em 100 (o portador banco); sem ele, o período todo
+  async function carregar(paginar = false) {
     if (!codportador.value) return
+    const s = ++seq
+    buscando = null
+    limite.value = paginar ? POR_PAGINA : null
     carregando.value = true
     try {
       const { data } = await api.get(`v1/portador/${codportador.value}/conciliacao`, {
-        params: periodo(),
+        params: { de: de.value, ate: ate.value, ...(paginar ? { limite: POR_PAGINA } : {}) },
       })
+      if (s !== seq) return
       tela.value = data
+      versao.value++
       limpar()
     } catch (e) {
-      notifyError(e, 'Erro ao carregar a conciliação')
+      if (s === seq) notifyError(e, 'Erro ao carregar a conciliação')
     } finally {
-      carregando.value = false
+      if (s === seq) carregando.value = false
     }
+  }
+
+  // ao rolar: as linhas que já estão na tela e mais 100 (o servidor fecha o dia), com o que já
+  // está marcado; devolve false se deu erro (a rolagem para)
+  function carregarMais() {
+    if (buscando) return buscando
+    if (!temMais.value) return Promise.resolve(true)
+    const s = seq
+    const naTela = [...tela.value.extratos, ...tela.value.movimentos].filter((l) => !l.fora).length
+    const proximo = naTela + limite.value
+    const p = api
+      .get(`v1/portador/${codportador.value}/conciliacao`, {
+        params: { de: de.value, ate: ate.value, limite: proximo },
+      })
+      .then(({ data }) => {
+        if (s !== seq) return true
+        tela.value = data
+        return true
+      })
+      .catch((e) => {
+        if (s !== seq) return true
+        notifyError(e, 'Erro ao carregar a conciliação')
+        return false
+      })
+      .finally(() => {
+        if (buscando === p) buscando = null
+      })
+    buscando = p
+    return p
   }
 
   async function executar(fn, ok) {
@@ -148,6 +202,8 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
     tela,
     carregando,
     salvando,
+    temMais,
+    versao,
     extratos,
     movimentos,
     portador,
@@ -161,6 +217,7 @@ export const useConciliacaoStore = defineStore('conciliacao', () => {
     alternarExtrato,
     alternarMovimento,
     carregar,
+    carregarMais,
     casar,
     automatico,
     lancarDiferenca,

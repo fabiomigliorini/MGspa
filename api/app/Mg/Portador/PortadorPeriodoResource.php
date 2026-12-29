@@ -3,7 +3,9 @@
 namespace Mg\Portador;
 
 use Illuminate\Http\Resources\Json\JsonResource as Resource;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Mg\Caixa\CaixaItem;
 use Mg\Caixa\CaixaItemService;
 use Mg\Caixa\CaixaService;
@@ -13,10 +15,12 @@ use Mg\Pagamento\PagamentoListaService;
 use Mg\Pagamento\PagamentoService;
 
 // Periodo do portador (tela /portador/{cod}/{codperiodo}; doc-4, redefinicao
-// do dinheiro). Situacao aberto/pendente/fechado; com `lancamentos`: as linhas
-// do movimento como extrato (pagamento, ajuste, transferencia, item), o
-// resumo por origem e, na especie, as contagens e a diferenca (com os itens do
-// caixa e os precos que ja' passaram pelo portador).
+// do dinheiro). Situacao aberto/pendente/fechado; com `comLancamentos`: o
+// resumo por origem do periodo inteiro e, na especie, as linhas todas, as
+// contagens e a diferenca (com os itens do caixa e os precos que ja' passaram
+// pelo portador). A lista das linhas como extrato (pagamento, ajuste,
+// transferencia, item) vem de 100 em 100 pela pagina(), a mais nova primeiro
+// (TASK-390: o banco junta milhares num periodo).
 class PortadorPeriodoResource extends Resource
 {
     // origem da linha: as do pagamento (V, T) e as do movimento
@@ -34,6 +38,17 @@ class PortadorPeriodoResource extends Resource
         self::ORIGEM_TRANSFERENCIA => 'Transferências',
         self::ORIGEM_AJUSTE => 'Ajustes',
     ];
+
+    // em SQL, sobre tblportadormovimento m (e tblpagamento pg, para a origem):
+    // a linha que vale, como PortadorMovimento::valendo(), e a origem da linha
+    // (a do pagamento pelo negocio, como PagamentoListaService::origem(); a do
+    // movimento pelo tipo)
+    const SQL_VALENDO = "(m.inativo is null and coalesce(m.estado, 'E') <> 'C')";
+    const SQL_ORIGEM = "case m.tipo
+            when 'P' then case when pg.codnegocio is null then 'T' else 'V' end
+            when 'A' then 'J'
+            when 'T' then 'X'
+            else m.tipo end";
 
     public bool $comLancamentos = false;
 
@@ -92,9 +107,15 @@ class PortadorPeriodoResource extends Resource
         if (!$this->comLancamentos) {
             return $ret;
         }
-        $ret['lancamentos'] = $this->lancamentos();
-        $ret['resumo'] = $this->resumo($ret['lancamentos']);
+        $ret['resumo'] = static::resumo($this->codportadorperiodo);
+        // os cancelados, para o "Mostrar cancelados (N)" da lista
+        $ret['cancelados'] = PortadorMovimento::where('codportadorperiodo', $this->codportadorperiodo)
+            ->where(fn ($q) => $q->whereNotNull('inativo')->orWhere('estado', PortadorMovimento::ESTADO_CANCELADO))
+            ->count();
         if ($caixa) {
+            // a especie (periodo curto) leva as linhas todas: o quadro, a copia
+            // da contagem final, a regua do dividir e o total cancelado
+            $ret['lancamentos'] = $this->lancamentos();
             $anterior = PortadorPeriodoService::anterior($this->resource);
             $ret['contagem'] = $this->contagem($anterior);
             $ret['pendentes'] = PortadorLancamentoService::pendentes($this->resource);
@@ -311,26 +332,96 @@ class PortadorPeriodoResource extends Resource
         return $contagem === null ? null : (object) $contagem;
     }
 
-    // as linhas do periodo como extrato: o fato, a origem em texto, o detalhe,
-    // o valor e o saldo corrente (das que valem). No caixa do PDV (a gaveta
-    // dele, livre), as acoes da linha sao so' as do caixa: cancelar a
-    // transferencia a confirmar e o bordero da maquineta e anexar a foto
+    // as linhas do periodo todas, na ordem, com o saldo corrente (a especie)
     private function lancamentos(): array
     {
-        $linhas = PortadorMovimento::where('codportadorperiodo', $this->codportadorperiodo)
-            ->with([
-                'Pagamento' => fn ($q) => $q->with(PagamentoListaService::RELACOES),
-                'Par.Portador:codportador,portador,tipo',
-                'CaixaItem:codcaixaitem,item',
-                'UsuarioCriacao:codusuario,usuario',
-                'UsuarioCancelamento:codusuario,usuario',
-            ])
+        $movimentos = PortadorMovimento::where('codportadorperiodo', $this->codportadorperiodo)
             ->orderBy('transacao')
             ->orderBy('codportadormovimento')
             ->get();
-        $portador = $this->Portador;
         $saldo = (float) $this->saldoinicial;
-        $mutavel = !$this->fechado();
+        $saldos = [];
+        foreach ($movimentos as $m) {
+            if ($m->valendo()) {
+                $saldo = round($saldo + (float) $m->valor, 2);
+                $saldos[$m->codportadormovimento] = $saldo;
+            }
+        }
+        return static::linhas($this->resource, $movimentos, $saldos);
+    }
+
+    // uma pagina da lista, a linha mais nova primeiro (TASK-390). `origem`
+    // filtra como o resumo e o quadro (V, T, I, M, X, J; "I:cod"/"M:cod": o
+    // item ou a maquineta); sem `cancelados`, so' as que valem. O saldo
+    // corrente e' o do periodo inteiro, antes do filtro. A linha a mais diz se
+    // tem outra pagina (`temMais`)
+    public static function pagina(PortadorPeriodo $periodo, ?string $origem, bool $cancelados, int $deslocamento, int $limite): array
+    {
+        $where = [];
+        $params = ['codportadorperiodo' => $periodo->codportadorperiodo];
+        if ($origem) {
+            [$o, $cod] = array_pad(explode(':', $origem, 2), 2, null);
+            $where[] = 'x.origem = :origem';
+            $params['origem'] = $o;
+            if ($cod !== null) {
+                $where[] = 'x.codcaixaitem = :codcaixaitem';
+                $params['codcaixaitem'] = (int) $cod;
+            }
+        }
+        if (!$cancelados) {
+            $where[] = 'x.valendo';
+        }
+        $where = empty($where) ? 'true' : implode(' and ', $where);
+        $params['limite'] = $limite + 1;
+        $params['deslocamento'] = $deslocamento;
+        $linhas = collect(DB::select('
+            select x.codportadormovimento, x.valendo, x.saldo
+            from (
+                select m.codportadormovimento, m.transacao, m.codcaixaitem,
+                    ' . static::SQL_ORIGEM . ' as origem,
+                    ' . static::SQL_VALENDO . ' as valendo,
+                    p.saldoinicial + sum(case when ' . static::SQL_VALENDO . ' then m.valor else 0 end)
+                        over (order by m.transacao, m.codportadormovimento) as saldo
+                from tblportadormovimento m
+                join tblportadorperiodo p on (p.codportadorperiodo = m.codportadorperiodo)
+                left join tblpagamento pg on (pg.codpagamento = m.codpagamento)
+                where m.codportadorperiodo = :codportadorperiodo
+            ) x
+            where ' . $where . '
+            order by x.transacao desc, x.codportadormovimento desc
+            limit :limite offset :deslocamento
+        ', $params));
+        $temMais = $linhas->count() > $limite;
+        $linhas = $linhas->take($limite);
+        $saldos = $linhas->filter(fn ($l) => $l->valendo)
+            ->mapWithKeys(fn ($l) => [$l->codportadormovimento => round((float) $l->saldo, 2)])
+            ->all();
+        $ordem = $linhas->pluck('codportadormovimento')->flip();
+        $movimentos = PortadorMovimento::whereIn('codportadormovimento', $ordem->keys())
+            ->get()
+            ->sortBy(fn ($m) => $ordem[$m->codportadormovimento])
+            ->values();
+        return [
+            'data' => static::linhas($periodo, $movimentos, $saldos),
+            'temMais' => $temMais,
+        ];
+    }
+
+    // as linhas como extrato: o fato, a origem em texto, o detalhe, o valor e
+    // o saldo corrente (`saldos`: o de cada linha que vale). No caixa do PDV
+    // (a gaveta dele, livre), as acoes da linha sao so' as do caixa: cancelar
+    // a transferencia a confirmar e o bordero da maquineta e anexar a foto
+    private static function linhas(PortadorPeriodo $periodo, EloquentCollection $linhas, array $saldos): array
+    {
+        $linhas->load([
+            'Pagamento' => fn ($q) => $q->with(PagamentoListaService::RELACOES),
+            'Par.Portador:codportador,portador,tipo',
+            'CaixaItem:codcaixaitem,item',
+            'UsuarioCriacao:codusuario,usuario',
+            'UsuarioCancelamento:codusuario,usuario',
+        ]);
+        $portador = $periodo->Portador;
+        $mutavel = !$periodo->fechado();
         $pdv = PortadorAutorizador::livre() == $portador->codportador;
         $operador = !$pdv && PortadorAutorizador::pode($portador->codportador, PortadorUsuario::PAPEL_OPERADOR);
         // alterar a data (TASK-204): o gestor de cada portador da linha; no
@@ -340,12 +431,9 @@ class PortadorPeriodoResource extends Resource
             $linhas->where('tipo', '<>', PortadorMovimento::TIPO_PAGAMENTO)->pluck('codportadormovimento')->all()
         );
         $alteradosPag = LancamentoDataService::alteracoesPagamento($linhas->pluck('codpagamento')->filter()->all());
-        return $linhas->map(function (PortadorMovimento $l) use (&$saldo, $portador, $mutavel, $operador, $pdv, $livre, $alteradas, $alteradosPag) {
+        return $linhas->map(function (PortadorMovimento $l) use ($saldos, $portador, $mutavel, $operador, $pdv, $livre, $alteradas, $alteradosPag) {
             $l->setRelation('Portador', $portador);
             $valendo = $l->valendo();
-            if ($valendo) {
-                $saldo = round($saldo + (float) $l->valor, 2);
-            }
             $ret = [
                 'codportadormovimento' => $l->codportadormovimento,
                 'tipo' => $l->tipo,
@@ -355,7 +443,7 @@ class PortadorPeriodoResource extends Resource
                 // devolve a mesma hora, em qualquer aparelho
                 'transacao' => optional($l->transacao)->format('Y-m-d\TH:i:s'),
                 'cancelado' => !$valendo,
-                'saldo' => $valendo ? $saldo : null,
+                'saldo' => $valendo ? ($saldos[$l->codportadormovimento] ?? null) : null,
                 'estado' => $l->estado,
                 'observacoes' => $l->observacoes,
                 'justificativa' => $l->justificativa,
@@ -503,21 +591,32 @@ class PortadorPeriodoResource extends Resource
             : 'Baixa de ' . $numeros->count() . ' títulos');
     }
 
-    // entradas e saidas das linhas que valem, por origem
-    private function resumo(array $lancamentos): array
+    // entradas e saidas das linhas que valem, por origem, do periodo inteiro
+    private static function resumo(int $codportadorperiodo): array
     {
+        $totais = collect(DB::select('
+            select ' . static::SQL_ORIGEM . ' as origem,
+                sum(greatest(m.valor, 0)) as entrada,
+                sum(greatest(-m.valor, 0)) as saida,
+                count(*) as quantidade
+            from tblportadormovimento m
+            left join tblpagamento pg on (pg.codpagamento = m.codpagamento)
+            where m.codportadorperiodo = :codportadorperiodo
+            and ' . static::SQL_VALENDO . '
+            group by 1
+        ', ['codportadorperiodo' => $codportadorperiodo]))->keyBy('origem');
         $ret = [];
         foreach (static::RESUMO as $origem => $descricao) {
-            $linhas = array_filter($lancamentos, fn ($l) => $l['origem'] == $origem && !$l['cancelado']);
-            if (empty($linhas)) {
+            $t = $totais->get($origem);
+            if (!$t) {
                 continue;
             }
             $ret[] = [
                 'origem' => $origem,
                 'descricao' => $descricao,
-                'entrada' => round(array_sum(array_map(fn ($l) => max($l['valor'], 0), $linhas)), 2),
-                'saida' => round(array_sum(array_map(fn ($l) => max(-$l['valor'], 0), $linhas)), 2),
-                'quantidade' => count($linhas),
+                'entrada' => round((float) $t->entrada, 2),
+                'saida' => round((float) $t->saida, 2),
+                'quantidade' => (int) $t->quantidade,
             ];
         }
         return $ret;

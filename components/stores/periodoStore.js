@@ -4,7 +4,9 @@
 // (@components/caixa: Transferir, Ajuste, Item, Maquineta), que servem qualquer portador (o item e
 // a maquineta, só em espécie). Ajuste, transferência, item e borderô da maquineta são movimento do
 // portador, não pagamento. Toda rota que muda devolve os períodos afetados (R14); o store troca os
-// que tem pelo que veio.
+// que tem pelo que veio. A lista dos lançamentos vem à parte, de 100 em 100, a mais nova primeiro
+// (TASK-390: o banco junta milhares num período): o período traz só o resumo (na espécie, também
+// as linhas todas, para o quadro, a contagem e o dividir).
 //   contas:   carregar(codportador, codportadorperiodo)
 //   negocios: carregar(gaveta do PDV, null, { codpdv, impressora }): com o codpdv o servidor não
 //             valida o papel na gaveta e só deixa o que é do caixa (abrir, contar, sangria/reforço,
@@ -24,6 +26,12 @@ const avisar = (ok, message) =>
   })
 
 const erro = (error) => error?.response?.data?.message ?? error?.message ?? String(error)
+
+// a lista dos lançamentos: 100 por vez; `seq` descarta a resposta de uma busca que ficou velha
+// (outro período, outro filtro, a lista recarregada) e `buscando` é a página em andamento
+const POR_PAGINA = 100
+let seq = 0
+let buscando = null
 
 // as linhas de um item do caixa (o item conta como cédula: preço × quantidade)
 export const totalLinhas = (linhas) =>
@@ -86,10 +94,17 @@ export const periodoStore = defineStore('periodo', {
     pode: {},
     // todos os períodos do portador, sem lançamentos (as abas)
     periodos: [],
-    // o período da tela, com lançamentos, resumo e (espécie) as contagens
+    // o período da tela, com o resumo e (espécie) as linhas todas e as contagens; a lista dos
+    // lançamentos é a `lancamentos`, de 100 em 100
     periodo: null,
     // origem escolhida no resumo (V, T, I, M, X, J, A): filtra a lista de lançamentos
     filtroOrigem: null,
+    // a lista dos lançamentos do período da tela, a mais nova primeiro (TASK-390): o que já veio,
+    // se tem mais e os cancelados no meio; `chaveLancamentos` muda quando a lista recomeça
+    lancamentos: [],
+    temMaisLancamentos: true,
+    mostrarCancelados: false,
+    chaveLancamentos: 0,
     carregando: false,
     salvando: false,
     // no caixa do PDV: o PDV (a gaveta dele) e a impressora térmica do borderô
@@ -135,6 +150,8 @@ export const periodoStore = defineStore('periodo', {
         this.periodos = data.data.periodos
         this.periodo = data.data.periodo
         this.filtroOrigem = null
+        this.mostrarCancelados = false
+        this.recomecarLancamentos()
       } catch (error) {
         this.portador = null
         avisar(false, erro(error))
@@ -154,12 +171,16 @@ export const periodoStore = defineStore('periodo', {
       if (removido) {
         this.periodos = this.periodos.filter((p) => p.codportadorperiodo !== removido)
       }
+      let mudou = false
       ;(periodos || []).forEach((p) => {
         if (p.codportador !== this.portador?.codportador) return
         const i = this.periodos.findIndex((x) => x.codportadorperiodo === p.codportadorperiodo)
         if (i >= 0) this.periodos.splice(i, 1, p)
         else this.periodos.push(p)
-        if (p.codportadorperiodo === this.periodo?.codportadorperiodo) this.periodo = p
+        if (p.codportadorperiodo === this.periodo?.codportadorperiodo) {
+          this.periodo = p
+          mudou = true
+        }
       })
       this.periodos.sort((a, b) =>
         a.inicio < b.inicio
@@ -170,8 +191,92 @@ export const periodoStore = defineStore('periodo', {
       )
       const ultimo = this.periodos[this.periodos.length - 1]
       // portador sem período: o primeiro movimento cria um, e a tela passa a mostrá-lo
-      if (!this.periodo && ultimo?.lancamentos) this.periodo = ultimo
+      if (!this.periodo && ultimo?.resumo) {
+        this.periodo = ultimo
+        this.recomecarLancamentos()
+      } else if (mudou) {
+        this.atualizarLancamentos()
+      }
       if (this.portador && ultimo) this.portador.saldo = ultimo.saldofinal
+    },
+
+    // ==== a lista dos lançamentos (TASK-390) ====
+
+    paramsLancamentos() {
+      return {
+        ...this.params(),
+        origem: this.filtroOrigem || undefined,
+        cancelados: this.mostrarCancelados ? 1 : 0,
+      }
+    },
+
+    // do começo: outro período, outro filtro (a rolagem da tela busca a primeira página)
+    recomecarLancamentos() {
+      seq++
+      buscando = null
+      this.lancamentos = []
+      this.temMaisLancamentos = !!this.periodo
+      this.chaveLancamentos++
+    },
+
+    // a página seguinte, ao rolar; devolve false se deu erro (a rolagem para)
+    maisLancamentos() {
+      if (buscando) return buscando
+      const cod = this.periodo?.codportadorperiodo
+      if (!cod || !this.temMaisLancamentos) return Promise.resolve(true)
+      const s = seq
+      const p = api
+        .get(`v1/portador-periodo/${cod}/lancamento`, {
+          params: {
+            ...this.paramsLancamentos(),
+            deslocamento: this.lancamentos.length,
+            limite: POR_PAGINA,
+          },
+        })
+        .then(({ data }) => {
+          if (s !== seq) return true
+          // a linha que entrou no topo desde a página anterior empurra uma para esta: não repete
+          const tem = new Set(this.lancamentos.map((l) => l.codportadormovimento))
+          this.lancamentos.push(...data.data.filter((l) => !tem.has(l.codportadormovimento)))
+          this.temMaisLancamentos = data.temMais
+          return true
+        })
+        .catch((error) => {
+          if (s !== seq) return true
+          this.temMaisLancamentos = false
+          avisar(false, erro(error))
+          return false
+        })
+        .finally(() => {
+          if (buscando === p) buscando = null
+        })
+      buscando = p
+      return p
+    },
+
+    // depois de mudar o período (R14): as mesmas linhas que já estão na tela, de novo (o saldo
+    // de cada uma muda, a linha pode ter saído)
+    async atualizarLancamentos() {
+      const cod = this.periodo?.codportadorperiodo
+      if (!cod) return
+      const s = ++seq
+      buscando = null
+      try {
+        const { data } = await api.get(`v1/portador-periodo/${cod}/lancamento`, {
+          params: {
+            ...this.paramsLancamentos(),
+            deslocamento: 0,
+            limite: Math.max(POR_PAGINA, this.lancamentos.length),
+          },
+        })
+        if (s !== seq) return
+        // a rolagem já tinha parado (tudo carregado) e entrou linha nova: ela volta a buscar
+        if (!this.temMaisLancamentos && data.temMais) this.chaveLancamentos++
+        this.lancamentos = data.data
+        this.temMaisLancamentos = data.temMais
+      } catch (error) {
+        if (s === seq) avisar(false, erro(error))
+      }
     },
 
     async executar(fn, ok) {

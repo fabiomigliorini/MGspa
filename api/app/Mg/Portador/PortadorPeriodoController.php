@@ -69,6 +69,29 @@ class PortadorPeriodoController extends Controller
         ]];
     }
 
+    // a lista dos lancamentos do periodo, de 100 em 100, a mais nova primeiro
+    // (TASK-390); quem ve' e' quem ve' a tela
+    public function lancamentos(Request $request, int $id)
+    {
+        $dados = $request->validate([
+            'origem' => ['nullable', 'regex:/^[VTIMXJ](:\d+)?$/'],
+            'cancelados' => 'nullable|boolean',
+            'deslocamento' => 'nullable|integer|min:0',
+            'limite' => 'nullable|integer|min:1|max:2000',
+        ]);
+        $periodo = $this->periodo($id);
+        if (PortadorAutorizador::livre() != $periodo->codportador) {
+            PortadorAutorizador::autorizarConsultar($periodo->Portador);
+        }
+        return PortadorPeriodoResource::pagina(
+            $periodo,
+            $dados['origem'] ?? null,
+            (bool) ($dados['cancelados'] ?? false),
+            (int) ($dados['deslocamento'] ?? 0),
+            (int) ($dados['limite'] ?? 100)
+        );
+    }
+
     // ==== especie ====
 
     // cedulas e moedas {face: quantidade} e os itens do caixa

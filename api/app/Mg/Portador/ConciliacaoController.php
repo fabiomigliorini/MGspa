@@ -29,10 +29,23 @@ class ConciliacaoController extends MgController
         return [$de, $ate];
     }
 
+    // a tela de `de` a `ate`; o portador banco carrega de 100 em 100 (TASK-390):
+    // com `limite`, os dias mais novos ate' juntar as linhas; com `desde`, a
+    // mesma janela que ja' esta' na tela (as acoes)
     private function tela(Request $request, Portador $portador): array
     {
         [$de, $ate] = $this->periodo($request);
-        return ConciliacaoService::tela($portador->fresh(), $de, $ate);
+        $dados = $request->validate([
+            'desde' => 'nullable|date',
+            'limite' => 'nullable|integer|min:1|max:100000',
+        ]);
+        return ConciliacaoService::tela(
+            $portador->fresh(),
+            $de,
+            $ate,
+            !empty($dados['desde']) ? Carbon::parse($dados['desde']) : null,
+            $dados['limite'] ?? null
+        );
     }
 
     private function linhas(Request $request): array
