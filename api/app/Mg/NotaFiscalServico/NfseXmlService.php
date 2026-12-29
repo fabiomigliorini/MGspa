@@ -9,13 +9,15 @@ use Mg\Filial\Filial;
 
 /**
  * Monta os XMLs da NFS-e Nacional (TASK-279), sem assinatura: a DPS e o pedido de
- * registro de evento de cancelamento. A ordem dos elementos segue o XSD oficial 1.01
- * (api/resources/nfse/schemes) — trocar a ordem e' rejeicao de schema.
+ * registro de evento de cancelamento, na versao do .env (NfseSefinService::versao). A ordem
+ * dos elementos segue o XSD oficial (api/resources/nfse/schemes) — trocar a ordem e'
+ * rejeicao de schema.
  */
 class NfseXmlService
 {
     const NAMESPACE_NFSE = 'http://www.sped.fazenda.gov.br/nfse';
-    const VERSAO = '1.01';
+    // Versao da NT 009 (reforma tributaria): finNFSe, indDest e xDescServ no fim do cServ
+    const VERSAO_NT009 = '1.02';
     const VER_APLIC = 'MGspa';
 
     // tpInsc do id da DPS
@@ -97,19 +99,16 @@ class NfseXmlService
         return 'DPS' . static::identificadorDps($nfs);
     }
 
-    /**
-     * $rtc: leiaute da reforma tributaria (o da homologacao hoje): finNFSe depois do
-     * tpEmit e xDescServ no fim do cServ. Sem ele, o "atual" do portal (producao).
-     */
-    public static function dps(NotaFiscalServico $nfs, int $ambiente, bool $rtc): string
+    public static function dps(NotaFiscalServico $nfs, int $ambiente, string $versao): string
     {
+        $nt009 = $versao == static::VERSAO_NT009;
         $filial = $nfs->Filial;
         $doc = new DOMDocument('1.0', 'UTF-8');
         $doc->preserveWhiteSpace = false;
         $doc->formatOutput = false;
 
         $dps = $doc->createElementNS(static::NAMESPACE_NFSE, 'DPS');
-        $dps->setAttribute('versao', static::VERSAO);
+        $dps->setAttribute('versao', $versao);
         $doc->appendChild($dps);
 
         $inf = static::el($doc, $dps, 'infDPS');
@@ -123,7 +122,7 @@ class NfseXmlService
         static::el($doc, $inf, 'dCompet', $nfs->competencia->format('Y-m-d'));
         // 1 = o prestador emite
         static::el($doc, $inf, 'tpEmit', '1');
-        if ($rtc) {
+        if ($nt009) {
             // 0 = NFS-e regular
             static::el($doc, $inf, 'finNFSe', '0');
         }
@@ -165,9 +164,9 @@ class NfseXmlService
             static::tomador($doc, $inf, $nfs);
         }
 
-        // Destinatario (leiaute da producao restrita de 24/11/2026: saiu do grupo IBSCBS e virou
-        // obrigatorio no infDPS). 0 = o destinatario e' o proprio tomador, sem o grupo dest
-        if ($rtc) {
+        // Destinatario (na 1.02, obrigatorio no infDPS). 0 = o destinatario e' o proprio
+        // tomador, sem o grupo dest
+        if ($nt009) {
             static::el($doc, $inf, 'indDest', '0');
         }
 
@@ -177,7 +176,7 @@ class NfseXmlService
         static::el($doc, $locPrest, 'cLocPrestacao', (string) $nfs->CidadePrestacao->codigooficial);
         $cServ = static::el($doc, $serv, 'cServ');
         static::el($doc, $cServ, 'cTribNac', $nfs->TributacaoNacional->codigo);
-        if ($rtc) {
+        if ($nt009) {
             static::el($doc, $cServ, 'cNBS', $nfs->Nbs->codigo);
             static::el($doc, $cServ, 'xDescServ', static::texto($nfs->descricao, 2000));
         } else {
@@ -270,14 +269,14 @@ class NfseXmlService
      * Pedido de registro do evento de cancelamento (e101101).
      * Id = "PRE" + chave (50) + tipo do evento (6).
      */
-    public static function cancelamento(NotaFiscalServico $nfs, int $ambiente, int $motivo, string $justificativa): string
+    public static function cancelamento(NotaFiscalServico $nfs, int $ambiente, string $versao, int $motivo, string $justificativa): string
     {
         $doc = new DOMDocument('1.0', 'UTF-8');
         $doc->preserveWhiteSpace = false;
         $doc->formatOutput = false;
 
         $ped = $doc->createElementNS(static::NAMESPACE_NFSE, 'pedRegEvento');
-        $ped->setAttribute('versao', static::VERSAO);
+        $ped->setAttribute('versao', $versao);
         $doc->appendChild($ped);
 
         $inf = static::el($doc, $ped, 'infPedReg');

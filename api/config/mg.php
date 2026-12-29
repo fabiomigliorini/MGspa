@@ -34,15 +34,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Versao da NT 009 da NFS-e Nacional em producao (TASK-279)
+    | Versao do leiaute da NFS-e Nacional (TASK-329)
     |--------------------------------------------------------------------------
-    | A homologacao (producao restrita) ja roda a versao da NT 009 da reforma
-    | tributaria: leiaute novo da DPS (finNFSe, indDest...) e consulta da DPS pelos
-    | 42 numeros do identificador; a producao ainda roda o "atual" do portal. No dia
-    | da troca em producao (TASK-297), ligar aqui (NFSE_LEIAUTE_RTC=true) sem mexer
-    | no codigo. Na homologacao vale sempre o novo.
+    | 1.01 ou 1.02 (NT 009, reforma tributaria). Escolhe junto o leiaute da DPS,
+    | o XSD, o endereco da Sefin (na producao a 1.02 fica em /v2) e o id da
+    | consulta da DPS. Sem a variavel, ou com outro valor, e' a 1.01. A homologacao
+    | (producao restrita) so aceita a 1.02 desde 08/12/2026.
     */
-    'nfse_leiaute_rtc' => filter_var(env('NFSE_LEIAUTE_RTC', false), FILTER_VALIDATE_BOOLEAN),
+    'nfse_versao' => env('NFSE_VERSAO') == '1.02' ? '1.02' : '1.01',
 
     /*
     |--------------------------------------------------------------------------

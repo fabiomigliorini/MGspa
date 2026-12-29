@@ -117,9 +117,9 @@ class NfseService
             $idDps = NfseXmlService::idDps($nfs);
 
             try {
-                $xml = NfseXmlService::dps($nfs, NfseSefinService::ambiente(), NfseSefinService::leiauteRtc());
+                $xml = NfseXmlService::dps($nfs, NfseSefinService::ambiente(), NfseSefinService::versao());
                 $xml = NfseSefinService::assinar($nfs->Filial, $xml, 'infDPS', 'DPS');
-                NfseSefinService::validar($xml, 'DPS_v1.01.xsd');
+                NfseSefinService::validar($xml, 'DPS');
                 file_put_contents(NFePHPPathService::pathNfseDps($nfs, $idDps, true), $xml);
             } catch (\Throwable $e) {
                 return static::erro($nfs, 'DPS não enviada: ' . $e->getMessage());
@@ -276,9 +276,9 @@ class NfseService
         return static::lock($nfs, function () use ($nfs, $motivo, $justificativa) {
             $idDps = NfseXmlService::idDps($nfs);
             try {
-                $xml = NfseXmlService::cancelamento($nfs, NfseSefinService::ambiente(), $motivo, $justificativa);
+                $xml = NfseXmlService::cancelamento($nfs, NfseSefinService::ambiente(), NfseSefinService::versao(), $motivo, $justificativa);
                 $xml = NfseSefinService::assinar($nfs->Filial, $xml, 'infPedReg', 'pedRegEvento');
-                NfseSefinService::validar($xml, 'pedRegEvento_v1.01.xsd');
+                NfseSefinService::validar($xml, 'pedRegEvento');
             } catch (\Throwable $e) {
                 return ['sucesso' => false, 'mensagem' => 'Pedido de cancelamento inválido: ' . $e->getMessage()];
             }

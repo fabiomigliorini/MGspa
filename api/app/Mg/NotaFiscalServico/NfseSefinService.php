@@ -20,12 +20,21 @@ use NFePHP\Common\Validator;
  */
 class NfseSefinService
 {
+    // Sefin por versao e ambiente. Na producao a 1.02 tem endereco proprio (/v2), em paralelo
+    // com a 1.01; a producao restrita so tem um, e ele so aceita a 1.02 desde 08/12/2026
     const URL_SEFIN = [
-        1 => 'https://sefin.nfse.gov.br/sefinnacional',
-        2 => 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
+        '1.01' => [
+            1 => 'https://sefin.nfse.gov.br/sefinnacional',
+            2 => 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
+        ],
+        '1.02' => [
+            1 => 'https://sefin.nfse.gov.br/v2',
+            2 => 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
+        ],
     ];
 
-    // Distribuicao de DF-e (caixa do ADN)
+    // Distribuicao de DF-e (caixa do ADN). Igual nas duas versoes: o /v2 do ADN e' a recepcao
+    // dos municipios, o contribuinte continua em /contribuintes
     const URL_ADN = [
         1 => 'https://adn.nfse.gov.br',
         2 => 'https://adn.producaorestrita.nfse.gov.br',
@@ -40,14 +49,13 @@ class NfseSefinService
     }
 
     /**
-     * Versao da NT 009 (reforma tributaria) no Sistema Nacional? Muda o leiaute da DPS
-     * (finNFSe, xDescServ no fim do cServ, indDest) e o id da consulta da DPS. A
-     * homologacao ja roda essa; a producao, so quando ligado no .env (NFSE_LEIAUTE_RTC),
-     * no dia em que o portal subir a versao (TASK-297, que depois apaga a antiga).
+     * Versao do leiaute da NFS-e, do .env (NFSE_VERSAO): 1.01 ou 1.02 (NT 009, reforma
+     * tributaria). Escolhe junto o leiaute da DPS, o XSD, o endereco da Sefin e o id da
+     * consulta da DPS. A homologacao so aceita a 1.02.
      */
-    public static function leiauteRtc(): bool
+    public static function versao(): string
     {
-        return static::ambiente() == 2 || (bool) config('mg.nfse_leiaute_rtc');
+        return config('mg.nfse_versao');
     }
 
     public static function certificado(Filial $filial): Certificate
@@ -69,13 +77,13 @@ class NfseSefinService
     }
 
     /**
-     * Confere o XML contra o XSD oficial do leiaute em uso (resources/nfse/schemes).
-     * Lanca com a lista de erros do libxml.
+     * Confere o XML contra o XSD oficial da versao em uso (resources/nfse/schemes/{versao}):
+     * $schema e' o nome sem a versao (DPS, pedRegEvento). Lanca com a lista de erros do libxml.
      */
     public static function validar(string $xml, string $schema): void
     {
-        $pasta = static::leiauteRtc() ? 'restrita' : '1.01';
-        Validator::isValid($xml, resource_path("nfse/schemes/{$pasta}/{$schema}"));
+        $versao = static::versao();
+        Validator::isValid($xml, resource_path("nfse/schemes/{$versao}/{$schema}_v{$versao}.xsd"));
     }
 
     public static function gzipBase64(string $xml): string
@@ -118,14 +126,13 @@ class NfseSefinService
     }
 
     /**
-     * GET /dps/{id}: se a DPS ja virou NFS-e, devolve a chave. Na versao da NT 009
-     * (release 2) o id e o identificador da DPS, so os 42 numeros: com o "DPS" do Id do
-     * infDPS a Sefin recusa (E2400 "O ID da DPS deve conter 42 numeros"). Antes dela, o
-     * Id inteiro.
+     * GET /dps/{id}: se a DPS ja virou NFS-e, devolve a chave. Na 1.02 o id e o
+     * identificador da DPS, so os 42 numeros: com o "DPS" do Id do infDPS a Sefin recusa
+     * (E2400 "O ID da DPS deve conter 42 numeros"). Na 1.01, o Id inteiro.
      */
     public static function consultarDps(NotaFiscalServico $nfs, string $idDps): array
     {
-        $id = static::leiauteRtc() ? NfseXmlService::identificadorDps($nfs) : $idDps;
+        $id = static::versao() == NfseXmlService::VERSAO_NT009 ? NfseXmlService::identificadorDps($nfs) : $idDps;
         return static::requisicao($nfs, $idDps, 'consultar-dps', 'get', "dps/{$id}");
     }
 
@@ -168,7 +175,7 @@ class NfseSefinService
         string $rota,
         ?array $corpo = null
     ): array {
-        $url = static::URL_SEFIN[static::ambiente()] . '/' . $rota;
+        $url = static::URL_SEFIN[static::versao()][static::ambiente()] . '/' . $rota;
         $path = fn () => NFePHPPathService::pathNfseConversa($nfs, $idDps, $operacao, true);
         return static::http($nfs->Filial, $metodo, $url, $corpo, $path);
     }
