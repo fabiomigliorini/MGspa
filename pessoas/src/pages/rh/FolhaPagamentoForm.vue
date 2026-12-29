@@ -10,6 +10,8 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgSelect from '@components/MgSelect.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
+import MgAvatar from '@components/midia/MgAvatar.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import { formataCnpjCpf, formataNumero } from '@components/formatters'
 import { folhaPagamentoStore, TIPOS_FOLHA } from 'src/stores/folhaPagamento'
 
@@ -477,6 +479,14 @@ onMounted(async () => {
                       :style="{ width: $q.screen.xs ? '125px' : '150px' }"
                     >
                       <MgInputValor v-model="l.valor" :min="0" class="full-width" />
+                    </q-item-section>
+                    <!-- A foto do colaborador; a linha do PDF ainda sem colaborador fica
+                         com o ícone, no mesmo retrato. -->
+                    <q-item-section avatar>
+                      <MgAvatarPessoa v-if="l.codcolaborador" :codpessoa="l.codpessoa" />
+                      <MgAvatar v-else retrato class="bg-grey-3">
+                        <q-icon name="person" color="grey-6" size="22px" />
+                      </MgAvatar>
                     </q-item-section>
                     <q-item-section v-if="l.codcolaborador">
                       <q-item-label>

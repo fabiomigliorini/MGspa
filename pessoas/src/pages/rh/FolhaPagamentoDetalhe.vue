@@ -6,6 +6,7 @@ import { storeToRefs } from 'pinia'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
+import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import { formataCnpjCpf, formataData, formataNumero } from '@components/formatters'
 import { folhaPagamentoStore } from 'src/stores/folhaPagamento'
 
@@ -203,6 +204,9 @@ onMounted(carregar)
                     clickable
                     :to="{ name: 'pessoaView', params: { id: c.codpessoa } }"
                   >
+                    <q-item-section avatar>
+                      <MgAvatarPessoa :codpessoa="c.codpessoa" />
+                    </q-item-section>
                     <q-item-section>
                       <q-item-label class="text-primary">{{ c.nome }}</q-item-label>
                       <q-item-label caption>
