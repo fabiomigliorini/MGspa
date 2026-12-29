@@ -12,8 +12,9 @@ import { sincronizacaoStore } from 'stores/sincronizacao'
 // dispositivo pelo MGprint. O MGprint não confirma a impressão, então a senha aparece sempre
 // na tela, com o QR que abre a vez dela no celular.
 //
-// Embaixo, o QR do pedido pelo celular (TASK-324): o link da loja com um código que troca a
-// cada minuto. Quem lê aqui prova que está na loja e entra na fila sem a localização.
+// O card "Ganhe tempo e desconto" abre a explicação do pedido pelo celular (TASK-324), com o QR:
+// o link da loja com um código que troca a cada minuto. Quem lê aqui prova que está na loja e
+// entra na fila sem a localização. A tela é a mesma do totem do Gertec (MGpos, TASK-332).
 //
 // O "Vim buscar" pede os 4 últimos números do celular e mostra os serviços prontos que batem,
 // com o nome abreviado e o valor, para o cliente escolher o dele: a senha T já sai ligada ao
@@ -150,7 +151,28 @@ const redigitar = () => {
   prontos.value = null
 }
 
-// ---- o QR do pedido pelo celular ----
+// ---- o pedido pelo celular: a explicação com o QR ----
+const TEMPO_PEDIDO = 15000 // quanto tempo a explicação do pedido fica na tela
+const pedido = ref(false)
+const restantePedido = ref(0)
+let timerPedido = null
+
+const abrirPedido = () => {
+  if (emitindo.value || senha.value) return
+  pedido.value = true
+  clearInterval(timerPedido)
+  restantePedido.value = Math.round(TEMPO_PEDIDO / 1000)
+  timerPedido = setInterval(() => {
+    restantePedido.value--
+    if (restantePedido.value <= 0) fecharPedido()
+  }, 1000)
+}
+
+const fecharPedido = () => {
+  clearInterval(timerPedido)
+  pedido.value = false
+}
+
 const qrPedido = ref(null)
 let timerQr = null
 let desmontado = false
@@ -161,6 +183,7 @@ const atualizarQrPedido = async () => {
   } catch {
     // sem servidor o QR some: o código velho não vale mais
     qrPedido.value = null
+    fecharPedido()
   }
   if (!desmontado) timerQr = setTimeout(atualizarQrPedido, INTERVALO_QR)
 }
@@ -198,6 +221,7 @@ onUnmounted(() => {
   desmontado = true
   clearInterval(timerSenha)
   clearTimeout(timerBusca)
+  clearInterval(timerPedido)
   clearTimeout(timerQr)
   window.removeEventListener('online', ficouOnline)
   window.removeEventListener('offline', ficouOffline)
@@ -243,29 +267,29 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-      <!-- cabeçalho: o xerox -->
-      <div class="row items-center q-px-lg q-pt-md">
-        <div class="col">
-          <div class="text-subtitle1 text-grey-8">
-            {{ sAtendimento.totem?.setor || formataCodigo(sSinc.pdv.codpdv) }}
-          </div>
-          <div class="text-caption text-grey-6">{{ sAtendimento.totem?.unidade }}</div>
+      <!-- cabeçalho: o setor numa linha só, como no Gertec -->
+      <div class="relative-position q-px-xl q-pt-sm text-center">
+        <div class="text-subtitle1 text-grey-7">
+          {{ sAtendimento.totem?.setor || formataCodigo(sSinc.pdv.codpdv) }}
         </div>
-        <q-btn
-          flat
-          dense
-          round
-          size="sm"
-          color="grey-7"
-          class="q-ml-md"
-          :icon="$q.fullscreen.isActive ? 'fullscreen_exit' : 'fullscreen'"
-          @click="alternarTelaCheia"
-        >
-          <q-tooltip>{{ $q.fullscreen.isActive ? 'Sair da tela cheia' : 'Tela cheia' }}</q-tooltip>
-        </q-btn>
-        <q-btn flat dense round size="sm" color="grey-7" icon="point_of_sale" :to="{ path: '/' }">
-          <q-tooltip>Voltar ao PDV</q-tooltip>
-        </q-btn>
+        <div class="absolute-top-right q-pa-xs">
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="$q.fullscreen.isActive ? 'fullscreen_exit' : 'fullscreen'"
+            @click="alternarTelaCheia"
+          >
+            <q-tooltip>{{
+              $q.fullscreen.isActive ? 'Sair da tela cheia' : 'Tela cheia'
+            }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round size="sm" color="grey-7" icon="point_of_sale" :to="{ path: '/' }">
+            <q-tooltip>Voltar ao PDV</q-tooltip>
+          </q-btn>
+        </div>
       </div>
 
       <q-banner v-if="!online" class="bg-red-6 text-white q-mx-lg q-mt-md rounded-borders">
@@ -448,87 +472,200 @@ onUnmounted(() => {
         </template>
       </div>
 
+      <!-- o pedido pelo celular: as vantagens, os passos e o QR da loja, como no Gertec -->
+      <div
+        v-else-if="pedido && qrPedido"
+        class="col row items-center justify-center no-wrap q-pa-lg"
+      >
+        <div class="q-mr-xl">
+          <div class="text-weight-bold text-teal" :class="compacto ? 'text-h4' : 'text-h3'">
+            Ganhe tempo e desconto
+          </div>
+          <div class="q-mt-sm">
+            <q-chip
+              icon="schedule"
+              color="teal-1"
+              text-color="teal"
+              size="lg"
+              class="text-weight-bold q-ml-none"
+              label="Menos espera"
+            />
+            <q-chip
+              icon="local_offer"
+              color="teal-1"
+              text-color="teal"
+              size="lg"
+              class="text-weight-bold"
+              label="Com desconto"
+            />
+          </div>
+          <div class="text-h6 text-weight-bold text-grey-8 q-mt-md">
+            Para imprimir PDFs e fotos:
+          </div>
+          <div class="row items-center no-wrap q-mt-sm">
+            <q-avatar color="teal" text-color="white" size="40px" class="text-weight-bold">
+              1
+            </q-avatar>
+            <div class="text-h6 text-weight-regular text-grey-9 q-ml-md">
+              Leia o QR Code com o celular
+            </div>
+          </div>
+          <div class="row items-center no-wrap q-mt-sm">
+            <q-avatar color="teal" text-color="white" size="40px" class="text-weight-bold">
+              2
+            </q-avatar>
+            <div class="text-h6 text-weight-regular text-grey-9 q-ml-md">
+              Envie seus PDFs e fotos
+            </div>
+          </div>
+          <div class="row items-center no-wrap q-mt-sm">
+            <q-avatar color="teal" text-color="white" size="40px" class="text-weight-bold">
+              3
+            </q-avatar>
+            <div class="text-h6 text-weight-regular text-grey-9 q-ml-md">
+              Escolha o papel, a cor e monte suas fotos do seu jeito
+            </div>
+          </div>
+          <div class="row items-center no-wrap q-mt-sm">
+            <q-avatar color="teal" text-color="white" size="40px" class="text-weight-bold">
+              4
+            </q-avatar>
+            <div class="text-h6 text-weight-regular text-grey-9 q-ml-md">
+              Seu pedido chega adiantado
+            </div>
+          </div>
+        </div>
+        <div class="column items-center">
+          <img
+            :src="qrPedido"
+            :style="{ width: compacto ? '260px' : '340px', height: compacto ? '260px' : '340px' }"
+          />
+          <q-btn
+            unelevated
+            color="primary"
+            size="lg"
+            class="q-px-xl q-mt-md"
+            :label="`Voltar (${restantePedido})`"
+            @click="fecharPedido"
+          />
+        </div>
+      </div>
+
       <!-- as filas -->
       <div v-else class="col column flex-center q-pa-lg">
         <div
           class="text-weight-bold text-grey-9 text-center"
-          :class="compacto ? 'text-h5 q-mb-md' : 'text-h4 q-mb-xl'"
+          :class="compacto ? 'text-h4 q-mb-md' : 'text-h3 q-mb-xl'"
         >
           Toque para pegar a sua senha
         </div>
-        <div class="row q-col-gutter-lg full-width justify-center" style="max-width: 1200px">
-          <div class="col-12 col-sm-4">
-            <q-card
-              flat
-              bordered
-              class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'no-pointer-events': emitindo }"
-              v-ripple
-              @click="emitir('preferencial')"
-            >
-              <q-icon name="accessible" color="deep-purple" :size="compacto ? '64px' : '96px'" />
-              <div class="text-h4 text-weight-bold text-deep-purple q-mt-md">Preferencial</div>
-              <div class="text-body1 text-grey-8 q-mt-md">
-                Idosos (60 anos ou mais), gestantes, lactantes, pessoas com criança de colo e
-                pessoas com deficiência
-              </div>
-            </q-card>
-          </div>
-          <div class="col-12 col-sm-4">
-            <q-card
-              flat
-              bordered
-              class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'no-pointer-events': emitindo }"
-              v-ripple
-              @click="emitir('normal')"
-            >
-              <q-icon
-                name="confirmation_number"
-                color="primary"
-                :size="compacto ? '64px' : '96px'"
-              />
-              <div class="text-h4 text-weight-bold text-primary q-mt-md">Normal</div>
-              <div class="text-body1 text-grey-8 q-mt-md">Todos os outros atendimentos</div>
-            </q-card>
-          </div>
-          <div class="col-12 col-sm-4">
-            <q-card
-              flat
-              bordered
-              class="cursor-pointer full-height q-pa-lg text-center"
-              :class="{ 'no-pointer-events': emitindo }"
-              v-ripple
-              @click="abrirBusca"
-            >
-              <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '64px' : '96px'" />
-              <div class="text-h4 text-weight-bold text-orange-8 q-mt-md">Vim buscar</div>
-              <div class="text-body1 text-grey-8 q-mt-md">
-                O seu serviço já está pronto e você veio retirar
-              </div>
-            </q-card>
-          </div>
-          <!-- o pedido pelo celular: o link da loja com o código do minuto. Fica na mesma grade
-          dos três botões, numa linha inteira, para as bordas alinharem -->
-          <div v-if="qrPedido" class="col-12">
-            <q-card flat bordered class="row items-center no-wrap q-pa-md">
-              <img
-                :src="qrPedido"
-                :style="{
-                  width: compacto ? '120px' : '160px',
-                  height: compacto ? '120px' : '160px',
-                }"
-              />
-              <div class="q-ml-lg">
-                <div class="text-h5 text-weight-bold text-teal">
-                  Adiante seu pedido e economize tempo
+        <!-- a largura fica no div de fora: o full-width na própria grade anula o recuo do
+        q-col-gutter e desloca os cards para a direita -->
+        <div class="full-width" style="max-width: 1200px">
+          <div class="row q-col-gutter-lg justify-center">
+            <div class="col-12 col-sm-4">
+              <q-card
+                flat
+                bordered
+                class="cursor-pointer full-height q-pa-lg text-center"
+                :class="{ 'no-pointer-events': emitindo }"
+                v-ripple
+                @click="emitir('preferencial')"
+              >
+                <q-icon name="accessible" color="deep-purple" :size="compacto ? '64px' : '96px'" />
+                <div class="text-h4 text-weight-bold text-deep-purple q-mt-md">Preferencial</div>
+                <div
+                  class="text-grey-8 q-mt-sm"
+                  :class="compacto ? 'text-body1' : 'text-h6 text-weight-regular'"
+                >
+                  Idosos, gestantes, criança de colo e pessoas com deficiência
                 </div>
-                <div class="text-body1 text-grey-8 q-mt-sm">
-                  Leia o QR e deixe tudo escolhido pelo celular: arquivo, papel, cor e acabamento.
-                  Quando chamarem a sua vez, o atendente já sabe o que fazer.
+              </q-card>
+            </div>
+            <div class="col-12 col-sm-4">
+              <q-card
+                flat
+                bordered
+                class="cursor-pointer full-height q-pa-lg text-center"
+                :class="{ 'no-pointer-events': emitindo }"
+                v-ripple
+                @click="emitir('normal')"
+              >
+                <q-icon
+                  name="confirmation_number"
+                  color="primary"
+                  :size="compacto ? '64px' : '96px'"
+                />
+                <div class="text-h4 text-weight-bold text-primary q-mt-md">Normal</div>
+                <div
+                  class="text-grey-8 q-mt-sm"
+                  :class="compacto ? 'text-body1' : 'text-h6 text-weight-regular'"
+                >
+                  Todos os outros atendimentos
                 </div>
-              </div>
-            </q-card>
+              </q-card>
+            </div>
+            <div class="col-12 col-sm-4">
+              <q-card
+                flat
+                bordered
+                class="cursor-pointer full-height q-pa-lg text-center"
+                :class="{ 'no-pointer-events': emitindo }"
+                v-ripple
+                @click="abrirBusca"
+              >
+                <q-icon name="shopping_bag" color="orange-8" :size="compacto ? '64px' : '96px'" />
+                <div class="text-h4 text-weight-bold text-orange-8 q-mt-md">Vim buscar</div>
+                <div
+                  class="text-grey-8 q-mt-sm"
+                  :class="compacto ? 'text-body1' : 'text-h6 text-weight-regular'"
+                >
+                  O seu serviço já está pronto
+                </div>
+              </q-card>
+            </div>
+            <!-- o pedido pelo celular: numa linha inteira da mesma grade, para as bordas alinharem.
+          Só aparece com o QR do servidor e abre a explicação -->
+            <div v-if="qrPedido" class="col-12">
+              <q-card
+                flat
+                bordered
+                class="cursor-pointer row items-center no-wrap q-pa-lg"
+                :class="{ 'no-pointer-events': emitindo }"
+                v-ripple
+                @click="abrirPedido"
+              >
+                <q-icon name="smartphone" color="teal" :size="compacto ? '64px' : '96px'" />
+                <div class="col q-ml-lg">
+                  <div class="text-h4 text-weight-bold text-teal">Ganhe tempo e desconto</div>
+                  <div
+                    class="text-grey-8 q-mt-sm"
+                    :class="compacto ? 'text-body1' : 'text-h6 text-weight-regular'"
+                  >
+                    Impressões de PDFs e fotos ficam mais rápidas e baratas por aqui
+                  </div>
+                </div>
+                <div class="column items-end q-ml-md">
+                  <q-chip
+                    icon="schedule"
+                    color="teal-1"
+                    text-color="teal"
+                    size="lg"
+                    class="text-weight-bold"
+                    label="Menos espera"
+                  />
+                  <q-chip
+                    icon="local_offer"
+                    color="teal-1"
+                    text-color="teal"
+                    size="lg"
+                    class="text-weight-bold"
+                    label="Com desconto"
+                  />
+                </div>
+                <q-icon name="chevron_right" color="teal" size="48px" class="q-ml-sm" />
+              </q-card>
+            </div>
           </div>
         </div>
       </div>

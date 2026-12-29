@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-18 22:58'
-updated_date: '2026-12-29 14:03'
+updated_date: '2026-12-29 14:59'
 labels:
   - negocios
 dependencies: []
@@ -33,6 +33,8 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 - [x] #1 A senha tocada no totem do PDA sai na impressora dele, sem a janela de impressão do Android
 - [x] #2 A senha impressa cabe nos 58 mm, com o número, a fila e o QR
 - [x] #3 O totem roda no Gertec como app Android nativo, com as telas do /totem e a mesma API
+- [x] #4 Totem do tablet (Negócios /totem) com a mesma tela do Gertec: cabeçalho só com o setor, textos dos cards, card Ganhe tempo e desconto e a tela dos passos com o QR
+- [x] #5 Setor com fila de atendimento marcado na janela Editar Setor (Pessoas > Empresas), com o selo Fila no card do setor
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -49,4 +51,8 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 29/12 (tarde): o papel do Gertec ficou sem a unidade e sem 'Sua senha', com o setor maior, linhas em branco entre o QR, o convite e a data, o setor maior e a data sem negrito; o QR do papel foi para 4 pontos por quadradinho (1,85 cm). O 'i' da letra pequena em negrito parece 'l': nenhuma fonte resolveu (a tira com Roboto Bold, Roboto Medium, Atkinson Hyperlegible, DejaVu e Droid Sans no tamanho 24 saiu ruim em todas) e a letra de 30 ficou feia; ficou a de 24. O papel de 80 mm (senha-termica.blade.php) recebeu o mesmo layout. Um PDF só para os dois foi testado e descartado: o PDF do backend convertido em imagem no Gertec imprime no mesmo ritmo por linha, mas a letra engorda (mais engasgo), o papel sai mais comprido e o QR, com quadradinhos desiguais, não lê. Os dois papéis ficam desenhados cada um no seu lugar.
 
 29/12: Vim buscar testado no Gertec depois da correção (o URLEncoder.encode com Charset só existe a partir do Android 13 e derrubava o app): 3659 sem serviço pronto deu a senha de retirada T006, impressa, sem travar.
+
+29/12: tela do Gertec refeita (commit e127677 no MGpos): cabeçalho só com o setor, título maior, cards com texto curto e iguais na altura (12dp nas laterais, entre eles e embaixo), o card Ganhe tempo e desconto (ícone de celular) no lugar do QR, e a explicação com as etiquetas Menos espera e Com desconto, os 4 passos para imprimir PDFs e fotos, o QR e o Voltar contando 15 s. O tablet (negocios/src/pages/TotemPage.vue) ficou com os mesmos textos e etapas, no arranjo dele: os 3 cards lado a lado e, numa linha inteira embaixo, o Ganhe tempo e desconto com as etiquetas, que abre a explicação em duas colunas (passos à esquerda, QR e Voltar à direita). O 2x2 dividindo a tela foi testado e descartado (feio na tela grande). A grade ganhou um div de fora com a largura: o full-width na própria grade anulava o recuo do q-col-gutter e deslocava os cards para a direita. O papel de 80 mm já estava igual ao do Gertec desde o 0ff7f209b.
+
+29/12: AC #5. A janela Editar Setor do Pessoas (Empresas) ganhou a chave 'Fila de atendimento' (tblsetor.indicadorfila, que já existia desde o setor_fila.sql e só se marcava à mão); SetorStoreRequest e SetorUpdateRequest aceitam o indicadorfila; o card do setor mostra o selo Fila.
 <!-- SECTION:NOTES:END -->
