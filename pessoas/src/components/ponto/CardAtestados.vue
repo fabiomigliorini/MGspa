@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelect from '@components/MgSelect.vue'
@@ -188,6 +189,7 @@ watch(() => props.codcolaborador, carregar)
       </q-item-section>
       <q-item-section side>
         <div class="row no-wrap">
+          <MgInfoCriacao :registro="a" />
           <q-btn
             v-if="a.arquivo"
             flat
