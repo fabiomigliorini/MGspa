@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 
 use Mg\NFePHP\NFePHPService;
 use Mg\NFePHP\NFePHPPathService;
+use Mg\NotaFiscalServico\NfseService;
 use Mg\Negocio\NegocioAnexoService;
 use Mg\Pdv\RomaneioService;
 use Mg\Titulo\BoletoBb\BoletoBbService;
@@ -23,14 +24,16 @@ class TituloAgrupamentoMail extends Mailable
     public $negs;
     public $bols;
     public $baixas;
+    public $nfses;
 
     /**
      * Create a new message instance.
      *
      * @return void
      */
-    public function __construct(TituloAgrupamento $ta, $nfs, $negs, $bols, $baixas)
+    public function __construct(TituloAgrupamento $ta, $nfs, $negs, $bols, $baixas, $nfses = [])
     {
+        $this->nfses = $nfses;
         $this->ta = $ta;
         $this->nfs = $nfs;
         $this->negs = $negs;
@@ -77,6 +80,15 @@ class TituloAgrupamentoMail extends Mailable
                 $this->attach($path);
             }
             $path = NFePHPPathService::pathNFeAutorizada($nf);
+            if (file_exists($path)) {
+                $this->attach($path);
+            }
+        }
+
+        // Anexa Notas de Servico (TASK-384): o DANFSe e' gerado na hora, como no e-mail da NFS-e
+        foreach ($this->nfses as $nfse) {
+            $this->attach(NfseService::danfse($nfse));
+            $path = NFePHPPathService::pathNfseAutorizada($nfse);
             if (file_exists($path)) {
                 $this->attach($path);
             }

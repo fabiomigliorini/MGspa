@@ -21,6 +21,7 @@ class NotaFiscalServicoService
         'CidadePrestacao.Estado',
         'NotaFiscalServicoSubstituida',
         'NotaFiscalServicoSubstitutaS',
+        'NotaFiscalServicoNegocioS',
     ];
 
     public static function query(array $filtros)
@@ -182,10 +183,10 @@ class NotaFiscalServicoService
         $mes = FilialSimplesService::doMes($nova->codfilial, $nova->competencia);
         $nova->tributospercentual = $mes?->tributospercentual;
         $nova->issaliquota = $nova->issretido ? $mes?->issaliquota : null;
-        // A copia continua sendo do mesmo negocio (TASK-292)
-        $nova->codnegocio = $original->codnegocio;
         $nova->status = NotaFiscalServico::STATUS_DIGITACAO;
         $nova->save();
+        // A copia continua sendo dos mesmos negocios (TASK-292, TASK-384)
+        static::copiarNegocios($original, $nova);
         return $nova;
     }
 
@@ -234,13 +235,21 @@ class NotaFiscalServicoService
         ]));
         $nova->serie = $filial->nfseserie;
         $nova->status = NotaFiscalServico::STATUS_DIGITACAO;
-        // A substituta e' a nota do mesmo negocio: sem o vinculo, o negocio perde a nota
-        // autorizada e o botao dele gera outra para o mesmo servico (TASK-292)
-        $nova->codnegocio = $original->codnegocio;
         $nova->codnotafiscalservicosubstituida = $original->codnotafiscalservico;
         $nova->substituicaomotivo = $motivo;
         $nova->substituicaojustificativa = empty(trim((string) $justificativa)) ? null : trim($justificativa);
         $nova->save();
+        // A substituta e' a nota dos mesmos negocios: sem o vinculo, o negocio perde a nota
+        // autorizada e o botao dele gera outra para o mesmo servico (TASK-292, TASK-384)
+        static::copiarNegocios($original, $nova);
         return $nova;
+    }
+
+    protected static function copiarNegocios(NotaFiscalServico $original, NotaFiscalServico $nova): void
+    {
+        NotaFiscalServicoNegocioService::vincular(
+            $nova,
+            $original->NotaFiscalServicoNegocioS()->pluck('codnegocio')->all()
+        );
     }
 }

@@ -17,8 +17,10 @@ use Mg\Produto\TipoProduto;
  * Nota de servico a partir do negocio (TASK-292, doc-8).
  *
  * O produto de servico (tipo 9) nao vai na NF-e/NFC-e: sai na nota de servico, pelo NBS e pelo
- * codigo de tributacao nacional do cadastro dele. Dois caminhos:
+ * codigo de tributacao nacional do cadastro dele. Tres caminhos:
  *  - o botao do negocio: uma nota por par NBS + codigo dos itens de servico daquele negocio;
+ *  - o agrupamento de titulos (TASK-384): uma nota por filial + par NBS + codigo dos itens de
+ *    servico dos negocios agrupados, ligada a cada um deles, no tomador do agrupamento;
  *  - o consolidado (Nota de Serviços do Período): por filial e periodo, o total dos negocios de
  *    servico menos as notas de servico ja emitidas; a diferenca vira uma nota sem tomador. Uma
  *    nota compensa a outra: nao se marca qual negocio entrou em qual nota.
@@ -39,11 +41,26 @@ class NotaFiscalServicoNegocioService
 
     // ------------------------------------------------------------------ negocio
 
+    // As notas ligadas ao negocio: a do botao dele e a do agrupamento de titulos em que ele entrou
     public static function doNegocio(int $codnegocio)
     {
-        return NotaFiscalServico::where('codnegocio', $codnegocio)
+        return NotaFiscalServico::whereIn(
+            'codnotafiscalservico',
+            NotaFiscalServicoNegocio::where('codnegocio', $codnegocio)->select('codnotafiscalservico')
+        )
             ->orderBy('codnotafiscalservico')
             ->get();
+    }
+
+    // Liga a nota aos negocios dela (TASK-384)
+    public static function vincular(NotaFiscalServico $nfs, array $codnegocios): void
+    {
+        foreach (array_unique(array_map('intval', $codnegocios)) as $codnegocio) {
+            NotaFiscalServicoNegocio::firstOrCreate([
+                'codnotafiscalservico' => $nfs->codnotafiscalservico,
+                'codnegocio' => $codnegocio,
+            ]);
+        }
     }
 
     /**
@@ -66,7 +83,8 @@ class NotaFiscalServicoNegocioService
     /**
      * Itens de servico do negocio agrupados por NBS + codigo, com a quantidade que sobrou das
      * devolucoes. Recusa servico sem NBS ou codigo no cadastro. Frete, seguro, outras e juros
-     * dos itens (ACRESCIMOS) entram no valor do servico, cada um com uma linha na descricao.
+     * dos itens (ACRESCIMOS) vem somados a parte: entram no valor e na descricao da nota no fim,
+     * uma linha de cada (gerarDosNegocios).
      */
     public static function itensServico(Negocio $negocio): array
     {
@@ -93,6 +111,7 @@ class NotaFiscalServicoNegocioService
             $perc = $quantidade / $item->quantidade;
             $chave = "{$produto->codnbs}|{$produto->codtributacaonacional}";
             $grupos[$chave] ??= [
+                'chave' => $chave,
                 'codnbs' => $produto->codnbs,
                 'codtributacaonacional' => $produto->codtributacaonacional,
                 'valorservico' => 0,
@@ -117,16 +136,6 @@ class NotaFiscalServicoNegocioService
         if (!empty($semCadastro)) {
             throw new Exception('Serviço sem NBS ou código de tributação no cadastro do produto: ' . implode(', ', $semCadastro) . '!', 1);
         }
-        foreach ($grupos as &$g) {
-            foreach (static::ACRESCIMOS as $campo => $rotulo) {
-                $acrescimo = round($g['acrescimos'][$campo], 2);
-                if ($acrescimo != 0) {
-                    $g['valorservico'] += $acrescimo;
-                    $g['linhas'][] = "{$rotulo} = R$ " . number_format($acrescimo, 2, ',', '.');
-                }
-            }
-        }
-        unset($g);
         return array_values($grupos);
     }
 
@@ -137,62 +146,107 @@ class NotaFiscalServicoNegocioService
     }
 
     /**
-     * Botao do negocio: uma nota de servico por NBS + codigo, em digitacao, na filial do negocio.
-     * Filial que nao emite NFS-e (ex.: uma loja da Migliorini) tambem gera: a recusa fica no
-     * Enviar, e o usuario troca a filial para a FDF. Competencia de hoje (o proximo consolidado
-     * compensa). O par que ja tem nota viva neste negocio nao gera de novo.
+     * Botao do negocio: as notas de servico dos itens de servico dele, no tomador do negocio.
      */
     public static function gerar(Negocio $negocio): array
     {
-        if ($negocio->codnegociostatus != NegocioService::STATUS_FECHADO) {
-            throw new Exception('Só dá para gerar a nota de serviço de negócio fechado!', 1);
+        return static::gerarDosNegocios([$negocio], static::tomador($negocio->Pessoa), false, 'negócio');
+    }
+
+    /**
+     * Uma nota de servico por filial + NBS + codigo dos itens de servico dos negocios, em
+     * digitacao, ligada aos negocios que entraram nela. Serve ao botao do negocio (um negocio,
+     * tomador dele) e ao agrupamento de titulos (os negocios dele, tomador do agrupamento,
+     * TASK-384). A descricao lista os itens de cada negocio, um por linha, e o frete, seguro,
+     * outras e juros somados no fim. Filial que nao emite NFS-e (ex.: uma loja da Migliorini)
+     * tambem gera: a recusa fica no Enviar, e o usuario troca a filial para a FDF. Competencia
+     * de hoje (o proximo consolidado compensa). O servico que ja tem nota viva ligada ao negocio
+     * nao entra de novo, a menos que $todos (o 'Incluir itens que já possuem nota fiscal' do
+     * agrupamento, como na NF-e).
+     *
+     * @param Negocio[] $negocios
+     * @param string $origem 'negócio' ou 'agrupamento', para as mensagens
+     */
+    public static function gerarDosNegocios(array $negocios, ?Pessoa $tomador, bool $todos, string $origem): array
+    {
+        $grupos = [];
+        $temServico = false;
+        foreach ($negocios as $negocio) {
+            if ($negocio->codnegociostatus != NegocioService::STATUS_FECHADO) {
+                throw new Exception(count($negocios) == 1
+                    ? 'Só dá para gerar a nota de serviço de negócio fechado!'
+                    : 'O Negócio #' . static::codigo($negocio) . ' não está fechado: só dá para gerar a nota de serviço de negócio fechado!', 1);
+            }
+            $vivas = $todos ? [] : static::doNegocio($negocio->codnegocio)
+                ->where('status', '!=', NotaFiscalServico::STATUS_CANCELADA)
+                ->map(fn($nfs) => "{$nfs->codnbs}|{$nfs->codtributacaonacional}")
+                ->all();
+            foreach (static::itensServico($negocio) as $item) {
+                $temServico = true;
+                if (in_array($item['chave'], $vivas)) {
+                    continue;
+                }
+                $chave = "{$negocio->codfilial}|{$item['chave']}";
+                $grupos[$chave] ??= [
+                    'codfilial' => $negocio->codfilial,
+                    'codnbs' => $item['codnbs'],
+                    'codtributacaonacional' => $item['codtributacaonacional'],
+                    'valorservico' => 0,
+                    'valordesconto' => 0,
+                    'acrescimos' => array_fill_keys(array_keys(static::ACRESCIMOS), 0),
+                    'linhas' => [],
+                    'negocios' => [],
+                ];
+                $g = &$grupos[$chave];
+                $g['valorservico'] += $item['valorservico'];
+                $g['valordesconto'] += $item['valordesconto'];
+                foreach (static::ACRESCIMOS as $campo => $rotulo) {
+                    $g['acrescimos'][$campo] += $item['acrescimos'][$campo];
+                }
+                array_push($g['linhas'], ...$item['linhas']);
+                $g['negocios'][$negocio->codnegocio] = $negocio;
+                unset($g);
+            }
         }
-        $grupos = static::itensServico($negocio);
+        if (!$temServico) {
+            throw new Exception("Este {$origem} não tem serviço para a nota de serviço!", 1);
+        }
         if (empty($grupos)) {
-            throw new Exception('Este negócio não tem serviço para a nota de serviço!', 1);
+            throw new Exception("As notas de serviço deste {$origem} já foram geradas!", 1);
         }
+        foreach ($grupos as &$g) {
+            foreach (static::ACRESCIMOS as $campo => $rotulo) {
+                $acrescimo = round($g['acrescimos'][$campo], 2);
+                if ($acrescimo != 0) {
+                    $g['valorservico'] += $acrescimo;
+                    $g['linhas'][] = "{$rotulo} = R$ " . number_format($acrescimo, 2, ',', '.');
+                }
+            }
+        }
+        unset($g);
         // 100% de desconto: o formulario da nota tambem recusa
         $grupos = array_filter($grupos, fn($g) => round($g['valorservico'] - $g['valordesconto'], 2) > 0);
         if (empty($grupos)) {
-            throw new Exception('O serviço deste negócio está com 100% de desconto: não há valor para a nota de serviço!', 1);
+            throw new Exception("O serviço deste {$origem} está com 100% de desconto: não há valor para a nota de serviço!", 1);
         }
 
-        $vivas = static::doNegocio($negocio->codnegocio)
-            ->where('status', '!=', NotaFiscalServico::STATUS_CANCELADA)
-            ->map(fn($nfs) => "{$nfs->codnbs}|{$nfs->codtributacaonacional}")
-            ->all();
-
-        $filial = Filial::findOrFail($negocio->codfilial);
         $competencia = Carbon::today()->toDateString();
-        $codpessoa = static::tomador($negocio);
-        $tomador = $codpessoa ? $negocio->Pessoa : null;
         $retido = (bool) $tomador?->retemiss;
-        $mes = FilialSimplesService::doMes($filial->codfilial, $competencia);
-        $codnegocio = str_pad($negocio->codnegocio, 8, '0', STR_PAD_LEFT);
-        // o negocio e as observacoes dele vao nas observacoes (informacoes complementares), como na NF-e.
-        // A IE do tomador tambem: o grupo do tomador na DPS nao tem campo para ela
-        $observacoes = "Referente ao Negócio #{$codnegocio}";
+        // a IE do tomador vai nas observacoes: o grupo do tomador na DPS nao tem campo para ela
         $ie = trim((string) $tomador?->ie);
-        if ($ie !== '') {
-            $observacoes .= "\nInscrição Estadual do Tomador: {$ie}";
-        }
-        if (!empty(trim((string) $negocio->observacoes))) {
-            $observacoes .= "\n" . trim($negocio->observacoes);
-        }
 
         $notas = [];
         foreach ($grupos as $g) {
-            if (in_array("{$g['codnbs']}|{$g['codtributacaonacional']}", $vivas)) {
-                continue;
-            }
+            $filial = Filial::findOrFail($g['codfilial']);
+            $mes = FilialSimplesService::doMes($filial->codfilial, $competencia);
             $nfs = new NotaFiscalServico([
                 'codfilial' => $filial->codfilial,
-                'codpessoa' => $codpessoa,
+                'codpessoa' => $tomador?->codpessoa,
                 'competencia' => $competencia,
                 'codtributacaonacional' => $g['codtributacaonacional'],
                 'codnbs' => $g['codnbs'],
                 'descricao' => static::cortar(implode("\n", $g['linhas'])),
-                'observacoes' => static::cortar($observacoes),
+                'observacoes' => static::cortar(static::observacoes($g['negocios'], $ie)),
                 'valorservico' => round($g['valorservico'], 2),
                 'valordescontoincondicionado' => round($g['valordesconto'], 2) ?: null,
                 'issretido' => $retido,
@@ -200,29 +254,52 @@ class NotaFiscalServicoNegocioService
                 'tributospercentual' => $mes?->tributospercentual,
                 'codcidadeprestacao' => $filial->Pessoa->codcidade,
             ]);
-            $nfs->codnegocio = $negocio->codnegocio;
             $nfs->serie = $filial->nfseserie ?? static::SERIE_PADRAO;
             $nfs->status = NotaFiscalServico::STATUS_DIGITACAO;
             $nfs->save();
+            static::vincular($nfs, array_keys($g['negocios']));
             $notas[] = $nfs;
-        }
-        if (empty($notas)) {
-            throw new Exception('As notas de serviço deste negócio já foram geradas!', 1);
         }
         return $notas;
     }
 
+    // Os negocios e as observacoes deles vao nas observacoes (informacoes complementares), como
+    // na NF-e, com a IE do tomador. Mais de um negocio (agrupamento): numa linha so, e cada
+    // observacao com o numero do negocio dela
+    protected static function observacoes(array $negocios, string $ie): string
+    {
+        $codigos = array_map(fn($n) => '#' . static::codigo($n), array_values($negocios));
+        $linhas = [count($codigos) == 1
+            ? "Referente ao Negócio {$codigos[0]}"
+            : 'Referente aos Negócios ' . implode(', ', $codigos)];
+        if ($ie !== '') {
+            $linhas[] = "Inscrição Estadual do Tomador: {$ie}";
+        }
+        foreach ($negocios as $negocio) {
+            $obs = trim((string) $negocio->observacoes);
+            if ($obs !== '') {
+                $linhas[] = count($negocios) == 1 ? $obs : '#' . static::codigo($negocio) . ": {$obs}";
+            }
+        }
+        return implode("\n", $linhas);
+    }
+
+    protected static function codigo(Negocio $negocio): string
+    {
+        return str_pad($negocio->codnegocio, 8, '0', STR_PAD_LEFT);
+    }
+
     // Consumidor, ou cliente marcado Nunca Emitir, sai sem tomador (como na NFC-e). So o CPF
     // digitado no negocio, sem cadastro, tambem: o tomador e' sempre uma pessoa cadastrada
-    protected static function tomador(Negocio $negocio): ?int
+    public static function tomador(?Pessoa $pessoa): ?Pessoa
     {
-        if (empty($negocio->codpessoa) || $negocio->codpessoa == Pessoa::CONSUMIDOR) {
+        if (empty($pessoa) || $pessoa->codpessoa == Pessoa::CONSUMIDOR) {
             return null;
         }
-        if ($negocio->Pessoa?->notafiscal == Pessoa::NOTAFISCAL_NUNCA) {
+        if ($pessoa->notafiscal == Pessoa::NOTAFISCAL_NUNCA) {
             return null;
         }
-        return $negocio->codpessoa;
+        return $pessoa;
     }
 
     // A descricao e as observacoes (xInfComp) da DPS vao ate 2000 caracteres

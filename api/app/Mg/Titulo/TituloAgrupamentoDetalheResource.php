@@ -3,6 +3,7 @@
 namespace Mg\Titulo;
 
 use Illuminate\Http\Resources\Json\JsonResource as Resource;
+use Mg\NotaFiscalServico\Resources\NotaFiscalServicoResource;
 
 class TituloAgrupamentoDetalheResource extends Resource
 {
@@ -103,6 +104,10 @@ class TituloAgrupamentoDetalheResource extends Resource
             'valor'                => abs($valor),
             'operacao'             => $operacao,
             'notas_fiscais'        => $notas,
+            // notas de servico dos negocios do agrupamento (TASK-384)
+            'notas_servico'        => NotaFiscalServicoResource::collection(
+                TituloAgrupamentoService::notasServicoDoAgrupamento((int)$this->codtituloagrupamento)
+            )->resolve(),
             'titulos_gerados'      => $titulosGerados,
             'titulos_baixados'     => $titulosBaixados,
             'pessoa_emails' => collect(optional($this->Pessoa)->PessoaEmailS ?? [])

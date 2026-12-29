@@ -17,6 +17,7 @@ import { PERMISSOES } from 'src/constants/permissoes'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgNotaFiscalAcoes from '@components/MgNotaFiscalAcoes.vue'
+import MgNotaFiscalServicoAcoes from '@components/MgNotaFiscalServicoAcoes.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import {
   getNotaFiscalStatusColor,
@@ -130,6 +131,10 @@ const gerarTodos = ref(false)
 
 const NOTAS_URL = process.env.NOTAS_URL
 const urlNotaFiscal = (cod) => (cod ? `${NOTAS_URL}/nota/${cod}` : null)
+const urlNotaServico = (cod) => (cod ? `${NOTAS_URL}/nota-servico/${cod}` : null)
+const totalNotas = computed(
+  () => (ag.value?.notas_fiscais?.length || 0) + (ag.value?.notas_servico?.length || 0),
+)
 function abrirDialogModelo() {
   gerarTodos.value = false
   dialogModelo.value = true
@@ -147,6 +152,27 @@ async function gerarNota(modelo) {
     await carregar()
   } catch (e) {
     notifyError(e, 'Erro ao gerar Nota Fiscal')
+  } finally {
+    gerandoNota.value = false
+  }
+}
+
+// nota de servico dos itens de servico dos negocios (TASK-384)
+async function gerarNotaServico() {
+  dialogModelo.value = false
+  gerandoNota.value = true
+  try {
+    const { data } = await api.post(`v1/titulo-agrupamento/${id.value}/gerar-nota-servico`, {
+      todos: gerarTodos.value,
+    })
+    notifySuccess(
+      data.codnotafiscalservico.length > 1
+        ? `${data.codnotafiscalservico.length} Notas de Serviço geradas`
+        : 'Nota de Serviço gerada',
+    )
+    await carregar()
+  } catch (e) {
+    notifyError(e, 'Erro ao gerar Nota de Serviço')
   } finally {
     gerandoNota.value = false
   }
@@ -362,7 +388,7 @@ watch(() => route.fullPath, carregar)
             <q-card flat bordered>
               <q-item-label header class="row items-center no-wrap">
                 Notas Fiscais
-                <q-badge rounded color="grey-6" :label="ag.notas_fiscais.length" class="q-ml-xs" />
+                <q-badge rounded color="grey-6" :label="totalNotas" class="q-ml-xs" />
                 <q-space />
                 <q-btn
                   v-if="podeMutar && !estornado"
@@ -410,6 +436,46 @@ watch(() => route.fullPath, carregar)
                     <q-item-label caption class="ellipsis">{{ n.naturezaoperacao }}</q-item-label>
                     <q-item-label caption class="ellipsis">
                       {{ formataData(n.emissao) }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+                <!-- notas de servico (TASK-384) -->
+                <q-item
+                  v-for="n in ag.notas_servico"
+                  :key="'nfse-' + n.codnotafiscalservico"
+                  :class="isNotaFiscalCanceladaInutilizada(n.status) ? 'bg-red-1' : ''"
+                  :href="urlNotaServico(n.codnotafiscalservico)"
+                >
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium text-primary">
+                      <template v-if="n.nfsenumero">NFS-e {{ n.nfsenumero }}</template>
+                      <template v-else-if="n.numero">DPS {{ n.serie }}-{{ n.numero }}</template>
+                      <template v-else>Nota de Serviço</template>
+                    </q-item-label>
+                    <q-item-label caption :class="`text-${getNotaFiscalStatusColor(n.status)} `">
+                      {{ n.filial?.filial }}
+                      &#8226;
+                      <span> {{ getNotaFiscalStatusLabel(n.status) }}</span>
+                    </q-item-label>
+                    <q-item-label caption>
+                      <MgNotaFiscalServicoAcoes
+                        compact
+                        show-extras
+                        :nota="n"
+                        :api="api"
+                        @action-completed="carregar"
+                      />
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-item-label class="text-weight-bold text-primary ellipsis">
+                      {{ formataNumero(n.valorliquido) }}
+                    </q-item-label>
+                    <q-item-label caption class="ellipsis">
+                      {{ n.tributacaonacional?.codigoformatado }}
+                    </q-item-label>
+                    <q-item-label caption class="ellipsis">
+                      {{ formataData(n.competencia) }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
@@ -584,7 +650,7 @@ watch(() => route.fullPath, carregar)
 
     <!-- Dialog Modelo Nota Fiscal -->
     <q-dialog v-model="dialogModelo">
-      <q-card bordered flat style="width: 400px; max-width: 90vw">
+      <q-card bordered flat style="width: 600px; max-width: 90vw">
         <q-item-label header class="text-h6">Gerar qual modelo de nota fiscal?</q-item-label>
         <q-separator inset />
         <q-card-section>
@@ -598,6 +664,7 @@ watch(() => route.fullPath, carregar)
           <q-btn flat label="Cancelar" color="grey-8" v-close-popup tabindex="-1" />
           <q-btn flat label="NFC-e (Cupom)" color="primary" @click="gerarNota(65)" />
           <q-btn flat label="NF-e (Nota)" color="primary" @click="gerarNota(55)" />
+          <q-btn flat label="NFS-e (Serviço)" color="primary" @click="gerarNotaServico" />
         </q-card-actions>
       </q-card>
     </q-dialog>

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Mg\Filial\Filial;
 use Mg\Negocio\Negocio;
 use Mg\NotaFiscal\NotaFiscal;
+use Mg\NotaFiscalServico\NotaFiscalServico;
 use stdClass;
 // use Mg\NFePHP\Mail\NFeAutorizadaMail;
 // use Mg\TituloAgrupamento\TituloAgrupamento;
@@ -47,10 +48,11 @@ class TituloAgrupamentoMailService
 
         // envia o email
         $nfs = static::notasFiscaisVenda($ta);
+        $nfses = static::notasServico($ta);
         $negs = static::negocios($ta);
         $bols = static::boletos($ta);
         $baixas = static::titulosBaixados($ta);
-        $mail = new TituloAgrupamentoMail($ta, $nfs, $negs, $bols, $baixas);
+        $mail = new TituloAgrupamentoMail($ta, $nfs, $negs, $bols, $baixas, $nfses);
         Mail::to($destinatarios)->queue($mail);
 
         // retorna o sucesso na execucao
@@ -84,6 +86,14 @@ class TituloAgrupamentoMailService
                 'codtituloagrupamento' => $ta->codtituloagrupamento
             ])
         );
+    }
+
+    // As notas de servico autorizadas dos negocios do agrupamento (TASK-384)
+    public static function notasServico(TituloAgrupamento $ta)
+    {
+        return collect(TituloAgrupamentoService::notasServicoDoAgrupamento($ta->codtituloagrupamento))
+            ->filter(fn($nfs) => $nfs->status == NotaFiscalServico::STATUS_AUTORIZADA)
+            ->values();
     }
 
     public static function negocios(TituloAgrupamento $ta)

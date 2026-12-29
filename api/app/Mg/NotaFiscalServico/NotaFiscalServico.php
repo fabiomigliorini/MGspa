@@ -66,7 +66,6 @@ class NotaFiscalServico extends MgModel
         'codcidadeprestacao' => 'integer',
         'codfilial' => 'integer',
         'codnbs' => 'integer',
-        'codnegocio' => 'integer',
         'codnotafiscalservico' => 'integer',
         'codnotafiscalservicosubstituida' => 'integer',
         'codpessoa' => 'integer',
@@ -125,9 +124,10 @@ class NotaFiscalServico extends MgModel
         return $this->belongsTo(Filial::class, 'codfilial', 'codfilial');
     }
 
-    public function Negocio()
+    // Os negocios da nota: um no botao do negocio, varios no agrupamento de titulos (TASK-384)
+    public function NotaFiscalServicoNegocioS()
     {
-        return $this->belongsTo(\Mg\Negocio\Negocio::class, 'codnegocio', 'codnegocio');
+        return $this->hasMany(NotaFiscalServicoNegocio::class, 'codnotafiscalservico', 'codnotafiscalservico');
     }
 
     public function Pessoa()

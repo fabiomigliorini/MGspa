@@ -9,6 +9,11 @@ use Mg\NotaFiscal\NotaFiscal;
 use Mg\NotaFiscal\NotaFiscalDuplicatas;
 use Mg\NotaFiscal\NotaFiscalNegocioService;
 use Mg\NotaFiscal\NotaFiscalService;
+use Mg\NotaFiscalServico\NotaFiscalServico;
+use Mg\NotaFiscalServico\NotaFiscalServicoNegocio;
+use Mg\NotaFiscalServico\NotaFiscalServicoNegocioService;
+use Mg\NotaFiscalServico\NotaFiscalServicoService;
+use Mg\Pessoa\Pessoa;
 use Mg\Titulo\BoletoBb\BoletoBbService;
 
 class TituloAgrupamentoService
@@ -303,6 +308,39 @@ class TituloAgrupamentoService
             ->all();
     }
 
+    // Os negocios dos titulos baixados pelo agrupamento
+    public static function codnegocios(int $codtituloagrupamento): array
+    {
+        $rows = DB::select('
+            select distinct nfp.codnegocio
+            from tbltituloagrupamento ta
+            inner join tblmovimentotitulo mt on (mt.codtituloagrupamento = ta.codtituloagrupamento)
+            inner join tbltitulo t on (t.codtitulo = mt.codtitulo)
+            inner join tblnegocioparcela nfp on (nfp.codnegocioparcela = t.codnegocioparcela)
+            where ta.codtituloagrupamento = :codtituloagrupamento
+            order by nfp.codnegocio
+        ', ['codtituloagrupamento' => $codtituloagrupamento]);
+        return array_map(fn($r) => (int)$r->codnegocio, $rows);
+    }
+
+    // As notas de servico ligadas aos negocios do agrupamento: as geradas nele e as do botao do
+    // negocio (TASK-384), como as NF-e de notasDoAgrupamento
+    public static function notasServicoDoAgrupamento(int $codtituloagrupamento): array
+    {
+        $codnegocios = static::codnegocios($codtituloagrupamento);
+        if (empty($codnegocios)) {
+            return [];
+        }
+        return NotaFiscalServico::whereIn(
+            'codnotafiscalservico',
+            NotaFiscalServicoNegocio::whereIn('codnegocio', $codnegocios)->select('codnotafiscalservico')
+        )
+            ->with(NotaFiscalServicoService::RELACOES)
+            ->orderBy('codnotafiscalservico', 'desc')
+            ->get()
+            ->all();
+    }
+
     public static function gerarNotaFiscal(TituloAgrupamento $ag, int $modelo, bool $todos = false): NotaFiscal
     {
         if (!empty($ag->cancelamento)) {
@@ -312,34 +350,34 @@ class TituloAgrupamentoService
             throw new \InvalidArgumentException('Modelo de Nota Fiscal inválido!');
         }
 
-        $codnegocios = DB::select('
-            select distinct nfp.codnegocio
-            from tbltituloagrupamento ta
-            inner join tblmovimentotitulo mt on (mt.codtituloagrupamento = ta.codtituloagrupamento)
-            inner join tbltitulo t on (t.codtitulo = mt.codtitulo)
-            inner join tblnegocioparcela nfp on (nfp.codnegocioparcela = t.codnegocioparcela)
-            where ta.codtituloagrupamento = :codtituloagrupamento
-        ', ['codtituloagrupamento' => $ag->codtituloagrupamento]);
-
+        $codnegocios = static::codnegocios($ag->codtituloagrupamento);
         if (empty($codnegocios)) {
             throw new \Exception('Não foi possível localizar nenhum negócio vinculado ao fechamento!', 1);
         }
 
+        // a nota sai na pessoa do agrupamento, quem paga os titulos gerados (TASK-384)
+        $tomador = Pessoa::findOrFail($ag->codpessoa);
         $nota = null;
-        foreach ($codnegocios as $row) {
-            $negocio = Negocio::findOrFail((int)$row->codnegocio);
+        foreach ($codnegocios as $codnegocio) {
+            $negocio = Negocio::findOrFail($codnegocio);
             try {
-                $nota = NotaFiscalNegocioService::gerarNotaFiscalDoNegocio($negocio, $modelo, false, $nota, $todos);
+                $nota = NotaFiscalNegocioService::gerarNotaFiscalDoNegocio($negocio, $modelo, false, $nota, $todos, $tomador);
             } catch (\Exception $e) {
-                // negocio so' de servico nao entra na NF-e: sai na nota de servico (TASK-292)
-                if ($e->getMessage() !== NotaFiscalNegocioService::MENSAGEM_SO_SERVICO) {
+                // negocio sem nada para a NF-e fica de fora e os outros seguem: o so' de servico
+                // (sai na nota de servico, TASK-292), o que ja' esta todo em nota e o so' de vale
+                // (TASK-384)
+                if (!in_array($e->getMessage(), [
+                    NotaFiscalNegocioService::MENSAGEM_SO_SERVICO,
+                    NotaFiscalNegocioService::MENSAGEM_SEM_PRODUTO,
+                    NotaFiscalNegocioService::MENSAGEM_SO_VALE,
+                ], true)) {
                     throw $e;
                 }
             }
         }
 
         if (empty($nota) || empty($nota->codnotafiscal)) {
-            throw new \Exception('Erro ao gerar Nota Fiscal!', 1);
+            throw new \Exception('Nenhum negócio deste agrupamento tem produto sem nota para a Nota Fiscal!', 1);
         }
 
         // duplicatas a partir dos títulos gerados pelo agrupamento
@@ -355,6 +393,26 @@ class TituloAgrupamentoService
         }
 
         return $nota;
+    }
+
+    /**
+     * Notas de servico dos itens de servico dos negocios do agrupamento (TASK-384), em
+     * digitacao: uma por filial + NBS + codigo, ligada a cada negocio que entrou nela, no tomador
+     * do agrupamento. Sem $todos, o servico do negocio que ja tem nota viva fica de fora, como na
+     * NF-e do agrupamento.
+     */
+    public static function gerarNotaServico(TituloAgrupamento $ag, bool $todos = false): array
+    {
+        if (!empty($ag->cancelamento)) {
+            throw new \Exception('Agrupamento estornado!', 1);
+        }
+        $codnegocios = static::codnegocios($ag->codtituloagrupamento);
+        if (empty($codnegocios)) {
+            throw new \Exception('Não foi possível localizar nenhum negócio vinculado ao fechamento!', 1);
+        }
+        $negocios = Negocio::whereIn('codnegocio', $codnegocios)->orderBy('codnegocio')->get()->all();
+        $tomador = NotaFiscalServicoNegocioService::tomador(Pessoa::findOrFail($ag->codpessoa));
+        return NotaFiscalServicoNegocioService::gerarDosNegocios($negocios, $tomador, $todos, 'agrupamento');
     }
 
     public static function pendentes(array $filtros): array

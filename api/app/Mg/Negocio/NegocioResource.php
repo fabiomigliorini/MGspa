@@ -96,7 +96,7 @@ class NegocioResource extends Resource
                 ->orderBy('codnotafiscal')
                 ->get()
         );
-        // notas de servico geradas pelo botao do negocio (TASK-292)
+        // notas de servico do negocio: a do botao dele (TASK-292) e a do agrupamento (TASK-384)
         $ret['notasServico'] = NotaFiscalServicoResource::collection(
             NotaFiscalServicoNegocioService::doNegocio($this->codnegocio)
         );

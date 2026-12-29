@@ -16,7 +16,8 @@ class TituloAbertosFechamentoService
             ->select('tbltitulo.*')
             ->with([
                 'Pessoa:codpessoa,fantasia',
-                'Filial:codfilial,filial',
+                'Filial:codfilial,filial,codempresa',
+                'Filial.Empresa:codempresa,empresa',
                 'Portador:codportador,portador',
                 'NegocioParcela:codnegocioparcela,codnegocio',
                 'NegocioParcela.Negocio:codnegocio,confissao',
@@ -74,6 +75,9 @@ class TituloAbertosFechamentoService
                 'fantasia'    => optional($t->Pessoa)->fantasia,
                 'codfilial'   => (int)$t->codfilial,
                 'filial'      => optional($t->Filial)->filial,
+                // o agrupamento avisa quando junta titulos de empresas diferentes (TASK-384)
+                'codempresa'  => optional($t->Filial)->codempresa,
+                'empresa'     => optional(optional($t->Filial)->Empresa)->empresa,
                 'codportador' => $t->codportador,
                 'portador'    => optional($t->Portador)->portador,
                 'gerencial'   => (bool)$t->gerencial,

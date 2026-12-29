@@ -113,12 +113,21 @@ function syncFromModel() {
 }
 syncFromModel()
 
+// A tela desmarca o que tirar do v-model: vazio limpa tudo, e o agrupamento separa os títulos por
+// empresa (TASK-384)
 watch(
   () => props.modelValue,
   () => {
-    if (props.modelValue.length === 0) {
-      for (const r of titulos.value) r.selecionado = false
+    const codigos = new Set(props.modelValue.map((l) => l.codtitulo))
+    let mudou = false
+    for (const r of titulos.value) {
+      if (r.selecionado && !codigos.has(r.codtitulo)) {
+        r.selecionado = false
+        mudou = true
+      }
     }
+    // os totais da tela acompanham a seleção que sobrou
+    if (mudou && props.modelValue.length) emitModel()
   },
 )
 
@@ -127,6 +136,8 @@ function emitModel() {
     codtitulo: r.codtitulo,
     codpessoa: r.codpessoa,
     codfilial: r.codfilial,
+    codempresa: r.codempresa,
+    empresa: r.empresa,
     operacao: r.operacao,
     saldo: r.capital, // parent espera "saldo" para o capital editado
     multa: r.multa,

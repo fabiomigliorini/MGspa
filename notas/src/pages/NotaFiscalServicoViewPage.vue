@@ -268,19 +268,27 @@ watch(
                     <q-item-label caption>DPS</q-item-label>
                   </q-item-section>
                 </q-item>
-                <!-- gerada pelo botao do negocio (TASK-292) -->
-                <q-item
-                  v-if="nota.codnegocio"
-                  clickable
-                  :href="`${negociosUrl}/negocio/${nota.codnegocio}`"
-                  target="_blank"
-                >
+                <!-- os negocios da nota: o do botao do negocio (TASK-292) ou os do agrupamento (TASK-384) -->
+                <q-item v-if="nota.codnegocios?.length">
                   <q-item-section avatar>
                     <q-icon name="shopping_cart" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label>{{ formataCodigo(nota.codnegocio) }}</q-item-label>
-                    <q-item-label caption>Negócio</q-item-label>
+                    <q-item-label>
+                      <template v-for="(cod, i) in nota.codnegocios" :key="cod">
+                        <span v-if="i">, </span>
+                        <a
+                          :href="`${negociosUrl}/negocio/${cod}`"
+                          target="_blank"
+                          class="text-primary"
+                        >
+                          {{ formataCodigo(cod) }}
+                        </a>
+                      </template>
+                    </q-item-label>
+                    <q-item-label caption>
+                      {{ nota.codnegocios.length > 1 ? 'Negócios' : 'Negócio' }}
+                    </q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item v-if="nota.justificativa">

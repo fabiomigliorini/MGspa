@@ -751,8 +751,9 @@ class PdvNegocioService
             }
         }
 
-        // nota de servico gerada pelo botao do negocio (TASK-292): a mesma regra. ERR conta como
-        // ativa: a DPS numerada pode ter sido autorizada sem a resposta chegar
+        // nota de servico do negocio, a do botao dele (TASK-292) ou a do agrupamento (TASK-384): a
+        // mesma regra. ERR conta como ativa: a DPS numerada pode ter sido autorizada sem a
+        // resposta chegar
         NotaFiscalServicoNegocioService::validarCancelamento($negocio);
 
         // todas as parcelas: a inativa da venda reaberta ainda pode ter o

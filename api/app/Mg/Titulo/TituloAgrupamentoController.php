@@ -163,4 +163,27 @@ class TituloAgrupamentoController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
+
+    // Notas de servico dos itens de servico dos negocios do agrupamento (TASK-384)
+    public function gerarNotaServico(Request $request, int $id)
+    {
+        Autorizador::autoriza(self::GRUPOS_MUTACAO);
+
+        $request->validate([
+            'todos' => 'sometimes|boolean',
+        ]);
+
+        try {
+            $ag = TituloAgrupamentoService::carregar($id);
+            $notas = DB::transaction(fn () => TituloAgrupamentoService::gerarNotaServico(
+                $ag,
+                (bool)$request->boolean('todos'),
+            ));
+            return response()->json([
+                'codnotafiscalservico' => array_map(fn($n) => (int)$n->codnotafiscalservico, $notas),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
 }

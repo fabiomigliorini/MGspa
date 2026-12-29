@@ -11,6 +11,7 @@ import MgSelectPortador from '@components/MgSelectPortador.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import SeletorTitulosAbertos from '@components/MgSeletorTitulosAbertos.vue'
+import AvisoEmpresas from 'components/agrupamento/AvisoEmpresas.vue'
 import { formataNumero } from '@components/formatters'
 import { diasEntre, hoje, somaDias } from '@components/utils/datas'
 
@@ -65,6 +66,29 @@ const codfilialSugerida = computed(() => {
 watch(codfilialSugerida, (v) => {
   if (v != null) vencimentos.value.codfilial = v
 })
+
+// Empresas dos títulos selecionados, a de maior total primeiro (TASK-384): com mais de uma, o
+// AvisoEmpresas conduz para um agrupamento por empresa
+const empresas = computed(() => {
+  const acc = new Map()
+  for (const l of linhas.value) {
+    const e = acc.get(l.codempresa) || {
+      codempresa: l.codempresa,
+      empresa: l.empresa,
+      titulos: 0,
+      total: 0,
+    }
+    e.titulos++
+    e.total += (l.operacao === 'CR' ? -1 : 1) * (Number(l.total) || 0)
+    acc.set(l.codempresa, e)
+  }
+  return [...acc.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
+})
+
+// Só esta: desmarca os títulos das outras empresas
+function soEmpresa(codempresa) {
+  linhas.value = linhas.value.filter((l) => l.codempresa === codempresa)
+}
 
 // Pessoa sugerida: filtro se houver; senão, a com maior soma de abs(saldo) entre os títulos selecionados
 const codpessoaSugerido = computed(() => {
@@ -230,6 +254,11 @@ watch(
   },
 )
 
+// o Só esta do aviso no Finalizar muda o total: as parcelas são refeitas
+watch(totalLiquido, () => {
+  if (dialogFinalizar.value) calcularParcelas()
+})
+
 async function salvar() {
   if (!finalizar.value.codpessoa) {
     notifyError({ message: 'Selecione a pessoa!' }, 'Selecione a pessoa')
@@ -299,6 +328,8 @@ async function salvar() {
         </q-item-section>
       </q-item>
 
+      <AvisoEmpresas :empresas="empresas" class="q-mb-md" @so-empresa="soEmpresa" />
+
       <div>
         <SeletorTitulosAbertos
           v-model="linhas"
@@ -340,6 +371,7 @@ async function salvar() {
           </q-card-section>
 
           <q-card-section class="col scroll">
+            <AvisoEmpresas :empresas="empresas" class="q-mb-md" @so-empresa="soEmpresa" />
             <div class="row q-col-gutter-md">
               <div class="col-xs-12">
                 <SelectPessoa

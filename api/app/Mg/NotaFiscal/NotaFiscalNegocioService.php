@@ -26,6 +26,12 @@ class NotaFiscalNegocioService
     /** Negócio só de serviço (TASK-292): o PDV reconhece esta mensagem e imprime o romaneio. */
     const MENSAGEM_SO_SERVICO = 'Este negócio só tem serviço: a nota é a de serviço (NFS-e), não NF-e/NFC-e.';
 
+    /** Todos os itens ja' estao em nota (ou foram devolvidos): o agrupamento pula o negocio (TASK-384). */
+    const MENSAGEM_SEM_PRODUTO = 'Não existe nenhum produto para gerar Nota neste Negócio';
+
+    /** Negocio so' de vale: a venda do vale nao gera nota (doc-1); o agrupamento pula o negocio. */
+    const MENSAGEM_SO_VALE = 'Este negócio é só de Vale Compras e não gera Nota Fiscal. A venda do vale é recebimento antecipado, sem fato gerador de ICMS: a nota sai na retirada do material.';
+
     /**
      * Retorna as notas fiscais vinculadas a um negócio
      */
@@ -50,14 +56,20 @@ class NotaFiscalNegocioService
         $modelo = NotaFiscalService::MODELO_NFCE,
         $incluirPagamentos = true,
         ?NotaFiscal $nota = null,
-        bool $ignorarJaNotados = false
+        bool $ignorarJaNotados = false,
+        ?Pessoa $tomador = null
     ) {
+
+        // Agrupamento de titulos (TASK-384): a nota sai na pessoa do agrupamento, quem paga os
+        // titulos, e nao na do negocio. Sem $tomador, a do negocio
+        $pessoa = $tomador ?? $negocio->Pessoa;
+        $codpessoa = $tomador ? $tomador->codpessoa : $negocio->codpessoa;
 
         // Nunca Emitir: o cliente nao quer o CPF/CNPJ dele em nota, mas o
         // pagamento eletronico precisa de documento -- a NFC-e sai para
         // Consumidor. NF-e para Consumidor nao existe, entao essa recusa.
-        $nuncaEmitir = $negocio->Pessoa?->notafiscal == PessoaService::NOTAFISCAL_NUNCA;
-        $consumidor = empty($negocio->codpessoa) || $negocio->codpessoa == PessoaService::CONSUMIDOR;
+        $nuncaEmitir = $pessoa?->notafiscal == PessoaService::NOTAFISCAL_NUNCA;
+        $consumidor = empty($codpessoa) || $codpessoa == PessoaService::CONSUMIDOR;
 
         // sem modelo pedido (fechamento automatico do PDV), escolhe pelo
         // cliente: Consumidor e Nunca Emitir em NFC-e, o resto em NF-e
@@ -89,7 +101,7 @@ class NotaFiscalNegocioService
         $temVale = $negocio->NegocioValeS()->whereNull('inativo')->exists();
 
         if ($temVale && $negocio->NegocioProdutoBarraS()->whereNull('inativo')->count() == 0) {
-            throw new Exception('Este negócio é só de Vale Compras e não gera Nota Fiscal. A venda do vale é recebimento antecipado, sem fato gerador de ICMS: a nota sai na retirada do material.', 1);
+            throw new Exception(static::MENSAGEM_SO_VALE, 1);
         }
 
         // inicia transacao no Banco
@@ -97,11 +109,12 @@ class NotaFiscalNegocioService
 
         if (empty($nota)) {
             $nota = new NotaFiscal;
-            $nota->codpessoa = $negocio->codpessoa;
+            $nota->codpessoa = $codpessoa;
             if (empty($nota->codpessoa) || $nuncaEmitir) {
                 $nota->codpessoa = Pessoa::CONSUMIDOR;
             }
-            $nota->cpf = $nuncaEmitir ? null : $negocio->cpf;
+            // o CPF digitado no negocio e' do consumidor dele, nao do tomador do agrupamento
+            $nota->cpf = ($nuncaEmitir || $tomador) ? null : $negocio->cpf;
             $nota->codfilial = $negocio->codfilial;
             $nota->codestoquelocal = $negocio->codestoquelocal;
             $nota->serie = 1;
@@ -296,7 +309,7 @@ class NotaFiscalNegocioService
             if ($temServico) {
                 throw new Exception(static::MENSAGEM_SO_SERVICO, 1);
             }
-            throw new Exception('Não existe nenhum produto para gerar Nota neste Negócio', 1);
+            throw new Exception(static::MENSAGEM_SEM_PRODUTO, 1);
         }
 
         // (nao ha' sobra de arredondamento para corrigir aqui: o rateio do

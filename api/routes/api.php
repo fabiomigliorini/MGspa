@@ -1463,6 +1463,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::put('titulo-agrupamento/{id}', '\Mg\Titulo\TituloAgrupamentoController@update')->where('id', '[0-9]+');
     Route::post('titulo-agrupamento/{id}/estornar', '\Mg\Titulo\TituloAgrupamentoController@estornar')->where('id', '[0-9]+');
     Route::post('titulo-agrupamento/{id}/gerar-nota-fiscal', '\Mg\Titulo\TituloAgrupamentoController@gerarNotaFiscal')->where('id', '[0-9]+');
+    Route::post('titulo-agrupamento/{id}/gerar-nota-servico', '\Mg\Titulo\TituloAgrupamentoController@gerarNotaServico')->where('id', '[0-9]+');
 
     // BoletoBb
     Route::post('titulo/{codtitulo}/boleto-bb', '\Mg\Titulo\BoletoBb\BoletoBbController@registrar');
