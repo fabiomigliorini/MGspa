@@ -17,7 +17,7 @@ class TituloListagemService
             'ContaContabil:codcontacontabil,contacontabil',
             'UsuarioCriacao:codusuario,usuario',
             'NegocioParcela:codnegocioparcela,codnegocio',
-        ])->paginate(50);
+        ])->simplePaginate(50);
     }
 
     /**
@@ -286,6 +286,8 @@ class TituloListagemService
                 $q->orderBy('p.fantasia')->orderBy('tbltitulo.vencimento')->orderBy('tbltitulo.saldo');
                 break;
         }
+        // desempate: sem ele, titulo repetia ou sumia entre uma pagina e outra
+        $q->orderBy('tbltitulo.codtitulo');
     }
 
     private static function dataInicio($valor): string
