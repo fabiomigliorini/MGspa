@@ -35,10 +35,10 @@ class RostoGestoService
      */
     const MESMO_ROSTO = 0.40;
 
-    /** Sorteia os gestos, sem repetir. */
-    public static function sortear(int $quantidade): array
+    /** Sorteia os gestos, sem repetir, fora os de $fora (se sobrar algum). */
+    public static function sortear(int $quantidade, array $fora = []): array
     {
-        $disponiveis = static::GESTOS;
+        $disponiveis = array_values(array_diff(static::GESTOS, $fora)) ?: static::GESTOS;
         $gestos = [];
         for ($i = 0; $i < $quantidade && $disponiveis; $i++) {
             $k = random_int(0, count($disponiveis) - 1);

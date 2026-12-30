@@ -134,7 +134,7 @@ const fotoDaCamera = () =>
   })
 
 // ---- reconhecimento ----
-// carregando | espera (câmera desligada) | procurando | confirmar | gesto | feito
+// carregando | espera (câmera desligada) | procurando | gesto | confirmar | feito
 const estado = ref('carregando')
 const humanPronta = ref(false)
 const erroHuman = ref(null)
@@ -228,9 +228,7 @@ const procurar = async () => {
     if (!valendo()) return
     base = r.medidas
     pessoa.value = achado
-    estado.value = 'confirmar'
-    clearTimeout(timerEstado)
-    timerEstado = setTimeout(voltarAEspera, TEMPO_CONFIRMAR)
+    pedirGesto()
   } catch (e) {
     if (!valendo()) return
     if (e?.response?.status === 422) {
@@ -247,7 +245,7 @@ const procurar = async () => {
 }
 
 // o gesto: a foto vai quando a Human vê a cabeça virada para o lado pedido; o servidor confere e,
-// conferido, bate
+// conferido, a tela pede para confirmar
 const fazerGesto = async () => {
   const minha = rodada
   const valendo = () => estado.value === 'gesto' && rodada === minha
@@ -269,8 +267,9 @@ const fazerGesto = async () => {
     const foto = await fotografar(video.value)
     await sPonto.gesto(pessoa.value.desafio, foto)
     if (!valendo()) return
-    const ret = await sPonto.bater({ desafio: pessoa.value.desafio, ...posicao.value })
-    mostrarFeito(ret)
+    estado.value = 'confirmar'
+    clearTimeout(timerEstado)
+    timerEstado = setTimeout(voltarAEspera, TEMPO_CONFIRMAR)
   } catch (e) {
     if (!valendo()) return
     const motivo = e?.response?.data?.motivo
@@ -279,8 +278,8 @@ const fazerGesto = async () => {
       recusada(e, 'Faça o gesto de novo')
       return
     }
-    // o tempo acabou, o rosto mudou, a batida não entrou: começa de novo
-    avisarErro(e, 'Não consegui registrar o ponto.')
+    // o tempo acabou, o rosto mudou: começa de novo
+    avisarErro(e, 'Não consegui conferir o gesto.')
     voltarAEspera()
   } finally {
     conferindo.value = false
@@ -324,9 +323,8 @@ const avisarErro = (e, padrao) => {
   $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
 }
 
-// Bater o ponto: o gesto sorteado, que o servidor confere na foto da câmera (TASK-396)
-const bater = () => {
-  if (estado.value !== 'confirmar' || !pessoa.value) return
+// reconhecido: o nome e o gesto sorteado, que o servidor confere na foto da câmera (TASK-396)
+const pedirGesto = () => {
   clearTimeout(timerEstado)
   dica.value = ''
   pausaAte = 0
@@ -335,6 +333,19 @@ const bater = () => {
     avisarErro(null, 'Não percebi o gesto. Toque na tela para bater o ponto de novo.')
     voltarAEspera()
   }, TEMPO_GESTO)
+}
+
+// o gesto conferido e o nome confirmado: bate
+const bater = async () => {
+  if (estado.value !== 'confirmar' || !pessoa.value || sPonto.salvando) return
+  clearTimeout(timerEstado)
+  try {
+    const ret = await sPonto.bater({ desafio: pessoa.value.desafio, ...posicao.value })
+    mostrarFeito(ret)
+  } catch (e) {
+    avisarErro(e, 'Não consegui registrar o ponto.')
+    voltarAEspera()
+  }
 }
 
 // ---- batida com usuário e senha ----
@@ -541,7 +552,7 @@ onUnmounted(() => {
             <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">Toque para bater o ponto</div>
           </div>
 
-          <!-- reconhecido: confirma o nome (centrado; se não couber, rola sem cortar o topo) -->
+          <!-- o gesto conferido: confirma o nome (centrado; se não couber, rola sem cortar o topo) -->
           <div
             v-else-if="estado === 'confirmar' && pessoa"
             class="absolute-full column no-wrap bg-white scroll-y"
@@ -564,7 +575,7 @@ onUnmounted(() => {
                   size="xl"
                   color="primary"
                   icon="how_to_reg"
-                  label="Bater o ponto"
+                  label="Confirmar"
                   :loading="sPonto.salvando"
                   @click="bater"
                 />
@@ -609,19 +620,20 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- o gesto: a câmera à mostra e o gesto sorteado, por até TEMPO_GESTO -->
+          <!-- reconhecido: a câmera à mostra, o nome e o gesto sorteado, por até TEMPO_GESTO -->
           <div
             v-else-if="estado === 'gesto' && pessoa"
             class="absolute-bottom column items-center text-white text-center q-pa-md bg-black"
             style="opacity: 0.8"
           >
-            <div class="row items-center no-wrap">
-              <q-spinner v-if="conferindo" size="48px" class="q-mr-md" />
-              <q-icon v-else :name="GESTOS[pessoa.gesto]?.icone" size="48px" class="q-mr-md" />
-              <div class="text-h4 text-weight-bold">{{ GESTOS[pessoa.gesto]?.texto }}</div>
+            <div class="text-h4 text-weight-bold">{{ pessoa.nome }}</div>
+            <div class="row items-center no-wrap q-mt-sm">
+              <q-spinner v-if="conferindo" size="40px" class="q-mr-sm" />
+              <q-icon v-else :name="GESTOS[pessoa.gesto]?.icone" size="40px" class="q-mr-sm" />
+              <div class="text-h5">{{ GESTOS[pessoa.gesto]?.texto }}</div>
             </div>
-            <div class="text-h6 text-weight-regular q-mt-sm">
-              {{ erroCamera || dica || `${pessoa.nome}, faça o gesto para bater o ponto` }}
+            <div v-if="erroCamera || dica" class="text-h6 text-weight-regular q-mt-sm">
+              {{ erroCamera || dica }}
             </div>
             <q-btn flat color="white" label="Cancelar" class="q-mt-sm" @click="voltarAEspera" />
           </div>

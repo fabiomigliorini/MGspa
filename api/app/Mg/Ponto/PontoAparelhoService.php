@@ -112,7 +112,13 @@ class PontoAparelhoService
             abort(404, 'Rosto não reconhecido.');
         }
 
-        [$gesto] = RostoGestoService::sortear(1);
+        // o gesto da tentativa anterior neste aparelho não sai de novo: nunca repete seguido
+        $anterior = DB::selectOne('
+            SELECT gesto FROM tblbatidatentativa
+            WHERE codpdv = :pdv AND gesto IS NOT NULL
+            ORDER BY codbatidatentativa DESC LIMIT 1
+        ', ['pdv' => $pdv->codpdv]);
+        [$gesto] = RostoGestoService::sortear(1, $anterior ? [$anterior->gesto] : []);
         $codbatidatentativa = static::tentativa($tentativa + ['gesto' => $gesto]);
         $desafio = Str::random(40);
         Cache::put(static::chaveDesafio($desafio), [
