@@ -50,7 +50,7 @@ class WooPedidoController extends Controller
         }
 
         // pagina
-        $peds = $qry->paginate(50);
+        $peds = $qry->orderBy('id', 'desc')->orderBy('codwoopedido', 'desc')->simplePaginate(50);
 
         // retorna formatado
         return WooPedidoResource::collection($peds);

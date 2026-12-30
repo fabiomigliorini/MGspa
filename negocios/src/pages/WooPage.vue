@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, nextTick } from 'vue'
 import { wooStore } from 'src/stores/woo'
 import { formataNumero, formataTimestampCompleto, tempoRelativo } from '@components/formatters'
 import { debounce } from 'quasar'
@@ -9,19 +9,16 @@ const sWoo = wooStore()
 const scrollRef = ref(null)
 
 const onLoad = async (index, done) => {
-  await sWoo.getPedidosPaginacao()
-  if (sWoo.paginacao.current_page >= sWoo.paginacao.last_page) {
-    done(true)
-  } else {
-    done(false)
-  }
+  done(!(await sWoo.carregarMais()))
 }
 
 const inicializa = debounce(async () => {
   try {
     await sWoo.getPedidos()
-    scrollRef.value.reset()
-    scrollRef.value.resume()
+    // sem pedido nenhum a rolagem nem existe
+    await nextTick()
+    scrollRef.value?.reset()
+    scrollRef.value?.resume()
   } catch (error) {
     console.log(error)
   }

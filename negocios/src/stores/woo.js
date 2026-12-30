@@ -3,11 +3,17 @@ import { api } from 'src/services/api'
 import { Notify } from 'quasar'
 import { formataData } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
 import { unionBy, orderBy } from 'lodash'
 import { negocioStore } from './negocio'
 import { sincronizacaoStore } from './sincronizacao'
 const sNegocio = negocioStore()
 const sSinc = sincronizacaoStore()
+
+// a busca em andamento: a rolagem espera por ela em vez de pedir junto
+let emVoo = null
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedidoBusca = 0
 
 export const wooStore = defineStore('woo', {
   persist: false,
@@ -64,15 +70,8 @@ export const wooStore = defineStore('woo', {
     pedidos: [],
     pedido: {},
     orcamentos: [],
-    paginacao: {
-      current_page: 0,
-      from: null,
-      last_page: null,
-      path: null,
-      per_page: null,
-      to: null,
-      total: 0,
-    },
+    pagina: 0,
+    temMais: false,
   }),
 
   getters: {},
@@ -88,19 +87,19 @@ export const wooStore = defineStore('woo', {
     },
 
     async refreshPedido() {
-      if (!this.pedido) {
+      // atualiza pedido aberto no modal; fora da lista (mudou o filtro), fica como estava
+      const atual = this.pedidos.find((p) => p.codwoopedido == this.pedido?.codwoopedido)
+      if (!atual) {
         return true
       }
-
-      // atualiza pedido aberto no modal
-      this.pedido = this.pedidos.find((p) => p.codwoopedido == this.pedido.codwoopedido)
+      this.pedido = atual
 
       // atualiza dados do pedido se estiver
       // vinculado com o negocio aberto
       if (sNegocio.negocio) {
         if (sNegocio.negocio.WooPedidoS) {
           const i = sNegocio.negocio.WooPedidoS.findIndex(
-            (p) => (p.codwoopedido = this.pedido.codwoopedido),
+            (p) => p.codwoopedido == this.pedido.codwoopedido,
           )
           if (i > -1) {
             await sNegocio.recarregarDaApi(sNegocio.negocio.codnegocio)
@@ -139,30 +138,41 @@ export const wooStore = defineStore('woo', {
       await this.getPedidos()
     },
 
-    async getPedidos() {
-      this.paginacao.current_page = 0
-      this.paginacao.last_page = 99999
-      return await this.getPedidosPaginacao()
+    getPedidos() {
+      emVoo = this.buscarPedidos(1)
+      return emVoo
     },
 
-    async getPedidosPaginacao() {
-      if (this.paginacao.current_page >= this.paginacao.last_page) {
-        return false
+    // chamado pela rolagem; devolve se ainda tem mais depois desta
+    async carregarMais() {
+      if (emVoo) {
+        await emVoo
       }
+      if (this.temMais) {
+        emVoo = this.buscarPedidos(this.pagina + 1)
+        await emVoo
+      }
+      return this.temMais
+    },
+
+    async buscarPedidos(pagina) {
+      const id = ++pedidoBusca
       try {
-        const filtro = { ...this.filtro }
         const { data } = await api.get('/v1/woo/pedido', {
-          params: filtro,
+          params: { ...this.filtro, page: pagina },
         })
-        if (this.paginacao.current_page == 0) {
-          this.pedidos = data.data
-        } else {
-          this.pedidos = unionBy(data.data, this.pedidos, 'codwoopedido')
+        if (id !== pedidoBusca) {
+          return false
         }
-        this.paginacao = data.meta
+        this.pedidos = pagina == 1 ? data.data : unionBy(data.data, this.pedidos, 'codwoopedido')
+        this.pagina = pagina
+        this.temMais = temMais(data)
         this.refreshPedido()
         return true
       } catch (error) {
+        if (id !== pedidoBusca) {
+          return false
+        }
         console.log(error)
         var message = error?.response?.data?.message
         if (!message) {
@@ -174,8 +184,8 @@ export const wooStore = defineStore('woo', {
           timeout: 3000, // 3 segundos
           actions: [{ icon: 'close', color: 'white' }],
         })
-        this.paginacao.current_page = 9999
-        this.paginacao.last_page = 0
+        // para de paginar: senão o infinite scroll pede de novo na hora, sem parar
+        this.temMais = false
         return false
       }
     },
