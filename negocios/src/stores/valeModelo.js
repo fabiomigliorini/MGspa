@@ -2,6 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { Notify } from 'quasar'
+import { temMais } from '@components/utils/paginacao'
 import { fracaoRecusada } from '../utils/quantidade.js'
 
 // Store do dominio "modelo de vale compras" (catalogo do kit escolar).
@@ -81,6 +82,8 @@ export const valeModeloStore = defineStore(
     // A busca em andamento: o scroll infinito espera por ela em vez de pedir
     // a mesma pagina de novo (ou concluir que acabou).
     let requisicao = null
+    // a última busca pedida: a resposta de um filtro que já mudou é descartada
+    let pedido = 0
 
     function carregar(pagina = 1) {
       requisicao = buscarPagina(pagina)
@@ -88,6 +91,7 @@ export const valeModeloStore = defineStore(
     }
 
     async function buscarPagina(pagina) {
+      const id = ++pedido
       carregando.value = true
       try {
         const f = filtros.value
@@ -98,12 +102,16 @@ export const valeModeloStore = defineStore(
         if (f.valorate !== null && f.valorate !== '') params.valorate = f.valorate
 
         const { data } = await api.get('v1/vale-modelo', { params })
+        if (id !== pedido) return
         modelos.value = pagina === 1 ? data.data : modelos.value.concat(data.data)
-        paginacao.value = data.meta
+        paginacao.value = { pagina, temMais: temMais(data) }
       } catch (error) {
+        if (id !== pedido) return
         notificar('negative', mensagemErro(error, 'Impossível carregar os modelos de vale'))
+        // para de paginar: senao o infinite scroll pede de novo na hora, sem parar
+        if (paginacao.value) paginacao.value = { ...paginacao.value, temMais: false }
       } finally {
-        carregando.value = false
+        if (id === pedido) carregando.value = false
       }
     }
 
@@ -114,10 +122,10 @@ export const valeModeloStore = defineStore(
       const meta = paginacao.value
       if (!meta) {
         await carregar(1)
-      } else if (meta.current_page < meta.last_page) {
-        await carregar(meta.current_page + 1)
+      } else if (meta.temMais) {
+        await carregar(meta.pagina + 1)
       }
-      return !!paginacao.value && paginacao.value.current_page < paginacao.value.last_page
+      return !!paginacao.value?.temMais
     }
 
     // A listagem sempre abre da primeira pagina, e nao do ponto em que a

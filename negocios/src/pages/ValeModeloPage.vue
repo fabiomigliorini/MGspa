@@ -65,7 +65,7 @@ const carregarMais = async (indice, done) => {
 watch(
   () => sVale.paginacao,
   (meta) => {
-    if (meta?.current_page === 1) scrollRef.value?.resume()
+    if (meta?.pagina === 1) scrollRef.value?.resume()
   },
 )
 </script>

@@ -23,7 +23,7 @@ class ValeModeloController extends MgController
         // So o cabecalho: a listagem nao mostra nada dos itens, e o
         // formulario e outra rota, que chama o show.
         $res = ValeModeloService::pesquisar($filter, $sort, $fields)
-            ->paginate()
+            ->simplePaginate()
             ->appends($request->all());
 
         return ValeModeloListagemResource::collection($res);

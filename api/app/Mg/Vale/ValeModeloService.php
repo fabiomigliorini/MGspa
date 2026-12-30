@@ -39,7 +39,8 @@ class ValeModeloService extends MgService
             // e nao pertencem a escola nenhuma, entao ficam a mao em vez de
             // afundar depois da ultima escola.
             $qry->orderByRaw('tblpessoa.fantasia asc nulls first')
-                ->orderBy('tblvalemodelo.modelo');
+                ->orderBy('tblvalemodelo.modelo')
+                ->orderBy('tblvalemodelo.codvalemodelo');
         } else {
             $qry = self::qryOrdem($qry, $sort);
         }
