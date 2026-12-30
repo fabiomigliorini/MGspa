@@ -4,7 +4,6 @@ import { useQuasar } from 'quasar'
 import { formataHora, formataDataCompleta, formataCodigo } from '@components/formatters'
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
-import MgAvatar from '@components/midia/MgAvatar.vue'
 import {
   GESTOS,
   carregarHuman,
@@ -502,150 +501,169 @@ onUnmounted(() => {
         Sem internet: o ponto não está sendo registrado. Avise o gerente.
       </q-banner>
 
-      <!-- a câmera, com o que está acontecendo por cima: ocupa o espaço livre da tela -->
+      <!-- a câmera, com o que está acontecendo por cima: ocupa a altura livre da tela, na proporção
+           da foto (3:4); na tela mais estreita que isso, ocupa a largura toda -->
       <div class="col column no-wrap items-center q-pa-lg">
-        <div
-          class="col relative-position bg-grey-10 overflow-hidden rounded-borders full-width"
-          style="max-width: 720px"
-        >
-          <video
-            ref="video"
-            autoplay
-            playsinline
-            muted
-            class="absolute-full fit"
-            style="object-fit: cover; transform: scaleX(-1)"
-          />
-
-          <!-- a Human ainda carregando (também na espera, ao fechar a janela da senha antes) -->
-          <div
-            v-if="estado === 'carregando' || (estado === 'espera' && !humanPronta && !erroHuman)"
-            class="absolute-full column flex-center bg-white text-grey-7"
-          >
-            <q-spinner size="48px" />
-            <div class="text-subtitle1 q-mt-md">Preparando o reconhecimento…</div>
-          </div>
-
-          <!-- espera: a câmera escondida, sem ler, e o cartão inteiro é o botão (TASK-369) -->
-          <div
-            v-else-if="estado === 'espera' && erroHuman"
-            class="absolute-full column flex-center bg-white text-center q-pa-lg"
-          >
-            <q-icon name="face_retouching_off" color="grey-5" size="120px" />
-            <div class="text-h6 text-grey-8 q-mt-md">{{ erroHuman }}</div>
-            <q-btn
-              flat
-              color="primary"
-              icon="refresh"
-              label="Tentar de novo"
-              class="q-mt-md"
-              @click="recarregar"
-            />
-          </div>
-          <div
-            v-else-if="estado === 'espera'"
-            v-ripple
-            class="absolute-full column flex-center bg-white text-center cursor-pointer q-pa-lg"
-            @click="abrirCamera"
-          >
-            <q-icon name="face" color="primary" size="160px" />
-            <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">Toque para bater o ponto</div>
-          </div>
-
-          <!-- o gesto conferido: confirma o nome (centrado; se não couber, rola sem cortar o topo) -->
-          <div
-            v-else-if="estado === 'confirmar' && pessoa"
-            class="absolute-full column no-wrap bg-white scroll-y"
-          >
-            <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
-              <!-- o rosto é a foto do termo, 3:4: vai inteira, de pé (TASK-361) -->
-              <MgAvatar
-                :url="pessoa.foto"
-                :nome="pessoa.nome"
-                size="320px"
-                retrato
-                class="bg-grey-4 text-grey-7"
-              >
-                <q-icon name="person" />
-              </MgAvatar>
-              <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ pessoa.nome }}</div>
-              <div class="row justify-center q-gutter-md q-mt-xl">
-                <q-btn
-                  unelevated
-                  size="xl"
-                  color="primary"
-                  icon="how_to_reg"
-                  label="Confirmar"
-                  :loading="sPonto.salvando"
-                  @click="bater"
-                />
-                <q-btn
-                  unelevated
-                  size="xl"
-                  color="negative"
-                  icon="close"
-                  label="Cancelar"
-                  :disable="sPonto.salvando"
-                  @click="voltarAEspera"
-                />
-              </div>
-            </div>
-          </div>
-
-          <!-- registrado -->
-          <div
-            v-else-if="estado === 'feito' && batida"
-            class="absolute-full column no-wrap bg-white scroll-y"
-          >
-            <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
-              <q-icon name="check_circle" color="positive" size="120px" />
-              <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ batida.nome }}</div>
-              <div class="text-h2 text-weight-bold text-positive q-mt-sm">{{ batida.hora }}</div>
-              <div class="text-subtitle1 text-grey-7 q-mt-sm">
-                <!-- o toque duplo: o servidor devolve a batida de antes, com o mesmo NSR -->
-                {{ batida.repetida ? 'Esse ponto já estava registrado' : 'Ponto registrado' }}
-                · NSR {{ String(batida.nsr).padStart(9, '0') }}
-              </div>
-              <div class="text-caption text-grey-6 q-mt-xs">
-                O comprovante fica no Meu Painel e vai por e-mail.
-              </div>
-              <q-btn
-                unelevated
-                size="lg"
-                color="primary"
-                label="Continuar"
-                class="q-mt-xl"
-                @click="voltarAEspera"
+        <div class="col relative-position full-width">
+          <div class="absolute-full row justify-center">
+            <div
+              class="relative-position bg-grey-10 overflow-hidden rounded-borders full-height"
+              style="aspect-ratio: 3 / 4; min-width: min(100%, 320px); max-width: 100%"
+            >
+              <video
+                ref="video"
+                autoplay
+                playsinline
+                muted
+                class="absolute-full fit"
+                style="object-fit: cover; transform: scaleX(-1)"
               />
-            </div>
-          </div>
 
-          <!-- reconhecido: a câmera à mostra, o nome e o gesto sorteado, por até TEMPO_GESTO -->
-          <div
-            v-else-if="estado === 'gesto' && pessoa"
-            class="absolute-bottom column items-center text-white text-center q-pa-md bg-black"
-            style="opacity: 0.8"
-          >
-            <div class="text-h4 text-weight-bold">{{ pessoa.nome }}</div>
-            <div class="row items-center no-wrap q-mt-sm">
-              <q-spinner v-if="conferindo" size="40px" class="q-mr-sm" />
-              <q-icon v-else :name="GESTOS[pessoa.gesto]?.icone" size="40px" class="q-mr-sm" />
-              <div class="text-h5">{{ GESTOS[pessoa.gesto]?.texto }}</div>
-            </div>
-            <div v-if="erroCamera || dica" class="text-h6 text-weight-regular q-mt-sm">
-              {{ erroCamera || dica }}
-            </div>
-            <q-btn flat color="white" label="Cancelar" class="q-mt-sm" @click="voltarAEspera" />
-          </div>
+              <!-- a Human ainda carregando (também na espera, ao fechar a janela da senha antes) -->
+              <div
+                v-if="
+                  estado === 'carregando' || (estado === 'espera' && !humanPronta && !erroHuman)
+                "
+                class="absolute-full column flex-center bg-white text-grey-7"
+              >
+                <q-spinner size="48px" />
+                <div class="text-subtitle1 q-mt-md">Preparando o reconhecimento…</div>
+              </div>
 
-          <!-- procurando: a câmera à mostra, lendo por até TEMPO_LEITURA -->
-          <div
-            v-else-if="estado === 'procurando'"
-            class="absolute-bottom row items-center justify-center text-white text-h6 q-pa-md bg-black"
-            style="opacity: 0.7"
-          >
-            {{ erroCamera || dica }}
-            <q-btn flat color="white" label="Cancelar" class="q-ml-md" @click="voltarAEspera" />
+              <!-- espera: a câmera escondida, sem ler, e o cartão inteiro é o botão (TASK-369) -->
+              <div
+                v-else-if="estado === 'espera' && erroHuman"
+                class="absolute-full column flex-center bg-white text-center q-pa-lg"
+              >
+                <q-icon name="face_retouching_off" color="grey-5" size="120px" />
+                <div class="text-h6 text-grey-8 q-mt-md">{{ erroHuman }}</div>
+                <q-btn
+                  flat
+                  color="primary"
+                  icon="refresh"
+                  label="Tentar de novo"
+                  class="q-mt-md"
+                  @click="recarregar"
+                />
+              </div>
+              <div
+                v-else-if="estado === 'espera'"
+                v-ripple
+                class="absolute-full column flex-center bg-white text-center cursor-pointer q-pa-lg"
+                @click="abrirCamera"
+              >
+                <q-icon name="face" color="primary" size="160px" />
+                <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">
+                  Toque para bater o ponto
+                </div>
+              </div>
+
+              <!-- o gesto conferido: confirma o nome. A foto ocupa o card inteiro e a faixa do nome e dos
+               botões fica por cima, embaixo: os botões aparecem sempre, sem rolar -->
+              <div v-else-if="estado === 'confirmar' && pessoa" class="absolute-full bg-white">
+                <!-- o rosto é a foto do termo, 3:4, de pé (TASK-361) -->
+                <q-img v-if="pessoa.foto" :src="pessoa.foto" fit="cover" no-spinner class="fit">
+                  <template #error>
+                    <div class="absolute-full column flex-center bg-grey-4 text-grey-7">
+                      <q-icon name="person" size="160px" />
+                    </div>
+                  </template>
+                </q-img>
+                <div v-else class="fit column flex-center bg-grey-4 text-grey-7">
+                  <q-icon name="person" size="160px" />
+                </div>
+                <div
+                  class="absolute-bottom text-center q-pa-md"
+                  style="background: rgba(238, 238, 238, 0.7)"
+                >
+                  <div class="text-h4 text-weight-bold text-grey-9">{{ pessoa.nome }}</div>
+                  <div class="row q-col-gutter-sm q-mt-xs">
+                    <div class="col-6">
+                      <q-btn
+                        unelevated
+                        padding="md sm"
+                        color="primary"
+                        icon="how_to_reg"
+                        label="Confirmar"
+                        class="full-width"
+                        :loading="sPonto.salvando"
+                        @click="bater"
+                      />
+                    </div>
+                    <div class="col-6">
+                      <q-btn
+                        unelevated
+                        padding="md sm"
+                        color="negative"
+                        icon="close"
+                        label="Cancelar"
+                        class="full-width"
+                        :disable="sPonto.salvando"
+                        @click="voltarAEspera"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- registrado -->
+              <div
+                v-else-if="estado === 'feito' && batida"
+                class="absolute-full column no-wrap bg-white scroll-y"
+              >
+                <div class="q-my-auto column no-wrap items-center text-center q-pa-lg">
+                  <q-icon name="check_circle" color="positive" size="120px" />
+                  <div class="text-h4 text-weight-bold text-grey-9 q-mt-md">{{ batida.nome }}</div>
+                  <div class="text-h2 text-weight-bold text-positive q-mt-sm">
+                    {{ batida.hora }}
+                  </div>
+                  <div class="text-subtitle1 text-grey-7 q-mt-sm">
+                    <!-- o toque duplo: o servidor devolve a batida de antes, com o mesmo NSR -->
+                    {{ batida.repetida ? 'Esse ponto já estava registrado' : 'Ponto registrado' }}
+                    · NSR {{ String(batida.nsr).padStart(9, '0') }}
+                  </div>
+                  <div class="text-caption text-grey-6 q-mt-xs">
+                    O comprovante fica no Meu Painel e vai por e-mail.
+                  </div>
+                  <q-btn
+                    unelevated
+                    size="lg"
+                    color="primary"
+                    label="Continuar"
+                    class="q-mt-xl"
+                    @click="voltarAEspera"
+                  />
+                </div>
+              </div>
+
+              <!-- reconhecido: a câmera à mostra, o nome e o gesto sorteado, por até TEMPO_GESTO -->
+              <div
+                v-else-if="estado === 'gesto' && pessoa"
+                class="absolute-bottom column items-center text-white text-center q-pa-md bg-black"
+                style="opacity: 0.8"
+              >
+                <div class="text-h4 text-weight-bold">{{ pessoa.nome }}</div>
+                <div class="row items-center no-wrap q-mt-sm">
+                  <q-spinner v-if="conferindo" size="40px" class="q-mr-sm" />
+                  <q-icon v-else :name="GESTOS[pessoa.gesto]?.icone" size="40px" class="q-mr-sm" />
+                  <div class="text-h5">{{ GESTOS[pessoa.gesto]?.texto }}</div>
+                </div>
+                <div v-if="erroCamera || dica" class="text-h6 text-weight-regular q-mt-sm">
+                  {{ erroCamera || dica }}
+                </div>
+                <q-btn flat color="white" label="Cancelar" class="q-mt-sm" @click="voltarAEspera" />
+              </div>
+
+              <!-- procurando: a câmera à mostra, lendo por até TEMPO_LEITURA -->
+              <div
+                v-else-if="estado === 'procurando'"
+                class="absolute-bottom row items-center justify-center text-white text-h6 q-pa-md bg-black"
+                style="opacity: 0.7"
+              >
+                {{ erroCamera || dica }}
+                <q-btn flat color="white" label="Cancelar" class="q-ml-md" @click="voltarAEspera" />
+              </div>
+            </div>
           </div>
         </div>
 
