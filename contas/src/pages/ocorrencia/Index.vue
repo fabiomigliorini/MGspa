@@ -57,13 +57,11 @@ onMounted(() => {
 
 <template>
   <q-page>
-    <q-infinite-scroll @load="carregarMais" :offset="250">
+    <q-infinite-scroll @load="carregarMais" :offset="250" :disable="!store.hasMore">
       <div class="q-pa-md" style="max-width: 1086px; margin: auto">
         <div class="row items-center q-mb-sm">
           <div class="col text-subtitle1 text-grey-8">
-            {{ store.total }}
-            {{ store.total == 1 ? 'ocorrência' : 'ocorrências' }}
-            {{ store.filters.situacao == 'pendente' ? 'a conferir' : '' }}
+            Ocorrências {{ store.filters.situacao == 'pendente' ? 'a conferir' : '' }}
           </div>
           <q-btn
             flat

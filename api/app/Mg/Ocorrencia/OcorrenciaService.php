@@ -592,7 +592,6 @@ class OcorrenciaService
             ? 'o.valor desc, o.criacao desc'
             : '(o.conferencia is not null), o.criacao desc';
 
-        $total = DB::selectOne("select count(*) as total from tblocorrencia o where {$where}", $params)->total;
         $regs = DB::select(static::sqlLinha() . " where {$where} order by {$ordem}, o.codocorrencia desc limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
 
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
@@ -605,9 +604,9 @@ class OcorrenciaService
             ), $regs),
             'meta' => [
                 'current_page' => $page,
-                'last_page' => max(1, (int) ceil($total / $porPagina)),
+                // so' para a aba aberta com a versao antiga da tela
+                'last_page' => $page + (count($regs) === $porPagina ? 1 : 0),
                 'per_page' => $porPagina,
-                'total' => (int) $total,
             ],
         ];
     }

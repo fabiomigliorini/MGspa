@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
 import { notifySuccess, notifyError } from 'src/utils/notify'
 
 // Livro de ocorrências (TASK-205): o que o caixa cancelou, removeu, diminuiu, descontou ou esqueceu
@@ -25,9 +26,8 @@ export const useOcorrenciaStore = defineStore(
     const ocorrencia = ref(null)
     const loading = ref(false)
     const salvando = ref(false)
-    const page = ref(1)
-    const hasMore = ref(true)
-    const total = ref(0)
+    const page = ref(0)
+    const hasMore = ref(false)
 
     const activeFiltersCount = computed(() => {
       const f = filters.value
@@ -36,27 +36,35 @@ export const useOcorrenciaStore = defineStore(
         .length
     })
 
-    async function fetchItems(reset = false) {
-      if (reset) {
-        page.value = 1
-        hasMore.value = true
-      }
-      if (!hasMore.value || loading.value) return
+    // a busca em andamento: a rolagem espera por ela em vez de pedir junto
+    let emVoo = null
+    // a última busca pedida: a resposta de um filtro que já mudou é descartada
+    let pedido = 0
 
+    function fetchItems(reset = false) {
+      if (!reset && (loading.value || !hasMore.value)) return emVoo
+      emVoo = buscarPagina(reset ? 1 : page.value + 1)
+      return emVoo
+    }
+
+    async function buscarPagina(pagina) {
+      const id = ++pedido
       loading.value = true
       try {
-        const params = { ...filters.value, page: page.value }
-        const { data } = await api.get('v1/ocorrencia', { params })
+        const { data } = await api.get('v1/ocorrencia', {
+          params: { ...filters.value, page: pagina },
+        })
+        if (id !== pedido) return
         const rows = data.data || []
-        items.value = reset ? rows : [...items.value, ...rows]
-        total.value = data.meta?.total ?? items.value.length
-        hasMore.value = page.value < (data.meta?.last_page ?? page.value)
-        page.value++
+        items.value = pagina === 1 ? rows : [...items.value, ...rows]
+        page.value = pagina
+        hasMore.value = temMais(data)
       } catch (e) {
+        if (id !== pedido) return
         notifyError(e, 'Erro ao buscar as ocorrências')
         hasMore.value = false
       } finally {
-        loading.value = false
+        if (id === pedido) loading.value = false
       }
     }
 
@@ -123,7 +131,6 @@ export const useOcorrenciaStore = defineStore(
       salvando,
       page,
       hasMore,
-      total,
       activeFiltersCount,
       fetchItems,
       carregar,
