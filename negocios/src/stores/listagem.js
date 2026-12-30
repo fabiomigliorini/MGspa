@@ -1,12 +1,18 @@
 import { hoje, somaDias } from '@components/utils/datas'
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
 import { Notify } from 'quasar'
 import { negocioStore } from './negocio'
 import { sincronizacaoStore } from './sincronizacao'
 
 const sNegocio = negocioStore()
 const sSinc = sincronizacaoStore()
+
+// a busca em andamento: a rolagem espera por ela em vez de pedir junto
+let emVoo = null
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const listagemStore = defineStore('listagem', {
   persist: false,
@@ -55,15 +61,7 @@ export const listagemStore = defineStore('listagem', {
     negocios: [],
     carregando: false,
     orcamentos: [],
-    paginacao: {
-      current_page: 0,
-      from: null,
-      last_page: null,
-      path: null,
-      per_page: null,
-      to: null,
-      total: 0,
-    },
+    temMais: false,
   }),
 
   getters: {
@@ -113,31 +111,45 @@ export const listagemStore = defineStore('listagem', {
       this.filtro = filtro
     },
 
-    async getNegocios() {
-      this.paginacao.current_page = 0
-      this.paginacao.last_page = 99999
-      // this.negocios = [];
-      await this.getNegociosPaginacao()
+    getNegocios() {
+      emVoo = this.buscar(true)
+      return emVoo
     },
 
-    async getNegociosPaginacao() {
-      if (this.paginacao.current_page >= this.paginacao.last_page) {
-        return false
+    // chamado pela rolagem; devolve se ainda tem mais depois desta
+    async carregarMais() {
+      if (emVoo) {
+        await emVoo
       }
+      if (this.temMais) {
+        emVoo = this.buscar(false)
+        await emVoo
+      }
+      return this.temMais
+    },
+
+    async buscar(doInicio) {
+      const id = ++pedido
       this.carregando = true
       try {
-        const filtro = { ...this.filtro }
-        filtro.page = this.paginacao.current_page + 1
-        const { data } = await api.get('/v1/pdv/negocio', {
-          params: filtro,
-        })
-        if (filtro.page == 1) {
-          this.negocios = data.data
-        } else {
-          this.negocios = this.negocios.concat(data.data)
+        const params = { ...this.filtro }
+        // continua do último negócio mostrado, e não do número da página: venda nova durante a
+        // rolagem empurraria a página e repetiria negócio
+        const ultimo = doInicio ? null : this.negocios[this.negocios.length - 1]
+        if (ultimo) {
+          params.apos_lancamento = ultimo.lancamento
+          params.apos_codnegocio = ultimo.codnegocio
         }
-        this.paginacao = data.meta
+        const { data } = await api.get('/v1/pdv/negocio', { params })
+        if (id !== pedido) {
+          return
+        }
+        this.negocios = doInicio ? data.data : this.negocios.concat(data.data)
+        this.temMais = temMais(data)
       } catch (error) {
+        if (id !== pedido) {
+          return
+        }
         var message = error?.response?.data?.message
         if (!message) {
           message = error?.message
@@ -149,11 +161,12 @@ export const listagemStore = defineStore('listagem', {
           actions: [{ icon: 'close', color: 'white' }],
         })
         // para de paginar: senão o infinite scroll pede de novo na hora, sem
-        // parar. Mudar um filtro chama o getNegocios, que recomeça da 1ª página
-        this.paginacao.last_page = this.paginacao.current_page
-        return false
+        // parar. Mudar um filtro chama o getNegocios, que recomeça do início
+        this.temMais = false
       } finally {
-        this.carregando = false
+        if (id === pedido) {
+          this.carregando = false
+        }
       }
     },
 

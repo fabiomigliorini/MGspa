@@ -418,12 +418,29 @@ class PdvNegocioPagamentoService
     }
 
     // ---------------------------------------------------------------
-    // Filtros da listagem do PDV (subquery de codnegocio para whereIn)
+    // Filtros da listagem do PDV: um exists por negocio, cada um com o seu "or". O whereIn com
+    // subquery (e o union) lia a tblpagamento inteira, mesmo com periodo (TASK-398)
     // ---------------------------------------------------------------
+
+    // pagamentos nao cancelados do negocio da linha, para usar dentro do exists
+    public static function pagamentoDoNegocio($query): void
+    {
+        $query->selectRaw('1')->from('tblpagamento')
+            ->whereColumn('tblpagamento.codnegocio', 'tblnegocio.codnegocio')
+            ->where('tblpagamento.estado', '!=', PagamentoService::ESTADO_CANCELADO);
+    }
+
+    // parcelas ativas do negocio da linha, para usar dentro do exists
+    public static function parcelaDoNegocio($query): void
+    {
+        $query->selectRaw('1')->from('tblnegocioparcela')
+            ->whereColumn('tblnegocioparcela.codnegocio', 'tblnegocio.codnegocio')
+            ->whereNull('tblnegocioparcela.inativo');
+    }
 
     // forma = lista de "m<meio>" (pagamento) e "c<condicao>" (parcela);
     // negocio com qualquer uma delas
-    public static function filtroForma($query, array $formas): void
+    public static function filtroForma($qry, array $formas): void
     {
         $meios = [];
         $condicoes = [];
@@ -434,28 +451,35 @@ class PdvNegocioPagamentoService
                 $condicoes[] = substr($forma, 1, 1);
             }
         }
-        $query->select('codnegocio')->from('tblpagamento')->whereNotNull('codnegocio')
-            ->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)
-            ->whereIn('meio', $meios);
+        if (!empty($meios)) {
+            $qry->orWhereExists(function ($query) use ($meios) {
+                static::pagamentoDoNegocio($query);
+                $query->whereIn('meio', $meios);
+            });
+        }
         if (!empty($condicoes)) {
-            $query->union(
-                \DB::table('tblnegocioparcela')->select('codnegocio')->whereNull('inativo')->whereIn('condicao', $condicoes)
-            );
+            $qry->orWhereExists(function ($query) use ($condicoes) {
+                static::parcelaDoNegocio($query);
+                $query->whereIn('condicao', $condicoes);
+            });
         }
     }
 
     // Integrado = pagamento de integracao (Pagamento::ehIntegrado); Manual =
     // pagamento lancado na mao ou parcela
-    public static function filtroIntegracao($query, bool $integrado): void
+    public static function filtroIntegracao($qry, bool $integrado): void
     {
         $integracao = 'coalesce(codpixcob, codpagarmepedido, codsauruspedido, codliopedido) is not null';
-        $query->select('codnegocio')->from('tblpagamento')->whereNotNull('codnegocio')
-            ->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)
-            ->whereRaw($integrado ? $integracao : "not ({$integracao})");
-        if (!$integrado) {
-            $query->union(
-                \DB::table('tblnegocioparcela')->select('codnegocio')->whereNull('inativo')
-            );
-        }
+        $qry->where(function ($w) use ($integrado, $integracao) {
+            $w->whereExists(function ($query) use ($integrado, $integracao) {
+                static::pagamentoDoNegocio($query);
+                $query->whereRaw($integrado ? $integracao : "not ({$integracao})");
+            });
+            if (!$integrado) {
+                $w->orWhereExists(function ($query) {
+                    static::parcelaDoNegocio($query);
+                });
+            }
+        });
     }
 }

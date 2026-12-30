@@ -7,6 +7,22 @@ use Illuminate\Http\Resources\Json\JsonResource as Resource;
 
 class NegocioListagemResource extends Resource
 {
+    // cadastros que a linha mostra: quem lista passa no with(), senao cada linha
+    // busca os seus no banco (TASK-398)
+    const RELACOES = [
+        'Pessoa:codpessoa,fantasia,codcidade',
+        'Pessoa.Cidade:codcidade,cidade,codestado',
+        'Pessoa.Cidade.Estado:codestado,sigla',
+        'NaturezaOperacao:codnaturezaoperacao,naturezaoperacao,financeiro',
+        'Operacao:codoperacao,operacao',
+        'NegocioStatus:codnegociostatus,negociostatus',
+        'EstoqueLocal:codestoquelocal,estoquelocal',
+        'PessoaVendedor:codpessoa,fantasia',
+        'Usuario:codusuario,usuario',
+        'Pdv:codpdv,apelido',
+        'Setor:codsetor,setor',
+    ];
+
     /**
      * Transform the resource into an array.
      *
@@ -15,7 +31,8 @@ class NegocioListagemResource extends Resource
      */
     public function toArray($request)
     {
-        $ret = parent::toArray($request);
+        // so os campos do negocio: o parent::toArray levaria os cadastros inteiros junto
+        $ret = $this->resource->attributesToArray();
         $ret['percentualdesconto'] = null;
         if ($ret['valordesconto'] > 0 && $ret['valorprodutos'] > 0) {
             $ret['percentualdesconto'] = ($ret['valordesconto'] / $ret['valorprodutos']) * 100;

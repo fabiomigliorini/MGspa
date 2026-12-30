@@ -305,10 +305,11 @@ class PdvController
 
     public function getNegocios(Request $request)
     {
-        $qry = Negocio::query();
+        $qry = Negocio::query()->with(NegocioListagemResource::RELACOES);
         PdvNegocioListagemService::filtrar($qry, $request->all());
+        PdvNegocioListagemService::continuar($qry, $request->all());
         $qry->orderBy('lancamento', 'desc')->orderBy('codnegocio', 'desc');
-        return NegocioListagemResource::collection($qry->paginate(100));
+        return NegocioListagemResource::collection($qry->simplePaginate(100));
     }
 
     // Relatorio de negocios do MGsis, com os filtros da listagem (TASK-189)
@@ -326,7 +327,8 @@ class PdvController
 
     public function getOrcamentos(Request $request)
     {
-        $qry = Negocio::where('codnegociostatus', 1)->where('uuid', 'ilike', "{$request->uuid}%");
+        $qry = Negocio::with(NegocioListagemResource::RELACOES)
+            ->where('codnegociostatus', 1)->where('uuid', 'ilike', "{$request->uuid}%");
         $qry->orderBy('lancamento', 'desc')->orderBy('codnegocio', 'desc');
         return NegocioListagemResource::collection($qry->limit(50)->get());
     }

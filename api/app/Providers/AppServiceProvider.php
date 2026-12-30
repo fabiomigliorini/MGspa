@@ -13,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // simplePaginate() em todas as listas, sem contar registros (TASK-398)
+        $this->app->bind(\Illuminate\Pagination\Paginator::class, \Mg\PaginadorSemTotal::class);
     }
 
     public function boot(): void

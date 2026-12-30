@@ -282,4 +282,6 @@ um `<q-card-section class="text-grey-7">` com o texto, ou `MgEmptyState`.
 - Lista em `q-card flat bordered` > `q-list separator`, no centro da página, com largura máxima.
 - A linha só navega para o detalhe (`:to`, `chevron_right`); as ações ficam no detalhe.
 - Filtros no painel lateral; vazio com `MgEmptyState`.
+- Sem total de registros ("100 de 2.934"), nem na tela nem no servidor: `simplePaginate()` na api e
+  `temMais(data)` de `@components/utils/paginacao.js` na tela (TASK-398; a regra está no CLAUDE.md).
 - FABs em `q-page-sticky`, com espaço no fim da lista para não cobrir o último registro.

@@ -64,10 +64,9 @@ class PdvNegocioListagemService
                     break;
                 case 'codmaquineta':
                     // negocio com algum pagamento (nao cancelado) na maquineta
-                    $qry->whereIn('codnegocio', function ($query) use ($valor) {
-                        $query->select('codnegocio')->from('tblpagamento')->whereNotNull('codnegocio')
-                            ->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)
-                            ->where('codmaquineta', $valor);
+                    $qry->whereExists(function ($query) use ($valor) {
+                        PdvNegocioPagamentoService::pagamentoDoNegocio($query);
+                        $query->where('codmaquineta', $valor);
                     });
                     break;
                 case 'forma':
@@ -79,10 +78,7 @@ class PdvNegocioListagemService
                         // se todos nao precisa fazer nenhum filtro
                         break;
                     }
-                    $integrado = ($valor[0] != 'Manual');
-                    $qry->whereIn('codnegocio', function ($query) use ($integrado) {
-                        PdvNegocioPagamentoService::filtroIntegracao($query, $integrado);
-                    });
+                    PdvNegocioPagamentoService::filtroIntegracao($qry, $valor[0] != 'Manual');
                     break;
                 case 'pdv':
                     break;
@@ -90,6 +86,19 @@ class PdvNegocioListagemService
                     break;
             }
         }
+    }
+
+    // a tela pede a continuacao a partir do ultimo negocio que ja mostrou, e nao pelo numero da
+    // pagina: venda nova durante a rolagem empurraria a pagina e repetiria negocio (TASK-398)
+    public static function continuar($qry, array $filtros): void
+    {
+        if (empty($filtros['apos_lancamento']) || empty($filtros['apos_codnegocio'])) {
+            return;
+        }
+        $qry->whereRaw('(lancamento, codnegocio) < (?, ?)', [
+            $filtros['apos_lancamento'],
+            $filtros['apos_codnegocio'],
+        ]);
     }
 
     // avista/aprazo como no MGsis (valoravista/valoraprazo > 0), m<meio> do
@@ -107,9 +116,7 @@ class PdvNegocioListagemService
                 $w->orWhere('valoraprazo', '>', 0);
             }
             if (!empty($especificas)) {
-                $w->orWhereIn('codnegocio', function ($query) use ($especificas) {
-                    PdvNegocioPagamentoService::filtroForma($query, $especificas);
-                });
+                PdvNegocioPagamentoService::filtroForma($w, $especificas);
             }
         });
     }

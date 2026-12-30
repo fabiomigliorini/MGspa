@@ -12,12 +12,7 @@ const sListagem = listagemStore()
 const scrollRef = ref(null)
 
 const onLoad = async (index, done) => {
-  await sListagem.getNegociosPaginacao()
-  if (sListagem.paginacao.current_page >= sListagem.paginacao.last_page) {
-    done(true)
-  } else {
-    done(false)
-  }
+  done(!(await sListagem.carregarMais()))
 }
 
 const inicializa = debounce(async () => {
@@ -116,10 +111,6 @@ const relatorio = () =>
         <MgEmptyState v-else-if="!sListagem.carregando" icon="shopping_cart">
           Nenhum negócio no período e filtros escolhidos.
         </MgEmptyState>
-
-        <div v-if="sListagem.negocios.length" class="text-caption text-grey q-mt-md text-center">
-          {{ sListagem.negocios.length }} de {{ sListagem.paginacao.total }}
-        </div>
 
         <template v-slot:loading>
           <div class="row justify-center q-my-md">

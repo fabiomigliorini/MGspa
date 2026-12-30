@@ -256,6 +256,21 @@ vira `:rules`. Fração errada é recusada, nunca arredondada. No servidor a rec
 na transmissão do negócio do PDV (`UnidadeMedidaService::fracaoRecusada`): o que vem de fora (NF de
 terceiro, pedido do Mercos) entra com a quantidade que veio (TASK-53).
 
+## Listagem — nunca contar nem mostrar o total
+
+**Nenhuma lista mostra "100 de 2.934.112", e o servidor não conta registros.** No Laravel é
+`simplePaginate()`, nunca `paginate()`: o `paginate()` faz um `count(*)` a cada página, e foi ele que
+derrubou a Lista de Negócios em dezembro. `->count()` só para mostrar quantos registros tem, também não.
+
+**Para saber se tem mais, compara o que veio com o que foi pedido:** pediu 50 e vieram 50, tem mais;
+vieram menos, acabou. É o `temMais(data)` de `@components/utils/paginacao.js`, que lê o `per_page` da
+resposta. O `last_page` que ainda vem no `meta` é só para aba aberta com a versão antiga: não usar.
+
+**A ordem da lista termina na chave primária** (`orderBy('vencimento')->orderBy('codtitulo')`): com
+empate, o banco pode repetir ou pular registro entre uma página e outra. **Filtro por tabela filha é
+`whereExists`**, nunca `whereIn` com subquery nem `union`, que leem a tabela filha inteira. É assim
+desde a **TASK-398** (30/12/2026): `paginate(`, `meta.total` ou `last_page` num diff é regressão.
+
 ## Axios — a instância mora em `src/services/api.js`, nunca no boot
 
 **Quem precisa do axios importa de `src/services/api`.** Ali nasce a instância de cada app:
