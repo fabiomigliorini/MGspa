@@ -125,13 +125,6 @@ function fecharJanela(aberto) {
   if (!aberto) indice.value = null
 }
 
-function abrirPrincipal() {
-  const i = lista.value.findIndex((img) => img.principal)
-  if (i >= 0) return abrir(i)
-  if (lista.value.length) return abrir(0)
-  if (props.podeEditar && props.incluir) adicionar()
-}
-
 const info = computed(() => {
   const img = aberta.value
   if (!img) return ''
@@ -238,7 +231,7 @@ async function salvarEditor(blob) {
   if (ok) editor.value = false
 }
 
-defineExpose({ abrirPrincipal, adicionar })
+defineExpose({ adicionar })
 </script>
 
 <template>

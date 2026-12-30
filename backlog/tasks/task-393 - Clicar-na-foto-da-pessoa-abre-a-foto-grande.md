@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-29 21:42'
-updated_date: '2026-12-29 23:34'
+updated_date: '2026-12-30 19:28'
 labels:
   - components
 dependencies: []
@@ -37,4 +37,6 @@ Técnico: components/midia/MgAvatarPessoa.vue ganha a prop semJanela e o q-dialo
 29/12, depois de ver a primeira versão: a janela passou a ser como o cartão do menu do usuário (MgUserMenu), com a foto (url.card) cobrindo o cartão inteiro e o nome (o link) na faixa cinza embaixo; sem foto, a inicial ao lado do nome, como no menu.
 
 Teste no Chrome sem tela, Pessoas do dev (29/12): cabeçalho da pessoa com e sem foto, nome na janela (fecha na própria pessoa, navega na lista), menu do usuário abre o menu, Alterado por abre a janela e o resto da linha segue abrindo a janela do usuário, lista de pessoas não navega ao clicar na foto, select de pessoa não escolhe ao clicar na foto. Sem aviso no console.
+
+30/12: saiu o abrirPrincipal que ficou sem uso (MgGaleria e MgGaleriaPessoa, com a ref da galeria).
 <!-- SECTION:NOTES:END -->

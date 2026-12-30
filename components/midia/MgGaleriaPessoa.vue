@@ -23,7 +23,6 @@ const props = defineProps({
 const $q = useQuasar()
 const avatar = useAvatarPessoaStore()
 
-const galeria = ref(null)
 const imagens = ref([])
 const pode = ref(false)
 const carregando = ref(false)
@@ -108,15 +107,11 @@ const ordenar = (ids) =>
 
 const excluir = (img) => chamar(api.post(url(`/${img.id}/inativo`)), { sucesso: 'Foto excluída.' })
 
-defineExpose({
-  carregar,
-  abrirPrincipal: () => galeria.value?.abrirPrincipal(),
-})
+defineExpose({ carregar })
 </script>
 
 <template>
   <MgGaleria
-    ref="galeria"
     :imagens="imagens"
     :pode-editar="pode"
     :retrato="fisica"
