@@ -81,7 +81,7 @@ class TituloAgrupamentoService
           ->orderBy('tbltituloagrupamento.criacao', 'desc')
           ->orderBy('tbltituloagrupamento.codtituloagrupamento', 'desc');
 
-        return $q->paginate(50);
+        return $q->simplePaginate(50);
     }
 
     public static function carregar(int $id): TituloAgrupamento

@@ -26,7 +26,7 @@ onMounted(() => {
 
 <template>
   <q-page>
-    <q-infinite-scroll @load="carregarMais" :offset="250">
+    <q-infinite-scroll @load="carregarMais" :offset="250" :disable="!store.hasMore">
       <div class="q-pa-md" style="max-width: 1086px; margin: auto">
         <q-list v-if="store.items.length > 0" bordered separator class="bg-white rounded-borders">
           <q-item
@@ -76,10 +76,6 @@ onMounted(() => {
 
         <div v-else-if="!store.loading" class="text-center text-grey q-pa-xl">
           Nenhum agrupamento encontrado
-        </div>
-
-        <div v-if="store.items.length" class="text-caption text-grey q-mt-md text-center">
-          {{ store.items.length }} de {{ store.total }} agrupamento(s)
         </div>
       </div>
 
