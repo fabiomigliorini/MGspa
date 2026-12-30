@@ -97,8 +97,11 @@ class ContingenciaService
      * Ultimas N conversas de emissao da empresa (todas as filiais somadas).
      *
      * Agrega por EMPRESA e nao por filial porque e la que mora o modoemissaonfce, todas as
-     * filiais falam com a mesma SEFAZ e juntar da mais amostras. O indice
-     * (codfilial, criacao desc, codsefazcomunicacao desc) mantem isso sub-milissegundo.
+     * filiais falam com a mesma SEFAZ e juntar da mais amostras.
+     *
+     * O lateral pega as ultimas N de cada filial pelo indice (codfilial, criacao desc,
+     * codsefazcomunicacao desc) e dai tira as N da empresa. Com um join simples o banco nao
+     * usa o indice (a ordem e por filial) e le a tabela inteira a cada nota emitida (TASK-395).
      */
     protected static function janela(Empresa $empresa, int $limite)
     {
@@ -107,12 +110,18 @@ class ContingenciaService
                 count(*) as total,
                 count(*) filter (where not sucesso or duracaoms > :toleranciams) as ruins
             from (
-                select c.sucesso, c.duracaoms
-                from tblsefazcomunicacao c
-                inner join tblfilial f on (f.codfilial = c.codfilial)
+                select u.sucesso, u.duracaoms
+                from tblfilial f
+                cross join lateral (
+                    select c.sucesso, c.duracaoms, c.criacao, c.codsefazcomunicacao
+                    from tblsefazcomunicacao c
+                    where c.codfilial = f.codfilial
+                    and c.operacao in ('enviaLote', 'consultaChave')
+                    order by c.criacao desc, c.codsefazcomunicacao desc
+                    limit {$limite}
+                ) u
                 where f.codempresa = :codempresa
-                and c.operacao in ('enviaLote', 'consultaChave')
-                order by c.criacao desc, c.codsefazcomunicacao desc
+                order by u.criacao desc, u.codsefazcomunicacao desc
                 limit {$limite}
             ) t
         ";
