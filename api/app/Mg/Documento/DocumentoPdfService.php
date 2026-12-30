@@ -104,6 +104,8 @@ class DocumentoPdfService
                 'aparelho' => $a->aparelho,
                 'desenho' => $a->assinatura ? base64_encode($a->assinatura) : null,
                 'semelhanca' => $selfie?->semelhanca,
+                // a nota só se lê junto do modelo que a mediu (TASK-396)
+                'modelorosto' => $selfie?->modelorosto,
                 'foto' => $foto,
                 'selfie' => $selfie?->confirmado,
             ];

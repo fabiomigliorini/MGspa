@@ -4,14 +4,13 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { formataData } from '@components/formatters'
-import { lerRosto } from '@components/midia/rosto'
 import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 import { documentoStore, COR_SITUACAO, ICONE_SITUACAO } from 'src/stores/documento'
 
 // Os documentos que a pessoa assina (TASK-337, doc-11) e o termo de adesão: quem não assinou
 // ganha o aviso e o botão de emitir o termo, pela FDF, com o modelo das integrações. O termo traz
-// o uso do rosto: sem ele, nenhuma foto vira rosto. Ele imprime a foto principal, e o botão confere
-// antes, com a Human, que ela tem um rosto só e legível; sem foto, ou com a foto fora de 3:4, o
+// o uso do rosto: sem ele, nenhuma foto vira rosto. Ele imprime a foto principal, e o servidor
+// confere ao emitir que ela tem rosto legível (TASK-396); sem foto, ou com a foto fora de 3:4, o
 // botão fica desabilitado com o motivo. O menor de 18 anos (pela data de nascimento)
 // ganha o alerta e o botão de emitir a autorização do responsável legal, até ela estar assinada.
 // É só alerta: não bloqueia o termo nem o rosto.
@@ -30,7 +29,6 @@ const documentos = ref([])
 const idade = ref(null)
 // a foto principal: { codpessoamidia, url, retrato }
 const foto = ref(null)
-const conferindo = ref(false)
 
 // o motivo de o termo não poder sair agora, ou nulo
 const semTermo = computed(() => {
@@ -72,16 +70,6 @@ const emitirTermo = () => {
       'gira nem corta.',
     cancel: true,
   }).onOk(async () => {
-    conferindo.value = true
-    try {
-      const r = await lerRosto(foto.value.url)
-      if (r.motivo) {
-        $q.notify({ color: 'red-5', message: r.motivo + ' Troque a foto principal no card Fotos.' })
-        return
-      }
-    } finally {
-      conferindo.value = false
-    }
     const documento = await sDocumento.emitirTermo(props.codpessoa, foto.value.codpessoamidia)
     if (documento) {
       router.push({ name: 'documento', params: { coddocumento: documento.coddocumento } })
@@ -131,7 +119,7 @@ onMounted(carregar)
           color="grey-7"
           icon="history_edu"
           :disable="!!semTermo"
-          :loading="salvando || conferindo"
+          :loading="salvando"
           @click="emitirTermo()"
         />
         <q-tooltip>{{ semTermo || 'Emitir o termo de adesão' }}</q-tooltip>

@@ -7,6 +7,7 @@ use Mg\Midia\Midia;
 use Mg\Midia\MidiaService;
 use Mg\Midia\MidiaTamanho;
 use Mg\Midia\MidiaTipo;
+use Mg\Rosto\InsightFaceService;
 use Mg\Usuario\Autorizador;
 
 /**
@@ -117,31 +118,24 @@ class PessoaMidiaService
     }
 
     /**
-     * A assinatura do rosto no formato do real[] do Postgres. Recusa a que
-     * nao veio da Human: 1024 numeros de norma 1. Tambem a da confirmacao com
-     * selfie (RostoConfirmacaoService).
+     * A assinatura do rosto da foto, lida pelo InsightFace Server no original guardado (TASK-396):
+     * sem prova de vida, porque é a foto que o RH tirou (às vezes recortada bem justa no rosto).
+     * Com mais de um rosto na foto, vale o maior; sem rosto, recusa.
      */
-    public static function assinaturaPg(array $assinatura, string $modelo): string
+    public static function assinaturaRosto(PessoaMidia $pm): array
     {
-        $soma = 0;
-        foreach ($assinatura as $v) {
-            if (!is_numeric($v) || !is_finite((float) $v)) {
-                abort(422, 'Assinatura do rosto inválida.');
-            }
-            $soma += $v * $v;
-        }
-        if (count($assinatura) !== 1024 || abs(sqrt($soma) - 1) > 0.01 || $modelo === '' || strlen($modelo) > 30) {
-            abort(422, 'Assinatura do rosto inválida.');
-        }
-        return '{' . implode(',', array_map(fn ($v) => (string) (float) $v, $assinatura)) . '}';
+        $midia = $pm->Midia;
+        abort_unless($midia, 422, 'A foto não foi encontrada.');
+        return InsightFaceService::lerArquivo(MidiaService::caminhoOriginal($midia))['assinatura'];
     }
 
     /**
      * Marca a foto como rosto, ao anexar o papel do termo de adesao (DocumentoIntegracaoService::
      * rostoDoTermo): so pessoa fisica, com o termo assinado (o uso do rosto esta nele, doc-11). O
-     * rosto e' uma foto so: sai das outras antes (o indice unico tambem garante).
+     * rosto e' uma foto so: sai das outras antes (o indice unico tambem garante). A assinatura
+     * vem de quem ja leu a foto (assinaturaRosto); sem ela, le aqui.
      */
-    public static function marcarRosto(PessoaMidia $pm, array $assinatura, string $modelo): void
+    public static function marcarRosto(PessoaMidia $pm, ?array $assinatura = null): void
     {
         $pessoa = $pm->Pessoa;
         if (!$pessoa->fisica) {
@@ -150,11 +144,11 @@ class PessoaMidiaService
         if (!DocumentoIntegracaoService::temTermo($pessoa->codpessoa)) {
             abort(422, 'Sem o termo de adesão assinado, a foto não vira rosto. Emita o termo no card Documentos.');
         }
-        $vetor = static::assinaturaPg($assinatura, $modelo);
+        $vetor = InsightFaceService::vetor($assinatura ?? static::assinaturaRosto($pm));
         static::tirarRostos($pessoa->codpessoa);
         $pm->update([
             'assinaturarosto' => $vetor,
-            'modelorosto' => $modelo,
+            'modelorosto' => InsightFaceService::MODELO,
         ]);
     }
 

@@ -1,38 +1,33 @@
 // O desafio da selfie, na câmera da frente: olhar de frente, os gestos que o servidor sorteou
-// (um de cada vez, na ordem) e olhar de frente de novo. A Human confere cada passo aqui; no fim,
-// a assinatura do rosto vai para o servidor, que compara com o rosto da galeria da pessoa. Quem
-// assina documento manda junto a foto do fim, que vai para o PDF como prova, com ou sem rosto
-// marcado na galeria. Os limites são os do ponto e do PDV (components/midia/MgDesafioRosto.vue).
+// (um de cada vez, na ordem) e olhar de frente de novo. Quem confere é o servidor (TASK-396): a
+// cada passo a tela manda uma foto, e o servidor lê o rosto, a prova de vida e o gesto e diz o
+// próximo passo (ou o que faltou). A Human daqui só guia a pessoa (o rosto no tamanho e no lugar
+// certos, o gesto feito) para mandar a foto na hora certa. A foto do fim vai para o PDF como
+// prova. É o mesmo desafio do ponto e do PDV (components/midia/MgDesafioRosto.vue).
 import type { Ref } from 'vue'
 
-export type Gesto = 'piscar' | 'esquerda' | 'direita' | 'cima'
-export type EstadoDesafio = 'carregando' | 'frente' | 'gesto' | 'final' | 'conferindo' | 'confirmado' | 'erro'
+export type EstadoDesafio = 'carregando' | 'lendo' | 'enviando' | 'confirmado' | 'erro'
 
-const REAL_MIN = 0.5 // antispoof: rosto de verdade, não foto de foto
-const VIVO_MIN = 0.5 // prova de vida
-const FRENTE_MAX = 0.12 // de frente: o nariz quase no meio dos olhos
-const VIRADA_MIN = 0.15 // virar o rosto: uns 25 graus
-const LEVANTAR_MIN = 0.1 // levantar a cabeça: uns 15 graus
-const FECHADO = 0.7 // piscar: os olhos abaixo de 70% da maior abertura vista no passo…
-const ABERTO = 0.8 // …e abertos de novo
-const MESMO_ROSTO = 0.55 // o rosto do fim é o mesmo do começo (a régua do servidor)
 const TEMPO_GESTO = 20000
-
-export const PASSOS: Record<Gesto, { icone: string, texto: string, curto: string }> = {
-  piscar: { icone: 'i-lucide-eye-off', texto: 'Pisque os olhos devagar', curto: 'Piscar' },
-  esquerda: { icone: 'i-lucide-arrow-left', texto: 'Vire o rosto para a sua esquerda', curto: 'Esquerda' },
-  direita: { icone: 'i-lucide-arrow-right', texto: 'Vire o rosto para a sua direita', curto: 'Direita' },
-  cima: { icone: 'i-lucide-arrow-up', texto: 'Levante a cabeça', curto: 'Levantar' }
-}
+// a foto que o servidor recusou: espera um pouco antes da próxima, para a pessoa ler a dica
+const PAUSA_RECUSA = 1000
 
 interface Opcoes {
   video: Readonly<Ref<HTMLVideoElement | null>>
   codigo: () => string
   gestos: () => string[]
-  foto: boolean
   aoConfirmar: () => void
   // o código de 2 minutos venceu: quem chamou pede outro
   aoVencer: () => void
+}
+
+// o que o servidor responde a cada foto
+interface RespostaQuadro {
+  confirmado?: boolean
+  passo?: string | null
+  mensagem?: string | null
+  situacao?: string
+  message?: string
 }
 
 const espera = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -41,6 +36,7 @@ export function useDesafioRosto(o: Opcoes) {
   const { $api } = useNuxtApp()
 
   const estado = ref<EstadoDesafio>('carregando')
+  // o passo de agora em passos: 0 é a frente, depois os gestos, e o último é a frente de novo
   const indice = ref(0)
   const dica = ref('')
   const mensagem = ref('')
@@ -49,14 +45,13 @@ export function useDesafioRosto(o: Opcoes) {
 
   let stream: MediaStream | null = null
   let rodando = false
+  // as medidas da foto de frente que o servidor aceitou: os gestos se medem contra ela
   let base: MedidasRosto | null = null
-  let assinaturaInicio: number[] | null = null
-  let inicioGesto = 0
-  let fechou = false
-  // a maior abertura dos olhos no passo do piscar: a régua dele, medida com o modelo dos olhos
-  let aberto = 0
+  let inicioPasso = 0
+  let pausaAte = 0
 
-  const gestoAtual = computed(() => o.gestos()[indice.value])
+  const passos = computed(() => ['frente', ...o.gestos(), 'final'])
+  const passoAtual = computed(() => passos.value[indice.value] ?? 'frente')
 
   function falhar(texto: string, final = false) {
     estado.value = 'erro'
@@ -64,42 +59,19 @@ export function useDesafioRosto(o: Opcoes) {
     semVolta.value = final
   }
 
+  function irPara(i: number) {
+    indice.value = i
+    inicioPasso = Date.now()
+    estado.value = 'lendo'
+  }
+
   function recomecar() {
     base = null
-    assinaturaInicio = null
-    fechou = false
-    aberto = 0
-    indice.value = 0
     dica.value = ''
     mensagem.value = ''
     semVolta.value = false
-    estado.value = 'frente'
-  }
-
-  function comecarGesto() {
-    fechou = false
-    aberto = 0
-    dica.value = ''
-    inicioGesto = Date.now()
-    estado.value = 'gesto'
-  }
-
-  function cumpriu(gesto: string | undefined, m: MedidasRosto): boolean {
-    if (!base) return false
-    switch (gesto) {
-      case 'piscar':
-        aberto = Math.max(aberto, m.olhos)
-        if (m.olhos < aberto * FECHADO) fechou = true
-        return fechou && m.olhos > aberto * ABERTO
-      case 'esquerda':
-        return m.virada - base.virada >= VIRADA_MIN
-      case 'direita':
-        return base.virada - m.virada >= VIRADA_MIN
-      case 'cima':
-        return base.inclinacao - m.inclinacao >= LEVANTAR_MIN
-      default:
-        return false
-    }
+    pausaAte = 0
+    irPara(0)
   }
 
   async function ligarCamera(): Promise<boolean> {
@@ -132,30 +104,67 @@ export function useDesafioRosto(o: Opcoes) {
     stream = null
   }
 
-  // o quadro da câmera como JPEG, sem o espelho da tela
-  function fotografar(video: HTMLVideoElement): string | undefined {
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    canvas.getContext('2d')?.drawImage(video, 0, 0)
-    return canvas.toDataURL('image/jpeg', 0.85)
-  }
-
-  async function conferir(assinatura: number[], video: HTMLVideoElement) {
-    const foto = o.foto ? fotografar(video) : undefined
-    estado.value = 'conferindo'
-    try {
-      await $api(`v1/rosto/confirmacao/${o.codigo()}/desafio`, {
-        method: 'POST',
-        body: { assinatura, modelo: MODELO_ROSTO, foto }
-      })
+  // o que o servidor disse da foto: confirmado, o próximo passo, ou o que faltou nela
+  async function responder(dados: RespostaQuadro, passo: string, medidas: MedidasRosto | null) {
+    if (dados.confirmado) {
       estado.value = 'confirmado'
+      dica.value = ''
       await espera(700)
       o.aoConfirmar()
+      return
+    }
+    if (dados.situacao === 'recusado') {
+      falhar(dados.mensagem || 'O rosto não conferiu.', true)
+      return
+    }
+    if (dados.mensagem) {
+      // o servidor manda começar de novo (o rosto mudou, a prova de vida não passou) ou repetir
+      // o passo (o gesto ainda pequeno, o rosto perto demais)
+      dica.value = dados.mensagem
+      pausaAte = Date.now() + PAUSA_RECUSA
+      if (dados.passo === 'frente') {
+        base = null
+        irPara(0)
+      } else {
+        estado.value = 'lendo'
+      }
+      return
+    }
+    if (passo === 'frente') base = medidas
+    dica.value = ''
+    irPara(Math.max(0, passos.value.indexOf(dados.passo ?? '')))
+  }
+
+  // a foto do passo vai para o servidor conferir
+  async function enviar(video: HTMLVideoElement, passo: string, medidas: MedidasRosto | null) {
+    estado.value = 'enviando'
+    const foto = await fotografar(video)
+    if (!foto) {
+      estado.value = 'lendo'
+      return
+    }
+    const corpo = new FormData()
+    corpo.append('passo', passo)
+    corpo.append('foto', foto, 'selfie.jpg')
+    try {
+      const dados = await $api<RespostaQuadro>(`v1/rosto/confirmacao/${o.codigo()}/quadro`, {
+        method: 'POST',
+        body: corpo
+      })
+      await responder(dados, passo, medidas)
     } catch (erro) {
-      const e = erro as { statusCode?: number, data?: { message?: string, mensagem?: string, situacao?: string } } | null
+      const e = erro as { statusCode?: number, data?: RespostaQuadro } | null
       const dados = e?.data ?? {}
       switch (e?.statusCode) {
+        case 422:
+          if ('confirmado' in dados) {
+            // a foto que não deu: a mensagem e o que fazer
+            await responder(dados, passo, medidas)
+          } else {
+            // recusado pelas tentativas, fotos demais para o código, aplicativo antigo
+            falhar(dados.message || 'O rosto não conferiu.', true)
+          }
+          break
         case 409:
           // já conferida (o mesmo pedido duas vezes): vale
           estado.value = 'confirmado'
@@ -168,75 +177,44 @@ export function useDesafioRosto(o: Opcoes) {
         case 404:
           falhar(dados.message || 'Este código não existe.', true)
           break
-        case 422:
-          falhar(dados.mensagem || dados.message || 'O rosto não conferiu.', dados.situacao === 'recusado')
-          break
         default:
-          falhar('Não consegui falar com o servidor. Tente de novo.')
+          falhar(dados.message || 'Não consegui falar com o servidor. Tente de novo.')
       }
     }
   }
 
-  // um quadro da câmera, conforme o passo
+  // um quadro da câmera: a foto vai quando o rosto está bom e o passo, feito
   async function ler() {
     const video = o.video.value
-    if (!video) return
-    if (estado.value === 'frente' || estado.value === 'final') {
-      const r = await assinaturaDoRosto(video)
-      if (estado.value !== 'frente' && estado.value !== 'final') return
-      if (r.rostos === 0) {
-        dica.value = 'Não estou vendo o rosto'
-        return
-      }
-      if (r.rostos > 1) {
-        dica.value = 'Só você na frente da câmera'
-        return
-      }
-      if (!r.assinatura || !r.medidas || r.real < REAL_MIN || r.vivo < VIVO_MIN) {
-        dica.value = 'Aproxime o rosto e procure um lugar com luz'
-        return
-      }
-      if (Math.abs(r.medidas.virada) > FRENTE_MAX) {
-        dica.value = 'Olhe bem de frente'
-        return
-      }
-      if (estado.value === 'frente') {
-        base = r.medidas
-        assinaturaInicio = r.assinatura
-        indice.value = 0
-        comecarGesto()
-        return
-      }
-      if (semelhancaRosto(assinaturaInicio, r.assinatura) < MESMO_ROSTO) {
-        falhar('O rosto mudou no meio. Vamos de novo.')
-        return
-      }
-      await conferir(r.assinatura, video)
+    if (!video || estado.value !== 'lendo' || Date.now() < pausaAte) return
+    const passo = passoAtual.value
+    const gesto = passo !== 'frente' && passo !== 'final'
+    if (gesto && Date.now() - inicioPasso > TEMPO_GESTO) {
+      falhar('Não percebi o gesto. Vamos de novo.')
       return
     }
-    if (estado.value === 'gesto') {
-      if (Date.now() - inicioGesto > TEMPO_GESTO) {
-        falhar('Não percebi o gesto. Vamos de novo.')
-        return
-      }
-      const r = await medirRosto(video, { olhos: gestoAtual.value === 'piscar' })
-      if (estado.value !== 'gesto') return
-      if (r.rostos > 1) {
-        falhar('Apareceu outro rosto. Vamos de novo.')
-        return
-      }
-      // virando, a Human pode perder o rosto por um instante: espera o próximo quadro
-      if (!r.medidas) return
-      if (cumpriu(gestoAtual.value, r.medidas)) {
-        if (indice.value + 1 < o.gestos().length) {
-          indice.value++
-          comecarGesto()
-        } else {
-          dica.value = ''
-          estado.value = 'final'
-        }
-      }
+    const r = await medirRosto(video)
+    if (estado.value !== 'lendo' || passoAtual.value !== passo) return
+    if (r.rostos === 0) {
+      // virando, a Human pode perder o rosto por um instante: no gesto, espera o próximo quadro
+      if (!gesto) dica.value = 'Não estou vendo o rosto'
+      return
     }
+    if (r.rostos > 1) {
+      dica.value = 'Só você na frente da câmera'
+      return
+    }
+    if (r.enquadramento) {
+      dica.value = r.enquadramento
+      return
+    }
+    if (!r.medidas) return
+    if (!gesto && !deFrente(r.medidas)) {
+      dica.value = 'Olhe bem de frente'
+      return
+    }
+    if (gesto && !cumpriuGesto(passo, base, r.medidas)) return
+    await enviar(video, passo, r.medidas)
   }
 
   async function rodar() {
@@ -246,21 +224,18 @@ export function useDesafioRosto(o: Opcoes) {
       } catch (erro) {
         console.error(erro)
       }
-      await espera(estado.value === 'gesto' ? 30 : 150)
+      await espera(estado.value === 'lendo' && indice.value > 0 ? 30 : 150)
     }
   }
 
-  // o passo i já passou
-  function feito(i: number): boolean {
-    return ['final', 'conferindo', 'confirmado'].includes(estado.value)
-      || (estado.value === 'gesto' && i < indice.value)
-  }
+  // o gesto i (0 é o primeiro) já passou; é o de agora
+  const feito = (i: number) => estado.value === 'confirmado' || indice.value > i + 1
+  const agora = (i: number) => estado.value !== 'confirmado' && indice.value === i + 1
 
   onMounted(async () => {
     rodando = true
     try {
       await carregarHuman()
-      await carregarOlhos()
     } catch {
       falhar('Não consegui carregar o reconhecimento do rosto. Confira a internet.', true)
       return
@@ -280,5 +255,5 @@ export function useDesafioRosto(o: Opcoes) {
     if (stream) recomecar()
   })
 
-  return { estado, indice, dica, mensagem, semVolta, gestoAtual, feito, recomecar }
+  return { estado, passoAtual, dica, mensagem, semVolta, feito, agora, recomecar }
 }

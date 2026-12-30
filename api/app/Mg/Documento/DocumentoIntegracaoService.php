@@ -3,8 +3,10 @@
 namespace Mg\Documento;
 
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Mg\Pessoa\Pessoa;
+use Mg\Pessoa\PessoaMidia;
 use Mg\Pessoa\PessoaMidiaService;
 use Mg\Ponto\PontoAejService;
 
@@ -225,37 +227,40 @@ class DocumentoIntegracaoService
     }
 
     /**
-     * O papel do termo de adesão só entra com o rosto da foto impressa, que a tela leu dela: o
-     * rosto não se marca em outro lugar. Confere antes de guardar o arquivo.
+     * O papel do termo de adesão só entra com o rosto da foto impressa: o reconhecimento facial
+     * lê a foto antes de guardar o arquivo (TASK-396), e o rosto não se marca em outro lugar.
+     * Devolve a assinatura do rosto para rostoDoTermo (nula quando não é o termo).
      */
-    public static function recusaPapelSemRosto(Documento $documento, ?array $rosto): void
+    public static function recusaPapelSemRosto(Documento $documento): ?array
     {
         if ($documento->integracao !== static::TERMO_ADESAO) {
-            return;
+            return null;
         }
+        $pm = static::fotoImpressa($documento);
         abort_unless(
-            $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->exists(),
+            $pm,
             422,
             'Este termo saiu sem a foto do rosto: cancele e emita outro, que sai com a foto.'
         );
-        abort_if(
-            empty($rosto['assinatura']) || empty($rosto['modelo']),
-            422,
-            'Não consegui ler o rosto da foto do termo: tente anexar de novo.'
-        );
+        return PessoaMidiaService::assinaturaRosto($pm);
     }
 
     /**
-     * Anexado o papel do termo de adesão (recusaPapelSemRosto já conferiu): a foto impressa nele
-     * vira o rosto, com a assinatura do rosto que a tela leu dela.
+     * Anexado o papel do termo de adesão (recusaPapelSemRosto já leu o rosto): a foto impressa
+     * nele vira o rosto.
      */
-    public static function rostoDoTermo(Documento $documento, ?array $rosto): void
+    public static function rostoDoTermo(Documento $documento, ?array $assinatura): void
     {
         if ($documento->integracao !== static::TERMO_ADESAO) {
             return;
         }
-        $pm = $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->first()->PessoaMidia;
-        PessoaMidiaService::marcarRosto($pm, $rosto['assinatura'], (string) $rosto['modelo']);
+        PessoaMidiaService::marcarRosto(static::fotoImpressa($documento), $assinatura);
+    }
+
+    /** A foto impressa no termo (a da pessoa que assina), ou nula. */
+    private static function fotoImpressa(Documento $documento): ?PessoaMidia
+    {
+        return $documento->DocumentoAssinaturaS()->whereNotNull('codpessoamidia')->first()?->PessoaMidia;
     }
 
     /** A idade da pessoa hoje, pela data de nascimento do cadastro; nula sem ela. */
@@ -311,6 +316,19 @@ class DocumentoIntegracaoService
             422,
             'Falta escolher o modelo do termo de adesão em Integrações dos documentos.'
         );
+        // a foto impressa vira o rosto quando o papel voltar assinado: o rosto tem que estar
+        // nela (o reconhecimento facial confere agora, para não perder o papel depois)
+        if ($codpessoamidia) {
+            $pm = PessoaMidia::where('codpessoa', $codpessoa)->findOrFail($codpessoamidia);
+            try {
+                PessoaMidiaService::assinaturaRosto($pm);
+            } catch (HttpResponseException $e) {
+                if (($e->getResponse()->getData(true)['motivo'] ?? null) === 'semrosto') {
+                    abort(422, 'Não achei rosto na foto principal. Troque a foto principal no card Fotos.');
+                }
+                throw $e;
+            }
+        }
         return DocumentoService::emitir(
             PontoAejService::FILIAL_DESENVOLVEDORA,
             $coddocumentomodelo,

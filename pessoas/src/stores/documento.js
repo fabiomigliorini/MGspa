@@ -172,15 +172,14 @@ export const documentoStore = defineStore('documento', {
       }
     },
 
-    // À mão: o RH anexa o papel assinado e digitalizado, e o documento conclui
-    // no termo de adesão, rosto = { assinatura, modelo } da foto impressa, que vira o rosto
-    async anexarPapel(coddocumento, arquivo, rosto = null) {
+    // À mão: o RH anexa o papel assinado e digitalizado, e o documento conclui (no termo de
+    // adesão, a foto impressa vira o rosto: o servidor lê o rosto dela, TASK-396)
+    async anexarPapel(coddocumento, arquivo) {
       if (this.salvando) return false
       this.salvando = true
       try {
         const dados = new FormData()
         dados.append('arquivo', arquivo)
-        if (rosto) dados.append('rosto', JSON.stringify(rosto))
         const ret = await api.post('v1/documento/' + coddocumento + '/papel', dados, {
           headers: { 'Content-Type': 'multipart/form-data' },
           timeout: 60000,

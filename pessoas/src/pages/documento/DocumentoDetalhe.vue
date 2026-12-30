@@ -8,7 +8,6 @@ import MgInput from '@components/MgInput.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgUpload from '@components/midia/MgUpload.vue'
 import { formataData, formataHora, formataTimestamp, formataCodigo } from '@components/formatters'
-import { MODELO, lerRosto } from '@components/midia/rosto'
 import {
   documentoStore,
   copiarMensagemAssinatura,
@@ -20,8 +19,8 @@ import {
 // O documento emitido (TASK-337): quem assina, com o link e o QR code de quem falta, o texto
 // congelado na emissão, o PDF e o cancelar. À mão: imprimir e anexar o papel assinado; a foto do
 // papel passa antes pelo editor da galeria, para cortar as bordas e endireitar (o PDF vai
-// direto). No termo de adesão, anexar lê o rosto da foto impressa, que vira o rosto da pessoa;
-// sem conseguir ler, o papel não entra e avisa para tentar de novo (a galeria não marca rosto).
+// direto). No termo de adesão, a foto impressa vira o rosto da pessoa: o servidor lê o rosto
+// dela ao anexar (TASK-396) e, sem conseguir, o papel não entra (a galeria não marca rosto).
 
 const $q = useQuasar()
 const route = useRoute()
@@ -55,7 +54,6 @@ const qr = ref(null)
 
 const seletor = ref(null)
 const arquivoPapel = ref(null)
-const conferindo = ref(false)
 
 const escolherPapel = () => seletor.value.pickFiles()
 
@@ -83,23 +81,7 @@ const anexarPapel = (f) => {
       'Se estiver errado, cancele e emita outro.',
     cancel: true,
   }).onOk(async () => {
-    // o termo sem a foto (emitido antes dela) vai sem o rosto, e a API diz o que fazer
-    const foto = pessoas.value.find((a) => a.foto)?.foto
-    let rosto = null
-    if (documento.value.integracao === 'termo-adesao' && foto) {
-      conferindo.value = true
-      try {
-        const r = await lerRosto(foto)
-        if (r.motivo) {
-          $q.notify({ color: 'red-5', message: `${r.motivo} Tente anexar de novo.` })
-          return
-        }
-        rosto = { assinatura: r.assinatura, modelo: MODELO }
-      } finally {
-        conferindo.value = false
-      }
-    }
-    if (await sDocumento.anexarPapel(coddocumento.value, f, rosto)) editorPapel.value = false
+    if (await sDocumento.anexarPapel(coddocumento.value, f)) editorPapel.value = false
   })
 }
 
@@ -333,7 +315,7 @@ onMounted(carregar)
                           size="sm"
                           color="grey-7"
                           icon="upload_file"
-                          :loading="salvando || conferindo"
+                          :loading="salvando"
                           @click="escolherPapel()"
                         >
                           <q-tooltip>Anexar o papel assinado</q-tooltip>
@@ -505,7 +487,7 @@ onMounted(carregar)
     titulo="Papel assinado"
     proporcao-inicial="livre"
     :cobertura="1"
-    :salvando="salvando || conferindo"
+    :salvando="salvando"
     @salvar="papelCortado"
   />
 

@@ -3,10 +3,13 @@
 namespace Mg\Ponto;
 
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Mg\Midia\Midia;
 use Mg\Midia\MidiaService;
 use Mg\Midia\MidiaTamanho;
@@ -15,42 +18,50 @@ use Mg\Ocorrencia\OcorrenciaService;
 use Mg\Pdv\Pdv;
 use Mg\Documento\DocumentoIntegracaoService;
 use Mg\Ponto\Mail\ComprovantePontoMail;
+use Mg\Rosto\InsightFaceService;
+use Mg\Rosto\RostoGestoService;
 use Mg\Usuario\Usuario;
 
 /**
  * Bater o ponto no aparelho da loja (TASK-313): um dispositivo do PDV em modo
- * quiosque, o coletor do REP-P. A Human, no navegador do aparelho, gera a assinatura
- * do rosto de quem está na câmera; aqui ela se compara com os rostos marcados na
- * galeria (tblpessoamidia.assinaturarosto) dos colaboradores que batem ponto.
+ * quiosque, o coletor do REP-P. O aparelho manda a foto da câmera; o InsightFace Server
+ * lê o rosto, confere a prova de vida e gera a assinatura (TASK-396), que aqui se compara
+ * com os rostos marcados na galeria (tblpessoamidia.assinaturarosto) dos colaboradores
+ * que batem ponto. O aparelho não manda assinatura nenhuma: só fotos.
  *
- * Reconhecido, o colaborador confirma e bate: a foto serve só para reconhecer e não
- * fica. Não reconhecido, bate com o usuário e a senha do sistema: a foto fica na
- * batida e vira uma ocorrência para o RH conferir. A batida nunca é recusada por
- * horário nem precisa de autorização (Portaria 671, art. 74). A hora é a do servidor.
+ * Reconhecido, o servidor sorteia um gesto; a pessoa confirma o nome, faz o gesto, o
+ * servidor confere o gesto numa foto nova (mesma pessoa, viva, a cabeça virada para o
+ * lado pedido) e só então a batida entra, pelo desafio de uso único. As fotos servem só
+ * para reconhecer e não ficam; cada tentativa deixa os números na tblbatidatentativa.
+ * Não reconhecido, bate com o usuário e a senha do sistema: a foto fica na batida e vira
+ * uma ocorrência para o RH conferir. A batida nunca é recusada por horário nem precisa
+ * de autorização (Portaria 671, art. 74). A hora é a do servidor.
  */
 class PontoAparelhoService
 {
     /**
-     * Semelhança mínima (cosseno entre as assinaturas de norma 1) para conferir o rosto
-     * de uma pessoa já sabida: a batida do rosto reconhecido e a selfie (TASK-320).
+     * Semelhança mínima (cosseno entre as assinaturas de norma 1) para conferir o rosto de uma
+     * pessoa já sabida: a selfie dos documentos (TASK-320).
      */
-    const SEMELHANCA_MINIMA = 0.55;
+    const SEMELHANCA_MINIMA = 0.45;
 
     /**
-     * Para dizer quem é entre todos (reconhecer), o mais parecido passa deste mínimo e
-     * fica esta distância à frente do segundo colocado; senão, não reconhece e a pessoa
-     * bate com usuário e senha (TASK-368). Na produção, em 24/12/2026, fotos de pessoas
-     * diferentes chegaram a 0,707, a mais parecida de cada uma ficou em 0,60 na mediana
-     * com o segundo colocado a 0,025 dela, e a selfie da própria pessoa deu 0,77 na
-     * mediana. Só com o 0,55, o aparelho mostrava o nome de outra pessoa.
+     * Para dizer quem é entre todos (reconhecer), o mais parecido passa deste mínimo e fica
+     * esta distância à frente do segundo colocado; senão, não reconhece e a pessoa bate com
+     * usuário e senha. Com o w600k_r50, nas fotos da produção (TASK-396), a pessoa certa ficou
+     * no mínimo em 0,57 e a errada no máximo em 0,35: nenhum nome errado de 0,40 a 0,50.
      */
-    const SEMELHANCA_RECONHECER = 0.60;
-    const DISTANCIA_SEGUNDO = 0.09;
+    const SEMELHANCA_RECONHECER = 0.45;
+    const DISTANCIA_SEGUNDO = 0.10;
 
     /** Toque repetido no mesmo aparelho dentro deste tempo devolve a mesma batida. */
     const SEGUNDOS_REPETIDA = 30;
 
-    const TAMANHO_ASSINATURA = 1024;
+    /** O desafio do gesto: quanto tempo vale depois do reconhecimento e quantas fotos aceita. */
+    const SEGUNDOS_DESAFIO = 60;
+    const FOTOS_GESTO = 20;
+
+    const MENSAGEM_ATUALIZAR = 'Atualize o aplicativo: recarregue a página do ponto.';
 
     /** O que a tela do aparelho mostra: o nome dele, a loja e a hora do servidor. */
     public static function aparelho(Pdv $pdv): array
@@ -67,26 +78,57 @@ class PontoAparelhoService
     }
 
     // ------------------------------------------------------------------
-    // Reconhecer
+    // Reconhecer, o gesto e bater pelo rosto
     // ------------------------------------------------------------------
 
     /**
-     * Quem é o rosto: o colaborador mais parecido, acima do mínimo e bem à frente do
-     * segundo colocado, ou 404.
+     * Quem é o rosto da foto: o colaborador mais parecido, acima do mínimo e bem à frente do
+     * segundo colocado, ou 404. Reconhecido, sorteia o gesto e devolve o desafio, que vale
+     * SEGUNDOS_DESAFIO neste aparelho. A tentativa fica registrada, reconhecida ou não.
      */
-    public static function reconhecer(array $assinatura, string $modelo): array
+    public static function reconhecer(Pdv $pdv, UploadedFile $foto): array
     {
-        $achados = static::comparar($assinatura, $modelo);
+        $tentativa = ['codpdv' => $pdv->codpdv, 'modelorosto' => InsightFaceService::MODELO];
+        $rosto = static::lerVivo($foto, function (string $motivo, ?float $vivo) use ($tentativa) {
+            static::tentativa($tentativa + ['resultado' => $motivo, 'vivo' => $vivo]);
+        });
+        $achados = static::comparar($rosto['assinatura']);
         $melhor = $achados[0] ?? null;
         $semelhanca = (float) ($melhor->semelhanca ?? 0);
         $segundo = (float) ($achados[1]->semelhanca ?? 0);
-        abort_unless(
-            $melhor
-                && $semelhanca >= static::SEMELHANCA_RECONHECER
-                && $semelhanca - $segundo >= static::DISTANCIA_SEGUNDO,
-            404,
-            'Rosto não reconhecido.'
-        );
+        $reconhecido = $melhor
+            && $semelhanca >= static::SEMELHANCA_RECONHECER
+            && $semelhanca - $segundo >= static::DISTANCIA_SEGUNDO;
+        $tentativa += [
+            'vivo' => InsightFaceService::notaVivo($rosto),
+            'codpessoa' => $melhor?->codpessoa,
+            'semelhanca' => $melhor ? round($semelhanca, 4) : null,
+            'codpessoasegundo' => $achados[1]->codpessoa ?? null,
+            'semelhancasegundo' => isset($achados[1]) ? round($segundo, 4) : null,
+            'resultado' => $reconhecido ? 'reconhecido' : 'desconhecido',
+        ];
+        if (!$reconhecido) {
+            static::tentativa($tentativa);
+            abort(404, 'Rosto não reconhecido.');
+        }
+
+        [$gesto] = RostoGestoService::sortear(1);
+        $codbatidatentativa = static::tentativa($tentativa + ['gesto' => $gesto]);
+        $desafio = Str::random(40);
+        Cache::put(static::chaveDesafio($desafio), [
+            'codpdv' => $pdv->codpdv,
+            'codcolaborador' => (int) $melhor->codcolaborador,
+            'codpessoa' => (int) $melhor->codpessoa,
+            'semelhanca' => round($semelhanca, 4),
+            'assinatura' => $rosto['assinatura'],
+            'medidas' => InsightFaceService::medidas($rosto['pontos']),
+            'gesto' => $gesto,
+            'codbatidatentativa' => $codbatidatentativa,
+            'fotos' => 0,
+            'conferido' => false,
+            'expira' => time() + static::SEGUNDOS_DESAFIO,
+        ], static::SEGUNDOS_DESAFIO);
+
         $midia = Midia::find($melhor->codmidia);
         return [
             'codcolaborador' => (int) $melhor->codcolaborador,
@@ -94,25 +136,131 @@ class PontoAparelhoService
             'nome' => $melhor->fantasia ?: $melhor->pessoa,
             'semelhanca' => round($semelhanca, 4),
             'foto' => $midia ? MidiaService::url($midia, MidiaTamanho::CARD) : null,
+            'desafio' => $desafio,
+            'gesto' => $gesto,
+            'segundos' => static::SEGUNDOS_DESAFIO,
         ];
     }
 
     /**
-     * Compara com os rostos dos colaboradores contratados hoje que batem ponto, com o
-     * termo de adesão assinado (o uso do rosto está nele; sem ele, bate com usuário e
-     * senha, doc-11) e a foto fora da lixeira. Um por pessoa, o mais parecido primeiro.
-     * Com $codpessoa, só os rostos dela.
+     * Uma foto do gesto do desafio: a mesma pessoa da foto do reconhecimento, viva, com a
+     * cabeça virada para o lado sorteado (medido contra a foto do reconhecimento). Conferido,
+     * o desafio fica valendo para bater. Gesto ainda pequeno: 422 com o que falta, e a tela
+     * manda outra foto.
      */
-    private static function comparar(array $assinatura, string $modelo, ?int $codpessoa = null): array
+    public static function gesto(Pdv $pdv, string $desafio, UploadedFile $foto): array
     {
-        $vetor = static::vetor($assinatura);
-        $params = ['q' => $vetor, 'modelo' => $modelo];
-        $termo = DocumentoIntegracaoService::sqlTemTermo('p.codpessoa');
-        $filtro = '';
-        if ($codpessoa) {
-            $filtro = 'AND p.codpessoa = :codpessoa';
-            $params['codpessoa'] = $codpessoa;
+        $chave = static::chaveDesafio($desafio);
+        $d = Cache::get($chave);
+        abort_unless($d && (int) $d['codpdv'] === (int) $pdv->codpdv, 410,
+            'O tempo para o gesto acabou. Toque na tela para bater o ponto de novo.');
+        if ($d['conferido']) {
+            return ['conferido' => true];
         }
+        $d['fotos']++;
+        if ($d['fotos'] > static::FOTOS_GESTO) {
+            Cache::forget($chave);
+            abort(410, 'Não percebi o gesto. Toque na tela para bater o ponto de novo.');
+        }
+        static::guardarDesafio($chave, $d);
+
+        $rosto = static::lerVivo($foto);
+        $medidas = InsightFaceService::medidas($rosto['pontos']);
+        $mesmo = InsightFaceService::semelhanca($d['assinatura'], $rosto['assinatura']);
+        $medida = $medidas && $d['medidas'] ? RostoGestoService::medida($d['gesto'], $d['medidas'], $medidas) : 0.0;
+        $conferido = $mesmo >= RostoGestoService::MESMO_ROSTO
+            && $medidas && $d['medidas']
+            && RostoGestoService::cumpriu($d['gesto'], $d['medidas'], $medidas);
+        static::atualizarTentativa($d['codbatidatentativa'], [
+            'gestofotos' => $d['fotos'],
+            'gestomedida' => max(-9.9999, min(9.9999, $medida)),
+            'gestosemelhanca' => round($mesmo, 4),
+            'gestoconferido' => $conferido ? Carbon::now() : null,
+        ]);
+
+        if ($mesmo < RostoGestoService::MESMO_ROSTO) {
+            Cache::forget($chave);
+            InsightFaceService::recusar(422, 'outro', 'O rosto mudou no meio. Toque na tela para bater o ponto de novo.');
+        }
+        if (!$conferido) {
+            InsightFaceService::recusar(422, 'gesto', RostoGestoService::falta($d['gesto']));
+        }
+        $d['conferido'] = true;
+        static::guardarDesafio($chave, $d);
+        return ['conferido' => true];
+    }
+
+    /** Bate pelo rosto: só com o desafio do gesto conferido, neste aparelho, uma vez só. */
+    public static function bater(Pdv $pdv, string $desafio, array $local): array
+    {
+        $d = Cache::pull(static::chaveDesafio($desafio));
+        abort_unless($d && (int) $d['codpdv'] === (int) $pdv->codpdv && $d['conferido'], 422,
+            'O gesto não foi conferido. Toque na tela para bater o ponto de novo.');
+        $col = static::colaborador('c.codcolaborador = :cod', ['cod' => $d['codcolaborador']]);
+        abort_unless($col, 422, 'Colaborador não encontrado ou sem contrato hoje.');
+        $ret = static::registrar($pdv, $col, $d['semelhanca'], null, $local, InsightFaceService::MODELO);
+        static::atualizarTentativa($d['codbatidatentativa'], ['codbatida' => $ret['codbatida']]);
+        return $ret;
+    }
+
+    /**
+     * A foto da câmera, lida pelo InsightFace Server, com a prova de vida exigida. A recusa
+     * da foto (perto demais, sem prova de vida, sem rosto) passa pelo registro antes de
+     * voltar para a tela.
+     */
+    private static function lerVivo(UploadedFile $foto, ?callable $recusou = null): array
+    {
+        $vivo = null;
+        try {
+            $rosto = InsightFaceService::ler((string) file_get_contents($foto->getRealPath()), 'ponto.jpg');
+            $vivo = InsightFaceService::notaVivo($rosto);
+            InsightFaceService::exigirVivo($rosto);
+            return $rosto;
+        } catch (HttpResponseException $e) {
+            $motivo = $e->getResponse()->getData(true)['motivo'] ?? null;
+            if ($recusou && in_array($motivo, ['afastar', 'vivo', 'semrosto'], true)) {
+                $recusou($motivo, $vivo);
+            }
+            throw $e;
+        }
+    }
+
+    private static function chaveDesafio(string $desafio): string
+    {
+        return 'ponto-desafio:' . $desafio;
+    }
+
+    /** Guarda o desafio sem esticar o tempo dele. */
+    private static function guardarDesafio(string $chave, array $d): void
+    {
+        $segundos = $d['expira'] - time();
+        if ($segundos > 0) {
+            Cache::put($chave, $d, $segundos);
+        }
+    }
+
+    /** Grava uma tentativa de bater pelo rosto e devolve o código dela. */
+    private static function tentativa(array $dados): int
+    {
+        return (int) DB::table('tblbatidatentativa')->insertGetId($dados, 'codbatidatentativa');
+    }
+
+    private static function atualizarTentativa(int $codbatidatentativa, array $dados): void
+    {
+        DB::table('tblbatidatentativa')
+            ->where('codbatidatentativa', $codbatidatentativa)
+            ->update($dados + ['alteracao' => Carbon::now()]);
+    }
+
+    /**
+     * Os colaboradores que batem ponto hoje e têm rosto que confere (foto marcada como rosto
+     * no modelo atual, o termo de adesão assinado e não cancelado, doc-11, e a foto fora da
+     * lixeira), um por pessoa, o mais parecido primeiro.
+     */
+    private static function comparar(array $assinatura): array
+    {
+        $params = ['q' => InsightFaceService::vetor($assinatura), 'modelo' => InsightFaceService::MODELO];
+        $termo = DocumentoIntegracaoService::sqlTemTermo('p.codpessoa');
         $regs = DB::select("
             SELECT DISTINCT ON (p.codpessoa) p.codpessoa, p.pessoa, p.fantasia, c.codcolaborador,
                 pm.codmidia, s.semelhanca
@@ -129,38 +277,10 @@ class PontoAparelhoService
               AND c.contratacao <= current_date
               AND (c.rescisao IS NULL OR c.rescisao >= current_date)
               AND {$termo}
-              {$filtro}
             ORDER BY p.codpessoa, s.semelhanca DESC, c.codcolaborador DESC
         ", $params);
         usort($regs, fn($a, $b) => $b->semelhanca <=> $a->semelhanca);
         return $regs;
-    }
-
-    /** O vetor do Postgres ({0.1,-0.2,...}) da assinatura de 1024 números. */
-    private static function vetor(array $assinatura): string
-    {
-        abort_unless(count($assinatura) === static::TAMANHO_ASSINATURA, 422, 'Assinatura do rosto inválida.');
-        $nums = [];
-        foreach ($assinatura as $v) {
-            abort_unless(is_numeric($v) && is_finite((float) $v), 422, 'Assinatura do rosto inválida.');
-            $nums[] = sprintf('%.7F', (float) $v);
-        }
-        return '{' . implode(',', $nums) . '}';
-    }
-
-    // ------------------------------------------------------------------
-    // Bater
-    // ------------------------------------------------------------------
-
-    /** Bate pelo rosto: confere de novo aqui a assinatura com os rostos do colaborador. */
-    public static function bater(Pdv $pdv, int $codcolaborador, array $assinatura, string $modelo, array $local): array
-    {
-        $col = static::colaborador('c.codcolaborador = :cod', ['cod' => $codcolaborador]);
-        abort_unless($col, 422, 'Colaborador não encontrado ou sem contrato hoje.');
-        $achado = static::comparar($assinatura, $modelo, (int) $col->codpessoa)[0] ?? null;
-        abort_unless($achado && $achado->semelhanca >= static::SEMELHANCA_MINIMA, 422,
-            'O rosto não conferiu. Tente de novo ou bata com usuário e senha.');
-        return static::registrar($pdv, $col, round((float) $achado->semelhanca, 4), null, $local);
     }
 
     /**
@@ -213,8 +333,11 @@ class PontoAparelhoService
         ", $params);
     }
 
-    /** Grava a batida P: o registro do REP-P (NSR e hash) e a linha da tblbatida. */
-    private static function registrar(Pdv $pdv, object $col, ?float $semelhanca, ?int $codmidia, array $local): array
+    /**
+     * Grava a batida P: o registro do REP-P (NSR e hash) e a linha da tblbatida. Pelo rosto,
+     * com a semelhança e o modelo que a mediu.
+     */
+    private static function registrar(Pdv $pdv, object $col, ?float $semelhanca, ?int $codmidia, array $local, ?string $modelo = null): array
     {
         $nome = $col->fantasia ?: $col->pessoa;
         $repetida = DB::selectOne('
@@ -256,6 +379,7 @@ class PontoAparelhoService
             'longitude' => is_numeric($local['longitude'] ?? null) ? (float) $local['longitude'] : null,
             'precisao' => is_numeric($local['precisao'] ?? null) ? (float) $local['precisao'] : null,
             'semelhanca' => $semelhanca,
+            'modelorosto' => $semelhanca === null ? null : $modelo,
         ], 'codbatida');
 
         // a conta do dia, depois de gravada a batida: um erro na conta nunca derruba a batida

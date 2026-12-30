@@ -27,6 +27,7 @@ class RostoConfirmacao extends MgModel
         'tentativas',
         'confirmado',
         'semelhanca',
+        'modelorosto',
         'aparelho',
         'ip',
         'foto',

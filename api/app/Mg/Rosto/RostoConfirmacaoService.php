@@ -3,11 +3,12 @@
 namespace Mg\Rosto;
 
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mg\Documento\DocumentoIntegracaoService;
-use Mg\Pessoa\PessoaMidiaService;
 use Mg\Ponto\PontoAparelhoService;
 use SimpleSoftwareIO\QrCode\Generator;
 
@@ -16,12 +17,13 @@ use SimpleSoftwareIO\QrCode\Generator;
  * usuário e senha; antes de uma operação delicada, quem está logado confirma que é
  * ele pelo rosto.
  *
- *  - O servidor sorteia 2 gestos, em ordem (piscar, virar para a esquerda, para a
- *    direita, levantar a cabeça); a Human confere cada um no navegador e manda a
- *    assinatura do rosto, que aqui se compara com os rostos da galeria da pessoa
- *    (tblpessoamidia.assinaturarosto), com o termo de adesão assinado. A régua é a
- *    mesma do ponto. Limite conhecido: quem chama a API direto dizendo que cumpriu
- *    os gestos passa; a conferência dos quadros no servidor fica para depois.
+ *  - O servidor sorteia 2 gestos, em ordem (virar para a esquerda, para a direita,
+ *    levantar a cabeça). A tela guia a pessoa com a Human e, a cada passo (de frente,
+ *    cada gesto e de frente de novo), manda uma foto; aqui o InsightFace Server lê o
+ *    rosto e a prova de vida (TASK-396), o gesto se mede contra a foto de frente e o
+ *    rosto se compara com os da galeria da pessoa (tblpessoamidia.assinaturarosto), com
+ *    o termo de adesão assinado. A régua é a mesma do ponto. A tela não manda
+ *    assinatura nenhuma: quem chamar a API direto precisa mandar as fotos.
  *  - A câmera é a do próprio aparelho ou, sem câmera, a de qualquer celular que leia
  *    o QR code: o código vale uma vez só, por 2 minutos, e só serve para a selfie
  *    daquela pessoa naquela operação. O celular não precisa estar logado.
@@ -47,10 +49,13 @@ class RostoConfirmacaoService
     /** O tamanho máximo da selfie guardada. */
     const BYTES_FOTO = 2000000;
 
-    /** Os gestos que o servidor sorteia; a tela sabe mostrar e conferir cada um. */
-    const GESTOS = ['piscar', 'esquerda', 'direita', 'cima'];
-
     const QUANTIDADE_GESTOS = 2;
+
+    /** As fotos que um código aceita, somados todos os passos e as tentativas. */
+    const FOTOS = 60;
+
+    /** A foto do fim é da mesma pessoa da foto de frente (as duas de frente). */
+    const MESMO_ROSTO_FINAL = 0.45;
 
     /** Quanto tempo o código (o do QR code) vale para tirar a selfie. */
     const SEGUNDOS_CODIGO = 120;
@@ -65,6 +70,8 @@ class RostoConfirmacaoService
     const SEMELHANCA_MINIMA = PontoAparelhoService::SEMELHANCA_MINIMA;
 
     const MENSAGEM_RH = 'Seu rosto não conferiu. Peça ao RH para tirar a foto de novo.';
+
+    const MENSAGEM_ATUALIZAR = 'Atualize o aplicativo: recarregue a página e leia o QR code de novo.';
 
     /** O login do aparelho: o id do token do Passport. */
     private static function token(): string
@@ -94,9 +101,10 @@ class RostoConfirmacaoService
     }
 
     /** O quanto o rosto parece com o mais parecido da galeria da pessoa (cosseno), ou nulo. */
-    public static function semelhanca(int $codpessoa, array $assinatura, string $modelo): ?float
+    public static function semelhanca(int $codpessoa, array $assinatura): ?float
     {
-        $vetor = PessoaMidiaService::assinaturaPg($assinatura, $modelo);
+        $vetor = InsightFaceService::vetor($assinatura);
+        $modelo = InsightFaceService::MODELO;
         $termo = DocumentoIntegracaoService::sqlTemTermo('pm.codpessoa');
         $reg = DB::selectOne("
             SELECT MAX(s.semelhanca) AS semelhanca
@@ -191,14 +199,7 @@ class RostoConfirmacaoService
 
     private static function sortearGestos(): array
     {
-        $disponiveis = static::GESTOS;
-        $gestos = [];
-        for ($i = 0; $i < static::QUANTIDADE_GESTOS; $i++) {
-            $k = random_int(0, count($disponiveis) - 1);
-            $gestos[] = $disponiveis[$k];
-            array_splice($disponiveis, $k, 1);
-        }
-        return $gestos;
+        return RostoGestoService::sortear(static::QUANTIDADE_GESTOS);
     }
 
     /** Como está a confirmação: aguardando, confirmado, vencido ou recusado. */
@@ -247,10 +248,15 @@ class RostoConfirmacaoService
     }
 
     /**
-     * Confere o rosto, pelo código (sem login). Devolve confirmado ou a mensagem do
-     * que não deu; a tentativa que não conferiu fica contada.
+     * Uma foto do desafio, pelo código (sem login): o passo é 'frente', um dos gestos sorteados
+     * (na ordem) ou 'final'. Cada passo confere a prova de vida da foto; a frente e o fim, que o
+     * rosto é o da galeria da pessoa (quando ela tem rosto marcado); os gestos e o fim, que é a
+     * mesma pessoa da frente; os gestos, a cabeça virada para o lado pedido. O fim confirma.
+     * Devolve o próximo passo, ou confirmado, ou o que não deu: a tentativa que não conferiu
+     * fica contada (rosto que não é o da galeria, foto sem prova de vida). Uma 'frente' começa
+     * tudo de novo a qualquer hora.
      */
-    public static function conferir(string $codigo, array $assinatura, string $modelo, ?string $aparelho, ?string $ip, ?string $foto = null): array
+    public static function quadro(string $codigo, string $passo, string $foto, ?string $aparelho, ?string $ip): array
     {
         $c = RostoConfirmacao::where('codigo', $codigo)->lockForUpdate()->first();
         abort_unless($c, 404, 'Este código não existe. Leia de novo o QR code da tela.');
@@ -258,38 +264,103 @@ class RostoConfirmacaoService
         abort_if($c->tentativas >= static::TENTATIVAS, 422, static::MENSAGEM_RH);
         abort_if($c->validade->isPast(), 410, 'O código venceu. Peça outro na tela.');
 
-        // assinar documento sem rosto marcado: os gestos passaram no aparelho, a selfie fica
-        // guardada como prova (doc-11)
-        if ($c->operacao === static::OPERACAO_DOCUMENTO && !static::temRosto($c->codpessoa)) {
-            $c->update([
-                'confirmado' => Carbon::now(),
-                'foto' => static::guardarFoto($c, $foto),
-                'aparelho' => $aparelho ? mb_substr($aparelho, 0, 500) : null,
-                'ip' => $ip,
-            ]);
-            return ['confirmado' => true, 'mensagem' => null] + static::situacao($c);
+        $chave = 'rosto-desafio:' . $c->codrostoconfirmacao;
+        $passos = array_merge(['frente'], explode(',', $c->gestos), ['final']);
+        $estado = Cache::get($chave, ['passo' => 0, 'fotos' => 0]);
+        if ($passo === 'frente') {
+            $estado = ['passo' => 0, 'fotos' => $estado['fotos']];
+        }
+        $estado['fotos']++;
+        $segundos = max(1, (int) Carbon::now()->diffInSeconds($c->validade, false));
+        $guardar = fn (array $e) => Cache::put($chave, $e, $segundos);
+        $guardar($estado);
+        abort_if($estado['fotos'] > static::FOTOS, 422, 'Fotos demais para este código. Peça outro na tela.');
+        if (($passos[$estado['passo']] ?? null) !== $passo) {
+            return static::recusa($c, 'Vamos de novo, do começo.', true);
         }
 
-        $semelhanca = static::semelhanca($c->codpessoa, $assinatura, $modelo);
-        if ($semelhanca !== null && $semelhanca >= static::SEMELHANCA_MINIMA) {
+        // a foto: o rosto, a prova de vida e a posição da cabeça
+        try {
+            $rosto = InsightFaceService::ler($foto, 'selfie.jpg');
+            InsightFaceService::exigirVivo($rosto);
+        } catch (HttpResponseException $e) {
+            $dados = $e->getResponse()->getData(true);
+            if (($dados['motivo'] ?? null) === 'vivo') {
+                // foto de foto, tela de celular: conta como tentativa e começa de novo
+                $c->update(['tentativas' => $c->tentativas + 1]);
+                Cache::forget($chave);
+                return static::recusa($c, $dados['message'], true);
+            }
+            if (in_array($dados['motivo'] ?? null, ['afastar', 'semrosto'], true)) {
+                return static::recusa($c, $dados['message']);
+            }
+            throw $e;
+        }
+        $medidas = InsightFaceService::medidas($rosto['pontos']);
+        abort_unless($medidas, 422, InsightFaceService::MENSAGEM_SEM_ROSTO);
+        $temRosto = static::temRosto($c->codpessoa);
+
+        if ($passo === 'frente' || $passo === 'final') {
+            if (!RostoGestoService::deFrente($medidas)) {
+                return static::recusa($c, 'Olhe bem de frente para a câmera.');
+            }
+            if ($passo === 'final'
+                && InsightFaceService::semelhanca($estado['assinatura'], $rosto['assinatura']) < static::MESMO_ROSTO_FINAL) {
+                Cache::forget($chave);
+                return static::recusa($c, 'O rosto mudou no meio. Vamos de novo.', true);
+            }
+            $semelhanca = $temRosto ? static::semelhanca($c->codpessoa, $rosto['assinatura']) : null;
+            if ($temRosto && ($semelhanca === null || $semelhanca < static::SEMELHANCA_MINIMA)) {
+                $c->update(['tentativas' => $c->tentativas + 1]);
+                Cache::forget($chave);
+                return static::recusa($c, $c->tentativas < static::TENTATIVAS
+                    ? 'O rosto não conferiu. Tente de novo, de frente e com boa luz.'
+                    : static::MENSAGEM_RH, true);
+            }
+            if ($passo === 'frente') {
+                $guardar(['passo' => 1, 'fotos' => $estado['fotos'], 'medidas' => $medidas, 'assinatura' => $rosto['assinatura']]);
+                return static::avanca($c, $passos[1]);
+            }
+            // o fim: confirmado, com a selfie do fim guardada no documento (doc-11)
             $c->update([
                 'confirmado' => Carbon::now(),
-                'semelhanca' => round($semelhanca, 4),
-                // no documento, a selfie conferida também vai para o PDF (doc-11)
+                'semelhanca' => $semelhanca === null ? null : round($semelhanca, 4),
+                'modelorosto' => $semelhanca === null ? null : InsightFaceService::MODELO,
                 'foto' => $c->operacao === static::OPERACAO_DOCUMENTO ? static::guardarFoto($c, $foto) : null,
                 'aparelho' => $aparelho ? mb_substr($aparelho, 0, 500) : null,
                 'ip' => $ip,
             ]);
-            return ['confirmado' => true, 'mensagem' => null] + static::situacao($c);
+            Cache::forget($chave);
+            return ['confirmado' => true, 'passo' => null, 'mensagem' => null] + static::situacao($c);
         }
-        $c->update(['tentativas' => $c->tentativas + 1]);
-        $restantes = static::TENTATIVAS - $c->tentativas;
-        return [
-            'confirmado' => false,
-            'mensagem' => $restantes > 0
-                ? 'O rosto não conferiu. Tente de novo, de frente e com boa luz.'
-                : static::MENSAGEM_RH,
-        ] + static::situacao($c);
+
+        // um gesto: a mesma pessoa da frente, com a cabeça virada para o lado pedido
+        if (InsightFaceService::semelhanca($estado['assinatura'], $rosto['assinatura']) < RostoGestoService::MESMO_ROSTO) {
+            Cache::forget($chave);
+            return static::recusa($c, 'O rosto mudou no meio. Vamos de novo.', true);
+        }
+        if (!RostoGestoService::cumpriu($passo, $estado['medidas'], $medidas)) {
+            return static::recusa($c, RostoGestoService::falta($passo));
+        }
+        $estado['passo']++;
+        $guardar($estado);
+        return static::avanca($c, $passos[$estado['passo']]);
+    }
+
+    /** O passo conferido: o próximo. */
+    private static function avanca(RostoConfirmacao $c, string $proximo): array
+    {
+        return ['confirmado' => false, 'passo' => $proximo, 'mensagem' => null] + static::situacao($c);
+    }
+
+    /**
+     * A foto que não deu: a mensagem e se a tela tem que começar de novo (do 'frente'). Depois
+     * de contar a tentativa, a situação diz se acabou (recusado).
+     */
+    private static function recusa(RostoConfirmacao $c, string $mensagem, bool $recomecar = false): array
+    {
+        return ['confirmado' => false, 'passo' => $recomecar ? 'frente' : null, 'mensagem' => $mensagem]
+            + static::situacao($c);
     }
 
     /**
@@ -309,18 +380,11 @@ class RostoConfirmacaoService
         return ['codrostoconfirmacao' => $c->codrostoconfirmacao, 'semrosto' => false];
     }
 
-    /** Guarda a selfie (JPEG em data URL) em storage/app e devolve o caminho. */
-    private static function guardarFoto(RostoConfirmacao $c, ?string $foto): string
+    /** Guarda a selfie (a foto do fim, em JPEG) em storage/app e devolve o caminho. */
+    private static function guardarFoto(RostoConfirmacao $c, string $foto): string
     {
         abort_unless(
-            $foto && preg_match('/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/', $foto, $m),
-            422,
-            'A selfie não chegou. Tente de novo.'
-        );
-        $bytes = base64_decode($m[1], true);
-        abort_unless(
-            $bytes !== false && strlen($bytes) <= static::BYTES_FOTO
-                && (@getimagesizefromstring($bytes)['mime'] ?? null) === 'image/jpeg',
+            strlen($foto) <= static::BYTES_FOTO && (@getimagesizefromstring($foto)['mime'] ?? null) === 'image/jpeg',
             422,
             'A selfie não chegou. Tente de novo.'
         );
@@ -329,7 +393,7 @@ class RostoConfirmacaoService
         if (!is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
-        file_put_contents(storage_path("app/{$caminho}"), $bytes);
+        file_put_contents(storage_path("app/{$caminho}"), $foto);
         return $caminho;
     }
 

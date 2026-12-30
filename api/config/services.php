@@ -45,6 +45,13 @@ return [
         'default_redirect' => env('AUTH_DEFAULT_REDIRECT', 'https://sistema-dev.mgpapelaria.com.br'),
     ],
 
+    // InsightFace Server do reconhecimento facial (TASK-396): o container insightface do
+    // docker-compose da api, com a mesma chave
+    'insightface' => [
+        'url' => env('INSIGHTFACE_URL', 'http://insightface:8080'),
+        'key' => env('INSIGHTFACE_API_KEY'),
+    ],
+
     'mglara' => [
         'url' => env('MGLARA_URL'),
         'imagens_url' => env('MGLARA_IMAGENS_URL', 'https://sistema.mgpapelaria.com.br/MGLara/public/imagens'),

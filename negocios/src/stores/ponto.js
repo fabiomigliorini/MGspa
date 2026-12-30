@@ -21,16 +21,35 @@ export const pontoStore = defineStore('ponto', {
       return this.aparelho
     },
 
-    // { codcolaborador, codpessoa, nome, semelhanca, foto } ou 404
-    async reconhecer(assinatura, modelo) {
-      const { data } = await api.post('v1/ponto/aparelho/reconhecimento', { assinatura, modelo })
+    // A foto da câmera vai para o servidor reconhecer (TASK-396): devolve { codcolaborador,
+    // codpessoa, nome, semelhanca, foto, desafio, gesto, segundos }, ou 404 (não reconheceu) ou
+    // 422 com o motivo (afastar, vivo, semrosto) e a mensagem para a pessoa
+    async reconhecer(foto) {
+      const form = new FormData()
+      form.append('foto', foto, 'rosto.jpg')
+      const { data } = await api.post('v1/ponto/aparelho/reconhecimento', form)
       return data.data
     },
 
-    async bater(dados) {
+    // uma foto do gesto do desafio: { conferido: true }, ou 422 com o que falta (motivo gesto)
+    async gesto(desafio, foto) {
+      const form = new FormData()
+      form.append('desafio', desafio)
+      form.append('foto', foto, 'gesto.jpg')
+      const { data } = await api.post('v1/ponto/aparelho/gesto', form)
+      return data.data
+    },
+
+    // bate pelo rosto, com o desafio do gesto conferido
+    async bater({ desafio, latitude, longitude, precisao }) {
       this.salvando = true
       try {
-        const { data } = await api.post('v1/ponto/aparelho/batida', dados)
+        const { data } = await api.post('v1/ponto/aparelho/batida', {
+          desafio,
+          latitude,
+          longitude,
+          precisao,
+        })
         return data.data
       } finally {
         this.salvando = false

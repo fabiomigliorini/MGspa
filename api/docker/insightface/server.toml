@@ -1,0 +1,40 @@
+# InsightFace Server do reconhecimento facial (TASK-396). Lido uma vez ao subir o
+# container: depois de mudar, `docker compose restart insightface`.
+#
+# A pasta entra só para leitura no container, então a interface web não consegue
+# mudar nada daqui (desligar a prova de vida, por exemplo). Mesmo assim a API recusa
+# a resposta que vier sem a prova de vida ou com outro modelo (InsightFaceService).
+#
+# Modelos (volume insightface-modelos), uma vez por servidor:
+#   docker compose run --rm insightface-modelos install buffalo_l --accept-license
+
+[inference]
+# 4 fotos ao mesmo tempo na CPU, 8 na placa de vídeo.
+max_concurrency = "auto"
+
+# Prova de vida ligada. Em "observe" o Server devolve a assinatura junto com o
+# resultado da prova de vida, e quem decide é a API: exige no ponto e no desafio
+# dos documentos, ignora na foto da galeria (tirada pelo RH, recortada justa).
+addons = ["liveness"]
+liveness_mode = "observe"
+# Escrito em número: o padrão do nome ("standard") já mudou de uma versão para outra.
+liveness_threshold = 0.95
+liveness_compare_scope = "both"
+liveness_on_registration = false
+
+[addons]
+# Baixa o addon da prova de vida junto com o pacote buffalo_l no `install`.
+auto_download = ["liveness"]
+
+[detection]
+input_sizes = [[96, 96], [512, 512]]
+threshold = 0.50
+nms_threshold = 0.40
+# O maior rosto do quadro, como nos testes da TASK-396.
+single_face_selection = "largest"
+max_detected_faces = 100
+
+[web]
+# A interface web fica ligada: abre pelo nginx do MGweb, só na rede interna
+# (insightface.mgpapelaria.com.br), com a mesma chave da API.
+disabled = false

@@ -1097,7 +1097,12 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('{codigo}', "{$c}@situacao")->where('codigo', '[A-Za-z0-9]{40}');
         Route::withoutMiddleware('auth:api')->middleware('throttle:30,1')->group(function () use ($c) {
             Route::get('{codigo}/desafio', "{$c}@desafio")->where('codigo', '[A-Za-z0-9]{40}');
+            // o aplicativo de antes (mandava a assinatura): responde para atualizar
             Route::post('{codigo}/desafio', "{$c}@conferir")->where('codigo', '[A-Za-z0-9]{40}');
+        });
+        // as fotos de cada passo do desafio (TASK-396): mais de uma por passo
+        Route::withoutMiddleware('auth:api')->middleware('throttle:90,1')->group(function () use ($c) {
+            Route::post('{codigo}/quadro', "{$c}@quadro")->where('codigo', '[A-Za-z0-9]{40}');
         });
     });
 
@@ -1674,6 +1679,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::withoutMiddleware('auth:api')->middleware('pdv')->group(function () use ($c) {
             Route::get('aparelho', "{$c}@aparelho");
             Route::post('aparelho/reconhecimento', "{$c}@reconhecer");
+            Route::post('aparelho/gesto', "{$c}@gesto");
             Route::post('aparelho/batida', "{$c}@bater");
             Route::post('aparelho/batida-senha', "{$c}@baterComSenha")->middleware('throttle:10,1');
         });

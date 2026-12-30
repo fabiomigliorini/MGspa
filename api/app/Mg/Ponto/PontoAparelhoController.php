@@ -34,30 +34,50 @@ class PontoAparelhoController extends Controller
         );
     }
 
+    // o aplicativo de antes mandava a assinatura do rosto: agora manda a foto (TASK-396)
+    private static function recusaAplicativoAntigo(Request $request): void
+    {
+        abort_if($request->has('assinatura'), 422, PontoAparelhoService::MENSAGEM_ATUALIZAR);
+    }
+
+    // a foto da câmera, em JPEG (o aparelho reduz antes de mandar)
+    const FOTO = 'required|file|mimetypes:image/jpeg|max:4096';
+    const MENSAGENS = [
+        'foto.*' => 'A foto da câmera não chegou. Tente de novo.',
+        'desafio.*' => 'O tempo para o gesto acabou. Toque na tela para bater o ponto de novo.',
+    ];
+
     public function reconhecer(Request $request)
     {
         static::habilitado($request);
+        static::recusaAplicativoAntigo($request);
+        $request->validate(['foto' => static::FOTO], static::MENSAGENS);
+        return ['data' => PontoAparelhoService::reconhecer($request->attributes->get('pdv'), $request->file('foto'))];
+    }
+
+    public function gesto(Request $request)
+    {
+        static::habilitado($request);
         $dados = $request->validate([
-            'assinatura' => 'required|array',
-            'modelo' => 'required|string|max:30',
-        ]);
-        return ['data' => PontoAparelhoService::reconhecer($dados['assinatura'], $dados['modelo'])];
+            'desafio' => 'required|string|size:40',
+            'foto' => static::FOTO,
+        ], static::MENSAGENS);
+        return ['data' => PontoAparelhoService::gesto($request->attributes->get('pdv'), $dados['desafio'],
+            $request->file('foto'))];
     }
 
     public function bater(Request $request)
     {
         static::habilitado($request);
+        static::recusaAplicativoAntigo($request);
         $dados = $request->validate([
-            'codcolaborador' => 'required|integer',
-            'assinatura' => 'required|array',
-            'modelo' => 'required|string|max:30',
+            'desafio' => 'required|string|size:40',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
             'precisao' => 'nullable|numeric',
-        ]);
+        ], static::MENSAGENS);
         $pdv = $request->attributes->get('pdv');
-        $ret = DB::transaction(fn() => PontoAparelhoService::bater($pdv, (int) $dados['codcolaborador'],
-            $dados['assinatura'], $dados['modelo'], $dados));
+        $ret = DB::transaction(fn() => PontoAparelhoService::bater($pdv, $dados['desafio'], $dados));
         return response()->json(['data' => $ret], $ret['repetida'] ? 200 : 201);
     }
 

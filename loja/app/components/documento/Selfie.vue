@@ -10,36 +10,29 @@ const emit = defineEmits<{ confirmou: [], vencido: [] }>()
 
 const video = useTemplateRef<HTMLVideoElement>('video')
 
-const { estado, indice, dica, mensagem, semVolta, gestoAtual, feito, recomecar } = useDesafioRosto({
+const { estado, passoAtual, dica, mensagem, semVolta, feito, agora, recomecar } = useDesafioRosto({
   video,
   codigo: () => props.codigo,
   gestos: () => props.gestos,
-  foto: true,
   aoConfirmar: () => emit('confirmou'),
   aoVencer: () => emit('vencido')
 })
 
-const passo = (g: string) => PASSOS[g as Gesto]
+const passo = (g: string) => GESTOS[g as Gesto]
 
 const instrucao = computed(() => {
   switch (estado.value) {
     case 'carregando':
       return { icone: 'i-lucide-hourglass', texto: 'Preparando a câmera…' }
-    case 'frente':
-      return { icone: 'i-lucide-scan-face', texto: 'Olhe de frente para a câmera' }
-    case 'gesto': {
-      const p = gestoAtual.value ? passo(gestoAtual.value) : undefined
-      return { icone: p?.icone ?? 'i-lucide-circle-help', texto: p?.texto ?? gestoAtual.value ?? '' }
-    }
-    case 'final':
-      return { icone: 'i-lucide-scan-face', texto: 'Olhe de frente para a câmera de novo' }
-    case 'conferindo':
-      return { icone: 'i-lucide-hourglass', texto: 'Conferindo…' }
     case 'confirmado':
       return { icone: 'i-lucide-circle-check', texto: 'Confirmado' }
-    default:
+    case 'erro':
       return { icone: 'i-lucide-circle-alert', texto: mensagem.value }
   }
+  if (passoAtual.value === 'frente') return { icone: 'i-lucide-scan-face', texto: 'Olhe de frente para a câmera' }
+  if (passoAtual.value === 'final') return { icone: 'i-lucide-scan-face', texto: 'Olhe de frente para a câmera de novo' }
+  const p = passo(passoAtual.value)
+  return { icone: p?.icone ?? 'i-lucide-circle-help', texto: p?.texto ?? passoAtual.value }
 })
 
 const corInstrucao = computed(() => {
@@ -76,24 +69,24 @@ const corInstrucao = computed(() => {
         :key="i"
         :icon="feito(i) ? 'i-lucide-check' : passo(g)?.icone"
         :label="passo(g)?.curto ?? g"
-        :color="feito(i) ? 'success' : estado === 'gesto' && i === indice ? 'primary' : 'neutral'"
-        :variant="feito(i) || (estado === 'gesto' && i === indice) ? 'solid' : 'subtle'"
+        :color="feito(i) ? 'success' : agora(i) ? 'primary' : 'neutral'"
+        :variant="feito(i) || agora(i) ? 'solid' : 'subtle'"
         size="lg"
       />
     </div>
 
     <div class="flex items-center gap-3">
       <UIcon
-        :name="instrucao.icone"
+        :name="estado === 'enviando' ? 'i-lucide-loader-circle' : instrucao.icone"
         class="size-8 shrink-0"
-        :class="corInstrucao"
+        :class="[corInstrucao, estado === 'enviando' ? 'animate-spin' : '']"
       />
       <div>
         <p class="text-lg font-semibold text-highlighted">
           {{ instrucao.texto }}
         </p>
         <p
-          v-if="dica"
+          v-if="dica && estado !== 'erro'"
           class="text-sm text-muted"
         >
           {{ dica }}

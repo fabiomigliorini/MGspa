@@ -5,25 +5,35 @@ import { formataHora, formataDataCompleta, formataCodigo } from '@components/for
 import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
 import MgAvatar from '@components/midia/MgAvatar.vue'
-import { MODELO, carregarHuman, assinaturaDoRosto } from '@components/midia/rosto.js'
+import {
+  GESTOS,
+  carregarHuman,
+  cumpriuGesto,
+  deFrente,
+  fotografar,
+  medirRosto,
+} from '@components/midia/rosto.js'
 import { pontoStore } from 'stores/ponto'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
 // Bater o ponto no aparelho da loja (TASK-313): a câmera fica ligada, escondida atrás da tela de
 // espera e sem ler rosto, para não reconhecer quem só passa na frente (TASK-369); a pessoa toca
 // na tela e ela aparece, procurando o rosto por até 20 s. Ligada desde o começo, o toque não
-// espera a câmera abrir. A Human gera a assinatura do rosto e a API diz quem é; a pessoa confirma
-// o nome e bate. Não reconhecido, bate com o usuário e a senha do sistema (a foto da câmera vai
-// junto, para o RH conferir). A hora da batida é a do servidor; sem internet, não bate e avisa.
+// espera a câmera abrir. Quem reconhece é o servidor (TASK-396): a Human daqui só guia a pessoa
+// (o rosto de frente, no tamanho e no lugar certos) e a foto vai para a API, que diz quem é e
+// sorteia um gesto. A pessoa confirma o nome, faz o gesto (o servidor confere na foto) e bate.
+// Não reconhecido, bate com o usuário e a senha do sistema (a foto da câmera vai junto, para o RH
+// conferir). A hora da batida é a do servidor; sem internet, não bate e avisa.
 
 const $q = useQuasar()
 const sPonto = pontoStore()
 const sSinc = sincronizacaoStore()
 
 const INTERVALO = 400 // entre uma leitura da câmera e a próxima
-const REAL_MIN = 0.5 // antispoof da Human: rosto de verdade, não foto de foto
-const VIVO_MIN = 0.5 // prova de vida da Human
+const INTERVALO_GESTO = 100 // no gesto, lê mais quadros: a foto vai assim que ele aparece
 const ESPERA_NAO_RECONHECIDO = 2500
+const ESPERA_AJUSTE = 1200 // a foto recusada (perto demais, gesto pequeno): o tempo de ler a dica
+const TEMPO_GESTO = 20000
 const TEMPO_LEITURA = 20000 // lendo sem reconhecer ninguém: para de ler e volta à espera
 const TEMPO_CONFIRMAR = 15000
 const TEMPO_FEITO = 3000
@@ -124,14 +134,18 @@ const fotoDaCamera = () =>
   })
 
 // ---- reconhecimento ----
-// carregando | espera (câmera desligada) | procurando | confirmar | feito
+// carregando | espera (câmera desligada) | procurando | confirmar | gesto | feito
 const estado = ref('carregando')
 const humanPronta = ref(false)
 const erroHuman = ref(null)
 const dica = ref('Olhe para a câmera')
+// o reconhecido: o nome, a foto e o desafio (o gesto sorteado e o código dele)
 const pessoa = ref(null)
 const batida = ref(null)
-let assinatura = null
+// a foto do gesto indo para o servidor
+const conferindo = ref(false)
+// as medidas da cabeça na foto que reconheceu: o gesto se mede contra ela
+let base = null
 // muda a cada volta à espera: a leitura de antes que responder depois é descartada
 let rodada = 0
 let pausaAte = 0
@@ -157,7 +171,8 @@ const limpar = () => {
   rodada++
   pessoa.value = null
   batida.value = null
-  assinatura = null
+  conferindo.value = false
+  base = null
 }
 
 // a câmera continua ligada, escondida e sem ler
@@ -179,20 +194,16 @@ const abrirCamera = async () => {
   if (estado.value === 'procurando' && cameraPronta.value) dica.value = 'Olhe para a câmera'
 }
 
-const ler = async () => {
-  if (
-    estado.value !== 'procurando' ||
-    !humanPronta.value ||
-    !cameraPronta.value ||
-    !online.value ||
-    Date.now() < pausaAte ||
-    dialogSenha.value
-  ) {
-    return
-  }
+// a foto recusada pelo servidor: a dica e a pausa antes da próxima
+const recusada = (e, padrao) => {
+  pausaAte = Date.now() + ESPERA_AJUSTE
+  dica.value = extrairErro(e, padrao)
+}
+
+const procurar = async () => {
   const minha = rodada
   const valendo = () => estado.value === 'procurando' && rodada === minha
-  const r = await assinaturaDoRosto(video.value)
+  const r = await medirRosto(video.value)
   if (!valendo()) return
   if (r.rostos === 0) {
     dica.value = 'Olhe para a câmera'
@@ -202,21 +213,31 @@ const ler = async () => {
     dica.value = 'Um de cada vez, por favor'
     return
   }
-  if (!r.assinatura || r.real < REAL_MIN || r.vivo < VIVO_MIN) {
-    dica.value = 'Aproxime o rosto da câmera'
+  if (r.enquadramento) {
+    dica.value = r.enquadramento
+    return
+  }
+  if (!deFrente(r.medidas)) {
+    dica.value = 'Olhe de frente para a câmera'
     return
   }
   dica.value = 'Reconhecendo…'
   try {
-    const achado = await sPonto.reconhecer(r.assinatura, MODELO)
+    const foto = await fotografar(video.value)
+    const achado = await sPonto.reconhecer(foto)
     if (!valendo()) return
-    assinatura = r.assinatura
+    base = r.medidas
     pessoa.value = achado
     estado.value = 'confirmar'
     clearTimeout(timerEstado)
     timerEstado = setTimeout(voltarAEspera, TEMPO_CONFIRMAR)
   } catch (e) {
     if (!valendo()) return
+    if (e?.response?.status === 422) {
+      // perto demais, sem prova de vida, sem rosto: a mensagem do servidor diz o que fazer
+      recusada(e, 'Olhe para a câmera')
+      return
+    }
     pausaAte = Date.now() + ESPERA_NAO_RECONHECIDO
     dica.value =
       e?.response?.status === 404
@@ -225,13 +246,69 @@ const ler = async () => {
   }
 }
 
+// o gesto: a foto vai quando a Human vê a cabeça virada para o lado pedido; o servidor confere e,
+// conferido, bate
+const fazerGesto = async () => {
+  const minha = rodada
+  const valendo = () => estado.value === 'gesto' && rodada === minha
+  const r = await medirRosto(video.value)
+  if (!valendo()) return
+  if (r.rostos > 1) {
+    dica.value = 'Um de cada vez, por favor'
+    return
+  }
+  // virando, a Human pode perder o rosto por um instante: espera o próximo quadro
+  if (r.rostos === 0 || !r.medidas) return
+  if (r.enquadramento) {
+    dica.value = r.enquadramento
+    return
+  }
+  if (!cumpriuGesto(pessoa.value.gesto, base, r.medidas)) return
+  conferindo.value = true
+  try {
+    const foto = await fotografar(video.value)
+    await sPonto.gesto(pessoa.value.desafio, foto)
+    if (!valendo()) return
+    const ret = await sPonto.bater({ desafio: pessoa.value.desafio, ...posicao.value })
+    mostrarFeito(ret)
+  } catch (e) {
+    if (!valendo()) return
+    const motivo = e?.response?.data?.motivo
+    if (e?.response?.status === 422 && ['gesto', 'afastar', 'vivo', 'semrosto'].includes(motivo)) {
+      // o gesto ainda pequeno, a foto ruim: a dica e a próxima foto
+      recusada(e, 'Faça o gesto de novo')
+      return
+    }
+    // o tempo acabou, o rosto mudou, a batida não entrou: começa de novo
+    avisarErro(e, 'Não consegui registrar o ponto.')
+    voltarAEspera()
+  } finally {
+    conferindo.value = false
+  }
+}
+
+const ler = async () => {
+  if (
+    !['procurando', 'gesto'].includes(estado.value) ||
+    !humanPronta.value ||
+    !cameraPronta.value ||
+    !online.value ||
+    Date.now() < pausaAte ||
+    dialogSenha.value
+  ) {
+    return
+  }
+  if (estado.value === 'procurando') await procurar()
+  else await fazerGesto()
+}
+
 const loop = async () => {
   try {
     await ler()
   } catch (e) {
     console.error(e)
   }
-  if (montado) timerLoop = setTimeout(loop, INTERVALO)
+  if (montado) timerLoop = setTimeout(loop, estado.value === 'gesto' ? INTERVALO_GESTO : INTERVALO)
 }
 
 const mostrarFeito = (ret) => {
@@ -247,21 +324,17 @@ const avisarErro = (e, padrao) => {
   $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
 }
 
-const bater = async () => {
-  if (sPonto.salvando || !pessoa.value) return
+// Bater o ponto: o gesto sorteado, que o servidor confere na foto da câmera (TASK-396)
+const bater = () => {
+  if (estado.value !== 'confirmar' || !pessoa.value) return
   clearTimeout(timerEstado)
-  try {
-    const ret = await sPonto.bater({
-      codcolaborador: pessoa.value.codcolaborador,
-      assinatura,
-      modelo: MODELO,
-      ...posicao.value,
-    })
-    mostrarFeito(ret)
-  } catch (e) {
-    avisarErro(e, 'Não consegui registrar o ponto.')
+  dica.value = ''
+  pausaAte = 0
+  estado.value = 'gesto'
+  timerEstado = setTimeout(() => {
+    avisarErro(null, 'Não percebi o gesto. Toque na tela para bater o ponto de novo.')
     voltarAEspera()
-  }
+  }, TEMPO_GESTO)
 }
 
 // ---- batida com usuário e senha ----
@@ -534,6 +607,23 @@ onUnmounted(() => {
                 @click="voltarAEspera"
               />
             </div>
+          </div>
+
+          <!-- o gesto: a câmera à mostra e o gesto sorteado, por até TEMPO_GESTO -->
+          <div
+            v-else-if="estado === 'gesto' && pessoa"
+            class="absolute-bottom column items-center text-white text-center q-pa-md bg-black"
+            style="opacity: 0.8"
+          >
+            <div class="row items-center no-wrap">
+              <q-spinner v-if="conferindo" size="48px" class="q-mr-md" />
+              <q-icon v-else :name="GESTOS[pessoa.gesto]?.icone" size="48px" class="q-mr-md" />
+              <div class="text-h4 text-weight-bold">{{ GESTOS[pessoa.gesto]?.texto }}</div>
+            </div>
+            <div class="text-h6 text-weight-regular q-mt-sm">
+              {{ erroCamera || dica || `${pessoa.nome}, faça o gesto para bater o ponto` }}
+            </div>
+            <q-btn flat color="white" label="Cancelar" class="q-mt-sm" @click="voltarAEspera" />
           </div>
 
           <!-- procurando: a câmera à mostra, lendo por até TEMPO_LEITURA -->

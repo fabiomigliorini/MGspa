@@ -8,8 +8,8 @@ use Mg\MgController;
 
 /**
  * Confirmar com selfie as operações delicadas (TASK-320). Pedir e acompanhar: o
- * usuário logado. Ver o desafio e conferir o rosto: pelo código, sem login (o
- * celular que leu o QR code).
+ * usuário logado. Ver o desafio e mandar as fotos de cada passo: pelo código, sem
+ * login (o celular que leu o QR code).
  */
 class RostoConfirmacaoController extends MgController
 {
@@ -29,24 +29,29 @@ class RostoConfirmacaoController extends MgController
         return response()->json(RostoConfirmacaoService::desafio($codigo));
     }
 
-    public function conferir(Request $request, string $codigo)
+    // uma foto do desafio (TASK-396): o passo (frente, um gesto, final) e a foto da câmera
+    public function quadro(Request $request, string $codigo)
     {
         $request->validate([
-            'assinatura' => 'required|array|size:1024',
-            'assinatura.*' => 'numeric',
-            'modelo' => 'required|string|max:30',
-            // a selfie de quem assina documento sem rosto marcado (TASK-337)
-            'foto' => 'nullable|string|max:2800000',
+            'passo' => 'required|string|max:10',
+            'foto' => 'required|file|mimetypes:image/jpeg|max:1950',
+        ], [
+            'foto.*' => 'A foto não chegou. Tente de novo.',
         ]);
-        $ret = DB::transaction(fn () => RostoConfirmacaoService::conferir(
+        $ret = DB::transaction(fn () => RostoConfirmacaoService::quadro(
             $codigo,
-            $request->assinatura,
-            $request->modelo,
+            $request->passo,
+            (string) file_get_contents($request->file('foto')->getRealPath()),
             $request->userAgent(),
-            $request->ip(),
-            $request->foto
+            $request->ip()
         ));
-        // o rosto que não conferiu volta 422 com a mensagem, depois de contar a tentativa
-        return response()->json($ret, $ret['confirmado'] ? 200 : 422);
+        // a foto que não deu volta 422 com a mensagem (e a tentativa já contada, se contou)
+        return response()->json($ret, $ret['mensagem'] ? 422 : 200);
+    }
+
+    // o aplicativo de antes mandava a assinatura do rosto: agora manda as fotos (TASK-396)
+    public function conferir()
+    {
+        abort(422, RostoConfirmacaoService::MENSAGEM_ATUALIZAR);
     }
 }

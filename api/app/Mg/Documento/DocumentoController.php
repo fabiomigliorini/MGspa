@@ -23,7 +23,7 @@ class DocumentoController extends Controller
         $filtro = $request->only(['situacao', 'codfilial', 'coddocumentomodelo', 'codpessoa', 'de', 'ate']);
         $ret = ['data' => DocumentoService::listar($filtro)];
         // no card Documentos da pessoa: a idade, para o alerta do menor de 18 anos, e a foto
-        // principal, que o termo de adesão imprime e a tela confere se tem rosto antes de emitir
+        // principal, que o termo de adesão imprime (o rosto dela se confere ao emitir)
         if (!empty($filtro['codpessoa'])) {
             $ret['idade'] = DocumentoIntegracaoService::idade((int) $filtro['codpessoa']);
             $foto = PessoaMidiaService::fotoPrincipal((int) $filtro['codpessoa']);
@@ -95,7 +95,7 @@ class DocumentoController extends Controller
     }
 
     // O RH anexa o papel assinado à mão e digitalizado: conclui o documento. No termo de adesão,
-    // vem junto a assinatura do rosto que a tela leu da foto impressa (rosto, em JSON)
+    // a foto impressa vira o rosto (o reconhecimento facial lê a foto no servidor, TASK-396)
     public function anexarPapel(int $coddocumento, Request $request)
     {
         Autorizador::autoriza(static::GRUPOS);
@@ -109,11 +109,9 @@ class DocumentoController extends Controller
                 'arquivo.max' => 'O arquivo tem no máximo 20 MB.',
             ]
         );
-        $rosto = $request->rosto ? json_decode($request->rosto, true) : null;
         DB::transaction(fn () => DocumentoService::anexarPapel(
             Documento::findOrFail($coddocumento),
-            $request->file('arquivo'),
-            is_array($rosto) ? $rosto : null
+            $request->file('arquivo')
         ));
         return new DocumentoResource(static::carregar($coddocumento));
     }
