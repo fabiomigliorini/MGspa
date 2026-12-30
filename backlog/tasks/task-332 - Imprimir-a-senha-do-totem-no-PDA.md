@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-18 22:58'
-updated_date: '2026-12-29 15:21'
+updated_date: '2026-12-29 15:48'
 labels:
   - negocios
 dependencies: []
@@ -36,6 +36,7 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 - [x] #4 Totem do tablet (Negócios /totem) com a mesma tela do Gertec: cabeçalho só com o setor, textos dos cards, card Ganhe tempo e desconto e a tela dos passos com o QR
 - [x] #5 Setor com fila de atendimento marcado na janela Editar Setor (Pessoas > Empresas), com o selo Fila no card do setor
 - [ ] #6 Ao ligar o Gertec antes do Wi-Fi subir, o totem tenta falar com o servidor de novo sozinho, contando no botão Tentar de novo
+- [x] #7 O app de registro por QR que vem no Gertec (Pulsus) não abre mais por cima do totem
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -58,4 +59,6 @@ O kit e os exemplos da Gertec saíram do GitHub (gertecdeveloper/Projetos-Gertec
 29/12: AC #5. A janela Editar Setor do Pessoas (Empresas) ganhou a chave 'Fila de atendimento' (tblsetor.indicadorfila, que já existia desde o setor_fila.sql e só se marcava à mão); SetorStoreRequest e SetorUpdateRequest aceitam o indicadorfila; o card do setor mostra o selo Fila.
 
 29/12: ao ligar, o Wi-Fi sobe depois do app e o totem dava Não consegui falar com o servidor. Agora, quando o erro é de comunicação (Api.Erro status 0: sem rede, sem resposta ou resposta inesperada), o Tentar de novo conta 10 s e tenta sozinho até conseguir; os avisos que dependem do Administrador (inativo, não habilitado, setor sem fila) continuam esperando o toque, e abrir o Servidor para a contagem. Testado no Gertec com o Wi-Fi desligado e religado: entrou sozinho.
+
+29/12: o app que pedia registro lendo um QR e abria de vez em quando por cima do totem é o Pulsus (mobi.pulsus, AgentProd.apk em /system/app), gerenciador de aparelhos para empresas que vem de fábrica no Gertec; sem conta na Pulsus ele não se cadastra e cai na tela de erro. Abre ao ligar, ao entrar ou sair do carregador e quando o Wi-Fi muda, e volta a tentar de tempos em tempos (11:20 e 11:22 no mesmo boot). Não é administrador do aparelho. Desligado com adb shell pm disable-user --user 0 mobi.pulsus (religa com pm enable mobi.pulsus; um reset de fábrica o traz de volta); o comando entrou nos passos de instalação do README do MGpos. Impressora (com.ftpos.apiservice) e atualização do sistema (com.ft.remotesystemupdate) são outros apps e seguem ligados.
 <!-- SECTION:NOTES:END -->
