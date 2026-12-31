@@ -11,7 +11,7 @@ class RegistroSpcController extends MgController
     {
         $regs = RegistroSpc::where('codpessoa', $codpessoa)
             ->orderBy('criacao', 'desc')
-            ->paginate(10);
+            ->orderBy('codregistrospc', 'desc')->simplePaginate(10);
         return RegistroSpcResource::collection($regs);
     }
 
