@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import naturezaOperacaoService from '../services/naturezaOperacaoService'
+import { temMais } from '@components/utils/paginacao'
 
 // Constantes para Finalidade NFe
 export const FINNFE_OPTIONS = [
@@ -23,6 +24,9 @@ export const PRECO_OPTIONS = [
   { value: 4, label: 'Origem' },
 ]
 
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
+
 export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
   persist: {
     pick: ['filters'],
@@ -35,7 +39,6 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
       perPage: 9999,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       naturezaoperacao: null,
@@ -82,9 +85,11 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
   actions: {
     async fetchNaturezaOperacoes(reset = false) {
       // Se ja esta carregando ou nao tem mais dados, retorna
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       // Se e reset, limpa os dados
       if (reset) {
@@ -98,11 +103,13 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
 
         const params = {
           ...this.filters,
+          sort: 'naturezaoperacao',
           page: this.pagination.page,
           per_page: this.pagination.perPage,
         }
 
         const response = await naturezaOperacaoService.list(params)
+        if (id !== pedido) return
 
         const newNaturezaOperacoes = response.data || []
 
@@ -114,8 +121,7 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
         }
 
         // Atualiza paginacao
-        this.pagination.total = response.meta.total
-        this.pagination.hasMore = response.meta.current_page < response.meta.last_page
+        this.pagination.hasMore = temMais(response)
 
         // Incrementa pagina para proxima busca
         if (this.pagination.hasMore) {
@@ -126,10 +132,11 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar Naturezas de Operação:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -201,7 +208,6 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
         this.naturezaOperacoes = this.naturezaOperacoes.filter(
           (n) => n.codnaturezaoperacao !== codnaturezaoperacao,
         )
-        this.pagination.total--
 
         // Limpa a Natureza atual se for a mesma
         if (this.currentNaturezaOperacao?.codnaturezaoperacao === codnaturezaoperacao) {
@@ -260,7 +266,6 @@ export const useNaturezaOperacaoStore = defineStore('naturezaOperacao', {
           // Insere na posicao correta
           this.naturezaOperacoes.splice(insertIndex, 0, newNaturezaOperacao)
         }
-        this.pagination.total++
       }
     },
   },

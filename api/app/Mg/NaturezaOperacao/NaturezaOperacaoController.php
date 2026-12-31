@@ -33,7 +33,7 @@ class NaturezaOperacaoController extends Controller
         $query->orderBy($sortField, $sortOrder);
 
         return NaturezaOperacaoResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->orderBy('codnaturezaoperacao')->simplePaginate($request->get('per_page', 20))
         );
     }
 
