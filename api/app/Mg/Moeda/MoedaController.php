@@ -14,7 +14,7 @@ class MoedaController extends MgController
     public function index(Request $request)
     {
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = MoedaService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = MoedaService::pesquisar($filter, $sort, $fields)->orderBy('codmoeda')->simplePaginate()->appends($request->all());
         return MoedaResource::collection($res);
     }
 
