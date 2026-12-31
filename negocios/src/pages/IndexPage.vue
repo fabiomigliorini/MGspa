@@ -518,7 +518,7 @@ const pagamentoAdicionado = () => {
   if (!sAuth.logado) {
     Notify.create({
       type: 'warning',
-      message: 'Venda recebida e guardada neste aparelho. Para fechar, entre e aperte F3.',
+      message: 'Venda recebida e guardada neste aparelho. Ela é fechada quando você entrar.',
       timeout: 5000,
       actions: [{ icon: 'close', color: 'white' }],
     })

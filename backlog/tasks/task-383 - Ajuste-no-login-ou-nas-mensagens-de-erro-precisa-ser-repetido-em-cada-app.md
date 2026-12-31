@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-29 00:15'
-updated_date: '2026-12-31 16:06'
+updated_date: '2026-12-31 16:25'
 labels:
   - components
 dependencies: []
@@ -76,4 +76,6 @@ Feito em 30/12/2026.
 31/12/2026: a tela e a janela de login usam o mesmo cartão (MgLoginForm), no desenho da tela do servidor. No Negócios sem login a venda segue sem a janela abrir: skipLogin nos pedidos que rodam sozinhos; a venda sincronizada abre a cópia do aparelho quando o servidor não responde ou recusa; receber o total sem login guarda a venda e o F3 pede para entrar.
 
 31/12/2026: envio das vendas guardadas em negocios/src/stores/envioVendas.js e DialogEnvioVendas.vue (no MainLayout). Fecha só a venda recebida por inteiro; a com valor a receber, a reaberta e a sem financeiro sobem e ficam em aberto. A que sobe e não fecha não é tentada de novo: fecha no F3. O login da abertura fica no UsuarioConectado.vue.
+
+31/12/2026: o envio relê a venda na vez dela e, se ela mudar durante o envio, deixa pendente. negocio.js: um PUT por vez para cada negócio (itens bipados em sequência numa venda nova davam 500 e ela ficava sem sincronizar).
 <!-- SECTION:NOTES:END -->

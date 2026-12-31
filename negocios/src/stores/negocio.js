@@ -45,6 +45,11 @@ async function comLock(uuid, fn) {
   }
 }
 
+// Envio ao servidor, um por vez para cada negócio. Itens bipados em sequência mandavam vários PUT
+// juntos: no negócio novo o servidor recusava os repetidos e ele ficava sem sincronizar. Quem pede
+// durante um envio divide o próximo, que lê do IndexedDB a versão mais nova.
+const _envios = new Map()
+
 // BroadcastChannel para sincronizar entre abas/janelas do mesmo origin.
 // Cada salvar() posta o uuid; outras abas recarregam se estão no mesmo negócio.
 const _bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mgspa-negocio') : null
@@ -1958,6 +1963,19 @@ export const negocioStore = defineStore('negocio', {
     },
 
     async sincronizar(uuid, pedirLogin = false) {
+      const emVoo = _envios.get(uuid)
+      if (emVoo) {
+        emVoo.pedirLogin ||= pedirLogin
+        emVoo.proximo ??= emVoo.promessa.then(() => this.sincronizar(uuid, emVoo.pedirLogin))
+        return emVoo.proximo
+      }
+      const envio = { pedirLogin: false, proximo: null }
+      envio.promessa = this.enviarAoServidor(uuid, pedirLogin).finally(() => _envios.delete(uuid))
+      _envios.set(uuid, envio)
+      return envio.promessa
+    },
+
+    async enviarAoServidor(uuid, pedirLogin) {
       const negocio = await db.negocio.get(uuid)
       // negócio aberto de outro PDV só muda de PDV pelo Apropriar (TASK-187)
       if (

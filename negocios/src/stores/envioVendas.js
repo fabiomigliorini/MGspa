@@ -15,6 +15,9 @@ const VALORES = ['valortotal', 'valordesconto', 'valorprodutos', 'valorjuros', '
 const temConteudo = (neg) =>
   (neg.itens ?? []).some((i) => !i.inativo) || (neg.vales ?? []).some((v) => !v.inativo)
 
+// o que a pessoa mexeu na venda, sem o que o próprio envio grava
+const conteudo = (neg) => JSON.stringify({ ...neg, codnegocio: null, sincronizado: null })
+
 // sem resposta do servidor ou com o login recusado: não adianta tentar as outras. Recusado, a
 // janela de login abre e o envio recomeça quando a pessoa entra
 const motivoDeParar = (error) => {
@@ -81,17 +84,25 @@ export const envioVendasStore = defineStore('envioVendas', {
           Object.assign(venda, { estado: 'erro', texto: `Não enviada: ${parou}` })
           continue
         }
-        parou = await this.enviarVenda(neg, venda)
+        parou = await this.enviarVenda(neg.uuid, venda)
         if (!parou) this.dialog = true
       }
       await negocioStore().atualizarListagem()
     },
 
     // devolve o motivo de parar o envio, ou null para seguir com a próxima
-    async enviarVenda(neg, venda) {
+    async enviarVenda(uuid, venda) {
       const sSinc = sincronizacaoStore()
       const sNegocio = negocioStore()
       Object.assign(venda, { estado: 'rodando', texto: 'Enviando...' })
+
+      // a venda pode ter mudado (outra aba) enquanto as anteriores subiam: vale a de agora
+      const neg = await db.negocio.get(uuid)
+      if (!neg || neg.sincronizado || neg.codnegociostatus != 1) {
+        Object.assign(venda, { estado: 'certo', texto: 'Já estava enviada' })
+        return null
+      }
+      venda.valor = neg.valortotal
 
       let codnegocio
       try {
@@ -99,6 +110,16 @@ export const envioVendasStore = defineStore('envioVendas', {
         const ret = data.data
         codnegocio = ret.codnegocio
         const confere = VALORES.every((campo) => neg[campo] == ret[campo])
+        // mexida durante o envio: o que subiu já é velho, continua pendente
+        const agora = await db.negocio.get(neg.uuid)
+        if (conteudo(agora) !== conteudo(neg)) {
+          await db.negocio.update(neg.uuid, { codnegocio })
+          Object.assign(venda, {
+            estado: 'erro',
+            texto: 'Alterada durante o envio: abra e confira',
+          })
+          return null
+        }
         const mudou = { codnegocio, sincronizado: confere }
         await db.negocio.update(neg.uuid, mudou)
         if (sNegocio.negocio?.uuid === neg.uuid) Object.assign(sNegocio.negocio, mudou)
