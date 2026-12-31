@@ -3,6 +3,11 @@ import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 
 import { notifyError } from '@components/notify'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
+
 // Ponto pelo aparelho da loja, o REP-P (TASK-313): as ocorrências da batida com senha que o
 // RH confere, os comprovantes do próprio colaborador e o AFD. Cada ação devolve o que o
 // servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
@@ -26,7 +31,9 @@ const lerErroBlob = async (error) => {
 export const pontoAparelhoStore = defineStore('pontoAparelho', {
   state: () => ({
     ocorrencias: [],
-    meta: null,
+    pagina: 1,
+    // se a rolagem ainda tem o que buscar
+    temMaisOcorrencias: false,
     filtro: { situacao: 'pendente', codfilial: null },
     carregando: false,
     salvando: false,
@@ -34,18 +41,27 @@ export const pontoAparelhoStore = defineStore('pontoAparelho', {
   }),
 
   actions: {
-    async listarOcorrencias(page = 1) {
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async listarOcorrencias(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.pagina + 1 : 1
+      if (!proxima) this.temMaisOcorrencias = false
       this.carregando = true
       try {
         const ret = await api.get('v1/ponto/ocorrencia', { params: { ...this.filtro, page } })
-        this.ocorrencias = page === 1 ? ret.data.data : [...this.ocorrencias, ...ret.data.data]
-        this.meta = ret.data.meta
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return null
+        this.ocorrencias = proxima ? [...this.ocorrencias, ...ret.data.data] : ret.data.data
+        this.pagina = page
+        this.temMaisOcorrencias = temMais(ret.data)
         return ret.data
       } catch (error) {
+        if (pedido !== ultimoPedido) return null
+        this.temMaisOcorrencias = false
         notificaErro(error, 'Erro ao carregar as ocorrências do ponto')
         return null
       } finally {
-        this.carregando = false
+        if (pedido === ultimoPedido) this.carregando = false
       }
     },
 

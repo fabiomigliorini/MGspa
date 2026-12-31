@@ -49,8 +49,6 @@ class PontoOcorrenciaService
                 break;
         }
         $where = implode(' and ', $where);
-        $total = DB::selectOne("select count(*) as total from tblocorrencia o
-            join tblbatida b on (b.codbatida = o.codigo) where {$where}", $params)->total;
         $regs = DB::select(static::sql() . " where {$where}
             order by (o.conferencia is not null or b.desconsiderada is true), b.batida desc, o.codocorrencia desc
             limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
@@ -58,9 +56,9 @@ class PontoOcorrenciaService
             'data' => static::linhas($regs),
             'meta' => [
                 'current_page' => $page,
-                'last_page' => max(1, (int) ceil($total / $porPagina)),
                 'per_page' => $porPagina,
-                'total' => (int) $total,
+                // só para a aba aberta com a versão antiga (TASK-398)
+                'last_page' => $page + (count($regs) >= $porPagina ? 1 : 0),
             ],
         ];
     }

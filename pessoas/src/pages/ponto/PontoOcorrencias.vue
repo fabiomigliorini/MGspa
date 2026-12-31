@@ -21,7 +21,7 @@ import { pontoAparelhoStore } from 'stores/pontoAparelho'
 const $q = useQuasar()
 const user = useAuthStore()
 const sAparelho = pontoAparelhoStore()
-const { ocorrencias, meta, filtro, carregando, salvando } = storeToRefs(sAparelho)
+const { ocorrencias, temMaisOcorrencias, filtro, carregando, salvando } = storeToRefs(sAparelho)
 
 const rh = computed(() => user.temPermissao('Recursos Humanos'))
 
@@ -32,14 +32,11 @@ const opcoesSituacao = [
   { label: 'Todas', value: 'todas' },
 ]
 
-const mais = computed(() => !!meta.value && meta.value.current_page < meta.value.last_page)
-
-const carregar = () => sAparelho.listarOcorrencias(1)
+const carregar = () => sAparelho.listarOcorrencias()
 
 const carregarMais = async (index, done) => {
-  if (!mais.value) return done(true)
-  await sAparelho.listarOcorrencias(meta.value.current_page + 1)
-  done(!mais.value)
+  await sAparelho.listarOcorrencias(true)
+  done()
 }
 
 // a escala e o ponto do colaborador, no período da batida
@@ -128,7 +125,12 @@ onMounted(() => {
             Nenhuma ocorrência do ponto.
           </MgEmptyState>
 
-          <q-infinite-scroll v-else :offset="250" :disable="!mais" @load="carregarMais">
+          <q-infinite-scroll
+            v-else
+            :offset="250"
+            :disable="!temMaisOcorrencias"
+            @load="carregarMais"
+          >
             <div class="row q-col-gutter-md">
               <div v-for="oc in ocorrencias" :key="oc.codocorrencia" class="col-12 col-md-6">
                 <q-card flat bordered class="full-height">
