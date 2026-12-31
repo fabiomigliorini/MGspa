@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
 import nfeTerceiroService from '../services/nfeTerceiroService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
   persist: {
@@ -13,7 +17,6 @@ export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
       perPage: 50,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       codfilial: null,
@@ -59,12 +62,12 @@ export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
         return
       }
 
+      const id = ++pedido
+
       if (reset) {
-        this._fetchSeq = (this._fetchSeq || 0) + 1
         this.pagination.page = 1
         this.pagination.hasMore = true
       }
-      const seq = this._fetchSeq
 
       try {
         this.pagination.loading = true
@@ -76,10 +79,7 @@ export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
         }
 
         const response = await nfeTerceiroService.list(params)
-
-        if (reset && seq !== this._fetchSeq) {
-          return response
-        }
+        if (id !== pedido) return
 
         const newItems = response.data || []
 
@@ -89,10 +89,7 @@ export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
           this.items.push(...newItems)
         }
 
-        this.pagination.total = response.meta?.total || 0
-        this.pagination.hasMore = response.meta
-          ? response.meta.current_page < response.meta.last_page
-          : newItems.length > 0
+        this.pagination.hasMore = temMais(response)
 
         if (this.pagination.hasMore) {
           this.pagination.page++
@@ -101,12 +98,11 @@ export const useNfeTerceiroStore = defineStore('nfeTerceiro', {
         this.initialLoadDone = true
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar NFe de terceiros:', error)
         throw error
       } finally {
-        if (!reset || seq === this._fetchSeq) {
-          this.pagination.loading = false
-        }
+        if (id === pedido) this.pagination.loading = false
       }
     },
 

@@ -4,7 +4,12 @@ import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useNfeTerceiroStore } from '../stores/nfeTerceiroStore'
 import nfeTerceiroService from '../services/nfeTerceiroService'
-import { formataChave, formataCnpjCpf, formataNumero, formataTimestamp } from '@components/formatters'
+import {
+  formataChave,
+  formataCnpjCpf,
+  formataNumero,
+  formataTimestamp,
+} from '@components/formatters'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -133,7 +138,12 @@ onMounted(async () => {
     </q-card>
 
     <!-- Lista com Scroll Infinito -->
-    <q-infinite-scroll v-else @load="onLoad" :offset="250">
+    <q-infinite-scroll
+      v-else
+      @load="onLoad"
+      :offset="250"
+      :disable="!nfeTerceiroStore.pagination.hasMore"
+    >
       <q-list separator>
         <q-item v-for="item in items" :key="item.codnfeterceiro" clickable :to="handleClick(item)">
           <!-- Icone manifestacao -->

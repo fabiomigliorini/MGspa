@@ -60,7 +60,7 @@ class NfeTerceiroController
                 ->with(static::RELATIONS_LIST)
                 ->orderByRaw('(codnotafiscal is null) desc')
                 ->orderByDesc('codnfeterceiro')
-                ->paginate($request->get('per_page', 50))
+                ->simplePaginate($request->get('per_page', 50))
         );
     }
 
