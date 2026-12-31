@@ -183,7 +183,7 @@ class CaixaItemService
         $pagina = static::periodosDoItem($item, $codportador)
             ->orderBy('inicio', 'desc')
             ->orderBy('codportadorperiodo', 'desc')
-            ->paginate(30, ['codportadorperiodo', 'codportador', 'inicio', 'fim', 'contagemitensinicial', 'contagemitensfinal']);
+            ->simplePaginate(30, ['codportadorperiodo', 'codportador', 'inicio', 'fim', 'contagemitensinicial', 'contagemitensfinal']);
         $movimentos = PortadorMovimento::whereIn('codportadorperiodo', $pagina->pluck('codportadorperiodo'))
             ->where('codcaixaitem', $item->codcaixaitem)
             ->where('estado', '<>', PortadorMovimento::ESTADO_CANCELADO)

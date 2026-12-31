@@ -7,6 +7,7 @@ import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { formataTimestampIso } from '@components/formatters'
 import { agora, somaDias } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
 import { notifySuccess, notifyError } from 'src/utils/notify'
 
 export const MODOS = [
@@ -271,7 +272,11 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
     )
   }
 
+  // a resposta do caixa que estava aberto antes não entra na lista do atual
+  let fechamentosPedido = 0
+
   function abrirFechamentos(saldo) {
+    fechamentosPedido++
     fechamentosCaixa.value = saldo
     fechamentos.value = []
     fechamentosPagina.value = 1
@@ -282,17 +287,20 @@ export const useCaixaItemStore = defineStore('caixaItem', () => {
 
   async function carregarFechamentos() {
     if (!fechamentosTemMais.value) return
+    const pedido = fechamentosPedido
     const { codcaixaitem } = item.value
     const { codportador } = fechamentosCaixa.value
     try {
       const { data } = await api.get(`v1/caixa-item/${codcaixaitem}/saldo/${codportador}`, {
         params: { page: fechamentosPagina.value },
       })
+      if (pedido !== fechamentosPedido) return
       fechamentos.value = [...fechamentos.value, ...data.data]
-      fechamentosTemMais.value = data.meta.current_page < data.meta.last_page
+      fechamentosTemMais.value = temMais(data)
       if (data.meta.current_page === 1) fechamentosTotais.value = data.meta.totais
       fechamentosPagina.value++
     } catch (e) {
+      if (pedido !== fechamentosPedido) return
       fechamentosTemMais.value = false
       notifyError(e, 'Erro ao carregar os fechamentos')
     }

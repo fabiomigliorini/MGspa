@@ -51,7 +51,9 @@ class CaixaItemController extends Controller
             'data' => $pagina->items(),
             'meta' => [
                 'current_page' => $pagina->currentPage(),
-                'last_page' => $pagina->lastPage(),
+                'per_page' => $pagina->perPage(),
+                // so' para a aba aberta com a versao antiga da tela
+                'last_page' => $pagina->currentPage() + ($pagina->hasMorePages() ? 1 : 0),
                 'totais' => $pagina->currentPage() == 1
                     ? CaixaItemService::totaisFechamentos($item, $codportador)
                     : null,
