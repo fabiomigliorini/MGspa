@@ -52,7 +52,7 @@ class PortadorService
 
         $q->orderBy('portador');
 
-        return $q->paginate(25);
+        return $q->orderBy('codportador')->simplePaginate(25);
     }
 
     // painel /portador (doc-4): os portadores em que o usuario e' operador

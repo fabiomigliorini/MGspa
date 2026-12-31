@@ -733,14 +733,14 @@ class PixService
 
         switch ($sort) {
             case 'nome':
-                $sql .= ' order by nome asc, horario desc ';
+                $sql .= ' order by nome asc, horario desc, codpix desc ';
                 break;
             case 'valor':
-                $sql .= ' order by valor desc, horario desc ';
+                $sql .= ' order by valor desc, horario desc, codpix desc ';
                 break;
             case 'horario':
             default:
-                $sql .= ' order by horario desc ';
+                $sql .= ' order by horario desc, codpix desc ';
                 break;
         }
 
@@ -839,7 +839,7 @@ class PixService
             }
         }
 
-        $sql .= ' order by cob.criacao desc limit :limit offset :offset ';
+        $sql .= ' order by cob.criacao desc, cob.codpixcob desc limit :limit offset :offset ';
         $params['limit'] = $per_page;
         $params['offset'] = $per_page * (max(1, (int) $page) - 1);
         $data = DB::select($sql, $params);
