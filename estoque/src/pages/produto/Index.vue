@@ -59,8 +59,7 @@ const carregarMais = async (index, done) => {
 
 // O detalhe da marca abre a lista já filtrada pelo endereço (?codmarca=…&site=true&inativo=2,
 // TASK-348): o filtro do endereço substitui o que estava no painel, e o endereço fica limpo para
-// o painel mandar dali em diante. Aplicado antes de a lista montar e já buscando, senão a busca
-// da rolagem sai com o filtro antigo na frente e a do endereço desiste (uma busca por vez).
+// o painel mandar dali em diante. Aplicado antes de a lista montar e já buscando.
 const route = useRoute()
 const router = useRouter()
 
@@ -79,12 +78,15 @@ function filtroDoEndereco() {
 
 filtroDoEndereco()
 
-onMounted(() => store.fetchItems(true))
+// a busca do filtro do endereço já saiu: não repete
+onMounted(() => {
+  if (!store.loading) store.fetchItems(true)
+})
 </script>
 
 <template>
   <q-page>
-    <q-infinite-scroll @load="carregarMais" :offset="250">
+    <q-infinite-scroll @load="carregarMais" :offset="250" :disable="!store.hasMore">
       <div class="q-pa-md" style="margin: auto; max-width: 1280px">
         <div
           v-if="store.items.length === 0 && !store.loading"

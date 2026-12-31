@@ -30,7 +30,7 @@ class ProdutoController extends MgController
             'ProdutoImagem.Imagem',
         ]);
 
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codproduto')->simplePaginate()->appends($request->all());
         return ProdutoResource::collection($res);
     }
 
