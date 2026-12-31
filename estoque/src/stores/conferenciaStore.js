@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { hoje } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
 
 const defaultFilters = () => ({
   inativo: 0, // 0 = ativos | 1 = inativos | 9 = todos
@@ -26,8 +27,8 @@ export const useConferenciaStore = defineStore('conferencia', () => {
   const local = ref(null)
   const marcaInfo = ref(null)
   const loading = ref(false)
-  const page = ref(1)
-  const hasMore = ref(true)
+  const page = ref(0)
+  const hasMore = ref(false)
 
   const activeFiltersCount = computed(() => {
     const f = filters.value
@@ -46,38 +47,51 @@ export const useConferenciaStore = defineStore('conferencia', () => {
     setup.value.data = params.data
   }
 
-  async function fetchListagem(reset = false) {
-    if (reset) {
-      page.value = 1
-      hasMore.value = true
-    }
-    if (!hasMore.value || loading.value) return
+  // a busca em andamento: a rolagem espera por ela em vez de pedir junto
+  let emVoo = null
+  // a última busca pedida: a resposta de um filtro que já mudou é descartada
+  let pedido = 0
 
+  function fetchListagem(reset = false) {
+    if (!reset && (loading.value || !hasMore.value)) return emVoo
+    emVoo = buscarPagina(reset ? 1 : page.value + 1)
+    return emVoo
+  }
+
+  async function buscarPagina(pagina) {
+    const id = ++pedido
     loading.value = true
     try {
       const params = {
         codestoquelocal: setup.value.codestoquelocal,
-        fiscal: setup.value.fiscal,
-        conferenciaperiodica: setup.value.conferenciaperiodica,
+        // no endereço vai 1 ou 0: o servidor recusa "true" e "false" por extenso
+        fiscal: setup.value.fiscal ? 1 : 0,
+        conferenciaperiodica: setup.value.conferenciaperiodica ? 1 : 0,
         inativo: filters.value.inativo,
-        conferidos: filters.value.conferidos,
+        conferidos: filters.value.conferidos ? 1 : 0,
         dataCorte: filters.value.dataCorte,
-        page: page.value,
+        page: pagina,
       }
       if (setup.value.codmarca) params.codmarca = setup.value.codmarca
       const { data } = await api.get('v1/estoque-saldo-conferencia/busca-listagem', { params })
+      if (id !== pedido) return
       const rows = data.produtos || []
-      if (reset) {
+      if (pagina === 1) {
         local.value = data.local ?? null
         marcaInfo.value = data.marca ?? null
         produtos.value = rows
       } else {
         produtos.value = [...produtos.value, ...rows]
       }
-      hasMore.value = rows.length > 0
-      page.value++
+      page.value = pagina
+      hasMore.value = temMais({ data: rows, per_page: data.per_page })
+    } catch (e) {
+      if (id !== pedido) return
+      // o interceptor do axios já avisou o erro; para de paginar até a próxima busca
+      console.error(e)
+      hasMore.value = false
     } finally {
-      loading.value = false
+      if (id === pedido) loading.value = false
     }
   }
 

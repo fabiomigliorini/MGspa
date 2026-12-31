@@ -285,11 +285,11 @@ class EstoqueSaldoConferenciaService extends MgService
         // ordena
         if ($conferidos) {
             $sql .= '
-                order by es.ultimaconferencia DESC, p.produto, pv.variacao ASC nulls first
+                order by es.ultimaconferencia DESC, p.produto, pv.variacao ASC nulls first, pv.codprodutovariacao
             ';
         } else {
             $sql .= '
-                order by p.produto ASC, pv.variacao ASC nulls first
+                order by p.produto ASC, pv.variacao ASC nulls first, pv.codprodutovariacao
             ';
         }
 
@@ -342,6 +342,7 @@ class EstoqueSaldoConferenciaService extends MgService
                 'estoquelocal' => $estoquelocal->estoquelocal
             ],
             'produtos' => $produtos,
+            'per_page' => $limit,
         ];
 
         if (!empty($codmarca)) {

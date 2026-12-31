@@ -243,7 +243,12 @@ onMounted(() => {
       </q-tabs>
       <q-separator />
 
-      <q-infinite-scroll @load="carregarMais" :offset="250" class="q-mt-md">
+      <q-infinite-scroll
+        @load="carregarMais"
+        :offset="250"
+        :disable="!store.hasMore"
+        class="q-mt-md"
+      >
         <div
           v-if="store.produtos.length === 0 && !store.loading"
           class="text-center text-grey-6 q-pa-xl"
