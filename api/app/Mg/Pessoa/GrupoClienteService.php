@@ -32,13 +32,13 @@ class GrupoClienteService
                 break;
         }
 
-        $q->orderBy('grupocliente');
+        $q->orderBy('grupocliente')->orderBy('codgrupocliente');
 
         if (!empty($filtros['todos_sem_paginacao'])) {
             return $q->get();
         }
 
-        return $q->paginate(25);
+        return $q->simplePaginate(25);
     }
 
     public static function criar(array $dados): GrupoCliente

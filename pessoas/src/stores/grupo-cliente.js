@@ -1,9 +1,16 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 export const grupoClienteStore = defineStore('grupoCliente', {
   state: () => ({
     grupos: [],
+    pagina: 1,
+    // se a rolagem ainda tem o que buscar
+    temMaisGrupos: false,
     filtro: {
       grupocliente: null,
       status: 'ativos',
@@ -11,10 +18,22 @@ export const grupoClienteStore = defineStore('grupoCliente', {
   }),
 
   actions: {
-    async index() {
-      const ret = await api.get('v1/grupo-cliente', { params: this.filtro })
-      this.grupos = ret.data.data
-      return ret
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async index(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.pagina + 1 : 1
+      if (!proxima) this.temMaisGrupos = false
+      try {
+        const ret = await api.get('v1/grupo-cliente', { params: { ...this.filtro, page } })
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return
+        this.grupos = proxima ? [...this.grupos, ...ret.data.data] : ret.data.data
+        this.pagina = page
+        this.temMaisGrupos = temMais(ret.data)
+      } catch (error) {
+        if (pedido === ultimoPedido) this.temMaisGrupos = false
+        throw error
+      }
     },
 
     async get(codgrupocliente) {
