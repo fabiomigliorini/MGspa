@@ -19,7 +19,7 @@ class ChequeController extends MgController
         [$filter, $sort, $fields] = $this->filtros($request);
 
         $qry = ChequeService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codcheque')->simplePaginate()->appends($request->all());
 
         return response()->json($res, 200);
     }
