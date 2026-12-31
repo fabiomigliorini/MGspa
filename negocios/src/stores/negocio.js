@@ -111,6 +111,18 @@ function descontosIguais(a, b) {
   return Math.abs(norm(a) - norm(b)) < 0.0001
 }
 
+// o que falta receber de um negócio; negativo = troco (o dinheiro entregue entra inteiro:
+// total + troco). O cancelado (C) e a parcela inativa da venda reaberta não contam
+export const faltaReceber = (neg) => {
+  const pagamentos = (neg.pagamentos ?? [])
+    .filter((pag) => pag.estado != 'C')
+    .reduce((soma, pag) => soma + (pag.total || 0) + (pag.valortroco || 0), 0)
+  const parcelas = (neg.parcelas ?? [])
+    .filter((np) => !np.inativo)
+    .reduce((soma, np) => soma + (parseFloat(np.valor) || 0), 0)
+  return arredonda(neg.valortotal - pagamentos - parcelas)
+}
+
 export const negocioStore = defineStore('negocio', {
   persist: {
     pick: ['padrao', 'paginaAtual', 'ultimos'],
@@ -225,17 +237,8 @@ export const negocioStore = defineStore('negocio', {
     parcelasAtivas() {
       return (this.negocio?.parcelas ?? []).filter((np) => !np.inativo)
     },
-    // o que falta receber; negativo = troco (o dinheiro entregue entra inteiro: total + troco)
     valorapagar() {
-      const pagamentos = this.pagamentosAtivos.reduce(
-        (soma, pag) => soma + (pag.total || 0) + (pag.valortroco || 0),
-        0,
-      )
-      const parcelas = this.parcelasAtivas.reduce(
-        (soma, np) => soma + (parseFloat(np.valor) || 0),
-        0,
-      )
-      return arredonda(this.negocio.valortotal - pagamentos - parcelas)
+      return faltaReceber(this.negocio)
     },
     // mesma regra do PdvNegocioService::fechar: venda >= 1.000 sem CPF/CNPJ não fecha
     faltaIdentificarCliente() {
@@ -345,6 +348,11 @@ export const negocioStore = defineStore('negocio', {
         // atualiza listagem dos ultimos
         this.ultimos = ultimos
       }
+    },
+
+    // venda fechada sem estar na tela (envio das guardadas): entra no topo dos ultimos
+    adicionarUltimo(neg) {
+      this.ultimos = [{ ...neg }, ...this.ultimos.filter((u) => u.uuid !== neg.uuid)].slice(0, 10)
     },
 
     async reconsultarAbertos() {

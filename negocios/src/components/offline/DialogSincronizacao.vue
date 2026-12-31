@@ -1,11 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { formataNumero, formataTimestamp } from '@components/formatters'
+import { useAuthStore } from '@components/auth/authStore'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
 // Janela "Sincronizar...": abre com sSinc.abrirJanela(), que recusa com outra janela sincronizando
 // (botao do cabecalho do PDV, menu do quiosque e a sincronizacao ao abrir o sistema).
 const sSinc = sincronizacaoStore()
+const sAuth = useAuthStore()
 
 // ao abrir o sistema com a sincronizacao velha, a janela abre e ja sincroniza (TASK-197)
 onMounted(() => sSinc.sincronizarAoAbrir())
@@ -20,6 +22,8 @@ const aoAbrir = async () => {
     await Promise.all([sSinc.verificarIncremental(), sSinc.localizarDispositivo().catch(() => {})])
   }
   await nextTick()
+  // na abertura o login vem por cima: o cursor é dele
+  if (sAuth.janelaLogin) return
   const botao = sSinc.importacao.incremental ? btnIncremental : btnCompleta
   botao.value?.$el.focus()
 }
@@ -84,6 +88,7 @@ const progressoEtapa = (etapa) => {
   <q-dialog
     v-model="sSinc.importacao.dialog"
     persistent
+    :no-refocus="sAuth.janelaLogin"
     @before-show="aoAbrir()"
     @hide="sSinc.abortarSincronizacao()"
   >

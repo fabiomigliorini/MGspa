@@ -1,5 +1,11 @@
+<script>
+// a abertura do app, uma vez: o layout remonta ao voltar do quiosque, do ponto e do totem
+let abrindo = true
+</script>
+
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useAuthStore } from '@components/auth/authStore'
 import { useAuth } from '@components/auth/useAuth'
 import { formataCodigo } from '@components/formatters'
 import MgUserMenu from '@components/MgUserMenu.vue'
@@ -16,6 +22,19 @@ const pdv = computed(() =>
     : null,
 )
 const auth = { ...useAuth(), pdv }
+
+// Sem login, a janela abre sozinha na abertura do app; sem internet a pessoa fecha e opera. Depois
+// só volta quando algo precisa do servidor
+const sAuth = useAuthStore()
+onMounted(async () => {
+  if (!abrindo) return
+  abrindo = false
+  await sAuth.validarToken()
+  // a janela da sincronização do dia abre junto; espera ela, para o login ficar por cima
+  setTimeout(() => {
+    if (!sAuth.logado) sAuth.abrirLogin()
+  }, 500)
+})
 </script>
 
 <template>

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-29 00:15'
-updated_date: '2026-12-31 15:07'
+updated_date: '2026-12-31 16:06'
 labels:
   - components
 dependencies: []
@@ -51,6 +51,8 @@ O atendimento antigo está congelado (24/12) e não entra.
 - [x] #10 Os 6 apps entram por uma janela de login em @components, sem sair da tela; a tela de login do servidor continua só para o MG-SIS e o MG LARA
 - [x] #11 Ao entrar, inclusive quando a sessão expira no meio do uso, a pessoa continua na tela em que estava
 - [x] #12 O app que abre com o login já feito em outro app, no MG LARA ou no MG-SIS entra sem pedir a senha
+- [x] #13 No Negócios, ao entrar (ou quando a conexão volta), a venda guardada no aparelho sobe e a já recebida é fechada, com uma janela mostrando venda por venda o que deu certo e o que deu errado
+- [x] #14 O Negócios pede o login ao abrir, só na abertura; sem internet a pessoa fecha a janela e opera
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -72,4 +74,6 @@ Feito em 30/12/2026.
 **Testes (headless, dev, fabio e o PDV 514):** login e volta para a tela nos 6 apps; sessão expirada no meio abre a janela e fica na tela; login feito em outro app e na tela do servidor entra sem senha; logout; Negócios e pátio do Agro sem internet e sem login; carga pendente sobe com o token de quem entrou (envio interceptado, sem gravar carga); aparelho inativado vai para o Meu Dispositivo; seta e Cancelar pelo histórico (contas, estoque, notas, pessoas); aviso com dois erros de validação, um por linha (pessoas); "Erro inesperado" nos 6 apps; Sem permissão > Sair vai para o login; build de produção dos 6 apps.
 
 31/12/2026: a tela e a janela de login usam o mesmo cartão (MgLoginForm), no desenho da tela do servidor. No Negócios sem login a venda segue sem a janela abrir: skipLogin nos pedidos que rodam sozinhos; a venda sincronizada abre a cópia do aparelho quando o servidor não responde ou recusa; receber o total sem login guarda a venda e o F3 pede para entrar.
+
+31/12/2026: envio das vendas guardadas em negocios/src/stores/envioVendas.js e DialogEnvioVendas.vue (no MainLayout). Fecha só a venda recebida por inteiro; a com valor a receber, a reaberta e a sem financeiro sobem e ficam em aberto. A que sobe e não fecha não é tentada de novo: fecha no F3. O login da abertura fica no UsuarioConectado.vue.
 <!-- SECTION:NOTES:END -->

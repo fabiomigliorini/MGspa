@@ -6,6 +6,7 @@ import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
 import BtnSincronizacao from 'components/offline/BtnSincronizacao.vue'
+import DialogEnvioVendas from 'components/offline/DialogEnvioVendas.vue'
 import UsuarioConectado from 'components/UsuarioConectado.vue'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 import { rotaPermitida } from 'src/utils/dispositivo'
@@ -150,6 +151,7 @@ const voltar = computed(() => {
 
         <!-- USUARIO  -->
         <usuario-conectado />
+        <dialog-envio-vendas />
 
         <MgAppsMenu :groups="menuGroups" />
 
