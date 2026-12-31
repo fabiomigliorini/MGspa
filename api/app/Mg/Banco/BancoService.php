@@ -42,7 +42,7 @@ class BancoService
             return $q->get();
         }
 
-        return $q->paginate(25);
+        return $q->orderBy('codbanco')->simplePaginate(25);
     }
 
     public static function criar(array $dados): Banco
