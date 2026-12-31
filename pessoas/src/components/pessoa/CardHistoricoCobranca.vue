@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
 import { useAuthStore } from '@components/auth/authStore'
 import { tempoRelativo } from '@components/formatters'
+import { temMais } from '@components/utils/paginacao'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 
 import { notifyError } from '@components/notify'
@@ -15,39 +16,44 @@ const route = useRoute()
 const user = useAuthStore()
 const dialogEditarHistorico = ref(false)
 const modelCobrancaHistorico = ref([])
-const loading = ref(true)
 const cobrancaNova = ref(false)
 const HistoricosCobranca = ref([])
-const Paginas = ref({ page: 1 })
+const pagina = ref(1)
+// se a rolagem ainda tem o que buscar
+const temMaisHistorico = ref(false)
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 const buscarCobrancas = debounce(async () => {
+  const pedido = ++ultimoPedido
+  temMaisHistorico.value = false
   try {
-    Paginas.value.page = 1
-    const ret = await sPessoa.getCobrancaHistorico(route.params.id, Paginas.value)
+    const ret = await sPessoa.getCobrancaHistorico(route.params.id, { page: 1 })
+    if (pedido !== ultimoPedido) return
     HistoricosCobranca.value = ret.data.data
-    loading.value = false
-    $q.loadingBar.stop()
-    if (ret.data.data.length == 0) {
-      loading.value = true
-    }
+    pagina.value = 1
+    temMaisHistorico.value = temMais(ret.data)
   } catch (error) {
     console.log(error)
-    $q.loadingBar.stop()
   }
 }, 500)
 
 const scrollHistorico = async (index, done) => {
-  loading.value = true
+  const pedido = ++ultimoPedido
   $q.loadingBar.start()
-  Paginas.value.page++
-  const ret = await sPessoa.getCobrancaHistorico(route.params.id, Paginas.value)
-  HistoricosCobranca.value.push(...ret.data.data)
-  loading.value = false
-  if (ret.data.data.length == 0) {
-    loading.value = true
+  try {
+    const ret = await sPessoa.getCobrancaHistorico(route.params.id, { page: pagina.value + 1 })
+    if (pedido !== ultimoPedido) return
+    HistoricosCobranca.value.push(...ret.data.data)
+    pagina.value++
+    temMaisHistorico.value = temMais(ret.data)
+  } catch (error) {
+    console.log(error)
+    if (pedido === ultimoPedido) temMaisHistorico.value = false
+  } finally {
+    $q.loadingBar.stop()
+    done()
   }
-  $q.loadingBar.stop()
-  done()
 }
 
 const novaCobranca = async () => {
@@ -183,7 +189,7 @@ watch(
     </q-card>
   </q-dialog>
 
-  <q-infinite-scroll @load="scrollHistorico" :disable="loading">
+  <q-infinite-scroll @load="scrollHistorico" :disable="!temMaisHistorico">
     <q-card bordered flat>
       <q-item-label header class="row items-center no-wrap">
         Histórico de Cobrança

@@ -11,7 +11,8 @@ class CobrancaHistoricoController extends MgController
     {
         $regs = CobrancaHistorico::where('codpessoa', $codpessoa)
             ->orderBy('criacao', 'desc')
-            ->paginate(25);
+            ->orderBy('codcobrancahistorico', 'desc')
+            ->simplePaginate(25);
         return CobrancaResource::collection($regs);
     }
 
