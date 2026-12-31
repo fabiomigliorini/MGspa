@@ -274,6 +274,10 @@ class PdvController
 
     public function putNegocio(Request $request)
     {
+        $request->validate([
+            'negocio' => 'required|array',
+            'negocio.uuid' => 'required|uuid',
+        ]);
         $pdv = $request->attributes->get('pdv');
         PdvService::exigirSoOrcamento($pdv, $request->negocio);
         DB::beginTransaction();
