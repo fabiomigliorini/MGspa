@@ -18,7 +18,7 @@ class ChequeMotivoDevolucaoController extends MgController
         [$filter, $sort, $fields] = $this->filtros($request);
 
         $qry = ChequeMotivoDevolucaoService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codchequemotivodevolucao')->simplePaginate()->appends($request->all());
 
         return response()->json($res, 200);
     }
