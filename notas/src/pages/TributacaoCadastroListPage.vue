@@ -48,6 +48,20 @@ const handleDeleteTributacao = (tributacao) => {
   })
 }
 
+const onLoad = async (index, done) => {
+  try {
+    await tributacaoStore.fetchTributacoes()
+    done(!tributacaoStore.pagination.hasMore)
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: 'Erro ao carregar Tributacoes',
+      caption: error.response?.data?.message || error.message,
+    })
+    done(true)
+  }
+}
+
 onMounted(async () => {
   if (!tributacaoStore.initialLoadDone) {
     try {
@@ -83,61 +97,69 @@ onMounted(async () => {
     </div>
 
     <!-- Lista de Tributacoes -->
-    <div v-else class="row q-col-gutter-md">
-      <div
-        v-for="tributacao in tributacoes"
-        :key="tributacao.codtributacao"
-        class="col-6 col-sm-4 col-md-3"
-      >
-        <q-card class="q-pa-none" flat bordered>
-          <q-card-section class="bg-primary text-white">
-            <div class="row items-center text-body2">
-              {{ tributacao.tributacao }}
+    <q-infinite-scroll v-else @load="onLoad" :offset="250">
+      <div class="row q-col-gutter-md">
+        <div
+          v-for="tributacao in tributacoes"
+          :key="tributacao.codtributacao"
+          class="col-6 col-sm-4 col-md-3"
+        >
+          <q-card class="q-pa-none" flat bordered>
+            <q-card-section class="bg-primary text-white">
+              <div class="row items-center text-body2">
+                {{ tributacao.tributacao }}
+              </div>
+            </q-card-section>
+
+            <q-separator />
+            <div class="q-pa-sm text-caption text-grey-8 column">
+              <span>Código do Tributo:</span>
+              <span class="text-caption text-black ellipsis">
+                {{ formataNumeroNota(tributacao.codtributacao) }}
+              </span>
             </div>
-          </q-card-section>
+            <div class="q-px-sm q-pb-sm text-caption text-grey-8 ellipsis column">
+              Aliquota ICMS ECF:
+              <span class="text-caption text-black ellipsis">
+                {{ formatAliquota(tributacao.aliquotaicmsecf) }}
+              </span>
+            </div>
 
-          <q-separator />
-          <div class="q-pa-sm text-caption text-grey-8 column">
-            <span>Código do Tributo:</span>
-            <span class="text-caption text-black ellipsis">
-              {{ formataNumeroNota(tributacao.codtributacao) }}
-            </span>
-          </div>
-          <div class="q-px-sm q-pb-sm text-caption text-grey-8 ellipsis column">
-            Aliquota ICMS ECF:
-            <span class="text-caption text-black ellipsis">
-              {{ formatAliquota(tributacao.aliquotaicmsecf) }}
-            </span>
-          </div>
-
-          <q-separator />
-          <q-card-section class="q-pa-none" align="right">
-            <q-btn
-              flat
-              dense
-              size="sm"
-              rounded
-              icon="edit"
-              color="primary"
-              :to="{
-                name: 'tributacao-cadastro-edit',
-                params: { codtributacao: tributacao.codtributacao },
-              }"
-            />
-            <q-btn
-              flat
-              dense
-              size="sm"
-              rounded
-              icon="delete"
-              color="negative"
-              class="q-mr-sm"
-              @click="handleDeleteTributacao(tributacao)"
-            />
-          </q-card-section>
-        </q-card>
+            <q-separator />
+            <q-card-section class="q-pa-none" align="right">
+              <q-btn
+                flat
+                dense
+                size="sm"
+                rounded
+                icon="edit"
+                color="primary"
+                :to="{
+                  name: 'tributacao-cadastro-edit',
+                  params: { codtributacao: tributacao.codtributacao },
+                }"
+              />
+              <q-btn
+                flat
+                dense
+                size="sm"
+                rounded
+                icon="delete"
+                color="negative"
+                class="q-mr-sm"
+                @click="handleDeleteTributacao(tributacao)"
+              />
+            </q-card-section>
+          </q-card>
+        </div>
       </div>
-    </div>
+
+      <template v-slot:loading>
+        <div class="row justify-center q-my-md">
+          <q-spinner-dots color="primary" size="40px" />
+        </div>
+      </template>
+    </q-infinite-scroll>
 
     <!-- FAB para Nova Tributacao -->
     <q-page-sticky position="bottom-right" :offset="[18, 18]">

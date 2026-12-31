@@ -24,7 +24,7 @@ class TributacaoController extends Controller
         $query->orderBy($sortField, $sortOrder);
 
         return TributacaoResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->orderBy('codtributacao')->simplePaginate($request->get('per_page', 20))
         );
     }
 

@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
 import tributacaoCadastroService from '../services/tributacaoCadastroService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
   persist: {
@@ -13,7 +17,6 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
       perPage: 9999,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       tributacao: null,
@@ -45,9 +48,11 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
   actions: {
     async fetchTributacoes(reset = false) {
       // Se ja esta carregando ou nao tem mais dados, retorna
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       // Se e reset, limpa os dados
       if (reset) {
@@ -66,6 +71,7 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
         }
 
         const response = await tributacaoCadastroService.list(params)
+        if (id !== pedido) return
 
         const newTributacoes = response.data || []
 
@@ -77,8 +83,7 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
         }
 
         // Atualiza paginacao
-        this.pagination.total = response.meta.total
-        this.pagination.hasMore = response.meta.current_page < response.meta.last_page
+        this.pagination.hasMore = temMais(response)
 
         // Incrementa pagina para proxima busca
         if (this.pagination.hasMore) {
@@ -89,10 +94,11 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar Tributacoes:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -159,7 +165,6 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
 
         // Remove da lista
         this.tributacoes = this.tributacoes.filter((t) => t.codtributacao !== codtributacao)
-        this.pagination.total--
 
         // Limpa a Tributacao atual se for a mesma
         if (this.currentTributacao?.codtributacao === codtributacao) {
@@ -215,7 +220,6 @@ export const useTributacaoCadastroStore = defineStore('tributacaoCadastro', {
           // Insere na posicao correta
           this.tributacoes.splice(insertIndex, 0, newTributacao)
         }
-        this.pagination.total++
       }
     },
   },
