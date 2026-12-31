@@ -23,7 +23,7 @@ class UsuarioController extends MgController
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = UsuarioService::pesquisar($filter, $sort, $fields)
             ->with(['Pessoa:codpessoa,pessoa', 'GrupoUsuarioUsuarioS.GrupoUsuario:codgrupousuario,grupousuario']);
-        $res = $qry->orderBy('usuario', 'asc')->paginate()->appends($request->all());
+        $res = $qry->orderBy('usuario', 'asc')->orderBy('codusuario')->simplePaginate()->appends($request->all());
 
         return UsuarioListResource::collection($res);
     }

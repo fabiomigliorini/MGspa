@@ -1,9 +1,15 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 export const usuarioStore = defineStore('usuario', {
   state: () => ({
     usuarios: [],
+    // se a rolagem ainda tem o que buscar
+    temMaisUsuarios: false,
     detalheUsuarios: [],
     // os cards do topo do detalhe: cargo, acessos, criação e a última mudança de permissão
     resumo: null,
@@ -31,15 +37,24 @@ export const usuarioStore = defineStore('usuario', {
       return ret
     },
 
-    async todosUsuarios() {
-      const ret = await api.get('v1/usuario/todos', { params: this.filtroUsuarioPesquisa })
-      if (this.filtroUsuarioPesquisa.page == 1) {
-        this.usuarios = ret.data.data
-      } else {
-        this.usuarios.push(...ret.data.data)
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async todosUsuarios(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.filtroUsuarioPesquisa.page + 1 : 1
+      if (!proxima) this.temMaisUsuarios = false
+      try {
+        const ret = await api.get('v1/usuario/todos', {
+          params: { ...this.filtroUsuarioPesquisa, page },
+        })
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return
+        this.usuarios = proxima ? [...this.usuarios, ...ret.data.data] : ret.data.data
+        this.filtroUsuarioPesquisa.page = page
+        this.temMaisUsuarios = temMais(ret.data)
+      } catch (error) {
+        if (pedido === ultimoPedido) this.temMaisUsuarios = false
+        throw error
       }
-
-      return ret
     },
 
     async getGrupoUsuarios() {

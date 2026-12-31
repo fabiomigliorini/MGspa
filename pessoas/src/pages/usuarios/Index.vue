@@ -15,7 +15,12 @@
             Nenhum usuário encontrado.
           </MgEmptyState>
 
-          <q-infinite-scroll v-else @load="scrollUsuario" :disable="loading" :offset="250">
+          <q-infinite-scroll
+            v-else
+            @load="scrollUsuario"
+            :disable="!sUsuario.temMaisUsuarios"
+            :offset="250"
+          >
             <q-card flat bordered>
               <q-list separator>
                 <q-item
@@ -155,13 +160,13 @@ const user = useAuthStore()
 const $q = useQuasar()
 
 // 6. Refs
-const loading = ref(true)
+const loading = ref(false)
 const dialogNovo = ref(false)
 
 // 7. Funções
 const buscarUsuarios = debounce(async () => {
+  loading.value = true
   $q.loadingBar.start()
-  sUsuario.filtroUsuarioPesquisa.page = 1
   try {
     await sUsuario.todosUsuarios()
   } catch (error) {
@@ -173,14 +178,13 @@ const buscarUsuarios = debounce(async () => {
 }, 500)
 
 const scrollUsuario = async (_index, done) => {
-  loading.value = true
-  sUsuario.filtroUsuarioPesquisa.page++
-  const ret = await sUsuario.todosUsuarios()
-  loading.value = false
-  if (ret.data.data.length === 0) {
-    loading.value = true
+  try {
+    await sUsuario.todosUsuarios(true)
+  } catch (error) {
+    console.log(error)
+  } finally {
+    done()
   }
-  await done()
 }
 
 // 8. Watchers
@@ -192,6 +196,7 @@ watch(
 // 9. Lifecycle
 onMounted(() => {
   if (sUsuario.usuarios.length === 0) {
+    loading.value = true
     buscarUsuarios()
   }
 })
