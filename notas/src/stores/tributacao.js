@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 import { hoje as dataDeHoje } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
+const pedidoDoTributo = {}
 
 export const useTributacaoStore = defineStore('tributacao', {
   persist: {
@@ -169,9 +174,12 @@ export const useTributacaoStore = defineStore('tributacao', {
       const pag = this.pagination[tributo]
 
       // Se já está carregando ou não tem mais dados, retorna
-      if (pag.loading || (!reset && !pag.hasMore)) {
+      if (!reset && (pag.loading || !pag.hasMore)) {
         return
       }
+
+      const id = ++pedido
+      pedidoDoTributo[tributo] = id
 
       // Se é reset, limpa os dados
       if (reset) {
@@ -198,6 +206,7 @@ export const useTributacaoStore = defineStore('tributacao', {
         }
 
         const response = await api.get('v1/tributacao/regra', { params })
+        if (id !== pedidoDoTributo[tributo]) return
 
         const newRegras = response.data.data || []
 
@@ -205,17 +214,20 @@ export const useTributacaoStore = defineStore('tributacao', {
         this.regras[tributo] = [...this.regras[tributo], ...newRegras]
 
         // Atualiza controle de paginação
-        const hasMore = newRegras.length === this.pagination[tributo].perPage
+        const hasMore = temMais(response.data)
         this.pagination[tributo].hasMore = hasMore
 
         if (hasMore) {
           this.pagination[tributo].page++
         }
       } catch (error) {
+        if (id !== pedidoDoTributo[tributo]) return
         this.error = error.response?.data?.message || 'Erro ao carregar regras'
         console.error('Erro ao buscar regras:', error)
+        // para de paginar até a próxima busca
+        this.pagination[tributo].hasMore = false
       } finally {
-        this.pagination[tributo].loading = false
+        if (id === pedidoDoTributo[tributo]) this.pagination[tributo].loading = false
       }
     },
 
@@ -243,7 +255,7 @@ export const useTributacaoStore = defineStore('tributacao', {
       this.initPaginationForTributo(tab)
 
       // Se ainda não carregou dados dessa aba, carrega
-      if (this.regras[tab].length === 0) {
+      if (this.regras[tab].length === 0 && !this.pagination[tab].loading) {
         this.fetchRegras(true)
       }
     },
@@ -257,6 +269,8 @@ export const useTributacaoStore = defineStore('tributacao', {
         this.regras[tributo] = []
         this.pagination[tributo].page = 1
         this.pagination[tributo].hasMore = true
+        this.pagination[tributo].loading = false
+        delete pedidoDoTributo[tributo]
       })
 
       // Recarrega a aba atual

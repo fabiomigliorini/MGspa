@@ -80,7 +80,7 @@ class TributacaoRegraController extends Controller
                 ->orderByRaw('tipocliente DESC NULLS LAST')
                 ->orderByRaw('LENGTH(ncm) DESC NULLS LAST')
                 ->orderByDesc('codtributacaoregra')
-                ->paginate(20)
+                ->simplePaginate(20)
         );
     }
 

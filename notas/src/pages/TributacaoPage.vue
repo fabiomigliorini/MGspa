@@ -507,7 +507,11 @@ const confirmarExclusaoTributo = () => {
           <q-separator />
 
           <!-- Tabela com Scroll Infinito -->
-          <q-infinite-scroll @load="onLoad" :offset="250">
+          <q-infinite-scroll
+            @load="onLoad"
+            :offset="250"
+            :disable="!store.currentPagination?.hasMore"
+          >
             <q-table
               :rows="store.currentRegras"
               :columns="columns"
