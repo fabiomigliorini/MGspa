@@ -149,7 +149,7 @@ class {$this->classe} extends MgModel
                 column_name as nome,
                 data_type as tipo
             FROM information_schema.columns
-            WHERE table_schema = 'mgsis'
+            WHERE table_schema = current_schema()
             and table_name = '{$this->tabela}'
             order by column_name
         ";
