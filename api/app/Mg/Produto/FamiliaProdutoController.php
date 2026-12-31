@@ -12,7 +12,7 @@ class FamiliaProdutoController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = FamiliaProdutoService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codfamiliaproduto')->simplePaginate()->appends($request->all());
         return response()->json($res, 200);
     }
 

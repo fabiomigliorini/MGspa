@@ -12,7 +12,7 @@ class GrupoProdutoController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = GrupoProdutoService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codgrupoproduto')->simplePaginate()->appends($request->all());
         return response()->json($res, 200);
     }
 

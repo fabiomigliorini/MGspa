@@ -12,7 +12,7 @@ class NcmController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = NcmService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codncm')->simplePaginate()->appends($request->all());
         return response()->json($res, 200);
     }
 

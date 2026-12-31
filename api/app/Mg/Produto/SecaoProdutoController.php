@@ -12,7 +12,7 @@ class SecaoProdutoController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = SecaoProdutoService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codsecaoproduto')->simplePaginate()->appends($request->all());
         return response()->json($res, 200);
     }
 
