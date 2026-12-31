@@ -34,7 +34,7 @@ class PagamentoDivergenciaService
         self::CASO_VENDA_CANCELADA => 'Pagamento em venda cancelada',
     ];
 
-    // a tela recebe as mais recentes, ate' aqui (o total vem junto)
+    // a tela recebe as mais recentes, ate' aqui
     const LIMITE = 5000;
 
     // $filtros: caso, data_de, data_ate, codfilial
@@ -54,11 +54,9 @@ class PagamentoDivergenciaService
             ? [$filtros['caso']]
             : array_keys(static::CASOS);
 
-        $total = 0;
         $itens = [];
         if (in_array(static::CASO_VENDA, $casos)) {
             foreach (VendaConferenciaService::desbalanceadas($filiais, $de, $ate, static::LIMITE) as $v) {
-                $total = (int) $v->total;
                 $itens[] = [
                     'tipo' => 'venda',
                     'caso' => static::CASO_VENDA,
@@ -78,9 +76,7 @@ class PagamentoDivergenciaService
         }
         $casosPagamento = array_values(array_diff($casos, [static::CASO_VENDA]));
         if (!empty($casosPagamento)) {
-            $pags = static::pagamentos($filiais, $de, $ate, $casosPagamento);
-            $total += (int) ($pags[0]->total ?? 0);
-            foreach ($pags as $p) {
+            foreach (static::pagamentos($filiais, $de, $ate, $casosPagamento) as $p) {
                 $itens[] = [
                     'tipo' => 'pagamento',
                     'caso' => $p->caso,
@@ -102,14 +98,12 @@ class PagamentoDivergenciaService
         usort($itens, fn ($a, $b) => strcmp((string) $b['data'], (string) $a['data']));
         return [
             'data' => array_slice($itens, 0, static::LIMITE),
-            'total' => $total,
             'limite' => static::LIMITE,
         ];
     }
 
-    // Pagamentos que nao batem, os mais recentes primeiro (ate' o LIMITE),
-    // com o total em cada linha. Tres partes, so' as dos casos pedidos: com
-    // baixa (a soma das linhas contra o valor); sem baixa e sem venda; sem
+    // Pagamentos que nao batem, os mais recentes primeiro (ate' o LIMITE).
+    // Tres partes, so' as dos casos pedidos: com baixa (a soma das linhas contra o valor); sem baixa e sem venda; sem
     // baixa em venda aberta ou cancelada. Sem baixa, nada foi pago (fora as
     // rubricas do acerto): diverge se o valor nao e' zero.
     private static function pagamentos(?array $filiais, ?Carbon $de, ?Carbon $ate, array $casos): array
@@ -202,7 +196,7 @@ class PagamentoDivergenciaService
                 and d.estado = 'E'
                 group by d.codpagamentoorigem
             )
-            select x.*, count(*) over () as total from (
+            select x.* from (
                 select b.codpagamento, b.caso, b.quitado,
                     abs(p.total) - coalesce(d.devolvido, 0) as valor,
                     p.transacao, p.meio, p.codnegocio, p.codfilial, f.filial,

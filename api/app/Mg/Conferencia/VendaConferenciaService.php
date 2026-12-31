@@ -78,11 +78,10 @@ class VendaConferenciaService
             ';
             $diferenca = 'round(n.valortotal - coalesce(pg.pago, 0) * (case when n.codoperacao = 1 then -1 else 1 end) - coalesce(pc.parcelas, 0), 2)';
         }
-        $total = $limite ? ', count(*) over () as total' : '';
         $ordem = $limite ? 'x.lancamento desc, x.codnegocio desc limit ' . (int) $limite : 'x.lancamento';
         return DB::select("
             {$with}
-            select x.* {$total} from (
+            select x.* from (
                 select n.codnegocio, n.lancamento, n.codfilial, f.filial, n.codpessoa, pe.fantasia,
                     n.valortotal, {$diferenca} as diferenca
                 from tblnegocio n

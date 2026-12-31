@@ -69,12 +69,8 @@ onMounted(() => store.fetchItems())
           />
           <div class="col q-ml-sm">
             <div class="text-h5 text-grey-9">Divergências</div>
-            <div v-if="!store.loading" class="text-caption text-grey-7">
-              <template v-if="store.total > store.items.length">
-                As {{ formataNumero(store.items.length, 0) }} mais recentes de
-                {{ formataNumero(store.total, 0) }}: use o filtro de data
-              </template>
-              <template v-else>{{ formataNumero(store.total, 0) }} divergência(s)</template>
+            <div v-if="!store.loading && store.cortada" class="text-caption text-grey-7">
+              Só as {{ formataNumero(store.items.length, 0) }} mais recentes: use o filtro de data
             </div>
           </div>
         </div>

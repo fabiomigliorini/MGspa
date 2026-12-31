@@ -25,8 +25,9 @@ export const useDivergenciaStore = defineStore(
   () => {
     const filters = ref(defaultFilters())
     const items = ref([])
-    const total = ref(0)
     const limite = ref(0)
+    // a lista chegou no limite: ficaram de fora as mais antigas
+    const cortada = ref(false)
     const loading = ref(false)
     // a resposta de um filtro antigo não sobrescreve a do atual
     let consulta = 0
@@ -50,7 +51,8 @@ export const useDivergenciaStore = defineStore(
         todos.sort((a, b) => String(b.data).localeCompare(String(a.data)))
         limite.value = respostas[0]?.data.limite ?? 0
         items.value = todos.slice(0, limite.value)
-        total.value = respostas.reduce((soma, r) => soma + r.data.total, 0)
+        cortada.value =
+          todos.length > limite.value || respostas.some((r) => r.data.data.length >= limite.value)
       } catch (e) {
         if (esta === consulta) notifyError(e, 'Erro ao carregar as divergências')
       } finally {
@@ -65,8 +67,8 @@ export const useDivergenciaStore = defineStore(
     return {
       filters,
       items,
-      total,
       limite,
+      cortada,
       loading,
       activeFiltersCount,
       fetchItems,
