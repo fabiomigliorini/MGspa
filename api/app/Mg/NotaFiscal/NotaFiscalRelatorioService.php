@@ -88,6 +88,13 @@ class NotaFiscalRelatorioService
         return $query;
     }
 
+    // A emissão pedida termina há mais de 30 dias? Nas recentes a ordem de saída já acha logo.
+    public static function emissaoAntiga(array $filtros): bool
+    {
+        return !empty($filtros['emissao_fim'])
+            && $filtros['emissao_fim'] < now()->subDays(30)->format('Y-m-d');
+    }
+
     // Retorna a Collection de notas para o relatorio (ordenada para agrupar)
     // Usa SQL direto com JOINs para evitar overhead de hidratacao Eloquent + relacoes
     public static function buscarNotas(array $filtros)

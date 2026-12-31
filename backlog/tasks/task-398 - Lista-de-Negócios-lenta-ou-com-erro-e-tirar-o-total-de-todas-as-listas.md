@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 19:51'
-updated_date: '2026-12-31 14:20'
+updated_date: '2026-12-31 15:35'
 labels:
   - negocios
   - api
@@ -42,6 +42,7 @@ Causas, medidas em 30/12/2026:
 - [x] #9 Lista de Negócios: a venda cancelada aparece no filtro de forma, integração e maquineta
 - [x] #10 Lista de Negócios: filtro de forma com Vale da Devolução e Outros
 - [x] #11 Divergências abre desde 30 dias atrás, sem estourar o tempo
+- [x] #12 Notas Fiscais filtradas por data de emissão antiga abrem sem estourar o tempo
 <!-- AC:END -->
 
 ## Implementation Notes

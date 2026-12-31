@@ -36,7 +36,13 @@ class NotaFiscalController extends Controller
         $allowedSortFields = ['codnotafiscal', 'saida', 'emissao', 'numero', 'serie', 'modelo', 'valortotal', 'status', 'criacao', 'alteracao'];
         $sortField = in_array($request->get('sort'), $allowedSortFields) ? $request->get('sort') : 'saida';
         $sortOrder = $request->get('order') === 'asc' ? 'asc' : 'desc';
-        $query->orderBy($sortField, $sortOrder);
+        if ($sortField === 'saida' && NotaFiscalRelatorioService::emissaoAntiga($request->all())) {
+            // a soma de zero impede o banco de varrer as notas pelo índice de saída até chegar na
+            // emissão pedida: ele parte do índice de emissão e ordena só o que achou
+            $query->orderByRaw("tblnotafiscal.saida + interval '0' {$sortOrder}");
+        } else {
+            $query->orderBy($sortField, $sortOrder);
+        }
         $query->orderByDesc('codnotafiscal');
 
         return NotaFiscalResource::collection(
