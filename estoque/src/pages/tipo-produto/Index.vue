@@ -106,11 +106,9 @@ onMounted(() => store.fetchItems(true))
       <q-card bordered flat>
         <q-card-section class="text-grey-9 text-overline row items-center">
           TIPOS DE PRODUTO
-          <q-space />
-          <span class="text-caption text-grey-6">{{ store.total }} registros</span>
         </q-card-section>
 
-        <q-infinite-scroll @load="carregarMais" :offset="250">
+        <q-infinite-scroll @load="carregarMais" :offset="250" :disable="!store.hasMore">
           <q-list>
             <template v-for="item in store.items" :key="item.codtipoproduto">
               <q-separator inset />

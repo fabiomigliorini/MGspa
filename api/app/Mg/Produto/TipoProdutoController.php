@@ -13,7 +13,7 @@ class TipoProdutoController extends MgController
         [$filter, $sort, $fields] = $this->filtros($request);
 
         $qry = TipoProdutoService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('codtipoproduto')->simplePaginate()->appends($request->all());
 
         return response()->json($res, 200);
     }
