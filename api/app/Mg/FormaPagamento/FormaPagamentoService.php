@@ -39,7 +39,7 @@ class FormaPagamentoService
             return $q->get();
         }
 
-        return $q->paginate(25);
+        return $q->orderBy('codformapagamento')->simplePaginate(25);
     }
 
     public static function criar(array $dados): FormaPagamento
