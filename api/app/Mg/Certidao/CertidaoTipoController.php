@@ -13,7 +13,7 @@ class CertidaoTipoController extends MgController
 
     public function index(Request $request)
     {
-        $pessoas = CertidaoTipo::orderBy('sigla', 'asc')->paginate();
+        $pessoas = CertidaoTipo::orderBy('sigla')->orderBy('codcertidaotipo')->simplePaginate();
         dd($pessoas);
         return PessoaResource::collection($pessoas);
     }

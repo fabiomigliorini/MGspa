@@ -1,11 +1,11 @@
 ---
 id: TASK-398
 title: 'Lista de Negócios lenta ou com erro, e tirar o total de todas as listas'
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 19:51'
-updated_date: '2026-12-30 23:39'
+updated_date: '2026-12-31 01:33'
 labels:
   - negocios
   - api
@@ -35,8 +35,8 @@ Causas, medidas em 30/12/2026:
 - [x] #2 Filtros de forma, integração e maquineta com exists por negócio, trazendo os mesmos negócios de hoje, na tela e no relatório em PDF
 - [x] #3 Página da Lista de Negócios sem consulta por linha e sem aumentar a resposta
 - [x] #4 Lista de Negócios não repete negócio quando entra venda nova durante a rolagem
-- [ ] #5 Nenhuma outra lista dos seis apps mostra o total de registros
-- [ ] #6 As outras listas param comparando o que veio com o que foi pedido, e o servidor não conta mais
+- [x] #5 Nenhuma outra lista dos seis apps mostra o total de registros
+- [x] #6 As outras listas param comparando o que veio com o que foi pedido, e o servidor não conta mais
 <!-- AC:END -->
 
 ## Implementation Notes
