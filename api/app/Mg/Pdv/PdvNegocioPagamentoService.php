@@ -422,12 +422,20 @@ class PdvNegocioPagamentoService
     // subquery (e o union) lia a tblpagamento inteira, mesmo com periodo (TASK-398)
     // ---------------------------------------------------------------
 
-    // pagamentos nao cancelados do negocio da linha, para usar dentro do exists
+    // pagamentos nao cancelados do negocio da linha, para usar dentro do exists. Na venda
+    // cancelada valem os que foram cancelados com ela, que levam a mesma justificativa: sem isso
+    // Dinheiro + Cancelado nao trazia nada (TASK-398)
     public static function pagamentoDoNegocio($query): void
     {
         $query->selectRaw('1')->from('tblpagamento')
             ->whereColumn('tblpagamento.codnegocio', 'tblnegocio.codnegocio')
-            ->where('tblpagamento.estado', '!=', PagamentoService::ESTADO_CANCELADO);
+            ->where(function ($w) {
+                $w->where('tblpagamento.estado', '!=', PagamentoService::ESTADO_CANCELADO)
+                    ->orWhere(function ($w) {
+                        $w->where('tblnegocio.codnegociostatus', NegocioService::STATUS_CANCELADO)
+                            ->whereRaw('tblpagamento.justificativa is not distinct from tblnegocio.justificativa');
+                    });
+            });
     }
 
     // parcelas ativas do negocio da linha, para usar dentro do exists

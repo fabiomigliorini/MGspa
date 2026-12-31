@@ -63,7 +63,14 @@ class PdvNegocioListagemService
                     $qry->where('codusuario', $valor);
                     break;
                 case 'codmaquineta':
-                    // negocio com algum pagamento (nao cancelado) na maquineta
+                    // negocio com algum pagamento na maquineta. O primeiro exists e' so' para o
+                    // banco partir do indice da maquineta: o segundo sozinho, sem periodo, lia
+                    // a tblnegocio inteira (24 s no dev)
+                    $qry->whereExists(function ($query) use ($valor) {
+                        $query->selectRaw('1')->from('tblpagamento')
+                            ->whereColumn('tblpagamento.codnegocio', 'tblnegocio.codnegocio')
+                            ->where('codmaquineta', $valor);
+                    });
                     $qry->whereExists(function ($query) use ($valor) {
                         PdvNegocioPagamentoService::pagamentoDoNegocio($query);
                         $query->where('codmaquineta', $valor);

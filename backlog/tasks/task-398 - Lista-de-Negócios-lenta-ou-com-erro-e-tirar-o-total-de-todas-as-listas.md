@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 19:51'
-updated_date: '2026-12-31 02:41'
+updated_date: '2026-12-31 14:08'
 labels:
   - negocios
   - api
@@ -39,6 +39,7 @@ Causas, medidas em 30/12/2026:
 - [x] #6 As outras listas param comparando o que veio com o que foi pedido, e o servidor não conta mais
 - [x] #7 Conferir ocorrências (contas e ponto) e continuar rolando não pula nenhuma
 - [x] #8 Cadastros do agro e locais de estoque carregam ao rolar, sem parar nos 50 primeiros
+- [x] #9 Lista de Negócios: a venda cancelada aparece no filtro de forma, integração e maquineta
 <!-- AC:END -->
 
 ## Implementation Notes
