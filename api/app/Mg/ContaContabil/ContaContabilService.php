@@ -31,7 +31,7 @@ class ContaContabilService
         }
 
         $q->orderBy('contacontabil');
-        return $q->paginate(25);
+        return $q->orderBy('codcontacontabil')->simplePaginate(25);
     }
 
     public static function criar(array $dados): ContaContabil
