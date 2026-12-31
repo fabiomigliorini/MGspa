@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
 import nfseDfeService from '../services/nfseDfeService'
+import { temMais } from '@components/utils/paginacao'
 
 // Caixa de DF-e da NFS-e (ADN), no mesmo formato da store do DF-e das NF-e (TASK-279)
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useNfseDfeStore = defineStore('nfseDfe', {
   persist: {
@@ -14,7 +18,6 @@ export const useNfseDfeStore = defineStore('nfseDfe', {
       perPage: 50,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       codfilial: null,
@@ -41,9 +44,11 @@ export const useNfseDfeStore = defineStore('nfseDfe', {
 
   actions: {
     async fetchItems(reset = false) {
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       if (reset) {
         this.items = []
@@ -60,6 +65,7 @@ export const useNfseDfeStore = defineStore('nfseDfe', {
         }
 
         const response = await nfseDfeService.list(params)
+        if (id !== pedido) return
 
         const newItems = response.data || []
 
@@ -69,7 +75,7 @@ export const useNfseDfeStore = defineStore('nfseDfe', {
           this.items.push(...newItems)
         }
 
-        this.pagination.hasMore = newItems.length > 0
+        this.pagination.hasMore = temMais(response)
 
         if (this.pagination.hasMore) {
           this.pagination.page++
@@ -79,10 +85,11 @@ export const useNfseDfeStore = defineStore('nfseDfe', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar a caixa de DF-e da NFS-e:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 

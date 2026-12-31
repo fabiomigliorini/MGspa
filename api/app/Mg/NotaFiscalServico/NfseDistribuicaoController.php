@@ -16,7 +16,7 @@ class NfseDistribuicaoController extends Controller
     public function index(Request $request)
     {
         return DistribuicaoNfseResource::collection(
-            NfseDistribuicaoService::pesquisar($request->all())->paginate($request->get('per_page', 50))
+            NfseDistribuicaoService::pesquisar($request->all())->orderBy('coddistribuicaonfse')->simplePaginate($request->get('per_page', 50))
         );
     }
 
