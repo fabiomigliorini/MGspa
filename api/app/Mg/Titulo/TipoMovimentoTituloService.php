@@ -33,7 +33,7 @@ class TipoMovimentoTituloService
             return $q->get();
         }
 
-        return $q->paginate(25);
+        return $q->orderBy('codtipomovimentotitulo')->simplePaginate(25);
     }
 
     public static function criar(array $dados): TipoMovimentoTitulo
