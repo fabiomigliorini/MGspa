@@ -10,17 +10,16 @@ import MGLayout from 'layouts/MGLayout.vue'
 const $q = useQuasar()
 const router = useRouter()
 const sPessoa = GrupoEconomicoStore()
-const loading = ref(true)
+// a lista fica guardada: com ela já carregada, a rolagem começa liberada
+const loading = ref(sPessoa.arrGrupos.length == 0)
 const user = useAuthStore()
 
 const buscarGrupos = debounce(async () => {
+  loading.value = true
   $q.loadingBar.start()
-  sPessoa.filtroGrupoPesquisa.page = 1
   try {
-    const ret = await sPessoa.buscaGrupos()
-    loading.value = false
-    $q.loadingBar.stop()
-    if (ret.data.data.length == 0) {
+    await sPessoa.buscaGrupos()
+    if (sPessoa.arrGrupos.length == 0) {
       $q.notify({
         color: 'red-5',
         textColor: 'white',
@@ -30,21 +29,22 @@ const buscarGrupos = debounce(async () => {
     }
   } catch (error) {
     console.log(error)
+  } finally {
+    loading.value = false
     $q.loadingBar.stop()
   }
 }, 500)
 
 const scrollGrupo = async (index, done) => {
-  loading.value = true
   $q.loadingBar.start()
-  sPessoa.filtroGrupoPesquisa.page++
-  const ret = await sPessoa.buscaGrupos()
-  loading.value = false
-  $q.loadingBar.stop()
-  if (ret.data.data.length == 0) {
-    loading.value = true
+  try {
+    await sPessoa.buscaGrupos(true)
+  } catch (error) {
+    console.log(error)
+  } finally {
+    $q.loadingBar.stop()
+    done()
   }
-  await done()
 }
 
 const novoGrupo = () => {
@@ -86,7 +86,11 @@ onMounted(() => {
     <template #tituloPagina> Grupo Econômico </template>
 
     <template #content>
-      <q-infinite-scroll @load="scrollGrupo" :disable="loading" style="min-height: 100vh">
+      <q-infinite-scroll
+        @load="scrollGrupo"
+        :disable="loading || !sPessoa.temMaisGrupos"
+        style="min-height: 100vh"
+      >
         <div class="row q-pa-md q-col-gutter-md">
           <div
             class="col-md-4 col-sm-6 col-xs-12 col-lg-3 col-xl-2"

@@ -12,7 +12,8 @@ class GrupoEconomicoService
     {
         return GrupoEconomico::orderBy('grupoeconomico', 'asc')
             ->where('grupoeconomico', 'ilike', $pesquisa)
-            ->paginate(25);
+            ->orderBy('codgrupoeconomico')
+            ->simplePaginate(25);
     }
 
     public static function create(array $data): GrupoEconomico
