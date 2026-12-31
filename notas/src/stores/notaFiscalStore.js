@@ -5,6 +5,10 @@ import notaFiscalPagamentoService from '../services/notaFiscalPagamentoService'
 import notaFiscalDuplicataService from '../services/notaFiscalDuplicataService'
 import notaFiscalReferenciadaService from '../services/notaFiscalReferenciadaService'
 import notaFiscalCartaCorrecaoService from '../services/notaFiscalCartaCorrecaoService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useNotaFiscalStore = defineStore('notaFiscal', {
   persist: {
@@ -18,7 +22,6 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
       perPage: 50,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       // Filtros de busca
@@ -139,9 +142,11 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
 
     async fetchNotas(reset = false) {
       // Se já está carregando ou não tem mais dados, retorna
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       // Se é reset, limpa os dados
       if (reset) {
@@ -160,6 +165,7 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
         }
 
         const response = await notaFiscalService.list(params)
+        if (id !== pedido) return
 
         const newNotas = response.data || []
 
@@ -171,8 +177,7 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
         }
 
         // Atualiza paginação
-        this.pagination.total = response.meta.total
-        this.pagination.hasMore = response.meta.current_page < response.meta.last_page
+        this.pagination.hasMore = temMais(response)
 
         // Incrementa página para próxima busca
         if (this.pagination.hasMore) {
@@ -183,10 +188,11 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar notas fiscais:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -254,7 +260,6 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
 
         // Remove da lista
         this.notas = this.notas.filter((n) => n.codnotafiscal != codnotafiscal)
-        this.pagination.total--
 
         // Limpa a nota atual se for a mesma
         if (this.currentNota?.codnotafiscal === codnotafiscal) {
@@ -451,7 +456,6 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
       } else {
         // Se não existir na lista, adiciona no início
         this.notas.unshift({ ...this.currentNota })
-        this.pagination.total++
       }
     },
 
@@ -463,7 +467,6 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
       if (index === -1) return
 
       this.notas.splice(index, 1)
-      this.pagination.total--
       if (this.currentNota?.codnotafiscal === codnotafiscal) {
         this.currentNota = null
       }
@@ -890,7 +893,6 @@ export const useNotaFiscalStore = defineStore('notaFiscal', {
         // Remove as notas unificadas do array notas
         const codnotasUnificadas = notas.map((n) => n.codnotafiscal)
         this.notas = this.notas.filter((n) => !codnotasUnificadas.includes(n.codnotafiscal))
-        this.pagination.total -= codnotasUnificadas.length
 
         return response.data
       } catch (error) {

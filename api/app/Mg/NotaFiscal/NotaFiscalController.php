@@ -40,7 +40,7 @@ class NotaFiscalController extends Controller
         $query->orderByDesc('codnotafiscal');
 
         return NotaFiscalResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->simplePaginate($request->get('per_page', 20))
         );
     }
 
