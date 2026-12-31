@@ -15,7 +15,7 @@ class MarcaController extends MgController
     public function index(Request $request)
     {
         [$filter] = $this->filtros($request);
-        $res = MarcaService::pesquisarComProdutos($filter)->paginate();
+        $res = MarcaService::pesquisarComProdutos($filter)->orderBy('codmarca')->simplePaginate();
         return MarcaResource::collection($res);
     }
 

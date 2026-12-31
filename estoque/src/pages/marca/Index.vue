@@ -26,7 +26,7 @@ onMounted(() => sMarca.fetchItems(true))
       </MgEmptyState>
 
       <q-card v-else flat bordered>
-        <q-infinite-scroll :offset="250" @load="carregarMais">
+        <q-infinite-scroll :offset="250" @load="carregarMais" :disable="!sMarca.hasMore">
           <q-list separator>
             <q-item
               v-for="m in sMarca.items"
