@@ -553,6 +553,9 @@ class OcorrenciaService
 
     // Gerente ve as filiais dele; Financeiro e Administrador, todas.
     // Pendentes primeiro; ordem = 'valor' poe as que mais doem no topo.
+    // A pagina seguinte comeca depois da ultima linha mostrada ($filtros['depois'], o
+    // meta.proxima da anterior), nunca por offset: a que foi conferida sai dos pendentes e
+    // o offset pularia uma ocorrencia para cada conferida (TASK-398)
     public static function listagem(array $filtros, int $page = 1, int $porPagina = 50): array
     {
         $where = [static::foraDoPonto()];
@@ -587,13 +590,25 @@ class OcorrenciaService
                 $where[] = 'o.conferencia is not null';
                 break;
         }
+        $primeira = ($filtros['ordem'] ?? null) == 'valor' ? 'o.valor' : '(o.conferencia is null)';
+        $depois = $filtros['depois'] ?? null;
+        if ($depois) {
+            $page = 1;
+            $where[] = "({$primeira}, o.criacao, o.codocorrencia) < ("
+                . ($primeira == 'o.valor' ? 'cast(:primeira as numeric)' : 'cast(:primeira as boolean)')
+                . ', cast(:criacao as timestamp), cast(:codocorrencia as bigint))';
+            $params['primeira'] = $primeira == 'o.valor'
+                ? $depois['valor']
+                : (filter_var($depois['pendente'], FILTER_VALIDATE_BOOLEAN) ? 't' : 'f');
+            $params['criacao'] = $depois['criacao'];
+            $params['codocorrencia'] = (int) $depois['codocorrencia'];
+        }
         $where = implode(' and ', $where);
-        $ordem = ($filtros['ordem'] ?? null) == 'valor'
-            ? 'o.valor desc, o.criacao desc'
-            : '(o.conferencia is not null), o.criacao desc';
+        $ordem = "{$primeira} desc, o.criacao desc";
 
         $regs = DB::select(static::sqlLinha() . " where {$where} order by {$ordem}, o.codocorrencia desc limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
 
+        $ultima = end($regs);
         $auditorias = static::auditoriasDe(array_column($regs, 'codocorrencia'));
         $reaberturas = static::reaberturasDe(array_column($regs, 'codocorrencia'));
         return [
@@ -607,6 +622,12 @@ class OcorrenciaService
                 // so' para a aba aberta com a versao antiga da tela
                 'last_page' => $page + (count($regs) === $porPagina ? 1 : 0),
                 'per_page' => $porPagina,
+                'proxima' => $ultima ? [
+                    'pendente' => $ultima->conferencia === null ? 1 : 0,
+                    'valor' => $ultima->valor,
+                    'criacao' => $ultima->criacao,
+                    'codocorrencia' => (int) $ultima->codocorrencia,
+                ] : null,
             ],
         ];
     }

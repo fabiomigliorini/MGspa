@@ -26,7 +26,6 @@ export const useOcorrenciaStore = defineStore(
     const ocorrencia = ref(null)
     const loading = ref(false)
     const salvando = ref(false)
-    const page = ref(0)
     const hasMore = ref(false)
 
     const activeFiltersCount = computed(() => {
@@ -38,26 +37,33 @@ export const useOcorrenciaStore = defineStore(
 
     // a busca em andamento: a rolagem espera por ela em vez de pedir junto
     let emVoo = null
+    // onde a última página parou (o meta.proxima da resposta): a seguinte começa dali, e não de
+    // um número de página, que pularia uma ocorrência para cada uma conferida na lista
+    let proxima = null
     // a última busca pedida: a resposta de um filtro que já mudou é descartada
     let pedido = 0
 
     function fetchItems(reset = false) {
       if (!reset && (loading.value || !hasMore.value)) return emVoo
-      emVoo = buscarPagina(reset ? 1 : page.value + 1)
+      emVoo = buscarPagina(reset ? null : proxima)
       return emVoo
     }
 
-    async function buscarPagina(pagina) {
+    async function buscarPagina(depois) {
       const id = ++pedido
       loading.value = true
       try {
         const { data } = await api.get('v1/ocorrencia', {
-          params: { ...filters.value, page: pagina },
+          params: { ...filters.value, depois },
         })
         if (id !== pedido) return
         const rows = data.data || []
-        items.value = pagina === 1 ? rows : [...items.value, ...rows]
-        page.value = pagina
+        // em "todas", a conferida na tela muda de lugar na ordem e pode vir de novo mais adiante
+        const jaVeio = new Set(depois ? items.value.map((o) => o.codocorrencia) : [])
+        items.value = depois
+          ? [...items.value, ...rows.filter((o) => !jaVeio.has(o.codocorrencia))]
+          : rows
+        proxima = data.meta.proxima
         hasMore.value = temMais(data)
       } catch (e) {
         if (id !== pedido) return
@@ -129,7 +135,6 @@ export const useOcorrenciaStore = defineStore(
       ocorrencia,
       loading,
       salvando,
-      page,
       hasMore,
       activeFiltersCount,
       fetchItems,

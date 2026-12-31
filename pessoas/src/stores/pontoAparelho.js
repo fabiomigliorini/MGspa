@@ -31,7 +31,9 @@ const lerErroBlob = async (error) => {
 export const pontoAparelhoStore = defineStore('pontoAparelho', {
   state: () => ({
     ocorrencias: [],
-    pagina: 1,
+    // onde a última página parou (o meta.proxima da resposta): a seguinte começa dali, e não de um
+    // número de página, que pularia uma ocorrência para cada uma conferida na lista
+    proxima: null,
     // se a rolagem ainda tem o que buscar
     temMaisOcorrencias: false,
     filtro: { situacao: 'pendente', codfilial: null },
@@ -44,15 +46,19 @@ export const pontoAparelhoStore = defineStore('pontoAparelho', {
     // proxima: a página seguinte da rolagem; sem ela, a lista do começo
     async listarOcorrencias(proxima = false) {
       const pedido = ++ultimoPedido
-      const page = proxima ? this.pagina + 1 : 1
+      const depois = proxima ? this.proxima : null
       if (!proxima) this.temMaisOcorrencias = false
       this.carregando = true
       try {
-        const ret = await api.get('v1/ponto/ocorrencia', { params: { ...this.filtro, page } })
+        const ret = await api.get('v1/ponto/ocorrencia', { params: { ...this.filtro, depois } })
         // resposta de um filtro que já mudou não entra na lista
         if (pedido !== ultimoPedido) return null
-        this.ocorrencias = proxima ? [...this.ocorrencias, ...ret.data.data] : ret.data.data
-        this.pagina = page
+        // em "todas", a conferida na tela muda de lugar na ordem e pode vir de novo mais adiante
+        const jaVeio = new Set(proxima ? this.ocorrencias.map((o) => o.codocorrencia) : [])
+        this.ocorrencias = proxima
+          ? [...this.ocorrencias, ...ret.data.data.filter((o) => !jaVeio.has(o.codocorrencia))]
+          : ret.data.data
+        this.proxima = ret.data.meta.proxima
         this.temMaisOcorrencias = temMais(ret.data)
         return ret.data
       } catch (error) {

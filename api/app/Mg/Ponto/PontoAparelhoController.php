@@ -127,7 +127,13 @@ class PontoAparelhoController extends Controller
         $filtros = $request->validate([
             'codfilial' => 'nullable|integer',
             'situacao' => 'nullable|in:pendente,conferida,rejeitada,todas',
+            // só a aba aberta com a versão antiga da tela pede pelo número da página
             'page' => 'nullable|integer|min:1',
+            // onde a página anterior parou: o meta.proxima dela
+            'depois' => 'nullable|array',
+            'depois.pendente' => 'required_with:depois|boolean',
+            'depois.batida' => 'required_with:depois|date',
+            'depois.codocorrencia' => 'required_with:depois|integer',
         ]);
         return PontoOcorrenciaService::listagem($filtros, (int) ($filtros['page'] ?? 1));
     }

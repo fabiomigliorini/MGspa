@@ -28,6 +28,9 @@ class PontoOcorrenciaService
         abort_unless(E::ehRh(), 403, 'Só o RH confere as ocorrências do ponto.');
     }
 
+    // A página seguinte começa depois da última linha mostrada ($filtros['depois'], o
+    // meta.proxima da anterior), nunca por offset: a que foi conferida sai dos pendentes e
+    // o offset pularia uma ocorrência para cada conferida (TASK-398)
     public static function listagem(array $filtros, int $page = 1, int $porPagina = 50): array
     {
         static::autoriza();
@@ -48,15 +51,31 @@ class PontoOcorrenciaService
                 $where[] = 'b.desconsiderada is true';
                 break;
         }
+        $pendente = '(o.conferencia is null and b.desconsiderada is not true)';
+        $depois = $filtros['depois'] ?? null;
+        if ($depois) {
+            $page = 1;
+            $where[] = "({$pendente}, b.batida, o.codocorrencia)
+                < (cast(:pendente as boolean), cast(:batida as timestamp), cast(:codocorrencia as bigint))";
+            $params['pendente'] = filter_var($depois['pendente'], FILTER_VALIDATE_BOOLEAN) ? 't' : 'f';
+            $params['batida'] = $depois['batida'];
+            $params['codocorrencia'] = (int) $depois['codocorrencia'];
+        }
         $where = implode(' and ', $where);
         $regs = DB::select(static::sql() . " where {$where}
-            order by (o.conferencia is not null or b.desconsiderada is true), b.batida desc, o.codocorrencia desc
+            order by {$pendente} desc, b.batida desc, o.codocorrencia desc
             limit {$porPagina} offset " . (($page - 1) * $porPagina), $params);
+        $ultima = end($regs);
         return [
             'data' => static::linhas($regs),
             'meta' => [
                 'current_page' => $page,
                 'per_page' => $porPagina,
+                'proxima' => $ultima ? [
+                    'pendente' => $ultima->conferencia === null && $ultima->desconsiderada !== true ? 1 : 0,
+                    'batida' => $ultima->batida,
+                    'codocorrencia' => (int) $ultima->codocorrencia,
+                ] : null,
                 // só para a aba aberta com a versão antiga (TASK-398)
                 'last_page' => $page + (count($regs) >= $porPagina ? 1 : 0),
             ],

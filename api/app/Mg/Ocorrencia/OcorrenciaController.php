@@ -25,7 +25,14 @@ class OcorrenciaController extends Controller
             'data_ate' => 'nullable|date',
             'situacao' => 'nullable|in:pendente,conferida,todas',
             'ordem' => 'nullable|in:recentes,valor',
+            // só a aba aberta com a versão antiga da tela pede pelo número da página
             'page' => 'nullable|integer|min:1',
+            // onde a página anterior parou: o meta.proxima dela
+            'depois' => 'nullable|array',
+            'depois.pendente' => 'required_with:depois|boolean',
+            'depois.valor' => 'required_with:depois|numeric',
+            'depois.criacao' => 'required_with:depois|date',
+            'depois.codocorrencia' => 'required_with:depois|integer',
         ]);
         return OcorrenciaService::listagem($filtros, (int) ($filtros['page'] ?? 1));
     }
