@@ -23,6 +23,8 @@ onMounted(async () => {
       api,
       `/v1/negocio/${sNegocio.negocio.codnegocio}/anexo/${props.pasta}/${props.anexo}`,
       null,
+      {},
+      { skipLogin: true },
     )
   } catch (e) {
     console.log(e)

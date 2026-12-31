@@ -16,7 +16,7 @@ watch(
     requisicoes.value = []
     if (!codnegocio) return
     try {
-      const { data } = await api.get(`v1/requisicao/negocio/${codnegocio}`)
+      const { data } = await api.get(`v1/requisicao/negocio/${codnegocio}`, { skipLogin: true })
       requisicoes.value = data
     } catch {
       requisicoes.value = []

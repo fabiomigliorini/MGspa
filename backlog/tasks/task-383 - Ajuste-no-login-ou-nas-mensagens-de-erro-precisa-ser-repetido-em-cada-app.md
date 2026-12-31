@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-29 00:15'
-updated_date: '2026-12-31 00:34'
+updated_date: '2026-12-31 15:07'
 labels:
   - components
 dependencies: []
@@ -70,4 +70,6 @@ Feito em 30/12/2026.
 **Achado para o Fábio decidir:** ativar o aparelho exige Local de Estoque e Natureza de Operação (`PdvService::OBRIGATORIOS_ATIVAR`), que o pátio do agro não usa.
 
 **Testes (headless, dev, fabio e o PDV 514):** login e volta para a tela nos 6 apps; sessão expirada no meio abre a janela e fica na tela; login feito em outro app e na tela do servidor entra sem senha; logout; Negócios e pátio do Agro sem internet e sem login; carga pendente sobe com o token de quem entrou (envio interceptado, sem gravar carga); aparelho inativado vai para o Meu Dispositivo; seta e Cancelar pelo histórico (contas, estoque, notas, pessoas); aviso com dois erros de validação, um por linha (pessoas); "Erro inesperado" nos 6 apps; Sem permissão > Sair vai para o login; build de produção dos 6 apps.
+
+31/12/2026: a tela e a janela de login usam o mesmo cartão (MgLoginForm), no desenho da tela do servidor. No Negócios sem login a venda segue sem a janela abrir: skipLogin nos pedidos que rodam sozinhos; a venda sincronizada abre a cópia do aparelho quando o servidor não responde ou recusa; receber o total sem login guarda a venda e o F3 pede para entrar.
 <!-- SECTION:NOTES:END -->

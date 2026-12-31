@@ -560,7 +560,6 @@ const routes = [
     name: 'login',
     // a tela de login dos apps (TASK-383): entrou, volta para a rota do ?volta=
     component: () => import('@components/auth/MgLoginPage.vue'),
-    props: { app: 'Contas' },
     meta: { auth: false, title: 'Entrar' },
   },
 

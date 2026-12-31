@@ -74,7 +74,7 @@ export const entregaStore = defineStore(
 
     async function carregarDoNegocio(codnegocio) {
       try {
-        const { data } = await api.get(`v1/negocio/${codnegocio}/entrega`)
+        const { data } = await api.get(`v1/negocio/${codnegocio}/entrega`, { skipLogin: true })
         entregas.value = data.data
         controla.value = data.entrega
         entregue.value = data.entregue

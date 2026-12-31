@@ -35,6 +35,7 @@ export const caixaStore = defineStore('caixa', {
         const { data } = await api.get('/v1/pdv/caixa', {
           timeout: 3000,
           skipLoading: true,
+          skipLogin: true,
         })
         if (!data.data.gaveta) {
           return 'PDV não habilitado para receber em dinheiro'

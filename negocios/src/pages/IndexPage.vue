@@ -514,6 +514,16 @@ const pagamentoAdicionado = () => {
   if (sNegocio.valorapagar > 0) {
     return
   }
+  // sem login a venda fica recebida e guardada no aparelho; quem pede para entrar é o F3
+  if (!sAuth.logado) {
+    Notify.create({
+      type: 'warning',
+      message: 'Venda recebida e guardada neste aparelho. Para fechar, entre e aperte F3.',
+      timeout: 5000,
+      actions: [{ icon: 'close', color: 'white' }],
+    })
+    return
+  }
   fechar()
 }
 

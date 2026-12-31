@@ -135,7 +135,7 @@ export const cobrancaStore = defineStore('cobranca', {
         return this.feriados
       }
       try {
-        const { data } = await api.get('/v1/feriado')
+        const { data } = await api.get('/v1/feriado', { skipLogin: true })
         this.feriados = (data.data ?? [])
           .filter((f) => !f.inativo && f.data >= dia)
           .map((f) => String(f.data).substr(0, 10))

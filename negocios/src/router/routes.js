@@ -343,7 +343,6 @@ const routes = [
   {
     path: '/login',
     component: () => import('@components/auth/MgLoginPage.vue'),
-    props: { app: 'Negócios' },
     meta: { title: 'Entrar' },
   },
 

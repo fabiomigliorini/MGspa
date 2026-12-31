@@ -25,7 +25,7 @@ export const useSaldoEstoqueStore = defineStore('saldoEstoque', () => {
     if (s.dados && Date.now() - s.em < VALIDADE) return
     s.carregando = true
     api
-      .get(url)
+      .get(url, { skipLogin: true })
       .then((ret) => {
         s.dados = ret.data
         s.em = Date.now()

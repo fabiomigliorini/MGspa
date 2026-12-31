@@ -419,12 +419,10 @@ export const negocioStore = defineStore('negocio', {
         this.negocio = { ...negocio }
         await this.carregarChavesEstrangeiras()
       } else {
-        try {
-          await this.recarregarDaApi(codnegocio, true)
-        } catch (error) {
+        // sem servidor ou sem login, abre a cópia do aparelho
+        if (!(await this.recarregarDaApi(codnegocio, true, true))) {
           this.negocio = { ...negocio }
           await this.carregarChavesEstrangeiras()
-          console.log(error)
         }
       }
       await this.atualizarListagem()
@@ -458,12 +456,10 @@ export const negocioStore = defineStore('negocio', {
         this.negocio = { ...negocio }
         await this.carregarChavesEstrangeiras()
       } else {
-        try {
-          await this.recarregarDaApi(uuid, true)
-        } catch (error) {
+        // sem servidor ou sem login, abre a cópia do aparelho
+        if (!(await this.recarregarDaApi(uuid, true, true))) {
           this.negocio = { ...negocio }
           await this.carregarChavesEstrangeiras()
-          console.log(error)
         }
       }
       return this.negocio
@@ -1953,7 +1949,7 @@ export const negocioStore = defineStore('negocio', {
       await this.salvar()
     },
 
-    async sincronizar(uuid) {
+    async sincronizar(uuid, pedirLogin = false) {
       const negocio = await db.negocio.get(uuid)
       // negócio aberto de outro PDV só muda de PDV pelo Apropriar (TASK-187)
       if (
@@ -1973,7 +1969,7 @@ export const negocioStore = defineStore('negocio', {
       }
       let retorno = false
       try {
-        const ret = await sSinc.putNegocio(negocio)
+        const ret = await sSinc.putNegocio(negocio, pedirLogin)
         if (ret) {
           // Compara com o estado mais fresco que temos: se o negócio é o da tela, ele
           // pode ter sido fechado enquanto este PUT estava em voo.
@@ -2018,9 +2014,9 @@ export const negocioStore = defineStore('negocio', {
     // recarga explícita (botão "Recarregar do servidor") e para o carregamento da tela,
     // onde o GET é fresco e recém-pedido. Os polls de PIX/maquininha, que rodam em
     // segundo plano, ficam no padrão protegido.
-    async recarregarDaApi(codOrUuid, forcar = false) {
+    async recarregarDaApi(codOrUuid, forcar = false, temCopia = false) {
       try {
-        const ret = await sSinc.getNegocio(codOrUuid)
+        const ret = await sSinc.getNegocio(codOrUuid, temCopia)
         if (!ret.codnegocio) {
           return false
         }
@@ -2366,7 +2362,7 @@ export const negocioStore = defineStore('negocio', {
     // se o negocio ainda nao subiu pro servidor, tenta sincronizar antes de desistir
     async garantirSincronizado() {
       if (!this.negocio.sincronizado) {
-        await this.sincronizar(this.negocio.uuid)
+        await this.sincronizar(this.negocio.uuid, true)
       }
       return this.negocio.sincronizado
     },

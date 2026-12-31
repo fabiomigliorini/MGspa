@@ -13,6 +13,7 @@ function tokenDoPedido(config) {
 // avisos: avisa sem permissão, erro do servidor, tempo esgotado e sem conexão; o negocios desliga,
 // porque sem internet ele avisa do jeito dele. `skipNotify` no pedido também cala o aviso.
 // A sessão recusada (401) é tratada sempre: a janela de login abre por cima da tela, que fica.
+// `skipLogin` no pedido: quem nem estava logado segue sem a janela (o PDV vende sem login).
 export function instalarInterceptors(api, { carregando = false, avisos = true } = {}) {
   api.interceptors.request.use(
     (config) => {
@@ -42,7 +43,7 @@ export function instalarInterceptors(api, { carregando = false, avisos = true } 
         const auth = useAuthStore()
         const enviado = tokenDoPedido(error.config)
         const jaAberta = auth.janelaLogin
-        auth.sessaoRecusada(enviado)
+        if (enviado || !error.config?.skipLogin) auth.sessaoRecusada(enviado)
         if (enviado && !jaAberta) {
           Notify.create({
             type: 'negative',

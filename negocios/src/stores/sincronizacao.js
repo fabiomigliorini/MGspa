@@ -964,12 +964,14 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
     },
 
-    async putNegocio(negocio) {
+    // sem login a venda continua, guardada no aparelho: a janela de login só abre com pedirLogin
+    // (quem fecha ou recebe precisa do servidor)
+    async putNegocio(negocio, pedirLogin = false) {
       const params = {
         negocio: negocio,
       }
       try {
-        const { data } = await api.put('/v1/pdv/negocio', params)
+        const { data } = await api.put('/v1/pdv/negocio', params, { skipLogin: !pedirLogin })
         return data.data
       } catch (error) {
         console.log(error)
@@ -986,6 +988,9 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
             }
             break
         }
+        if (error?.response?.status === 401) {
+          message = 'Sem login: a venda está guardada só neste aparelho.'
+        }
         Notify.create({
           type: 'negative',
           message: message,
@@ -996,15 +1001,21 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
     },
 
-    async getNegocio(codOrUuid) {
+    // temCopia: a venda está no aparelho e abre de lá, sem pedir login
+    async getNegocio(codOrUuid, temCopia = false) {
       try {
-        const { data } = await api.get('/v1/pdv/negocio/' + codOrUuid)
+        const { data } = await api.get('/v1/pdv/negocio/' + codOrUuid, {
+          skipLogin: temCopia,
+        })
         return data.data
       } catch (error) {
         console.log(error)
         var message = error?.response?.data?.message
         if (!message) {
           message = error?.message
+        }
+        if (temCopia && (!error?.response || error.response.status === 401)) {
+          message = 'Sem conferir no servidor: mostrando a venda guardada neste aparelho.'
         }
         Notify.create({
           type: 'negative',
@@ -1262,7 +1273,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
 
     async pessoaPeloCnpj(cnpj) {
       try {
-        var { data } = await api.get('/v1/pdv/pessoa/cnpj/' + cnpj)
+        var { data } = await api.get('/v1/pdv/pessoa/cnpj/' + cnpj, { skipLogin: true })
         await db.pessoa.bulkPut(this.carimbar('pessoa', data))
         return data.length
       } catch (error) {
@@ -1272,6 +1283,9 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
           message = error.response.data.message
         } catch (e) {
           console.log(e)
+        }
+        if (error?.response?.status === 401) {
+          message = 'Sem login: pesquisando só no cadastro deste aparelho.'
         }
         Notify.create({
           type: 'negative',

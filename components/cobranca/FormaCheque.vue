@@ -42,7 +42,9 @@ watch(
       return
     }
     try {
-      const { data } = await api.get('/v1/cheque/consulta-cmc7/' + cmc7.value.cmc7)
+      const { data } = await api.get('/v1/cheque/consulta-cmc7/' + cmc7.value.cmc7, {
+        skipLogin: true,
+      })
       const ultimo = data?.ultimo?.emitentes?.[0]
       if (ultimo) {
         cnpj.value = String(ultimo.cnpj ?? '')
