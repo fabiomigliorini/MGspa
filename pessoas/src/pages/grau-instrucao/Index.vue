@@ -25,7 +25,7 @@ const statusOptions = [
   { label: 'Todos', value: 'todos' },
 ]
 const pagination = ref({
-  rowsPerPage: 50,
+  rowsPerPage: 0,
 })
 
 const columns = [
@@ -197,6 +197,7 @@ onMounted(() => {
           row-key="codgrauinstrucao"
           :loading="loading"
           :pagination="pagination"
+          hide-pagination
           flat
           bordered
         >

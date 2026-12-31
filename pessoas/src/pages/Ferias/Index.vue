@@ -13,6 +13,7 @@
             :separator="separator"
             emit-value
             :pagination="{ rowsPerPage: 100 }"
+            :pagination-label="(primeira, ultima) => `${primeira}-${ultima}`"
           >
             <template v-slot:top-right>
               <q-btn flat color="primary" icon="chevron_left" @click="filtroAno(-1)" />

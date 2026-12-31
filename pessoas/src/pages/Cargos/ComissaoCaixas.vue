@@ -137,6 +137,7 @@ const filter = ref('')
           virtual-scroll
           v-model:pagination="pagination"
           :rows-per-page-options="[0]"
+          hide-pagination
           :filter="filter"
         >
           <template v-slot:top-right>

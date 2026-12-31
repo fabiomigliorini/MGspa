@@ -143,6 +143,7 @@ onMounted(() => {
       :columns="columns"
       separator="cell"
       v-model:pagination="pagination"
+      :pagination-label="(primeira, ultima) => `${primeira}-${ultima}`"
       no-data-label="Nenhuma nfe de terceiro encontrada"
       @row-click="linkMgSis"
     >
