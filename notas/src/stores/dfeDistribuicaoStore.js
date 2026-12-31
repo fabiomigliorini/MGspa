@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
 import dfeDistribuicaoService from '../services/dfeDistribuicaoService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
   persist: {
@@ -12,7 +16,6 @@ export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
       perPage: 50,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       codfilial: null,
@@ -37,9 +40,11 @@ export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
 
   actions: {
     async fetchItems(reset = false) {
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       if (reset) {
         this.items = []
@@ -56,6 +61,7 @@ export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
         }
 
         const response = await dfeDistribuicaoService.list(params)
+        if (id !== pedido) return
 
         const newItems = response.data || []
 
@@ -65,7 +71,7 @@ export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
           this.items.push(...newItems)
         }
 
-        this.pagination.hasMore = newItems.length > 0
+        this.pagination.hasMore = temMais(response)
 
         if (this.pagination.hasMore) {
           this.pagination.page++
@@ -75,10 +81,11 @@ export const useDfeDistribuicaoStore = defineStore('dfeDistribuicao', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar distribuições DFe:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 

@@ -34,7 +34,7 @@ class DfeController extends MgController
             $nsude,
             $nsuate
         );
-        return DistribuicaoDfeResource::collection($qry->paginate());
+        return DistribuicaoDfeResource::collection($qry->orderBy('coddistribuicaodfe')->simplePaginate());
     }
 
     public function xml(Request $request, int $coddistribuicaodfe)
