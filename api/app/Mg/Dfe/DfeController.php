@@ -34,6 +34,14 @@ class DfeController extends MgController
             $nsude,
             $nsuate
         );
+        $qry->with([
+            'DfeTipo:coddfetipo,dfetipo,schemaxml',
+            'Filial:codfilial,filial',
+            'DistribuicaoDfeEvento:coddistribuicaodfeevento,orgao,sequencia,recebimento,protocolo,cnpj,cpf,descricao,coddfeevento',
+            'DistribuicaoDfeEvento.DfeEvento:coddfeevento,dfeevento,tpevento',
+            'NfeTerceiro:codnfeterceiro,codpessoa,emitente,indsituacao,nfechave,valortotal,cnpj,natureza',
+            'NfeTerceiro.Pessoa:codpessoa,fantasia,pessoa',
+        ]);
         return DistribuicaoDfeResource::collection($qry->orderBy('coddistribuicaodfe')->simplePaginate());
     }
 

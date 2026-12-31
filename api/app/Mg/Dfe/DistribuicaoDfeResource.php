@@ -2,9 +2,8 @@
 
 namespace Mg\Dfe;
 
-use Mg\Pessoa\Pessoa;
-
 use Illuminate\Http\Resources\Json\JsonResource as Resource;
+use Illuminate\Support\Arr;
 
 class DistribuicaoDfeResource extends Resource
 {
@@ -16,67 +15,24 @@ class DistribuicaoDfeResource extends Resource
      */
     public function toArray($request)
     {
-        $ret = parent::toArray($request);
+        // só as colunas: as relações vêm carregadas do controller e entram uma a uma abaixo
+        $ret = $this->resource->attributesToArray();
 
-        // DfeTipo
-        $ret['DfeTipo'] = $this->DfeTipo()->select([
-            'coddfetipo',
-            'dfetipo',
-            'schemaxml',
-        ])->first();
-
-        // Filial
-        $ret['Filial'] = $this->Filial()->select([
-            'codfilial',
-            'filial',
-        ])->first();
+        $ret['DfeTipo'] = $this->DfeTipo;
+        $ret['Filial'] = $this->Filial;
 
         // Eventos
         $ret['DistribuicaoDfeEvento'] = [];
-        $qry = $this->DistribuicaoDfeEvento()->select([
-            'coddistribuicaodfeevento',
-            'orgao',
-            'sequencia',
-            'recebimento',
-            'protocolo',
-            'cnpj',
-            'cpf',
-            'descricao',
-            'coddfeevento',
-        ]);
-        if ($dde = $qry->first()) {
-            $arr = $dde->toArray();
-            $arr['DfeEvento'] = $dde->DfeEvento()->select([
-                'coddfeevento',
-                'dfeevento',
-                'tpevento'
-                ])->first()->toArray();
-            $ret['DistribuicaoDfeEvento'] = $arr;
+        if ($dde = $this->DistribuicaoDfeEvento) {
+            $ret['DistribuicaoDfeEvento'] = $dde->attributesToArray();
+            $ret['DistribuicaoDfeEvento']['DfeEvento'] = $dde->DfeEvento;
         }
 
         // NfeTerceiro
         $ret['NfeTerceiro'] = [];
-        $qry = $this->NfeTerceiro()->select([
-            'codpessoa',
-            'emitente',
-            'indsituacao',
-            'nfechave',
-            'valortotal',
-            'cnpj',
-            'natureza'
-        ]);
-        if ($nft = $qry->first()) {
-            $arr = $nft->toArray();
-            $pessoa = null;
-            if (!empty($nft->codpessoa)) {
-                $pessoa = $nft->Pessoa()->select([
-                    'codpessoa',
-                    'fantasia',
-                    'pessoa'
-                ])->first();
-            }
-            $arr['Pessoa'] = $pessoa;
-            $ret['NfeTerceiro'] = $arr;
+        if ($nft = $this->NfeTerceiro) {
+            $ret['NfeTerceiro'] = Arr::except($nft->attributesToArray(), 'codnfeterceiro');
+            $ret['NfeTerceiro']['Pessoa'] = $nft->Pessoa;
         }
 
         return $ret;
