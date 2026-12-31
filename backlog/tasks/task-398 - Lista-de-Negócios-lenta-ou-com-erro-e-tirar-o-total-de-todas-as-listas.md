@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 19:51'
-updated_date: '2026-12-31 15:40'
+updated_date: '2026-12-31 15:55'
 labels:
   - negocios
   - api
@@ -44,6 +44,7 @@ Causas, medidas em 30/12/2026:
 - [x] #11 Divergências abre desde 30 dias atrás, sem estourar o tempo
 - [x] #12 Notas Fiscais filtradas por data de emissão antiga abrem sem estourar o tempo
 - [x] #13 DF-e monta a página com 7 consultas em vez de 250, com a mesma resposta
+- [x] #14 Tributações Fiscais busca a primeira página uma vez só ao abrir
 <!-- AC:END -->
 
 ## Implementation Notes

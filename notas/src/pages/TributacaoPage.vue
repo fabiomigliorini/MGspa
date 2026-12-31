@@ -61,6 +61,9 @@ const columns = [
 ]
 
 // Inicialização
+// a rolagem só busca depois da primeira página: antes as duas pediam a mesma coisa
+const iniciado = ref(false)
+
 onMounted(() => {
   inicializar()
 })
@@ -77,6 +80,8 @@ const inicializar = async () => {
       message: 'Erro ao carregar dados',
       caption: error.message,
     })
+  } finally {
+    iniciado.value = true
   }
 }
 
@@ -510,7 +515,7 @@ const confirmarExclusaoTributo = () => {
           <q-infinite-scroll
             @load="onLoad"
             :offset="250"
-            :disable="!store.currentPagination?.hasMore"
+            :disable="!iniciado || !store.currentPagination?.hasMore"
           >
             <q-table
               :rows="store.currentRegras"
