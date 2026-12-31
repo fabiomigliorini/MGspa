@@ -209,8 +209,10 @@ class NfeTerceiroItemAnaliseService
                 return;
             }
             // se nao for interestadual, considera que ICMS ST ja foi recolhida pelo fornecedor
+            // e não considera o crédito de ICMS da compra
             if (!$interestadual) {
                 $ctx->picmsvenda = 0;
+                $ctx->vicmscredito = 0;
                 return;
             }
             // calcula ST que deveria ser para quando comprado fora do estado
