@@ -1,9 +1,15 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 export const grupoUsuarioStore = defineStore('grupo-usuario', {
   state: () => ({
     grupoUsuarios: [],
+    // se a rolagem ainda tem o que buscar
+    temMaisGrupos: false,
     detalheGrupoUsuarios: [],
     filtroGrupoUsuarioPesquisa: {
       grupo: null,
@@ -32,17 +38,24 @@ export const grupoUsuarioStore = defineStore('grupo-usuario', {
       this.atualizarNaLista(ret.data.data)
     },
 
-    async todosGruposUsuarios() {
-      const ret = await api.get('v1/grupo-usuario/todos', {
-        params: this.filtroGrupoUsuarioPesquisa,
-      })
-      if (this.filtroGrupoUsuarioPesquisa.page == 1) {
-        this.grupoUsuarios = ret.data.data
-      } else {
-        this.grupoUsuarios.push(...ret.data.data)
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async todosGruposUsuarios(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.filtroGrupoUsuarioPesquisa.page + 1 : 1
+      if (!proxima) this.temMaisGrupos = false
+      try {
+        const ret = await api.get('v1/grupo-usuario/todos', {
+          params: { ...this.filtroGrupoUsuarioPesquisa, page },
+        })
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return
+        this.grupoUsuarios = proxima ? [...this.grupoUsuarios, ...ret.data.data] : ret.data.data
+        this.filtroGrupoUsuarioPesquisa.page = page
+        this.temMaisGrupos = temMais(ret.data)
+      } catch (error) {
+        if (pedido === ultimoPedido) this.temMaisGrupos = false
+        throw error
       }
-
-      return ret
     },
 
     // async getGrupoUsuarios() {

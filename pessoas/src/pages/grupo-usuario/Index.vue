@@ -18,7 +18,12 @@
             Nenhum grupo de usuário encontrado.
           </MgEmptyState>
 
-          <q-infinite-scroll v-else @load="scrollGrupoUsuario" :disable="loading" :offset="250">
+          <q-infinite-scroll
+            v-else
+            @load="scrollGrupoUsuario"
+            :disable="!sGrupoUsuario.temMaisGrupos"
+            :offset="250"
+          >
             <q-card flat bordered>
               <q-list separator>
                 <q-item
@@ -152,12 +157,12 @@ const user = useAuthStore()
 const $q = useQuasar()
 
 // 6. Refs
-const loading = ref(true)
+const loading = ref(false)
 
 // 7. Funções
 const buscarGruposUsuarios = debounce(async () => {
+  loading.value = true
   $q.loadingBar.start()
-  sGrupoUsuario.filtroGrupoUsuarioPesquisa.page = 1
   try {
     await sGrupoUsuario.todosGruposUsuarios()
   } catch (error) {
@@ -169,14 +174,13 @@ const buscarGruposUsuarios = debounce(async () => {
 }, 500)
 
 const scrollGrupoUsuario = async (_index, done) => {
-  loading.value = true
-  sGrupoUsuario.filtroGrupoUsuarioPesquisa.page++
-  const ret = await sGrupoUsuario.todosGruposUsuarios()
-  loading.value = false
-  if (ret.data.data.length === 0) {
-    loading.value = true
+  try {
+    await sGrupoUsuario.todosGruposUsuarios(true)
+  } catch (error) {
+    console.log(error)
+  } finally {
+    done()
   }
-  await done()
 }
 
 // 8. Watchers
@@ -188,6 +192,7 @@ watch(
 // 9. Lifecycle
 onMounted(() => {
   if (sGrupoUsuario.grupoUsuarios.length === 0) {
+    loading.value = true
     buscarGruposUsuarios()
   }
 })

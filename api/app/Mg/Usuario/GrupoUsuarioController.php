@@ -14,7 +14,7 @@ class GrupoUsuarioController extends MgController
         Autorizador::autoriza(UsuarioController::GRUPOS);
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = GrupoUsuarioService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->orderBy('grupousuario')->orderBy('codgrupousuario')->simplePaginate()->appends($request->all());
 
         return GrupoUsuarioResource::collection($res);
     }
