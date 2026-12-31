@@ -1,6 +1,10 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 import { ref } from 'vue'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 export const pessoaStore = defineStore('pessoa', {
   persist: {
@@ -19,6 +23,8 @@ export const pessoaStore = defineStore('pessoa', {
     counter: 0,
     item: null,
     arrPessoas: [],
+    // se a rolagem ainda tem o que buscar
+    temMaisPessoas: true,
     filtroPesquisa: {
       codpessoa: null,
       pessoa: null,
@@ -325,17 +331,23 @@ export const pessoaStore = defineStore('pessoa', {
       return ret
     },
 
-    async buscarPessoas() {
-      const ret = await api.get('v1/pessoa', {
-        params: this.filtroPesquisa,
-      })
-
-      if (this.filtroPesquisa.page == 1) {
-        this.arrPessoas = ret.data.data
-      } else {
-        this.arrPessoas.push(...ret.data.data)
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async buscarPessoas(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.filtroPesquisa.page + 1 : 1
+      if (!proxima) this.temMaisPessoas = false
+      try {
+        const params = { ...this.filtroPesquisa, page }
+        const ret = await api.get('v1/pessoa', { params })
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return
+        this.arrPessoas = proxima ? [...this.arrPessoas, ...ret.data.data] : ret.data.data
+        this.filtroPesquisa.page = page
+        this.temMaisPessoas = temMais({ data: ret.data.data, per_page: params.per_page })
+      } catch (error) {
+        if (pedido === ultimoPedido) this.temMaisPessoas = false
+        throw error
       }
-      return ret
     },
 
     async getCobrancaHistorico(codpessoa, page) {

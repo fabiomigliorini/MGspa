@@ -16,7 +16,12 @@
             <div class="text-caption q-mt-xs">Tente ajustar os filtros.</div>
           </MgEmptyState>
 
-          <q-infinite-scroll v-else @load="scrollInfinito" :disable="loading" :offset="250">
+          <q-infinite-scroll
+            v-else
+            @load="scrollInfinito"
+            :disable="loading || !sPessoa.temMaisPessoas"
+            :offset="250"
+          >
             <q-card flat bordered>
               <!-- Árvore (TASK-317): o grupo é a faixa azul com avatar quadrado; um fio azul sai
                    dele e liga cada pessoa do grupo, recuada, e termina na última. A pessoa sem
@@ -339,15 +344,15 @@ export default {
     const listapessoas = ref([])
 
     const buscarPessoas = debounce(async () => {
+      loading.value = true
       $q.loadingBar.start()
-      sPessoa.filtroPesquisa.page = 1
       try {
         await sPessoa.buscarPessoas()
-        loading.value = false
-        $q.loadingBar.stop()
         // lista vazia: a tela mostra o MgEmptyState no lugar da lista
       } catch (error) {
         console.log(error)
+      } finally {
+        loading.value = false
         $q.loadingBar.stop()
       }
     }, 500)
@@ -436,16 +441,15 @@ export default {
       linhas,
       formataCnpjCpf,
       async scrollInfinito(index, done) {
-        loading.value = true
         $q.loadingBar.start()
-        sPessoa.filtroPesquisa.page++
-        const ret = await sPessoa.buscarPessoas()
-        loading.value = false
-        $q.loadingBar.stop()
-        if (ret.data.data.length == 0) {
-          loading.value = true
+        try {
+          await sPessoa.buscarPessoas(true)
+        } catch (error) {
+          console.log(error)
+        } finally {
+          $q.loadingBar.stop()
+          done()
         }
-        await done()
       },
     }
   },
