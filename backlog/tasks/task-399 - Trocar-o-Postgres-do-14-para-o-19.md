@@ -1,11 +1,11 @@
 ---
 id: TASK-399
 title: Trocar o Postgres do 14 para o 19
-status: In Progress
+status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 22:10'
-updated_date: '2026-12-31 15:50'
+updated_date: '2026-12-31 17:56'
 labels:
   - api
 dependencies: []
@@ -24,12 +24,12 @@ Pedido do Fábio em 30/12/2026: trocar o Postgres 14.25 (sem suporte desde 12/11
 <!-- AC:BEGIN -->
 - [x] #1 MGsis abre no 14 e no 19 (contype::char no CPgsqlSchema.php:234)
 - [x] #2 Backup e volta ensaiados no dev num 19 separado, com o tempo cronometrado e as contagens iguais
-- [ ] #3 Consultas da produção conferidas no 19, e api, MGLara e MGsis abrindo nele
-- [ ] #4 Conferidos o pg_dump do mercurio e quem usa Access/Excel por ODBC
-- [ ] #5 Comandos do sábado escritos passo a passo, com o de voltar atrás
-- [ ] #6 Senhas de mgsis, mgsis_yii e agroproject regravadas em scram
-- [ ] #7 Banco da produção só aceita conexão dos sistemas do servidor e dos computadores liberados
-- [ ] #8 Tabelas no schema public (cópia direta do 14 para o 19 por script)
+- [x] #3 Consultas da produção conferidas no 19, e api, MGLara e MGsis abrindo nele
+- [x] #4 Conferidos o pg_dump do mercurio e quem usa Access/Excel por ODBC
+- [x] #5 Comandos do sábado escritos passo a passo, com o de voltar atrás
+- [x] #6 Senhas de mgsis, mgsis_yii e agroproject regravadas em scram
+- [x] #7 Banco da produção só aceita conexão dos sistemas do servidor e dos computadores liberados
+- [x] #8 Tabelas no schema public (cópia direta do 14 para o 19 por script)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -111,4 +111,18 @@ O Fábio confirmou um uso só: uma consulta em Access num Windows 10. No sábado
 O Fábio antecipou para 31/12 à tarde, com as lojas fechadas, e incluiu a mudança do schema mgsis para o public. No lugar de backup e volta, cópia direta do 14 para o 19 por script (MGdb/tmp/copia/copia.py, fora do git), com as tabelas já nascendo no public. O script não foi testado até o fim: a rodada na máquina do Fábio foi interrompida. O schema public foi testado no ensaio: api com respostas iguais nos dois schemas, MGLara e MGsis abrindo.
 O que muda nos sistemas: MGsis sem o prefixo mgsis., MGLara com DB_SCHEMA (padrão public), api com DB_SCHEMA=public no .env.
 Voltar atrás: religar o 14 em .db/data, voltar o MGsis para o commit anterior e pôr DB_SCHEMA=mgsis na api e no MGLara.
+
+## Troca feita na produção (31/12/2026)
+
+Parada às 12:33, cópia direta das 12:46 às 12:57 (11min23s), telas no ar por volta das 13:05 e filas e cron em seguida. Linhas conferidas iguais no 14 e no 19: agroproject 18.171, mgmkt 105.576, mgsis 105.428.179. Sequências comparadas nos dois: nenhuma atrasada no 19. Nenhum índice inválido.
+
+- Tabelas no schema public; api e MGLara com DB_SCHEMA=public no .env; MGsis sem o prefixo mgsis.
+- Senhas novas (não as mesmas) e em scram para mgsis e mgsis_yii. No servidor, main.php e console.php do MGsis ficam alterados fora do git, com a senha. O agroproject segue em md5 e não entra no 19 até a senha ser regravada.
+- pg_hba: por decisão do Fábio, no lugar da lista por computador, entram com senha os containers (172.16.0.0/12) e a rede interna 192.168.1.0/24. Outras redes são recusadas.
+- Access: usuário novo access_consulta, só leitura, só em vwnotafiscalprodutobarra e vwnotafiscal. Funcionando.
+- Testado na produção: telas sem erro no log do banco e NFC-e 976898 autorizada às 13:24. Cartão, PIX e fechamento de caixa não foram conferidos um a um.
+- Primeiro backup do 19: Backup20261231_131052.gz, 3,7 GB, uns 7 min. O rsync do 10.4.3.8 e o do netuno passaram a pular os FAZENDO_.
+- O 14 fica no container pg14, sem porta, com os dados em .db/data. Voltar para ele agora perde o que foi gravado no 19.
+
+agroproject aposentado (Fábio, 31/12/2026): a senha fica como está, sem regravar.
 <!-- SECTION:NOTES:END -->
