@@ -14,7 +14,7 @@ class FilialController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $qry = FilialService::pesquisar($filter, $sort, $fields);
-        $res = $qry->paginate()->appends($request->all());
+        $res = $qry->simplePaginate()->appends($request->all());
 
         return FilialResource::collection($res);
     }

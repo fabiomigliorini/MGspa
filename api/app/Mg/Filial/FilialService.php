@@ -24,9 +24,7 @@ class FilialService extends MgService
         }
 
         $qry = self::qryOrdem($qry, $sort);
-        if (empty($sort)) {
-            $qry->orderBy('codfilial', 'asc');
-        }
+        $qry->orderBy('codfilial', 'asc');
         $qry = self::qryColunas($qry, $fields);
         return $qry;
     }

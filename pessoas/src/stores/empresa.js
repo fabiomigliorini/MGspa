@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
 
 export const empresaStore = defineStore('empresa', {
   state: () => ({
@@ -25,7 +26,7 @@ export const empresaStore = defineStore('empresa', {
         ret = await api.get('v1/filial', { params: { page } })
         lista = [...lista, ...ret.data.data]
         page++
-      } while (page <= (ret.data.meta?.last_page || 1))
+      } while (temMais(ret.data))
       this.todasFiliais = lista
       return lista
     },
