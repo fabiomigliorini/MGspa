@@ -23,7 +23,7 @@ class PaisController extends Controller
         $query->orderBy($sortField, $sortOrder);
 
         return PaisResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->orderBy('codpais')->simplePaginate($request->get('per_page', 20))
         );
     }
 

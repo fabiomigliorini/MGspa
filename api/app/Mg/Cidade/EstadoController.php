@@ -29,7 +29,7 @@ class EstadoController extends Controller
         // Estados são poucos por país, então busca todos (per_page alto)
         // para garantir que a lista completa seja exibida no frontend
         return EstadoResource::collection(
-            $query->paginate($request->get('per_page', 100))
+            $query->orderBy('codestado')->simplePaginate($request->get('per_page', 100))
         );
     }
 
