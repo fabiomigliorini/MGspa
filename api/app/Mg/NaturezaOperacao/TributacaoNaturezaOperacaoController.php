@@ -36,7 +36,7 @@ class TributacaoNaturezaOperacaoController extends Controller
         $query->orderBy($sortField, $sortOrder);
 
         return TributacaoNaturezaOperacaoResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->orderBy('codtributacaonaturezaoperacao')->simplePaginate($request->get('per_page', 20))
         );
     }
 

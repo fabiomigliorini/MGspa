@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import tributacaoNaturezaOperacaoService from '../services/tributacaoNaturezaOperacaoService'
+import { temMais } from '@components/utils/paginacao'
 
 // Constantes para Tipo de Produto
 export const TIPO_PRODUTO_OPTIONS = [
@@ -17,6 +18,9 @@ export const TIPO_PRODUTO_OPTIONS = [
   { value: 99, label: 'Outras' },
 ]
 
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
+
 export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturezaOperacao', {
   state: () => ({
     // Código da natureza de operação pai
@@ -29,7 +33,6 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
       perPage: 9999,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       codtributacaonaturezaoperacao: null,
@@ -84,9 +87,11 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
     async fetchTributacoes(reset = false) {
       if (!this.codnaturezaoperacao) return
 
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       if (reset) {
         this.tributacoes = []
@@ -118,6 +123,7 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
           this.codnaturezaoperacao,
           params,
         )
+        if (id !== pedido) return
 
         const newTributacoes = response.data || []
 
@@ -127,8 +133,7 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
           this.tributacoes.push(...newTributacoes)
         }
 
-        this.pagination.total = response.meta.total
-        this.pagination.hasMore = response.meta.current_page < response.meta.last_page
+        this.pagination.hasMore = temMais(response)
 
         if (this.pagination.hasMore) {
           this.pagination.page++
@@ -137,10 +142,11 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
         this.initialLoadDone = true
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar Tributações:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -226,7 +232,6 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
         this.tributacoes = this.tributacoes.filter(
           (t) => t.codtributacaonaturezaoperacao !== codtributacaonaturezaoperacao,
         )
-        this.pagination.total--
 
         if (
           this.currentTributacao?.codtributacaonaturezaoperacao === codtributacaonaturezaoperacao
@@ -274,7 +279,6 @@ export const useTributacaoNaturezaOperacaoStore = defineStore('tributacaoNaturez
         this.tributacoes[index] = { ...this.currentTributacao }
       } else {
         this.tributacoes.unshift({ ...this.currentTributacao })
-        this.pagination.total++
       }
     },
   },
