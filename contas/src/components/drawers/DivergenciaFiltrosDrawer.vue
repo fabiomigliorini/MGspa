@@ -39,7 +39,7 @@ function clear() {
             v-model="store.filters.data_de"
             :bottom-slots="false"
             type="date"
-            label="De"
+            label="Desde"
             stack-label
           />
         </div>

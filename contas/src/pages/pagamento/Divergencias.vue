@@ -2,7 +2,8 @@
 // Divergências (TASK-218): o dinheiro que não bate com o que ele pagou. A venda fechada cujos
 // pagamentos + parcelas não somam o total (abre a Venda com diferença, que corrige) e o pagamento
 // cuja soma das baixas não bate com o valor, sem venda nem título, ou numa venda aberta ou
-// cancelada (abre o detalhe, que cancela). O histórico todo; os filtros ficam na gaveta.
+// cancelada (abre o detalhe, que cancela). Abre nos últimos 30 dias; os filtros ficam no painel
+// lateral.
 import { ref, computed, watch, onMounted } from 'vue'
 import { formataNumero, formataData, formataCodigo } from '@components/formatters'
 import { useDivergenciaStore } from 'src/stores/divergenciaStore'
