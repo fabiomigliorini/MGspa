@@ -13,7 +13,7 @@ class UnidadeReferenciaController extends MgController
     {
         [$filter, $sort, $fields] = $this->filtros($request);
         $res = UnidadeReferenciaService::pesquisar($filter, $sort, $fields)
-            ->paginate()->appends($request->all());
+            ->orderBy('codunidadereferencia')->simplePaginate()->appends($request->all());
         return UnidadeReferenciaResource::collection($res);
     }
 

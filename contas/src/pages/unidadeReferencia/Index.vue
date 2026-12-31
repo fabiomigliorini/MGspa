@@ -53,7 +53,7 @@ onMounted(() => store.fetchItems(true))
 
 <template>
   <q-page>
-    <q-infinite-scroll @load="carregarMais" :offset="250">
+    <q-infinite-scroll @load="carregarMais" :offset="250" :disable="!store.hasMore">
       <div class="q-pa-md" style="margin: auto; max-width: 1086px">
         <q-list v-if="store.items.length > 0" bordered separator class="bg-white rounded-borders">
           <q-item
