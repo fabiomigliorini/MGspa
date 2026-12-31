@@ -13,6 +13,10 @@ class EstoqueLocalController extends MgController
     {
         list($filter, $sort, $fields) = $this->filtros($request);
         $qry = EstoqueLocalService::pesquisar($filter, $sort, $fields);
+        // sem ordem pedida: os ativos primeiro, depois os inativos, cada grupo pelo código
+        if (empty($sort)) {
+            $qry->orderByRaw('(inativo is not null)');
+        }
         $res = $qry->orderBy('codestoquelocal')->simplePaginate()->appends($request->all());
         // sem fields (o cadastro do app estoque): com filial e impressora; com fields
         // (selects antigos do quasar) fica so' o que foi pedido

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
 import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do domínio "local de estoque" (TASK-55, etapa 2): serve a lista, o detalhe e o
@@ -20,6 +21,11 @@ const formVazio = () => ({
 export const useEstoqueLocalStore = defineStore('estoqueLocal', () => {
   const locais = ref([])
   const carregando = ref(false)
+  const pagina = ref(0)
+  // se a rolagem ainda tem o que buscar
+  const temMaisLocais = ref(false)
+  // a última busca pedida: a resposta de uma anterior é descartada
+  let pedido = 0
 
   const local = ref(null)
   const carregandoLocal = ref(false)
@@ -48,15 +54,24 @@ export const useEstoqueLocalStore = defineStore('estoqueLocal', () => {
     }
   }
 
-  async function carregarLista() {
+  // a API devolve os ativos primeiro, depois os inativos, cada grupo pelo código
+  async function carregarLista(proxima = false) {
+    if (proxima && (carregando.value || !temMaisLocais.value)) return
+    const id = ++pedido
+    const page = proxima ? pagina.value + 1 : 1
     carregando.value = true
     try {
-      const { data } = await api.get('v1/estoque-local', { params: { sort: 'codestoquelocal' } })
-      locais.value = data.data || []
+      const { data } = await api.get('v1/estoque-local', { params: { page } })
+      if (id !== pedido) return
+      locais.value = proxima ? [...locais.value, ...data.data] : data.data
+      pagina.value = page
+      temMaisLocais.value = temMais(data)
     } catch (e) {
+      if (id !== pedido) return
+      temMaisLocais.value = false
       notifyError(e, 'Erro ao carregar os locais de estoque')
     } finally {
-      carregando.value = false
+      if (id === pedido) carregando.value = false
     }
   }
 
@@ -134,6 +149,7 @@ export const useEstoqueLocalStore = defineStore('estoqueLocal', () => {
   return {
     locais,
     carregando,
+    temMaisLocais,
     local,
     carregandoLocal,
     form,
