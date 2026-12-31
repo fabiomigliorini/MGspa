@@ -20,7 +20,7 @@ class TalhaoController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = TalhaoService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = TalhaoService::pesquisar($filter, $sort, $fields)->orderBy('codtalhao')->simplePaginate()->appends($request->all());
         return TalhaoResource::collection($res);
     }
 

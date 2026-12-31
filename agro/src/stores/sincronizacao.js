@@ -4,6 +4,7 @@ import { api } from 'src/services/api'
 import { db } from 'boot/db'
 import { notifyError, notifyWarning } from '@components/notify'
 import { extrairErro } from '@components/extrairErro'
+import { temMais } from '@components/utils/paginacao'
 import { useAuthStore } from '@components/auth/authStore'
 import {
   normalizarCargaDoServidor,
@@ -57,15 +58,8 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
   const erro = ref(null) // mensagem da ultima falha que nao foi de rede; null = ok
   const saldosUnidades = ref([]) // snapshot do estoque por unidade armazenadora
 
-  // Ultima pagina da resposta. O Laravel embrulha o Resource em `data` e joga a
-  // paginacao em `meta` — ler `data.last_page` dava undefined e o laco parava na
-  // PRIMEIRA pagina (50 itens, MgModel::$perPage). Sumia contrato/talhao/carga do
-  // 51o em diante. O fallback cobre endpoint que devolve array cru (ex.: v1/veiculo).
-  function ultimaPagina(data) {
-    return data?.meta?.last_page ?? data?.last_page ?? 1
-  }
-
-  // Baixa todas as paginas de um endpoint e regrava a tabela Dexie. Depois PODA
+  // Baixa todas as paginas de um endpoint (veio a pagina cheia, tem mais; array cru, como o
+  // v1/veiculo, e uma pagina so) e regrava a tabela Dexie. Depois PODA
   // o que nao voltou do servidor: bulkPut so insere/atualiza, e uma linha
   // apagada la (ou vinda de outro ambiente) ficava no cache pra sempre —
   // aparecia em select, mapa e listagem como se existisse. Como todo registro
@@ -75,14 +69,13 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
   async function puxarTabela(endpoint, tabelaDexie) {
     const todos = []
     let page = 1
-    let last = 1
+    let data
     do {
-      const { data } = await api.get(endpoint, { ...OPCOES, params: { page } })
+      ;({ data } = await api.get(endpoint, { ...OPCOES, params: { page } }))
       const itens = Array.isArray(data) ? data : (data.data ?? [])
       todos.push(...itens)
-      last = ultimaPagina(data)
       page++
-    } while (page <= last)
+    } while (temMais(data))
 
     const sincronizado = Date.now()
     await tabelaDexie.bulkPut(todos.map((i) => ({ ...i, sincronizado })))
@@ -100,17 +93,16 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
     const sincronizado = Date.now()
     for (const s of safras) {
       let page = 1
-      let last = 1
+      let data
       do {
-        const { data } = await api.get(`v1/safra/${s.codsafra}/plantio`, {
+        ;({ data } = await api.get(`v1/safra/${s.codsafra}/plantio`, {
           ...OPCOES,
           params: { page },
-        })
+        }))
         const itens = Array.isArray(data) ? data : (data.data ?? [])
         await db.plantio.bulkPut(itens.map((i) => ({ ...i, sincronizado })))
-        last = ultimaPagina(data)
         page++
-      } while (page <= last)
+      } while (temMais(data))
     }
     await db.plantio
       .where('codsafra')
@@ -273,17 +265,16 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
 
   async function puxarPaginasCarga(filtro, pendentes, { soPrimeira = false } = {}) {
     const params = { ...filtro, page: 1 }
-    let last = 1
+    let data
     do {
-      const { data } = await api.get('v1/carga', { ...OPCOES, params })
+      ;({ data } = await api.get('v1/carga', { ...OPCOES, params }))
       const itens = Array.isArray(data) ? data : (data.data ?? [])
       const gravar = itens
         .filter((c) => c.uuid && !pendentes.has(c.uuid))
         .map((c) => ({ ...normalizarCargaDoServidor(c), sincronizado: 1 }))
       if (gravar.length) await db.carga.bulkPut(gravar)
-      last = soPrimeira ? 1 : ultimaPagina(data)
       params.page++
-    } while (params.page <= last)
+    } while (!soPrimeira && temMais(data))
   }
 
   async function enviarCargasPendentes() {

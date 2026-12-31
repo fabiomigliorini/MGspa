@@ -18,7 +18,7 @@ class VariedadeController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = VariedadeService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = VariedadeService::pesquisar($filter, $sort, $fields)->orderBy('codvariedade')->simplePaginate()->appends($request->all());
         return VariedadeResource::collection($res);
     }
 

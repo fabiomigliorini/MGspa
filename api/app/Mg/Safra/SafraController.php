@@ -20,7 +20,7 @@ class SafraController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = SafraService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = SafraService::pesquisar($filter, $sort, $fields)->orderBy('codsafra')->simplePaginate()->appends($request->all());
         return SafraResource::collection($res);
     }
 

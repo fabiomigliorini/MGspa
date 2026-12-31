@@ -19,7 +19,7 @@ class ContratoController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = ContratoService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = ContratoService::pesquisar($filter, $sort, $fields)->orderBy('codcontrato')->simplePaginate()->appends($request->all());
         return ContratoResource::collection($res);
     }
 

@@ -20,7 +20,7 @@ class FazendaController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = FazendaService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = FazendaService::pesquisar($filter, $sort, $fields)->orderBy('codfazenda')->simplePaginate()->appends($request->all());
         return FazendaResource::collection($res);
     }
 

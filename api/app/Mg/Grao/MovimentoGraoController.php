@@ -17,7 +17,7 @@ class MovimentoGraoController extends MgController
 
         [$filter, $sort, $fields] = $this->filtros($request);
         $res = MovimentoGraoService::pesquisar($filter, $sort, $fields)
-            ->paginate()->appends($request->all());
+            ->orderBy('codmovimentograo')->simplePaginate()->appends($request->all());
         return MovimentoGraoResource::collection($res);
     }
 

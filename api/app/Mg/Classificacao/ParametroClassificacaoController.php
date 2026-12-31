@@ -19,7 +19,7 @@ class ParametroClassificacaoController extends MgController
 
         [$filter, $sort, $fields] = $this->filtros($request);
         $res = ParametroClassificacaoService::pesquisar($filter, $sort, $fields)
-            ->paginate()->appends($request->all());
+            ->orderBy('codparametroclassificacao')->simplePaginate()->appends($request->all());
         return ParametroClassificacaoResource::collection($res);
     }
 

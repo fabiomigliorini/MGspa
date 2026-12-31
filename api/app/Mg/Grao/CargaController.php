@@ -19,7 +19,7 @@ class CargaController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = CargaService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = CargaService::pesquisar($filter, $sort, $fields)->orderBy('codcarga')->simplePaginate()->appends($request->all());
         return CargaResource::collection($res);
     }
 

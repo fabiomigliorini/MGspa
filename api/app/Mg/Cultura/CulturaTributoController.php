@@ -17,7 +17,7 @@ class CulturaTributoController extends MgController
         Autorizador::autoriza(self::GRUPOS);
 
         [$filter, $sort, $fields] = $this->filtros($request);
-        $res = CulturaTributoService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = CulturaTributoService::pesquisar($filter, $sort, $fields)->orderBy('codculturatributo')->simplePaginate()->appends($request->all());
         return CulturaTributoResource::collection($res);
     }
 

@@ -25,7 +25,7 @@ class PlantioController extends MgController
 
         [$filter, $sort, $fields] = $this->filtros($request);
         $filter['codsafra'] = $codsafra;
-        $res = PlantioService::pesquisar($filter, $sort, $fields)->paginate()->appends($request->all());
+        $res = PlantioService::pesquisar($filter, $sort, $fields)->orderBy('codplantio')->simplePaginate()->appends($request->all());
         return PlantioResource::collection($res);
     }
 
