@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
 import cidadeService from '../services/cidadeService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useCidadeStore = defineStore('cidade', {
   persist: {
@@ -17,7 +21,6 @@ export const useCidadeStore = defineStore('cidade', {
       perPage: 20,
       hasMore: true,
       loading: false,
-      total: 0,
     },
 
     // Selecoes
@@ -242,7 +245,7 @@ export const useCidadeStore = defineStore('cidade', {
 
     async fetchCidades(reset = false) {
       // Se ja esta carregando ou nao tem mais dados, retorna
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
 
@@ -250,6 +253,8 @@ export const useCidadeStore = defineStore('cidade', {
       if (!this.selectedPais || !this.selectedEstado) {
         return
       }
+
+      const id = ++pedido
 
       // Se e reset, limpa os dados
       if (reset) {
@@ -272,6 +277,7 @@ export const useCidadeStore = defineStore('cidade', {
           this.selectedEstado,
           params,
         )
+        if (id !== pedido) return
 
         const newCidades = response.data || []
 
@@ -283,10 +289,7 @@ export const useCidadeStore = defineStore('cidade', {
         }
 
         // Atualiza paginacao
-        this.pagination.total = response.meta?.total || newCidades.length
-        this.pagination.hasMore = response.meta
-          ? response.meta.current_page < response.meta.last_page
-          : false
+        this.pagination.hasMore = temMais(response)
 
         // Incrementa pagina para proxima busca
         if (this.pagination.hasMore) {
@@ -297,10 +300,11 @@ export const useCidadeStore = defineStore('cidade', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar cidades:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -383,7 +387,6 @@ export const useCidadeStore = defineStore('cidade', {
 
         // Remove da lista
         this.cidades = this.cidades.filter((c) => c.codcidade !== codcidade)
-        this.pagination.total--
 
         // Limpa a cidade atual se for a mesma
         if (this.currentCidade?.codcidade === codcidade) {

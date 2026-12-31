@@ -43,7 +43,7 @@ class CidadeController extends Controller
         $query->orderBy($sortField, $sortOrder);
 
         return CidadeResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->orderBy('codcidade')->simplePaginate($request->get('per_page', 20))
         );
     }
 
