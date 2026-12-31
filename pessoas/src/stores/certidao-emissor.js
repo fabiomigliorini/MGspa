@@ -1,9 +1,16 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 export const certidaoEmissorStore = defineStore('certidaoEmissor', {
   state: () => ({
     certidaoEmissores: [],
+    pagina: 1,
+    // se a rolagem ainda tem o que buscar
+    temMaisEmissores: false,
     filtro: {
       certidaoemissor: null,
       inativo: 1,
@@ -11,10 +18,24 @@ export const certidaoEmissorStore = defineStore('certidaoEmissor', {
   }),
 
   actions: {
-    async index() {
-      const ret = await api.get('v1/certidao-emissor', { params: this.filtro })
-      this.certidaoEmissores = ret.data.data
-      return ret
+    // proxima: a página seguinte da rolagem; sem ela, a lista do começo
+    async index(proxima = false) {
+      const pedido = ++ultimoPedido
+      const page = proxima ? this.pagina + 1 : 1
+      if (!proxima) this.temMaisEmissores = false
+      try {
+        const ret = await api.get('v1/certidao-emissor', { params: { ...this.filtro, page } })
+        // resposta de um filtro que já mudou não entra na lista
+        if (pedido !== ultimoPedido) return
+        this.certidaoEmissores = proxima
+          ? [...this.certidaoEmissores, ...ret.data.data]
+          : ret.data.data
+        this.pagina = page
+        this.temMaisEmissores = temMais(ret.data)
+      } catch (error) {
+        if (pedido === ultimoPedido) this.temMaisEmissores = false
+        throw error
+      }
     },
 
     async get(codcertidaoemissor) {

@@ -1,6 +1,6 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
-import { defineAsyncComponent, ref, onMounted } from 'vue'
+import { defineAsyncComponent, ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { certidaoEmissorStore } from 'src/stores/certidao-emissor'
 
@@ -9,7 +9,7 @@ const MGLayout = defineAsyncComponent(() => import('layouts/MGLayout.vue'))
 const $q = useQuasar()
 const store = certidaoEmissorStore()
 
-const certidaoEmissores = ref([])
+const certidaoEmissores = computed(() => store.certidaoEmissores)
 const loading = ref(false)
 const dialog = ref(false)
 const editando = ref(false)
@@ -25,7 +25,7 @@ const statusOptions = [
   { label: 'Todos', value: 9 },
 ]
 const pagination = ref({
-  rowsPerPage: 50,
+  rowsPerPage: 0,
 })
 
 const columns = [
@@ -63,7 +63,6 @@ const buscar = async () => {
   try {
     store.filtro = filtro.value
     await store.index()
-    certidaoEmissores.value = store.certidaoEmissores
   } catch (error) {
     console.log(error)
     $q.notify({
@@ -73,6 +72,16 @@ const buscar = async () => {
   } finally {
     loading.value = false
     $q.loadingBar.stop()
+  }
+}
+
+const carregarMais = async (_index, done) => {
+  try {
+    await store.index(true)
+  } catch (error) {
+    console.log(error)
+  } finally {
+    done()
   }
 }
 
@@ -112,7 +121,6 @@ const salvar = async () => {
         message: 'Certidão emissor criada com sucesso',
       })
     }
-    certidaoEmissores.value = store.certidaoEmissores
     dialog.value = false
   } catch (error) {
     console.log(error)
@@ -141,7 +149,6 @@ const toggleInativo = async (item) => {
         message: 'Certidão emissor inativada com sucesso',
       })
     }
-    certidaoEmissores.value = store.certidaoEmissores
   } catch (error) {
     console.log(error)
     $q.notify({
@@ -163,7 +170,6 @@ const excluir = (item) => {
     loading.value = true
     try {
       await store.destroy(item.codcertidaoemissor)
-      certidaoEmissores.value = store.certidaoEmissores
       $q.notify({
         type: 'positive',
         message: 'Certidão emissor excluída com sucesso',
@@ -191,69 +197,71 @@ onMounted(() => {
 
     <template #content>
       <div class="q-pa-md">
-        <q-table
-          :rows="certidaoEmissores"
-          :columns="columns"
-          row-key="codcertidaoemissor"
-          :loading="loading"
-          :pagination="pagination"
-          hide-pagination
-          flat
-          bordered
-        >
-          <template v-slot:body-cell-inativo="props">
-            <q-td :props="props">
-              <q-chip :color="props.row.inativo ? 'red' : 'green'" text-color="white">
-                {{ props.row.inativo ? 'Inativo' : 'Ativo' }}
-              </q-chip>
-            </q-td>
-          </template>
+        <q-infinite-scroll @load="carregarMais" :disable="!store.temMaisEmissores" :offset="250">
+          <q-table
+            :rows="certidaoEmissores"
+            :columns="columns"
+            row-key="codcertidaoemissor"
+            :loading="loading"
+            :pagination="pagination"
+            hide-pagination
+            flat
+            bordered
+          >
+            <template v-slot:body-cell-inativo="props">
+              <q-td :props="props">
+                <q-chip :color="props.row.inativo ? 'red' : 'green'" text-color="white">
+                  {{ props.row.inativo ? 'Inativo' : 'Ativo' }}
+                </q-chip>
+              </q-td>
+            </template>
 
-          <template v-slot:body-cell-acoes="props">
-            <q-td :props="props">
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                icon="edit"
-                color="grey-7"
-                @click="abrirEditar(props.row)"
-              >
-                <q-tooltip>Editar</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                :icon="props.row.inativo ? 'play_arrow' : 'pause'"
-                color="grey-7"
-                @click="toggleInativo(props.row)"
-              >
-                <q-tooltip>{{ props.row.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                icon="delete"
-                color="grey-7"
-                @click="excluir(props.row)"
-              >
-                <q-tooltip>Excluir</q-tooltip>
-              </q-btn>
-            </q-td>
-          </template>
+            <template v-slot:body-cell-acoes="props">
+              <q-td :props="props">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  icon="edit"
+                  color="grey-7"
+                  @click="abrirEditar(props.row)"
+                >
+                  <q-tooltip>Editar</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  :icon="props.row.inativo ? 'play_arrow' : 'pause'"
+                  color="grey-7"
+                  @click="toggleInativo(props.row)"
+                >
+                  <q-tooltip>{{ props.row.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+                </q-btn>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  icon="delete"
+                  color="grey-7"
+                  @click="excluir(props.row)"
+                >
+                  <q-tooltip>Excluir</q-tooltip>
+                </q-btn>
+              </q-td>
+            </template>
 
-          <template v-slot:no-data>
-            <div class="full-width row flex-center q-gutter-sm">
-              <q-icon size="2em" name="sentiment_dissatisfied" />
-              <span>Nenhuma certidão emissor encontrada</span>
-            </div>
-          </template>
-        </q-table>
+            <template v-slot:no-data>
+              <div class="full-width row flex-center q-gutter-sm">
+                <q-icon size="2em" name="sentiment_dissatisfied" />
+                <span>Nenhuma certidão emissor encontrada</span>
+              </div>
+            </template>
+          </q-table>
+        </q-infinite-scroll>
       </div>
 
       <q-dialog v-model="dialog">

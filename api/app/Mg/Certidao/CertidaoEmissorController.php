@@ -12,7 +12,7 @@ class CertidaoEmissorController extends MgController
     {
         list($filter, $sort, $fields) = $this->filtros($request);
         $qry = CertidaoEmissorService::pesquisar($filter, $sort, $fields);
-        $regs = $qry->orderBy('certidaoemissor', 'asc')->paginate()->appends($request->all());
+        $regs = $qry->orderBy('certidaoemissor', 'asc')->orderBy('codcertidaoemissor')->simplePaginate()->appends($request->all());
         return CertidaoEmissorResource::collection($regs);
     }
 
