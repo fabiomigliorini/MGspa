@@ -7,6 +7,7 @@ import { useCulturaStore } from 'src/stores/cultura'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInput from '@components/MgInput.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 // Parâmetros de classificação da CULTURA — cadastro único do desconto. Cada
 // parâmetro carrega a fórmula inteira; não há tabela intermediária. A `ordem`
@@ -70,14 +71,10 @@ onMounted(async () => {
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat class="q-mb-md">
         <q-card-section class="row items-center no-wrap">
-          <q-btn
-            flat
-            round
-            dense
+          <MgBotaoVoltar
             size="sm"
             color="grey-7"
-            icon="arrow_back"
-            :to="{ name: 'cultura-detalhe', params: { codcultura } }"
+            :para="{ name: 'cultura-detalhe', params: { codcultura } }"
           />
           <q-avatar color="deep-orange-1" text-color="deep-orange-8" icon="rule" class="q-ml-sm" />
           <div class="col q-ml-md">

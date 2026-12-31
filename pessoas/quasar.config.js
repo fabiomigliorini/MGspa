@@ -32,7 +32,7 @@ export default defineConfig((/* ctx */) => {
     // preFetch: true,
 
     // app boot file (/src/boot)
-    boot: ['axios'],
+    boot: ['axios', 'errorHandler'],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ['app.scss'],
@@ -92,6 +92,8 @@ export default defineConfig((/* ctx */) => {
         // Shared stores in ../components importam 'pinia'; como estão fora da raiz do
         // app, o resolver do build (Rolldown) não acha o pinia. Aliasa pro local.
         pinia: path.resolve(import.meta.dirname, 'node_modules/pinia'),
+        // idem para o login dos apps (@components/auth/authStore.js, TASK-383)
+        axios: path.resolve(import.meta.dirname, 'node_modules/axios'),
         // idem para o editor e a galeria de fotos (@components/midia, TASK-82)
         cropperjs: path.resolve(import.meta.dirname, 'node_modules/cropperjs'),
         sortablejs: path.resolve(import.meta.dirname, 'node_modules/sortablejs'),

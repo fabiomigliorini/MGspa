@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do domínio "marca" (TASK-348): serve a lista, o detalhe, a janela de criar/editar, o
 // logotipo e os fornecedores. CRUD explícito na mão.

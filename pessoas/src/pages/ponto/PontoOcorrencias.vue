@@ -11,7 +11,7 @@ import MgSelectFilial from '@components/MgSelectFilial.vue'
 import { formataCodigo, formataTimestamp } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import { dialogReabrir } from '@components/ocorrencia.js'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { pontoAparelhoStore } from 'stores/pontoAparelho'
 
 // Ocorrências do ponto (TASK-313): quem bateu o ponto no aparelho da loja com usuário e senha,

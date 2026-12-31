@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgInput from '@components/MgInput.vue'
 
 const $q = useQuasar()

@@ -1,18 +1,17 @@
 import { defineStore } from 'pinia'
 import { Dialog, Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { blobUrlFromApi } from '@components/blobUrlFromApi'
 import { useAvatarPessoaStore } from '@components/stores/avatarPessoaStore'
 
+import { notifyError } from '@components/notify'
 // Lixeira da midia (TASK-82): as fotos excluídas de todas as pessoas, só para o Administrador.
 // A foto fica 30 dias e depois o agendamento apaga de vez; o Eliminar apaga antes. A imagem vem
 // pela API, com o token (blobUrlFromApi): a excluída não sai pelo endereço da foto. A galeria da
 // pessoa é do @components/midia/MgGaleriaPessoa, que tem vida própria e não passa por aqui.
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 const urlImagem = (codmidia, tamanho) => `v1/midia/${codmidia}/lixeira/${tamanho}`
 

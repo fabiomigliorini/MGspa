@@ -10,7 +10,8 @@ import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import { hoje, somaMeses, inicioMes, fimMes } from '@components/utils/datas'
 import { usePortadorStore } from 'src/stores/portadorStore'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
 
 const store = usePortadorStore()
 const { dialogContabilidade } = storeToRefs(store)
@@ -36,7 +37,7 @@ const gerar = () => {
   const params = Object.fromEntries(
     Object.entries(filtros.value).filter(([, v]) => v !== null && v !== ''),
   )
-  abrirPdf('v1/pagamento/contabilidade', params, { title: 'Títulos pagos' })
+  abrirPdf(api, 'v1/pagamento/contabilidade', params, { title: 'Títulos pagos' })
 }
 </script>
 

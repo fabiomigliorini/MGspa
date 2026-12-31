@@ -2,8 +2,8 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { normalizarCargaParaExibicao } from 'src/utils/carga'
-import { abrirPdf } from 'src/utils/abrirPdf'
-import { notifyError } from 'src/utils/notify'
+import { abrirPdf } from '@components/abrirPdf'
+import { notifyError } from '@components/notify'
 import { todasPaginas as todasPaginasApi } from 'src/utils/paginas'
 import { hoje, inicioMes } from '@components/utils/datas'
 
@@ -194,7 +194,7 @@ export const useCargaListagemStore = defineStore(
     // O PDF usa EXATAMENTE os filtros da tela — é o que torna "imprimir o que
     // estou vendo" verdade.
     function imprimirRelatorio() {
-      return abrirPdf('v1/carga/relatorio', params(), { title: 'Romaneios' })
+      return abrirPdf(api, 'v1/carga/relatorio', params(), { title: 'Romaneios' })
     }
 
     return {

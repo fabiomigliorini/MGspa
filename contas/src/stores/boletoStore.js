@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 
 export const useBoletoStore = defineStore('boleto', () => {
   // --- Abertos ---

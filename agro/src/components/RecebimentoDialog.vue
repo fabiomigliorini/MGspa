@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useContratoDetalheStore } from 'src/stores/contratoDetalhe'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 import { formataReal } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import MgInputValor from '@components/MgInputValor.vue'

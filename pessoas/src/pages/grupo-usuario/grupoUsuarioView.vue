@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
@@ -8,12 +9,13 @@ import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import { grupoUsuarioStore } from 'src/stores/grupo-usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import MGLayout from 'layouts/MGLayout.vue'
 import NaoAutorizado from 'components/NaoAutorizado.vue'
 import DialogGrupoUsuario from 'components/usuario/DialogGrupoUsuario.vue'
 import DialogGrupoUsuarioUsuario from 'components/usuario/DialogGrupoUsuarioUsuario.vue'
 
+import { notifyError } from '@components/notify'
 // O detalhe do grupo de usuários (TASK-360): o cabeçalho, os cards de resumo e um card por filial
 // com os usuários ativos do grupo, espelho do card por grupo com as filiais no detalhe do usuário.
 
@@ -59,12 +61,7 @@ const excluir = (codgrupousuario) => {
       })
       router.push('/grupo-usuarios')
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response?.data?.message || 'Erro ao excluir',
-      })
+      notifyError(error, 'Erro ao excluir')
     }
   })
 }
@@ -81,12 +78,7 @@ const inativar = async (codgrupousuario) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao inativar',
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -102,12 +94,7 @@ const ativar = async (codgrupousuario) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao ativar',
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 
@@ -129,14 +116,7 @@ watch(
 <template>
   <MGLayout back-button>
     <template #botaoVoltar>
-      <q-btn
-        flat
-        dense
-        round
-        :to="{ name: 'grupousuarios' }"
-        icon="arrow_back"
-        aria-label="Voltar"
-      />
+      <MgBotaoVoltar :para="{ name: 'grupousuarios' }" />
     </template>
 
     <template #tituloPagina>Grupo Usuário</template>

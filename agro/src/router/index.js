@@ -5,9 +5,41 @@ import {
   createWebHistory,
   createWebHashHistory,
 } from 'vue-router'
-import { Notify } from 'quasar'
 import routes from './routes'
-import { useAuthStore } from 'src/stores/auth'
+import { protegerRotas } from '@components/auth/instalarAuth'
+import { useAuthStore } from '@components/auth/authStore'
+import { useDispositivoStore } from 'src/stores/dispositivo'
+
+// Pátio de cargas sem login (TASK-383): a rota com `meta.dispositivo` abre sem login só num
+// aparelho cadastrado e ativo (o mesmo cadastro de dispositivo do PDV do negocios); sem isso, vai
+// para o Meu Dispositivo. Com login, valem as permissões da rota. O aparelho ativo abre o app
+// direto no pátio. Sem internet vale o que está guardado; com ela, o servidor confere o aparelho
+// uma vez por abertura do app.
+let aparelhoConferido = false
+function guardDispositivo(to) {
+  const auth = useAuthStore()
+  auth.adotarCookie()
+  const disp = useDispositivoStore()
+
+  if (to.name === 'home' && !auth.logado && disp.ativo) return { name: 'carga', replace: true }
+  if (!to.meta?.dispositivo) return true
+
+  if (auth.logado) {
+    const grupos = to.meta.permissions
+    if (grupos?.length && auth.usuario && !auth.temAlgumaPermissao(grupos)) {
+      return { name: 'sem-permissao' }
+    }
+    return true
+  }
+
+  // a conferência roda por trás; inativado, o MainLayout leva para o Meu Dispositivo
+  if (disp.cadastrado && !aparelhoConferido) {
+    aparelhoConferido = true
+    disp.conferir()
+  }
+  if (disp.ativo) return true
+  return { name: 'dispositivo', query: { volta: to.fullPath }, replace: true }
+}
 
 export default defineRouter(function (/* { store, ssrContext } */) {
   const createHistory = process.env.SERVER
@@ -22,61 +54,10 @@ export default defineRouter(function (/* { store, ssrContext } */) {
     history: createHistory(process.env.VUE_ROUTER_BASE),
   })
 
-  Router.beforeEach(async (to, _from, next) => {
-    const authStore = useAuthStore()
-
-    // Proteção contra loop infinito de redirect pro SSO
-    const loopCheck = sessionStorage.getItem('login_redirect_check')
-    if (loopCheck && parseInt(loopCheck) > 3) {
-      console.error('Loop infinito detectado!')
-      sessionStorage.removeItem('login_redirect_check')
-      Notify.create({
-        type: 'negative',
-        message: 'Loop infinito detectado no login. Entre em contato com o suporte.',
-        timeout: 0,
-        actions: [{ icon: 'close', color: 'white' }],
-      })
-      return next(false)
-    }
-
-    if (to.path === '/login' || to.path === '/sem-permissao') {
-      sessionStorage.removeItem('login_redirect_check')
-      return next()
-    }
-
-    if (to.meta?.auth) {
-      if (!authStore.token) {
-        authStore.gravarUrlRetorno(to.fullPath)
-        const count = parseInt(loopCheck || 0) + 1
-        sessionStorage.setItem('login_redirect_check', count)
-        const currentUrl = encodeURIComponent(window.location.origin + '/login')
-        window.location.href = `${process.env.API_AUTH_URL}/login?redirect_uri=${currentUrl}`
-        return next(false)
-      }
-
-      sessionStorage.removeItem('login_redirect_check')
-
-      if (!authStore.usuario) {
-        const valido = await authStore.validarToken()
-        if (!valido) {
-          authStore.gravarUrlRetorno(to.fullPath)
-          const currentUrl = encodeURIComponent(window.location.origin + '/login')
-          window.location.href = `${process.env.API_AUTH_URL}/login?redirect_uri=${currentUrl}`
-          return next(false)
-        }
-      }
-
-      if (to.meta?.permissions && to.meta.permissions.length > 0) {
-        const podeAcessar = authStore.temAlgumaPermissao(to.meta.permissions)
-        if (!podeAcessar) {
-          console.warn('Usuário sem permissão para:', to.path)
-          return next({ name: 'sem-permissao' })
-        }
-      }
-    }
-
-    next()
-  })
+  // Login (TASK-383): meta.auth e meta.permissions de cada rota; o guard mora em @components.
+  // O do aparelho vem antes: o pátio sem login não passa pela tela de login
+  Router.beforeEach(guardDispositivo)
+  protegerRotas(Router)
 
   Router.afterEach((to) => {
     const titulo = to.meta?.title

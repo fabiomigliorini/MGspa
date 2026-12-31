@@ -5,6 +5,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useTributacaoCadastroStore } from '../stores/tributacaoCadastroStore'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -94,7 +96,7 @@ const handleSubmit = async () => {
           message: 'Tributacao criada com sucesso',
         })
       }
-      router.push({ name: 'tributacao-cadastro' })
+      goBack(router, { name: 'tributacao-cadastro' })
     } catch (error) {
       const errorMessage = formatValidationErrors(error)
       $q.notify({
@@ -110,10 +112,6 @@ const handleSubmit = async () => {
   })
 }
 
-const handleCancel = () => {
-  router.push({ name: 'tributacao-cadastro' })
-}
-
 onMounted(() => {
   loadFormData()
 })
@@ -125,13 +123,9 @@ onMounted(() => {
       <q-form @submit.prevent="handleSubmit">
         <!-- Header -->
         <div class="row items-center q-mb-md">
-          <q-btn
+          <MgBotaoVoltar
             color="grey-7"
-            flat
-            dense
-            round
-            icon="arrow_back"
-            @click="handleCancel"
+            :para="{ name: 'tributacao-cadastro' }"
             :disable="loading"
           />
           <div class="text-h5 q-ml-sm">

@@ -5,6 +5,7 @@ import { useSafraStore } from 'src/stores/safra'
 import IconeCultura from 'components/IconeCultura.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import SafraForm from 'components/SafraForm.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 // Lista do domínio safra — tudo vem da store do domínio.
 const store = useSafraStore()
@@ -25,15 +26,7 @@ onMounted(() => store.carregarSafras())
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat class="q-mb-md">
         <q-card-section class="row items-center no-wrap">
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            color="grey-7"
-            icon="arrow_back"
-            :to="{ name: 'home' }"
-          />
+          <MgBotaoVoltar size="sm" color="grey-7" :para="{ name: 'home' }" />
           <q-avatar color="light-green-1" text-color="light-green-9" icon="eco" class="q-ml-sm" />
           <div class="col q-ml-md">
             <div class="text-h6">Safras</div>

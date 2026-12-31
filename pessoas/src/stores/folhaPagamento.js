@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { baixarArquivo } from '@components/baixarArquivo'
 
+import { notifyError } from '@components/notify'
 // Tipos do lote: os nomes que o escritório usa no holerite (tblfolhapagamento.tipo).
 export const TIPOS_FOLHA = [
   { value: 1, label: 'Folha Mensal' },
@@ -14,8 +14,7 @@ export const TIPOS_FOLHA = [
 ]
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 // Pedido com responseType blob: o erro 422 também chega como Blob, e o
 // extrairErro precisa do JSON.

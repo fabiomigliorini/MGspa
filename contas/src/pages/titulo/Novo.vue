@@ -5,7 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from 'src/services/api'
 import { formataNumero, formataData } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
+import { goBack } from '@components/goBack'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 import PessoaInfo from 'src/components/PessoaInfo.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -309,7 +310,7 @@ function voltar() {
   if (step.value > STEP.FILIAL) {
     step.value--
   } else {
-    router.push({ name: 'titulo' })
+    goBack(router, { name: 'titulo' })
   }
 }
 

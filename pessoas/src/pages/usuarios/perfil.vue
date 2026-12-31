@@ -1,5 +1,5 @@
 <script setup>
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import DetalheUsuario from 'components/usuario/DetalheUsuario.vue'
 import MGLayout from 'layouts/MGLayout.vue'
 

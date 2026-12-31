@@ -3,13 +3,15 @@ import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataDataIso } from '@components/formatters'
 import { documentoLimpo } from '@components/validador'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputFormatado from '@components/MgInputFormatado.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const route = useRoute()
 const router = useRouter()
@@ -169,7 +171,7 @@ async function submit() {
       await api.put(`v1/cheque/${codcheque.value}`, payload)
       notifySuccess('Cheque atualizado')
     }
-    router.push({ name: 'cheque' })
+    goBack(router, { name: 'cheque' })
   } catch (e) {
     notifyError(e, 'Erro ao salvar cheque')
   } finally {
@@ -184,7 +186,7 @@ onMounted(carregar)
   <q-page class="q-pa-md">
     <div style="max-width: 900px; margin: auto">
       <div class="row items-center q-mb-md">
-        <q-btn flat dense round icon="arrow_back" :to="{ name: 'cheque' }" aria-label="Voltar" />
+        <MgBotaoVoltar :para="{ name: 'cheque' }" />
         <div class="text-h6 q-ml-sm">{{ isNovo ? 'Novo Cheque' : 'Editar Cheque' }}</div>
       </div>
 
@@ -346,7 +348,13 @@ onMounted(carregar)
           <q-separator inset />
 
           <q-card-actions align="right" class="text-primary">
-            <q-btn flat label="Cancelar" color="grey-8" :to="{ name: 'cheque' }" tabindex="-1" />
+            <q-btn
+              flat
+              label="Cancelar"
+              color="grey-8"
+              tabindex="-1"
+              @click="goBack(router, { name: 'cheque' })"
+            />
             <q-btn flat label="Salvar" type="submit" :loading="saving" />
           </q-card-actions>
         </q-form>

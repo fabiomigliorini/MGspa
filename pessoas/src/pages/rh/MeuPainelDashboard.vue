@@ -4,17 +4,13 @@ import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
 import { formataData, tempoRelativo } from '@components/formatters'
-import {
-  corProgresso,
-  tipoIndicadorLabel,
-  tipoIndicadorColor,
-  extrairErro,
-} from 'src/utils/rhFormatters'
+import { corProgresso, tipoIndicadorLabel, tipoIndicadorColor } from 'src/utils/rhFormatters'
 import { formataNumero, formataPercentual } from '@components/formatters'
 import CardIndicadores from 'src/components/rh/CardIndicadores.vue'
 import CardRubricas from 'src/components/rh/CardRubricas.vue'
 import CardComprovantesPonto from 'src/components/ponto/CardComprovantesPonto.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const sRh = rhStore()
@@ -99,12 +95,7 @@ const carregar = async () => {
   try {
     dados.value = await sRh.getMeuPainel(route.params.codperiodo)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar painel'),
-    })
+    notifyError(error, 'Erro ao carregar painel')
   } finally {
     loading.value = false
   }
@@ -121,12 +112,7 @@ const recalcular = async () => {
     $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Recalculado' })
     await carregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao recalcular'),
-    })
+    notifyError(error, 'Erro ao recalcular')
   } finally {
     recalculando.value = false
   }

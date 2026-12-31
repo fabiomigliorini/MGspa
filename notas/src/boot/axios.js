@@ -1,95 +1,14 @@
 import { defineBoot } from '#q-app/wrappers'
 import axios from 'axios'
-import { useAuthStore } from 'src/stores/auth'
-import { Notify } from 'quasar'
 import { api } from 'src/services/api'
+import { instalarInterceptors } from '@components/auth/instalarAuth'
 
+// A instância nasce em src/services/api.js; os interceptors (token, sessão recusada e avisos de
+// erro) moram em @components (TASK-383). Aqui só se instalam e se registra o $api.
+// Ninguém importa este arquivo: quem precisa do axios importa de src/services/api.
 export default defineBoot(({ app }) => {
-  // <-- REMOVE 'router' aqui
+  instalarInterceptors(api, { carregando: false })
 
-  // ===== REQUEST INTERCEPTOR =====
-  api.interceptors.request.use(
-    (config) => {
-      const authStore = useAuthStore()
-
-      if (authStore.token) {
-        config.headers.Authorization = `Bearer ${authStore.token}`
-      }
-
-      return config
-    },
-    (error) => {
-      return Promise.reject(error)
-    },
-  )
-
-  // ===== RESPONSE INTERCEPTOR =====
-  api.interceptors.response.use(
-    (response) => {
-      return response
-    },
-    (error) => {
-      const authStore = useAuthStore()
-
-      if (error.response) {
-        const status = error.response.status
-        console.error('Erro na requisição', error)
-
-        switch (status) {
-          case 401: {
-            // <-- ADICIONE { } para criar bloco
-            // Token inválido ou expirado
-            console.warn('Token expirado ou inválido (401)')
-            authStore.gravarToken(null)
-            authStore.usuario = null
-
-            Notify.create({
-              type: 'negative',
-              message: 'Sessão expirada. Faça login novamente.',
-              position: 'top',
-            })
-
-            // Redireciona para login
-            const currentUrl = encodeURIComponent(window.location.origin + '/login')
-            setTimeout(() => {
-              window.location.href = `${process.env.API_AUTH_URL}/login?redirect_uri=${currentUrl}`
-            }, 1500)
-            break
-          } // <-- FECHE o bloco
-
-          case 403:
-            Notify.create({
-              type: 'negative',
-              message: 'Você não tem permissão para esta ação',
-              position: 'top',
-            })
-            break
-
-          case 404:
-            console.warn('Recurso não encontrado (404):', error.config.url)
-            break
-
-          case 422:
-            // Erros de validação - será tratado no componente
-            break
-
-          case 500:
-            // Erro 500 - será tratado no componente
-            break
-        }
-      } else if (error.request) {
-        Notify.create({
-          type: 'negative',
-          message: 'Erro de conexão. Verifique sua internet.',
-          position: 'top',
-        })
-      }
-
-      return Promise.reject(error)
-    },
-  )
-
-  // Disponibiliza globalmente
   app.config.globalProperties.$axios = axios
   app.config.globalProperties.$api = api
 })

@@ -26,7 +26,7 @@ import {
 import { hoje, fimMes, somaMeses } from '@components/utils/datas'
 import { periodoStore } from '@components/stores/periodoStore'
 import { api } from 'src/services/api'
-import { notifyError, notifySuccess } from 'src/utils/notify'
+import { notifyError, notifySuccess } from '@components/notify'
 import { useConciliacaoStore } from 'src/stores/conciliacaoStore'
 import { portadorTipoLabel } from 'src/constants/portadorTipo'
 import LinhaConciliacao from './LinhaConciliacao.vue'

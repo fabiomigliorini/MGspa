@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { ref, onMounted } from 'vue'
 import { api } from 'src/services/api'
 import { useUnidadeReferenciaStore } from 'src/stores/unidadeReferenciaStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataNumero, formataMesAno } from '@components/formatters'
 
 const store = useUnidadeReferenciaStore()

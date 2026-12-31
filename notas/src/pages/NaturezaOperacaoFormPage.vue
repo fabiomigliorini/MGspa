@@ -12,6 +12,8 @@ import {
   PRECO_OPTIONS,
 } from '../stores/naturezaOperacaoStore'
 import api from '../services/api'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -271,7 +273,7 @@ const handleSubmit = async () => {
           message: 'Natureza de Operação criada com sucesso',
         })
       }
-      router.push({ name: 'natureza-operacao' })
+      goBack(router, { name: 'natureza-operacao' })
     } catch (error) {
       const errorMessage = formatValidationErrors(error)
       $q.notify({
@@ -287,16 +289,15 @@ const handleSubmit = async () => {
   })
 }
 
-const handleCancel = () => {
-  if (isEditMode.value) {
-    router.push({
-      name: 'natureza-operacao-view',
-      params: { codnaturezaoperacao: route.params.codnaturezaoperacao },
-    })
-  } else {
-    router.push({ name: 'natureza-operacao' })
-  }
-}
+// Destino da seta quando não há página anterior do app: a natureza (alterando) ou a listagem
+const voltarPara = computed(() =>
+  isEditMode.value
+    ? {
+        name: 'natureza-operacao-view',
+        params: { codnaturezaoperacao: route.params.codnaturezaoperacao },
+      }
+    : { name: 'natureza-operacao' },
+)
 
 onMounted(() => {
   loadFormData()
@@ -309,15 +310,7 @@ onMounted(() => {
       <q-form @submit.prevent="handleSubmit">
         <!-- Header -->
         <div class="row items-center q-mb-md">
-          <q-btn
-            color="grey-7"
-            flat
-            dense
-            round
-            icon="arrow_back"
-            @click="handleCancel"
-            :disable="loading"
-          />
+          <MgBotaoVoltar color="grey-7" :para="voltarPara" :disable="loading" />
           <div class="text-h5 q-ml-sm">
             <template v-if="isEditMode">
               Alterar Natureza de Operação #{{ route.params.codnaturezaoperacao }}

@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -14,6 +15,7 @@ import MgAvatar from '@components/midia/MgAvatar.vue'
 import MgAvatarPessoa from '@components/midia/MgAvatarPessoa.vue'
 import { formataCnpjCpf, formataNumero } from '@components/formatters'
 import { folhaPagamentoStore, TIPOS_FOLHA } from 'src/stores/folhaPagamento'
+import { goBack } from '@components/goBack'
 
 // Lote da folha (TASK-291): o mesmo formulário cria e altera. A lista traz os
 // colaboradores ativos da filial para digitar o líquido; quem fica sem valor
@@ -304,12 +306,14 @@ const salvar = async () => {
   const lote = editando.value
     ? await sFolha.alterarLote(codfolhapagamento.value, payload)
     : await sFolha.criarLote(payload)
-  if (lote) {
-    router.replace({
-      name: 'rhFolhaPagamento',
-      params: { codfolhapagamento: lote.codfolhapagamento },
-    })
+  if (!lote) return
+  // alterando, volta para o lote; novo, ele fica no lugar do formulário
+  const detalhe = {
+    name: 'rhFolhaPagamento',
+    params: { codfolhapagamento: lote.codfolhapagamento },
   }
+  if (editando.value) goBack(router, detalhe)
+  else router.replace(detalhe)
 }
 
 // --- CARREGAR ---
@@ -356,7 +360,7 @@ onMounted(async () => {
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="rotaVoltar" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="rotaVoltar" />
     </template>
 
     <template #content>
@@ -556,7 +560,13 @@ onMounted(async () => {
 
               <q-separator />
               <q-card-actions align="right">
-                <q-btn flat label="Cancelar" color="grey-8" tabindex="-1" :to="rotaVoltar" />
+                <q-btn
+                  flat
+                  label="Cancelar"
+                  color="grey-8"
+                  tabindex="-1"
+                  @click="goBack(router, rotaVoltar)"
+                />
                 <q-btn
                   flat
                   color="primary"

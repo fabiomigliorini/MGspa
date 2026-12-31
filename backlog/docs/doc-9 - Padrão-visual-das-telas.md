@@ -68,14 +68,25 @@ Os componentes de campo (`MgInput`, `MgInputValor`, `MgInputData`, `MgSelect`,
 
 ## Seta de voltar
 
-Fica na **barra azul do layout**, à esquerda do logo, nunca na página. O destino é fixo de cada
-tela (não é "voltar no histórico").
+Fica na **barra azul do layout**, à esquerda do logo, nunca na página. **Volta pelo histórico**
+(TASK-383): é o `MgBotaoVoltar` de `@components`, que volta para a página anterior do app; sem
+página anterior do app (link direto, aba nova, app recém-aberto), vai para o destino padrão da
+tela. Ctrl+clique e o botão do meio abrem o destino padrão em outra aba.
 
-- notas: a rota leva `meta.voltar` — texto (`'/nota'`) ou função da rota
-  (`(r) => \`/nota/${r.params.codnotafiscal}\``) — e o `MainLayout` mostra o botão quando tem.
-- pessoas: o `MGLayout` com `back-button` e o slot `#botaoVoltar`.
-- Nos outros apps, levar o `meta.voltar` do notas para o `MainLayout` quando a primeira tela do
-  app for convertida.
+- A rota leva o destino padrão em `meta.voltar` — texto (`'/nota'`) ou função da rota
+  (`(r) => \`/nota/${r.params.codnotafiscal}\``) — e o `MainLayout` mostra a seta quando tem:
+
+  ```vue
+  <MgBotaoVoltar v-if="voltar" :para="voltar" />
+  ```
+
+- pessoas: o `MGLayout` com `back-button` e, no slot `#botaoVoltar`, o
+  `<MgBotaoVoltar :para="…" />`.
+- Depois de salvar, o formulário de **alterar** volta pelo histórico
+  (`goBack(router, detalhe)`, de `@components/goBack`), para a tela de antes dele; o de **criar**
+  troca o formulário pelo registro novo (`router.replace(detalhe)`), para a seta do registro não
+  voltar ao formulário. Cancelar é `goBack(router, destino)`.
+- Seta com `q-btn icon="arrow_back"` e destino fixo (`:to`) ou `router.back()` solto é regressão.
 
 ## Tela de detalhe
 

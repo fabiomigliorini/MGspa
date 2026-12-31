@@ -1,9 +1,8 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { Notify } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 
+import { notifyError } from '@components/notify'
 // Vales compras vendidos (tblnegociovale), ativos e cancelados.
 
 const POR_PAGINA = 50
@@ -56,10 +55,7 @@ export const valeEmitidosStore = defineStore(
         return data.data.length === POR_PAGINA
       } catch (error) {
         if (id === solicitacao) {
-          Notify.create({
-            type: 'negative',
-            message: extrairErro(error, 'Não foi possível carregar os vales emitidos'),
-          })
+          notifyError(error, 'Não foi possível carregar os vales emitidos')
         }
         return false
       } finally {

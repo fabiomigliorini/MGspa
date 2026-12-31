@@ -20,7 +20,7 @@ import {
   tempoRelativo,
 } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
-import { notificarSucesso, notificarErro } from '../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const route = useRoute()
 const $q = useQuasar()
@@ -60,7 +60,7 @@ const loadData = async () => {
   try {
     await store.fetchMdfe(codmdfe.value)
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar MDFe')
+    notifyError(error, 'Falha ao carregar MDFe')
   } finally {
     carregando.value = false
   }
@@ -79,7 +79,7 @@ const notificarRetornoSefaz = (data, okStat, sucessoMsg) => {
       icon: ok ? 'done' : 'warning',
     })
   } else {
-    notificarSucesso(sucessoMsg)
+    notifySuccess(sucessoMsg)
   }
 }
 
@@ -90,7 +90,7 @@ const executar = async (chave, fn, { okStat, sucesso, erro } = {}) => {
     await loadData()
     notificarRetornoSefaz(data, okStat, sucesso)
   } catch (error) {
-    notificarErro(error, erro)
+    notifyError(error, erro)
   } finally {
     loading[chave] = false
   }
@@ -150,9 +150,9 @@ const damdfe = async () => {
   try {
     const url = await mdfeService.damdfe(codmdfe.value)
     window.open(url)
-    notificarSucesso('DAMDFe gerado!')
+    notifySuccess('DAMDFe gerado!')
   } catch (error) {
-    notificarErro(error, 'Falha ao gerar DAMDFe')
+    notifyError(error, 'Falha ao gerar DAMDFe')
   } finally {
     loading.damdfe = false
   }

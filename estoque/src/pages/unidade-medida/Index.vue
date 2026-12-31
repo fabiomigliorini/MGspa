@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useUnidadeMedidaStore } from 'src/stores/unidadeMedidaStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 

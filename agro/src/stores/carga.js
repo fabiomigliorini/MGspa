@@ -2,7 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { uid } from 'quasar'
 import { db } from 'boot/db'
-import { useSincronizacaoStore, ehFalhaDeRede } from 'src/stores/sincronizacao'
+import { useSincronizacaoStore, ehFalhaDeRede, ehRecusaDeLogin } from 'src/stores/sincronizacao'
 import { calcularCarga } from 'src/utils/desconto'
 import {
   SENTIDOS,
@@ -16,7 +16,7 @@ import {
   CAMPOS_MOTORISTA_SEM_CADASTRO,
 } from 'src/utils/carga'
 import { agora } from '@components/utils/datas'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 
 // Constantes e helpers puros do domínio vivem em utils/carga.js (importáveis
 // pelos componentes de exibição sem puxar o Pinia). Re-exportados aqui por
@@ -281,7 +281,12 @@ export const useCargaStore = defineStore('carga', () => {
       for (const p of c.pontos || []) {
         if (p.contatipo !== contatipo || p[campoCod] !== cod) continue
         // Silo de origem baixa a parte do bruto (D6); o resto, a do líquido.
-        if (contatipo === 'UNIDADE' && p.papel === 'ORIGEM' && p.percentual != null && c.bruto != null) {
+        if (
+          contatipo === 'UNIDADE' &&
+          p.papel === 'ORIGEM' &&
+          p.percentual != null &&
+          c.bruto != null
+        ) {
           delta -= Math.round(((Number(c.bruto) || 0) * (Number(p.percentual) || 0)) / 100)
         } else {
           delta += kgRateado(c, p)
@@ -515,11 +520,14 @@ export const useCargaStore = defineStore('carga', () => {
       .then(() => carregarCargas())
       .catch(async (e) => {
         // Rede (offline, timeout): fica pendente e o ciclo automático envia quando
-        // a rede voltar, em silêncio.
+        // a rede voltar, em silêncio. Login recusado (401/403, TASK-383): também fica
+        // pendente e sobe quando alguém com permissão entrar.
         // Rejeição do servidor (422/500): marca `syncerro` p/ não re-tentar em loop,
         // reflete no board e avisa uma vez.
         if (ehFalhaDeRede(e)) {
           sincronizacao.online = false
+        } else if (ehRecusaDeLogin(e)) {
+          // a janela de login abre pelo interceptor (401) ou o ciclo avisa (403)
         } else {
           const msg = e?.response?.data?.message || 'Rejeitado pelo servidor'
           await db.carga.update(limpa.uuid, { syncerro: msg })

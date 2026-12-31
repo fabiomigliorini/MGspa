@@ -1,11 +1,11 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { useQuasar } from 'quasar'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { usuarioStore } from 'src/stores/usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import DialogUsuarioPortador from 'components/usuario/DialogUsuarioPortador.vue'
 
+import { notifyError } from '@components/notify'
 // Os portadores do usuário e o papel em cada um (TASK-99): um card por papel, com os portadores
 // em etiquetas. O mesmo papel se altera também no detalhe do portador no Contas; aqui, a etiqueta
 // só abre a janela para o RH e onde quem está logado é gestor do portador (ou Administrador). No
@@ -15,7 +15,6 @@ const props = defineProps({
   codusuario: { type: Number, required: true },
 })
 
-const $q = useQuasar()
 const sUsuario = usuarioStore()
 const user = useAuthStore()
 
@@ -29,12 +28,7 @@ const carregar = async () => {
   try {
     portadores.value = await sUsuario.portadores(props.codusuario)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao carregar os portadores',
-    })
+    notifyError(error, 'Erro ao carregar os portadores')
   } finally {
     carregando.value = false
   }

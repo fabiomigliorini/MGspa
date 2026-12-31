@@ -2,7 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { corTalhao, sugerirCor } from 'src/utils/coresTalhao'
 
 // Store do DOMÍNIO fazenda. UMA store para TODAS as telas de fazenda (lista e

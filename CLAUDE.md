@@ -189,7 +189,8 @@ O resumo, para não errar o básico:
   regressão; `v-for` é só para registros.
 - Botão redondo de ícone: `flat dense round size="sm" color="grey-7"` com tooltip; o `+` é
   `primary` e vem por último.
-- Seta de voltar na barra azul do layout, com destino fixo por tela, nunca na página.
+- Seta de voltar na barra azul do layout, nunca na página: o `MgBotaoVoltar`, que volta pelo
+  histórico; o `meta.voltar` da rota é o destino quando não há página anterior do app (TASK-383).
 
 ## Ícone e nome dos apps — o padrão está no doc-18
 

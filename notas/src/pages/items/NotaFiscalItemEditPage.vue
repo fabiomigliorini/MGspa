@@ -11,6 +11,7 @@ import { useNotaFiscalStore } from 'src/stores/notaFiscalStore'
 import { useNotaFiscalItemCalculos } from 'src/composables/useNotaFiscalItemCalculos'
 import { storeToRefs } from 'pinia'
 import MgInputValor from '@components/MgInputValor.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -97,7 +98,7 @@ const handleSubmit = async () => {
       type: 'positive',
       message: 'Item atualizado com sucesso',
     })
-    router.push({ name: 'nota-fiscal-view', params: { codnotafiscal: codnotafiscal.value } })
+    goBack(router, { name: 'nota-fiscal-view', params: { codnotafiscal: codnotafiscal.value } })
   } catch (error) {
     $q.notify({
       type: 'negative',

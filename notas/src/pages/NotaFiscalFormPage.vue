@@ -17,6 +17,7 @@ import { formataNumeroNota } from '@components/formatters'
 import { agora } from '@components/utils/datas'
 import { validarChaveNFe } from 'src/utils/validators'
 import { documentoLimpo } from '@components/validador'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -187,11 +188,14 @@ const handleSubmit = async () => {
         type: 'positive',
         message: 'Nota fiscal criada com sucesso',
       })
-      router.push({ name: 'nota-fiscal-view', params: { codnotafiscal: created.codnotafiscal } })
+      router.replace({ name: 'nota-fiscal-view', params: { codnotafiscal: created.codnotafiscal } })
       return
     }
 
-    router.push({ name: 'nota-fiscal-view', params: { codnotafiscal: route.params.codnotafiscal } })
+    goBack(router, {
+      name: 'nota-fiscal-view',
+      params: { codnotafiscal: route.params.codnotafiscal },
+    })
   } catch (error) {
     const errorMessage = formatValidationErrors(error)
 

@@ -7,8 +7,8 @@ import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { empresaStore } from 'src/stores/empresa'
 import { agora } from '@components/utils/datas'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   empresa: { type: Object, default: () => ({}) },
@@ -58,12 +58,7 @@ const salvar = async () => {
     aberto.value = false
     await sEmpresa.buscarEmpresas()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao entrar em contingência'),
-    })
+    notifyError(error, 'Erro ao entrar em contingência')
   } finally {
     salvando.value = false
   }

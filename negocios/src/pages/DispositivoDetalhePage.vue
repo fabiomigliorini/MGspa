@@ -18,7 +18,7 @@ import { tituloPagamento } from '@components/cobranca/pagamento.js'
 import { dispositivoStore } from 'stores/dispositivo'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 import { statusDispositivo } from 'src/utils/dispositivo'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import DialogDispositivo from 'components/pdv/DialogDispositivo.vue'
 
 // Página do dispositivo (TASK-46): status e ações no cabeçalho; os cards com os mesmos grupos, a

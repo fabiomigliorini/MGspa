@@ -136,7 +136,7 @@ import { ref, onMounted, watch } from 'vue'
 
 // 2. Imports de stores
 import { grupoUsuarioStore } from 'src/stores/grupo-usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 
 // 3. Imports de utilitários
 import { useQuasar, debounce } from 'quasar'

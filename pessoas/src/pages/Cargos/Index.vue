@@ -6,6 +6,7 @@ import { formataNumero, formataTimestamp } from '@components/formatters'
 import MGLayout from 'layouts/MGLayout.vue'
 import DialogCargo from 'components/cargo/DialogCargo.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sCargo = cargoStore()
 
@@ -20,16 +21,6 @@ const cargosFiltrados = computed(() => {
 })
 
 // --- HELPERS ---
-
-const extrairErro = (error, fallback) => {
-  const data = error.response?.data
-  if (!data) return fallback
-  if (data.errors) {
-    const primeiro = Object.values(data.errors).flat()[0]
-    if (primeiro) return primeiro
-  }
-  return data.mensagem || data.message || fallback
-}
 
 // --- DIALOG CARGO ---
 
@@ -55,12 +46,7 @@ const onSubmit = async (model, isNovo) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar cargo'),
-    })
+    notifyError(error, 'Erro ao salvar cargo')
   }
 }
 
@@ -80,12 +66,7 @@ const excluir = (cargo) => {
         message: 'Cargo excluído',
       })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir cargo'),
-      })
+      notifyError(error, 'Erro ao excluir cargo')
     }
   })
 }
@@ -100,12 +81,7 @@ const inativar = async (cargo) => {
       message: 'Inativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao inativar'),
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -119,12 +95,7 @@ const ativar = async (cargo) => {
       message: 'Ativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao ativar'),
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 
@@ -134,12 +105,7 @@ onMounted(async () => {
   try {
     await sCargo.getListagem()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar cargos'),
-    })
+    notifyError(error, 'Erro ao carregar cargos')
   }
 })
 </script>

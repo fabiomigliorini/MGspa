@@ -2,13 +2,13 @@
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { formataNumero, formataCnpjCpf } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 
+import { notifyError } from '@components/notify'
 /**
  * Monta um lote de recarga escolhendo quem entra e com quanto.
  *
@@ -184,12 +184,7 @@ const submit = async () => {
     dialog.value = false
     emit('gerado', ret.data.data)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao gerar a recarga'),
-    })
+    notifyError(error, 'Erro ao gerar a recarga')
   } finally {
     salvando.value = false
   }

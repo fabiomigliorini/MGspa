@@ -5,8 +5,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { useAuth } from 'src/composables/useAuth'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { useAuth } from '@components/auth/useAuth'
+import { notifySuccess, notifyError } from '@components/notify'
 import { periodoStore } from '@components/stores/periodoStore'
 import { portadorTipoLabel } from 'src/constants/portadorTipo'
 

@@ -7,6 +7,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { formataNumero, formataData, formataCodigo } from '@components/formatters'
 import { useDivergenciaStore } from 'src/stores/divergenciaStore'
 import MgEmptyState from '@components/MgEmptyState.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 const store = useDivergenciaStore()
 
@@ -59,14 +60,7 @@ onMounted(() => store.fetchItems())
     <q-infinite-scroll @load="carregarMais" :offset="250" :disable="store.loading">
       <div class="q-pa-md" style="max-width: 1086px; margin: auto">
         <div class="row items-center q-mb-sm">
-          <q-btn
-            flat
-            dense
-            round
-            icon="arrow_back"
-            :to="{ name: 'pagamento' }"
-            aria-label="Voltar"
-          />
+          <MgBotaoVoltar :para="{ name: 'pagamento' }" />
           <div class="col q-ml-sm">
             <div class="text-h5 text-grey-9">Divergências</div>
             <div v-if="!store.loading && store.cortada" class="text-caption text-grey-7">

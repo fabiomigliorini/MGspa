@@ -13,6 +13,8 @@ import MgSelectEstado from '@components/MgSelectEstado.vue'
 import MgSelectTributacao from '@components/MgSelectTributacao.vue'
 import SelectCfop from '@components/MgSelectCfop.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -132,7 +134,7 @@ const loadFormData = async () => {
         caption: formatValidationErrors(error),
         multiLine: true,
       })
-      handleCancel()
+      router.push(voltarPara.value)
     } finally {
       loading.value = false
     }
@@ -160,7 +162,7 @@ const handleSubmit = async () => {
         await tributacaoStore.createTributacao(form.value)
         $q.notify({ type: 'positive', message: 'Tributação criada com sucesso' })
       }
-      handleCancel()
+      goBack(router, voltarPara.value)
     } catch (error) {
       $q.notify({
         type: 'negative',
@@ -175,12 +177,11 @@ const handleSubmit = async () => {
   })
 }
 
-const handleCancel = () => {
-  router.push({
-    name: 'natureza-operacao-view',
-    params: { codnaturezaoperacao: codnaturezaoperacao.value },
-  })
-}
+// Destino da seta e do Salvar quando não há página anterior do app: a natureza de operação
+const voltarPara = computed(() => ({
+  name: 'natureza-operacao-view',
+  params: { codnaturezaoperacao: codnaturezaoperacao.value },
+}))
 
 onMounted(async () => {
   await loadFormData()
@@ -193,15 +194,7 @@ onMounted(async () => {
       <q-form @submit.prevent="handleSubmit">
         <!-- Header -->
         <div class="row items-center q-mb-md">
-          <q-btn
-            color="grey-7"
-            flat
-            dense
-            round
-            icon="arrow_back"
-            @click="handleCancel"
-            :disable="loading"
-          />
+          <MgBotaoVoltar color="grey-7" :para="voltarPara" :disable="loading" />
           <div class="text-h5 q-ml-sm">
             <template v-if="isEditMode">
               Alterar Tributação #{{ route.params.codtributacaonaturezaoperacao }}

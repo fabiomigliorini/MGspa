@@ -1,10 +1,11 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgInput from '@components/MgInput.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { GrupoEconomicoStore } from 'src/stores/GrupoEconomico'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataTimestamp } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgAvatarGrupoEconomico from '@components/midia/MgAvatarGrupoEconomico.vue'
@@ -18,6 +19,7 @@ import TabelaTotaisNegocios from 'components/grupoEconomico/TabelaTotaisNegocios
 import TabelaTitulosAbertos from 'components/grupoEconomico/TabelaTitulosAbertos.vue'
 import TabelaNfeTerceiro from 'components/grupoEconomico/TabelaNfeTerceiro.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
@@ -55,12 +57,7 @@ const salvar = async () => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || error.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -83,12 +80,7 @@ const excluir = () => {
         router.push('/grupoeconomico')
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response?.data?.message || error.message,
-      })
+      notifyError(error)
     }
   })
 }
@@ -106,12 +98,7 @@ const inativar = async () => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || error.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -128,12 +115,7 @@ const ativar = async () => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || error.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -170,12 +152,7 @@ const salvarAvatar = async (blob) => {
     editorAvatar.value = false
     $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Avatar salvo!' })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || error.message,
-    })
+    notifyError(error)
   } finally {
     salvandoAvatar.value = false
   }
@@ -194,12 +171,7 @@ const tirarAvatar = () => {
       avatarStore.aplicar(cod, ret.data)
       $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Avatar retirado!' })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response?.data?.message || error.message,
-      })
+      notifyError(error)
     }
   })
 }
@@ -210,12 +182,7 @@ const carregarGrupo = async (id) => {
     grupoEconomico.value = ret.data.data
     pessoasGrupo.value = ret.data.data.PessoasdoGrupo
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || error.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -238,14 +205,7 @@ watch(
     </template>
 
     <template #botaoVoltar>
-      <q-btn
-        flat
-        dense
-        round
-        :to="{ name: 'grupoeconomicoindex' }"
-        icon="arrow_back"
-        aria-label="Voltar"
-      />
+      <MgBotaoVoltar :para="{ name: 'grupoeconomicoindex' }" />
     </template>
 
     <template #content>

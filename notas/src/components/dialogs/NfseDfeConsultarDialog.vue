@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import nfseDfeService from '../../services/nfseDfeService'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataNumero } from '@components/formatters'
 import MgInput from '@components/MgInput.vue'
 import { documentoLimpo } from '@components/validador'
@@ -36,13 +36,13 @@ const buscarChave = async () => {
       chaveLimpa.value,
     )
     if (ret.documentos > 0) {
-      notificarSucesso(ret.mensagem)
+      notifySuccess(ret.mensagem)
       emit('done')
     } else {
-      notificarErro(null, ret.mensagem)
+      notifyError(null, ret.mensagem)
     }
   } catch (error) {
-    notificarErro(error, 'Falha ao buscar a chave no ADN')
+    notifyError(error, 'Falha ao buscar a chave no ADN')
   } finally {
     buscandoChave.value = false
   }
@@ -64,7 +64,7 @@ const carregarFiliais = async () => {
       mensagem: null,
     }))
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar filiais')
+    notifyError(error, 'Falha ao carregar filiais')
   } finally {
     carregando.value = false
   }
@@ -102,7 +102,7 @@ const pesquisarFilial = async (filial) => {
       filial.recebidos > 0 ? `${filial.recebidos} documento(s) recebido(s)` : resp.mensagem
     filial.percentual = 1
   } catch (error) {
-    notificarErro(error, `Falha ao consultar ${filial.filial}`)
+    notifyError(error, `Falha ao consultar ${filial.filial}`)
   } finally {
     filial.buscando = false
     filial.indeterminado = false
@@ -114,7 +114,7 @@ const pesquisar = async () => {
   try {
     await Promise.all(filiais.value.filter((f) => f.selecionada).map((f) => pesquisarFilial(f)))
     if (!cancelado) {
-      notificarSucesso('Consulta ao ADN concluída')
+      notifySuccess('Consulta ao ADN concluída')
       emit('done')
     }
   } finally {

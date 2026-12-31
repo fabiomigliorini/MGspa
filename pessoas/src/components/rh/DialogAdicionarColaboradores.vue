@@ -2,8 +2,8 @@
 import { ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   codperiodo: { type: [Number, String], required: true },
@@ -28,12 +28,7 @@ const carregar = async () => {
   try {
     disponiveis.value = await sRh.getColaboradoresDisponiveis(props.codperiodo)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar colaboradores'),
-    })
+    notifyError(error, 'Erro ao carregar colaboradores')
   } finally {
     carregando.value = false
   }
@@ -70,12 +65,7 @@ const submit = async () => {
     dialog.value = false
     emit('salvo')
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao adicionar colaboradores'),
-    })
+    notifyError(error, 'Erro ao adicionar colaboradores')
   } finally {
     salvando.value = false
   }

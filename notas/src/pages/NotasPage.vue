@@ -5,13 +5,14 @@ import { useRoute } from 'vue-router'
 import { useNotaFiscalStore } from '../stores/notaFiscalStore'
 import { useControleStore } from '../stores/controle'
 import { useSelectFilialStore } from 'stores/selects/filial'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import { getStatusColor, getStatusIcon, getModeloLabel } from '../constants/notaFiscal'
 import { formataTimestamp, formataNumero, formataNumeroNota } from '@components/formatters'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgNotaFiscalAcoes from '@components/MgNotaFiscalAcoes.vue'
 import api from '../services/api'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const notaFiscalStore = useNotaFiscalStore()
@@ -97,10 +98,7 @@ const abrirDialogNfce = async () => {
     await controleStore.fetchNegociosSemNfce()
     selectedNegocios.value = controleStore.negociosSemNfce.map((n) => n.codnegocio)
   } catch (error) {
-    $q.notify({
-      type: 'negative',
-      message: error.response?.data?.message || 'Erro ao buscar negócios',
-    })
+    notifyError(error, 'Erro ao buscar negócios')
   }
 }
 
@@ -127,7 +125,7 @@ const gerarNfceFaltantes = async () => {
       message: `${qtdSucesso} NFC-e gerada(s)${qtdErro > 0 ? `, ${qtdErro} erro(s)` : ''}`,
     })
   } catch (error) {
-    $q.notify({ type: 'negative', message: error.response?.data?.message || 'Erro ao gerar NFC-e' })
+    notifyError(error, 'Erro ao gerar NFC-e')
   }
 }
 
@@ -141,10 +139,7 @@ const abrirDialogTransferencias = async () => {
     await filialStore.loadAll()
     selectedFiliais.value = filialStore.filiais.map((f) => f.value)
   } catch (e) {
-    $q.notify({
-      type: 'negative',
-      message: e.response?.data?.message || 'Erro ao carregar filiais',
-    })
+    notifyError(e, 'Erro ao carregar filiais')
   }
 }
 

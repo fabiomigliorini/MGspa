@@ -6,10 +6,10 @@ import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { api } from 'src/services/api'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataCodigo, formataData, tempoRelativo, formataNumero } from '@components/formatters'
 import { abrirPdf } from '@components/abrirPdf'
-import { tipoIndicadorLabel, extrairErro } from 'src/utils/rhFormatters'
+import { tipoIndicadorLabel } from 'src/utils/rhFormatters'
 import DialogEditarMeta from 'src/components/rh/DialogEditarMeta.vue'
 import AcertoModal from './AcertoModal.vue'
 import CardRubricas from 'src/components/rh/CardRubricas.vue'
@@ -17,7 +17,9 @@ import MgTabelaValores from '@components/MgTabelaValores.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectSetor from '@components/MgSelectSetor.vue'
 import MgSelectRubrica from '@components/MgSelectRubrica.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const sRh = rhStore()
@@ -57,7 +59,8 @@ const diasUteisPeriodo = computed(() => {
   return p?.diasuteis || 0
 })
 
-// Voltar reabre a aba da unidade do colaborador no cockpit (derivada do resource).
+// Sem página anterior do app, a seta reabre a aba da unidade do colaborador no cockpit
+// (derivada do resource).
 const voltarTo = computed(() => {
   const cod = colaborador.value?.setor?.codunidadenegocio
   return {
@@ -106,12 +109,7 @@ const salvarColaborador = async () => {
     })
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar colaborador'),
-    })
+    notifyError(error, 'Erro ao salvar colaborador')
   } finally {
     salvandoColaborador.value = false
   }
@@ -248,12 +246,7 @@ const salvarRubrica = async () => {
     dialogRubrica.value = false
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar rubrica'),
-    })
+    notifyError(error, 'Erro ao salvar rubrica')
   } finally {
     salvando.value = false
   }
@@ -271,12 +264,7 @@ const excluirRubrica = (r) => {
       $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Rubrica excluída' })
       await recarregar()
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir rubrica'),
-      })
+      notifyError(error, 'Erro ao excluir rubrica')
     }
   })
 }
@@ -286,12 +274,7 @@ const toggleConcedido = async (r) => {
     await sRh.toggleConcedido(r.codcolaboradorrubrica)
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao alterar concedido'),
-    })
+    notifyError(error, 'Erro ao alterar concedido')
   }
 }
 
@@ -317,12 +300,7 @@ const recalcularColaborador = async () => {
     $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Recalculado' })
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao recalcular'),
-    })
+    notifyError(error, 'Erro ao recalcular')
   }
 }
 
@@ -343,12 +321,7 @@ const encerrarColaborador = () => {
       $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Encerrado' })
       await recarregar()
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao encerrar'),
-      })
+      notifyError(error, 'Erro ao encerrar')
     }
   })
 }
@@ -365,12 +338,7 @@ const estornarColaborador = () => {
       $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Reaberto' })
       await recarregar()
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao estornar'),
-      })
+      notifyError(error, 'Erro ao estornar')
     }
   })
 }
@@ -528,12 +496,7 @@ const toggleInativoAcerto = async (ac) => {
     })
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao alterar acerto'),
-    })
+    notifyError(error, 'Erro ao alterar acerto')
   }
 }
 
@@ -562,12 +525,7 @@ const carregar = async () => {
     colaborador.value = acharNaLista()
     await fetchAcertoStatus()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar colaborador'),
-    })
+    notifyError(error, 'Erro ao carregar colaborador')
   } finally {
     loading.value = false
   }
@@ -970,9 +928,7 @@ watch(
           >
             <q-tooltip>Editar Colaborador (setor / gestor)</q-tooltip>
           </q-btn>
-          <q-btn flat dense round size="sm" icon="arrow_back" color="grey-7" :to="voltarTo">
-            <q-tooltip>Voltar</q-tooltip>
-          </q-btn>
+          <MgBotaoVoltar size="sm" color="grey-7" :para="voltarTo" />
         </div>
       </div>
 

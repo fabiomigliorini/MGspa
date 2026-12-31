@@ -2,7 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { formataData, formataNumero } from '@components/formatters'
 import { useIbptStore } from '../stores/ibptStore'
-import { notificarSucesso, notificarErro, extrairErro } from '../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
+import { extrairErro } from '@components/extrairErro'
 
 const store = useIbptStore()
 
@@ -76,7 +77,7 @@ const selecionar = async (lista) => {
   }
 
   if (ignorados.length) {
-    notificarErro(
+    notifyError(
       { message: `Ignorados (não são tabelas do IBPT): ${ignorados.join(', ')}` },
       'Arquivos ignorados',
     )
@@ -111,15 +112,15 @@ const enviar = async (ufs) => {
 
   const erros = falhas.value.length
   if (erros) {
-    notificarErro(
+    notifyError(
       { message: `${ufs.length - erros} de ${ufs.length} importadas. ${erros} com erro.` },
       'Importação parcial',
     )
   } else {
-    notificarSucesso(`${ufs.length} estado(s) importado(s)`)
+    notifySuccess(`${ufs.length} estado(s) importado(s)`)
   }
 
-  await store.fetchStatus(true).catch((e) => notificarErro(e, 'Falha ao atualizar a situação'))
+  await store.fetchStatus(true).catch((e) => notifyError(e, 'Falha ao atualizar a situação'))
 }
 
 const corDoEstado = (estado) => {
@@ -136,7 +137,7 @@ const iconeDoEstado = (estado) => {
 }
 
 onMounted(() => {
-  store.fetchStatus().catch((e) => notificarErro(e, 'Falha ao carregar a situação da tabela'))
+  store.fetchStatus().catch((e) => notifyError(e, 'Falha ao carregar a situação da tabela'))
 })
 </script>
 

@@ -21,7 +21,7 @@ import PortadorDestinosDialog from 'components/portador/PortadorDestinosDialog.v
 import { usePortadorStore } from 'src/stores/portadorStore'
 import { portadorTipoLabel, portadorTipoColor } from 'src/constants/portadorTipo'
 import { PERMISSOES } from 'src/constants/permissoes'
-import { useAuthStore } from 'src/stores/auth'
+import { useAuthStore } from '@components/auth/authStore'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 

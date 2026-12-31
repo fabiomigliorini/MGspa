@@ -1,7 +1,7 @@
 import { reactive, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // CRUD simples e reutilizavel pros cadastros online (cultura, variedade,
 // fazenda, talhao, safra, tabela-classificacao). Padrao do contas/estoque:

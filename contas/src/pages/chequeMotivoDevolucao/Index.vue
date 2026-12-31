@@ -5,7 +5,7 @@ import { ref, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useChequeMotivoDevolucaoStore } from 'src/stores/chequeMotivoDevolucaoStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const $q = useQuasar()
 const store = useChequeMotivoDevolucaoStore()

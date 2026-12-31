@@ -6,7 +6,7 @@ import { formataMesAno } from '@components/formatters'
 import { hoje, inicioMes, somaMeses } from '@components/utils/datas'
 import { useDominioStore } from '../stores/dominioStore'
 import dominioService from '../services/dominioService'
-import { notificarErro } from '../utils/notify'
+import { notifyError } from '@components/notify'
 import DominioAcumuladorDialog from '../components/dialogs/DominioAcumuladorDialog.vue'
 
 const store = useDominioStore()
@@ -24,7 +24,7 @@ const acumDialog = ref(false)
 const acumEdit = ref(null)
 
 onMounted(() => {
-  store.fetchEmpresas().catch((e) => notificarErro(e, 'Falha ao carregar empresas'))
+  store.fetchEmpresas().catch((e) => notifyError(e, 'Falha ao carregar empresas'))
 })
 
 // ---- Botões de exportação por filial ----
@@ -47,7 +47,7 @@ const exportar = async (fn, { naoLocalizados = false } = {}) => {
       })
     }
   } catch (error) {
-    notificarErro(error, 'Falha ao gerar arquivo')
+    notifyError(error, 'Falha ao gerar arquivo')
   }
 }
 
@@ -119,7 +119,7 @@ const excluirAcumulador = (ac) => {
             store.removeAcumulador(ac)
             Notify.create({ type: 'positive', icon: 'done', message: 'Acumulador excluído!' })
           } catch (error) {
-            notificarErro(error, 'Falha ao excluir acumulador')
+            notifyError(error, 'Falha ao excluir acumulador')
           }
         },
       },

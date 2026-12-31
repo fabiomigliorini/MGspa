@@ -1,13 +1,12 @@
 <script setup>
 import { hoje, inicioAno, inicioMes, somaAnos } from '@components/utils/datas'
 import { ref, watch, onMounted } from 'vue'
-import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { GrupoEconomicoStore } from 'src/stores/GrupoEconomico'
 import Chart from 'chart.js/auto'
 import SelectPessoas from 'components/pessoa/SelectPessoas.vue'
 
-const $q = useQuasar()
+import { notifyError } from '@components/notify'
 const route = useRoute()
 const sGrupoEconomico = GrupoEconomicoStore()
 
@@ -60,12 +59,7 @@ const montaGrafico = async () => {
       },
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao carregar top produtos',
-    })
+    notifyError(error, 'Erro ao carregar top produtos')
   }
 }
 

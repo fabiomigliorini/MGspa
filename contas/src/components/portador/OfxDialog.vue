@@ -4,7 +4,7 @@
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
-import { useAuthStore } from 'stores/auth'
+import { useAuthStore } from '@components/auth/authStore'
 import { usePortadorStore } from 'src/stores/portadorStore'
 
 const $q = useQuasar()

@@ -2,8 +2,9 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
 import { db } from 'boot/db'
-import { notifyError, notifyWarning } from 'src/utils/notify'
-import { extrairErro } from 'src/utils/extrairErro'
+import { notifyError, notifyWarning } from '@components/notify'
+import { extrairErro } from '@components/extrairErro'
+import { useAuthStore } from '@components/auth/authStore'
 import {
   normalizarCargaDoServidor,
   ETAPAS_ABERTAS,
@@ -31,6 +32,20 @@ const OPCOES = { skipLoading: true, skipNotify: true }
 // antes ela ganhava `syncerro` e nunca mais era reenviada sozinha.
 export function ehFalhaDeRede(e) {
   return !e?.response && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(e?.code)
+}
+
+// Sem login (TASK-383): o pátio abre no aparelho ativo e as cargas ficam nele, pendentes, até
+// alguém entrar; sobem em nome de quem entrou. Nada vai ao servidor sem login: cada pedido levaria
+// 401 e abriria a janela de login a cada minuto. Login recusado (401: sessão vencida; 403: o
+// usuário não pode lançar carga) também não é rejeição da carga: ela segue pendente.
+function logado() {
+  const auth = useAuthStore()
+  auth.adotarCookie()
+  return auth.logado
+}
+
+export function ehRecusaDeLogin(e) {
+  return [401, 403].includes(e?.response?.status)
 }
 
 export const useSincronizacaoStore = defineStore('sincronizacao', () => {
@@ -136,9 +151,11 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
     const anterior = (envioEmVoo.get(uuid) || Promise.resolve()).catch(() => {})
     const atual = anterior.then(() => enviarCargaUma(uuid))
     envioEmVoo.set(uuid, atual)
-    atual.catch(() => {}).finally(() => {
-      if (envioEmVoo.get(uuid) === atual) envioEmVoo.delete(uuid)
-    })
+    atual
+      .catch(() => {})
+      .finally(() => {
+        if (envioEmVoo.get(uuid) === atual) envioEmVoo.delete(uuid)
+      })
     return atual
   }
 
@@ -149,6 +166,7 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
   async function enviarCargaUma(uuid) {
     const carga = await db.carga.get(uuid)
     if (!carga || carga.sincronizado === 1) return undefined
+    if (!logado()) return undefined
     const revisaoEnviada = carga.revisao
     // `percentual` é rateio só-do-front; o backend usa o `liquido` (kg) já rateado.
     const payload = {
@@ -171,7 +189,9 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
         const oficial = e.response.data?.carga ?? {}
         const norm = normalizarCargaDoServidor(oficial)
         await db.carga.update(uuid, { ...norm, sincronizado: 1, syncerro: null })
-        notifyWarning(`Carga ${norm.placa || ''} alterada em outro aparelho; a versão daqui foi atualizada.`)
+        notifyWarning(
+          `Carga ${norm.placa || ''} alterada em outro aparelho; a versão daqui foi atualizada.`,
+        )
         return oficial
       }
       throw e
@@ -237,6 +257,7 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
   // baixava a temporada inteira de cada safra ativa, página por página, a cada
   // abertura (TASK-169).
   async function puxarCargas(dataIso) {
+    if (!logado()) return
     const pendentes = new Set(
       (await db.carga.where('sincronizado').equals(0).toArray()).map((c) => c.uuid),
     )
@@ -277,7 +298,7 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
       try {
         await enviarCargaPorUuid(carga.uuid)
       } catch (e) {
-        if (ehFalhaDeRede(e)) throw e
+        if (ehFalhaDeRede(e) || ehRecusaDeLogin(e)) throw e
         const msg = e?.response?.data?.message || 'Rejeitado pelo servidor'
         await db.carga.update(carga.uuid, { syncerro: msg })
         notifyError(e)
@@ -297,7 +318,7 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
   // falha subia e as telas a engoliam com .catch(() => {}): cadastro velho sem
   // aviso nenhum.
   async function sincronizar({ force = false } = {}) {
-    if (sincronizando.value) return
+    if (sincronizando.value || !logado()) return
     sincronizando.value = true
     try {
       await enviarCargasPendentes()
@@ -317,6 +338,8 @@ export const useSincronizacaoStore = defineStore('sincronizacao', () => {
     } catch (e) {
       if (ehFalhaDeRede(e)) {
         online.value = false
+      } else if (e?.response?.status === 401) {
+        // a janela de login já abriu (interceptor); entrou, o ciclo roda de novo
       } else {
         online.value = true
         if (!erro.value) notifyError(e, 'Falha ao sincronizar')

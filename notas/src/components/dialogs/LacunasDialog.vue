@@ -4,6 +4,7 @@ import { ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useInutilizacaoStore } from '../../stores/inutilizacaoStore'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const inutilizacaoStore = useInutilizacaoStore()
 
@@ -30,11 +31,7 @@ const carregar = async () => {
   try {
     grupos.value = await inutilizacaoStore.detectarLacunas()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao detectar lacunas',
-    })
+    notifyError(error, 'Erro ao detectar lacunas')
   } finally {
     loading.value = false
   }

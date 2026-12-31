@@ -4,7 +4,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
@@ -12,6 +12,7 @@ import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import SeletorTitulosAbertos from '@components/MgSeletorTitulosAbertos.vue'
 import AvisoEmpresas from 'components/agrupamento/AvisoEmpresas.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { formataNumero } from '@components/formatters'
 import { diasEntre, hoje, somaDias } from '@components/utils/datas'
 
@@ -314,14 +315,7 @@ async function salvar() {
     <div style="max-width: 1086px; margin: auto">
       <q-item class="q-pb-md q-px-none">
         <q-item-section avatar>
-          <q-btn
-            flat
-            dense
-            round
-            icon="arrow_back"
-            :to="{ name: 'agrupamento' }"
-            aria-label="Voltar"
-          />
+          <MgBotaoVoltar :para="{ name: 'agrupamento' }" />
         </q-item-section>
         <q-item-section>
           <div class="text-h5 text-grey-9">Novo Agrupamento</div>

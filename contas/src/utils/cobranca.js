@@ -1,5 +1,5 @@
 import { api } from 'src/services/api'
-import { useAuthStore } from 'src/stores/auth'
+import { useAuthStore } from '@components/auth/authStore'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 
 // O contas como contexto do wizard de cobrança (Receber ou Pagar Títulos, Vale / Adiantamento):

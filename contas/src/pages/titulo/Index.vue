@@ -5,7 +5,8 @@ import { useRoute } from 'vue-router'
 import { formataNumero, tempoRelativo, formataData, formataCodigo } from '@components/formatters'
 import { verificaPassadoFuturo } from '@components/utils/datas'
 import { useTituloStore } from 'src/stores/tituloStore'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
 
 const store = useTituloStore()
 const $q = useQuasar()
@@ -28,7 +29,7 @@ function gerarPdf(detalhado) {
   for (const [k, v] of Object.entries(store.filters)) {
     if (v !== null && v !== undefined && v !== '') params[k] = v
   }
-  abrirPdf('v1/titulo/listagem/relatorio', params, { title: 'Títulos' })
+  abrirPdf(api, 'v1/titulo/listagem/relatorio', params, { title: 'Títulos' })
 }
 
 function classeVencimento(t) {

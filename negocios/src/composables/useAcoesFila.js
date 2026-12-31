@@ -1,7 +1,7 @@
 import { useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import { atendimentoStore } from 'stores/atendimento'
 
+import { notifyError } from '@components/notify'
 // Os botões da fila de cópias (TASK-323), os mesmos na barra da tela e no clique duplo do painel
 // lateral: cada um faz uma coisa, avisa o que fez e mostra o motivo quando o servidor recusa.
 // Nenhum pula para outro atendimento: o mesmo segue no meio, com o desfazer na linha do tempo (a
@@ -13,7 +13,7 @@ export function useAcoesFila() {
   const sAtendimento = atendimentoStore()
 
   const avisarErro = (e, padrao) => {
-    $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
+    notifyError(e, padrao, { timeout: 6000 })
   }
 
   const executar = async (fazer, ok, erro) => {

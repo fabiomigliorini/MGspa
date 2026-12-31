@@ -1,15 +1,18 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { formataHora } from '@components/formatters'
 import MgUserMenu from '@components/MgUserMenu.vue'
 import MgAppFooter from '@components/MgAppFooter.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
+import { useAuthStore } from '@components/auth/authStore'
 import { useSincronizacaoAutomatica } from 'src/composables/useSincronizacaoAutomatica'
 import { useCargaStore } from 'src/stores/carga'
 import { useSincronizacaoStore } from 'src/stores/sincronizacao'
+import { useDispositivoStore } from 'src/stores/dispositivo'
 
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
@@ -26,9 +29,23 @@ const scrollAreaFit = {
 }
 
 const auth = useAuth()
+const sAuth = useAuthStore()
+const dispositivo = useDispositivoStore()
 const route = useRoute()
+const router = useRouter()
 
-// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+// Sem login o pátio só abre em aparelho ativo (TASK-383): saiu do login no pátio, ou o servidor
+// disse que o aparelho foi inativado, vai para o Meu Dispositivo
+watch(
+  () => !sAuth.logado && !dispositivo.ativo && route.meta.dispositivo,
+  (barrado) => {
+    if (barrado) router.replace({ name: 'dispositivo', query: { volta: route.fullPath } })
+  },
+  { immediate: true },
+)
+
+// Voltar: a seta volta pelo histórico; o meta.voltar da rota é o destino padrão, para quando
+// não há página anterior do app (função quando depende do registro) (TASK-383)
 const voltar = computed(() => {
   const v = route.meta.voltar
   return typeof v === 'function' ? v(route) : v
@@ -43,6 +60,13 @@ const sinc = useSincronizacaoStore()
 const estadoSync = computed(() => {
   const hora = sinc.ultimoCiclo ? ` Última: ${formataHora(sinc.ultimoCiclo)}.` : ''
   if (sinc.sincronizando) return { icon: 'cloud_sync', color: 'white', dica: 'Sincronizando…' }
+  if (!sAuth.logado) {
+    return {
+      icon: 'no_accounts',
+      color: 'orange-4',
+      dica: 'Sem login: as cargas ficam no aparelho e sobem em nome de quem entrar. Clique para entrar.',
+    }
+  }
   if (!sinc.online) {
     return {
       icon: 'cloud_off',
@@ -66,6 +90,12 @@ const menuGroups = [
     label: 'Operação',
     items: [
       { label: 'Pátio de Cargas', icon: 'local_shipping', color: 'green-7', to: { name: 'carga' } },
+      {
+        label: 'Meu Dispositivo',
+        icon: 'devices',
+        color: 'blue-grey-7',
+        to: { name: 'dispositivo' },
+      },
       { label: 'Romaneios', icon: 'fact_check', color: 'blue-grey-7', to: { name: 'cargas' } },
       {
         label: 'Estoque & Extrato',
@@ -110,7 +140,7 @@ const menuGroups = [
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
 
-        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
+        <MgBotaoVoltar v-if="voltar" :para="voltar" />
 
         <MgPageTitle app-name="Agro" :home-route="{ name: 'home' }" />
 
@@ -120,7 +150,7 @@ const menuGroups = [
           round
           :icon="estadoSync.icon"
           :color="estadoSync.color"
-          @click="carga.sincronizar({ force: true })"
+          @click="sAuth.logado ? carga.sincronizar({ force: true }) : sAuth.abrirLogin()"
         >
           <q-tooltip>{{ estadoSync.dica }}</q-tooltip>
         </q-btn>

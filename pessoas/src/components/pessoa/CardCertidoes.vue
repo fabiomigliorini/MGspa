@@ -4,13 +4,14 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import SelectCertidaoEmissor from '@components/MgSelectCertidaoEmissor.vue'
 import SelectCertidaoTipo from '@components/MgSelectCertidaoTipo.vue'
 import MgInputData from '@components/MgInputData.vue'
 import { formataData, formataDataIso } from '@components/formatters'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sPessoa = pessoaStore()
 const route = useRoute()
@@ -94,12 +95,7 @@ const salvarCertidao = async () => {
       sPessoa.item.PessoaCertidaoS[i] = ret.data.data
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -170,12 +166,7 @@ const deletarCertidao = async (codpessoacertidao) => {
       })
       sPessoa.get(route.params.id)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

@@ -6,7 +6,7 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInputData from '@components/MgInputData.vue'
 import { formataData, formataDiaSemana } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { escalaStore } from 'stores/escala'
 import { pontoStore } from 'stores/ponto'
 import {

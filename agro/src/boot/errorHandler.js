@@ -1,13 +1,5 @@
 import { defineBoot } from '#q-app/wrappers'
-import { Notify } from 'quasar'
+import { instalarErrorHandler } from '@components/errorHandler'
 
-export default defineBoot(({ app }) => {
-  app.config.errorHandler = (err, _instance, info) => {
-    console.error('Erro Vue não tratado:', err, info)
-    Notify.create({
-      type: 'negative',
-      message: 'Erro inesperado. Se persistir, recarregue a página.',
-      timeout: 5000,
-    })
-  }
-})
+// O aviso de erro inesperado mora em @components (TASK-383); aqui só se instala
+export default defineBoot(({ app }) => instalarErrorHandler(app))

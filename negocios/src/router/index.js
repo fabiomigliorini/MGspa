@@ -7,6 +7,7 @@ import {
 } from 'vue-router'
 import routes from './routes'
 import { sincronizacaoStore } from 'stores/sincronizacao'
+import { protegerRotas } from '@components/auth/instalarAuth'
 
 /*
  * If not building with SSR mode, you can
@@ -33,6 +34,10 @@ export default defineRouter(function ({ store }) {
     // quasar.conf.js -> build -> publicPath
     history: createHistory(process.env.VUE_ROUTER_BASE),
   })
+
+  // Login (TASK-383): nenhuma rota do negocios exige login (o PDV vende sem); o guard adota o
+  // login feito em outro app e confere o guardado ao abrir
+  protegerRotas(Router)
 
   // Navegador sem cadastro ou com o dispositivo inativo (PDV e quiosque) so' usa a area de
   // dispositivos: o Meu Dispositivo mostra o status, tem o Cadastrar e e' onde o Administrador

@@ -1,7 +1,7 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { todasPaginas } from 'src/utils/paginas'
 
 // Store da TELA Estoque & Extrato (store-per-screen): dona de TODOS os dados do

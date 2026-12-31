@@ -24,6 +24,7 @@ import CardBancoHoras from 'components/ponto/CardBancoHoras.vue'
 import ItemAcordoColaborador from 'components/pessoa/ItemAcordoColaborador.vue'
 import MgSelectRelogioPonto from '@components/MgSelectRelogioPonto.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sColaborador = colaboradorStore()
 const route = useRoute()
@@ -52,12 +53,7 @@ const visualizarFicha = async (colaborador) => {
       dialogPdfFicha.value = true
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao carregar a ficha do colaborador',
-    })
+    notifyError(error, 'Erro ao carregar a ficha do colaborador')
   }
 }
 
@@ -85,12 +81,7 @@ const uploadFichaParaDrive = async () => {
       message: 'Ficha enviada para o Google Drive!',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao enviar a ficha para o Google Drive',
-    })
+    notifyError(error, 'Erro ao enviar a ficha para o Google Drive')
   } finally {
     uploadingFicha.value = false
   }
@@ -204,12 +195,7 @@ const novoColaborador = async () => {
       sColaborador.colaboradores.push(ret.data.data)
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   } finally {
     salvando.value = false
   }
@@ -239,12 +225,7 @@ const salvarColaborador = async () => {
       sColaborador.colaboradores[i] = ret.data.data
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   } finally {
     salvando.value = false
   }
@@ -267,12 +248,7 @@ const excluirColaborador = async (colaborador) => {
       })
       await sColaborador.getColaboradores(route.params.id)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

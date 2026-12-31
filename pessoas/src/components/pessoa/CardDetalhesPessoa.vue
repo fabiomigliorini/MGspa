@@ -17,7 +17,7 @@ import {
 } from '@components/formatters'
 import { verificaIdade } from '@components/utils/datas'
 import { isPisValido } from '@components/validador'
-import { useAuthStore } from 'stores/index'
+import { useAuthStore } from '@components/auth/authStore'
 import SelectGrupoEconomico from '@components/MgSelectGrupoEconomico.vue'
 import SelectCidade from '@components/MgSelectCidade.vue'
 import SelectEstado from '@components/MgSelectEstado.vue'
@@ -31,6 +31,7 @@ import SelectEtnia from '@components/MgSelectEtnia.vue'
 import SelectGrauInstrucao from '@components/MgSelectGrauInstrucao.vue'
 import DialogGerarUsuario from 'components/pessoa/DialogGerarUsuario.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const router = useRouter()
 const sPessoa = pessoaStore()
@@ -87,12 +88,7 @@ const inativar = async (codpessoa) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'negative',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data,
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 const temDependentes = computed(() => {
@@ -111,12 +107,7 @@ const ativar = async (codpessoa) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'negative',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data,
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 
@@ -139,12 +130,7 @@ const removerPessoa = (codpessoa, pessoa) => {
         router.push('/pessoa')
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'warning',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }
@@ -265,12 +251,7 @@ const salvarDetalhes = async () => {
         message: error.response.data.errors.ie,
       })
     } else {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   }
 }

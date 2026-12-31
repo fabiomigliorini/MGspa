@@ -6,6 +6,7 @@ import { useNotaFiscalServicoStore } from '../stores/notaFiscalServicoStore'
 import { getNfseStatusLabel } from '../constants/notaFiscalServico'
 import { formataNumeroNota } from '@components/formatters'
 import MgNotaFiscalServicoForm from '../components/MgNotaFiscalServicoForm.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -44,10 +45,13 @@ function salvar() {
     try {
       const salva = await store.salvarNota()
       if (!salva) return
-      router.push({
+      const view = {
         name: 'nota-servico-view',
         params: { codnotafiscalservico: salva.codnotafiscalservico },
-      })
+      }
+      // alterando, volta para a nota; nova, ela fica no lugar do formulário
+      if (isEditMode.value) goBack(router, view)
+      else router.replace(view)
     } catch {
       // a store ja notificou o erro
     }

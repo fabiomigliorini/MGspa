@@ -2,7 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do DOMÍNIO classificação: os parâmetros de classificação POR CULTURA.
 // Cada parâmetro carrega a fórmula inteira (metodo/reduzbase/ordem/tolerância/

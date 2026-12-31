@@ -1,11 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import MgAppFooter from '@components/MgAppFooter.vue'
 import MgUserMenu from '@components/MgUserMenu.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 
 const auth = useAuth()
 const user = useAuthStore()
@@ -283,9 +283,8 @@ const menuGroups = computed(() => {
           v-if="drawer"
         />
 
-        <q-btn flat dense round v-if="backButton">
-          <slot name="botaoVoltar"></slot>
-        </q-btn>
+        <!-- a seta é o MgBotaoVoltar que a página põe aqui: volta pelo histórico (TASK-383) -->
+        <slot v-if="backButton" name="botaoVoltar"></slot>
 
         <MgPageTitle app-name="Pessoas" :home-route="{ name: 'inicio' }">
           <template v-if="$slots.tituloPagina" #default>

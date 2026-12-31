@@ -5,8 +5,7 @@
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="{ name: 'pessoa' }" icon="arrow_back" aria-label="Voltar">
-      </q-btn>
+      <MgBotaoVoltar :para="{ name: 'pessoa' }" />
     </template>
 
     <template #content>
@@ -217,16 +216,19 @@
 </template>
 
 <script>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgInput from '@components/MgInput.vue'
 import { ref, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { pessoaStore } from 'src/stores/pessoa'
 import { isCnpjCpfValido } from '@components/validador'
 import { formataIe, primeiraLetraMaiuscula, removerAcentos } from '@components/formatters'
 
+import { notifyError } from '@components/notify'
 export default {
   components: {
+    MgBotaoVoltar,
     MgInput,
     MGLayout: defineAsyncComponent(() => import('layouts/MGLayout.vue')),
     SelectEstado: defineAsyncComponent(() => import('@components/MgSelectEstado.vue')),
@@ -427,7 +429,8 @@ export default {
             icon: 'done',
             message: 'Cadastro criado!',
           })
-          this.router.push('/pessoa/' + ret.data.data.codpessoa)
+          // a pessoa criada fica no lugar do formulário
+          this.router.replace('/pessoa/' + ret.data.data.codpessoa)
         }
       } catch (error) {
         console.log(error)
@@ -440,12 +443,7 @@ export default {
             message: error.response.data.errors.ieoutra[0],
           })
         } else {
-          this.$q.notify({
-            color: 'red-5',
-            textColor: 'white',
-            icon: 'error',
-            message: error.response.data.message,
-          })
+          notifyError(error)
         }
       }
     },

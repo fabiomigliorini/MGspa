@@ -2,13 +2,10 @@ import { ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
-import {
-  acharColaboradorEquivalente,
-  acharIndicadorEquivalente,
-} from 'src/utils/rhPeriodo'
+import { acharColaboradorEquivalente, acharIndicadorEquivalente } from 'src/utils/rhPeriodo'
 import { formataData } from '@components/formatters'
 
+import { notifyError } from '@components/notify'
 /**
  * Trocar de período mantendo a tela em que o usuário está.
  *
@@ -80,9 +77,7 @@ export function useNavegacaoPeriodo() {
 
   const resolverIndicador = async (codperiodoDestino) => {
     const atuais = await sRh.getIndicadores(route.params.codperiodo)
-    const atual = atuais.find(
-      (i) => String(i.codindicador) === String(route.params.codindicador),
-    )
+    const atual = atuais.find((i) => String(i.codindicador) === String(route.params.codindicador))
 
     const novos = await sRh.getIndicadores(codperiodoDestino)
     const equivalente = acharIndicadorEquivalente(novos, atual)
@@ -170,12 +165,7 @@ export function useNavegacaoPeriodo() {
     try {
       router.push(await resolverRotaNoPeriodo(codperiodoDestino))
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao trocar de período'),
-      })
+      notifyError(error, 'Erro ao trocar de período')
       // Não deixa o usuário preso: cai no dashboard do período pedido.
       const meuPainel = String(route.name || '').startsWith('rhMeuPainel')
       router.push({

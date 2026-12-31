@@ -1,10 +1,12 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInput from '@components/MgInput.vue'
 import { documentoStore } from 'src/stores/documento'
+import { goBack } from '@components/goBack'
 
 // Modelo de documento (TASK-337, MVP): o nome, como a pessoa assina e o texto. O botão Campo
 // põe no texto um campo do cadastro (da pessoa, da filial ou a data), que a emissão preenche.
@@ -85,14 +87,16 @@ const inserirCampo = (fonte, c) => {
   conteudo.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+// alterando, volta para o modelo; novo, ele fica no lugar do formulário
 const salvar = async () => {
   const modelo = await sDocumento.salvarModelo(coddocumentomodelo.value, form.value)
-  if (modelo) {
-    router.push({
-      name: 'documentoModelo',
-      params: { coddocumentomodelo: modelo.coddocumentomodelo },
-    })
+  if (!modelo) return
+  const detalhe = {
+    name: 'documentoModelo',
+    params: { coddocumentomodelo: modelo.coddocumentomodelo },
   }
+  if (editando.value) goBack(router, detalhe)
+  else router.replace(detalhe)
 }
 
 onMounted(async () => {
@@ -116,7 +120,7 @@ onMounted(async () => {
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="rotaVoltar" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="rotaVoltar" />
     </template>
 
     <template #content>

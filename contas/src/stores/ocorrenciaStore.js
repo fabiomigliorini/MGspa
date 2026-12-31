@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { temMais } from '@components/utils/paginacao'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Livro de ocorrências (TASK-205): o que o caixa cancelou, removeu, diminuiu, descontou ou esqueceu
 // aberto, para o gerente conferir. Rotas v1/ocorrencia.

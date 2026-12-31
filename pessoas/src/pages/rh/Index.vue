@@ -4,14 +4,14 @@ import { ref, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter, useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataData } from '@components/formatters'
 import { inicioMes, somaDias, somaMeses } from '@components/utils/datas'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { useNavegacaoPeriodo } from 'src/composables/useNavegacaoPeriodo'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInputData from '@components/MgInputData.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const router = useRouter()
 const route = useRoute()
@@ -70,12 +70,7 @@ const criarPeriodo = async () => {
     const codperiodo = ret.data.data.codperiodo
     router.push({ name: 'rhDashboard', params: { codperiodo } })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao criar período'),
-    })
+    notifyError(error, 'Erro ao criar período')
   } finally {
     loadingNovoPeriodo.value = false
   }
@@ -105,12 +100,7 @@ const carregar = async () => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar períodos'),
-    })
+    notifyError(error, 'Erro ao carregar períodos')
   }
 }
 

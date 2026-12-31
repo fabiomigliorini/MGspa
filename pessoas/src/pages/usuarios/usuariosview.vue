@@ -1,6 +1,7 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { useRoute } from 'vue-router'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import DetalheUsuario from 'components/usuario/DetalheUsuario.vue'
 import MGLayout from 'layouts/MGLayout.vue'
 import NaoAutorizado from 'components/NaoAutorizado.vue'
@@ -16,7 +17,7 @@ const user = useAuthStore()
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="{ name: 'usuarios' }" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="{ name: 'usuarios' }" />
     </template>
 
     <template #content v-if="user.temPermissao('Recursos Humanos')">

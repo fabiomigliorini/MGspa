@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { corProgresso, calcAtingimento, calcPctVendas, somaCampos } from 'src/utils/rhFormatters'
 import { formataNumero } from '@components/formatters'
 import MgTabelaValores from '@components/MgTabelaValores.vue'

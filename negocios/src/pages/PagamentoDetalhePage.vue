@@ -10,6 +10,7 @@ import { pagamentoStore } from 'stores/pagamento'
 import { negocioStore } from 'stores/negocio'
 import MgPagamentoDetalhe from '@components/MgPagamentoDetalhe.vue'
 
+import { notifyError } from '@components/notify'
 const route = useRoute()
 const store = configurarPagamentoLista()
 const sPagamento = pagamentoStore()
@@ -26,11 +27,7 @@ async function carregar() {
   try {
     await store.carregar(id.value)
   } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error?.response?.data?.message ?? error?.message,
-      timeout: 3000,
-    })
+    notifyError(error, 'Ocorreu um erro', { timeout: 3000 })
   } finally {
     loading.value = false
   }

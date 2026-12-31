@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { escalaStore } from 'stores/escala'
 import { formataData } from '@components/formatters'
-import { extrairErro } from '@components/extrairErro'
 import { confirmarRosto } from '@components/midia/confirmarRosto'
 import MgQuadroAssinatura from '@components/MgQuadroAssinatura.vue'
 import DiasDaSemana from 'components/escala/DiasDaSemana.vue'
 
+import { notifyError } from '@components/notify'
 // Ciente da escala (doc-10): o colaborador confere a semana publicada, ou o que
 // mudou nela, e assina com o dedo. A assinatura vai como SVG.
 // Aberta num ciente que falta, a janela traz tudo o que falta àquela pessoa, uma
@@ -73,7 +73,7 @@ const assinar = async () => {
   try {
     if (!(await confirmarRosto('escala-ciente'))) return
   } catch (e) {
-    $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui pedir a selfie.') })
+    notifyError(e, 'Não consegui pedir a selfie.')
     return
   }
   const ret = await sEscala.assinar(

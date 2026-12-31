@@ -3,15 +3,16 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataData, formataNumero, formataCnpjCpf } from '@components/formatters'
 import { baixarArquivo } from '@components/baixarArquivo'
-import { extrairErro } from 'src/utils/rhFormatters'
 import MgTabelaValores from '@components/MgTabelaValores.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import DialogRecargaAvulsa from 'src/components/rh/DialogRecargaAvulsa.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
+import { notifyError } from '@components/notify'
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 const $q = useQuasar()
@@ -122,12 +123,7 @@ const carregarPrevia = async (codempresa) => {
 }
 
 const notificaErro = (error, padrao) => {
-  $q.notify({
-    color: 'red-5',
-    textColor: 'white',
-    icon: 'error',
-    message: extrairErro(error, padrao),
-  })
+  notifyError(error, padrao)
 }
 
 const notificaOk = (message) => {
@@ -241,17 +237,11 @@ onMounted(carregar)
         </q-item-section>
         <q-item-section side top>
           <div>
-            <q-btn
-              flat
-              dense
-              round
-              icon="arrow_back"
+            <MgBotaoVoltar
               size="md"
               color="grey-7"
-              :to="{ name: 'rhDashboard', params: { codperiodo: route.params.codperiodo } }"
-            >
-              <q-tooltip>Metas e variáveis do período</q-tooltip>
-            </q-btn>
+              :para="{ name: 'rhDashboard', params: { codperiodo: route.params.codperiodo } }"
+            />
           </div>
         </q-item-section>
       </q-item>

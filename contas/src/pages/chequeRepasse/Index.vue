@@ -3,7 +3,7 @@ import { onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useChequeRepasseStore } from 'src/stores/chequeRepasseStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataData, formataCodigo } from '@components/formatters'
 
 const $q = useQuasar()

@@ -1,18 +1,18 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
 import { ref, watch, onMounted } from 'vue'
-import { useQuasar, debounce } from 'quasar'
+import { debounce } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'src/stores/pessoa'
 import { formataData } from '@components/formatters'
 import { hoje, somaDias } from '@components/utils/datas'
 import SelectPessoas from 'components/pessoa/SelectPessoas.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   codgrupoeconomico: { type: Number, default: null },
 })
 
-const $q = useQuasar()
 const route = useRoute()
 const sPessoa = pessoaStore()
 
@@ -93,12 +93,7 @@ const buscarTitulos = debounce(async () => {
     const ret = await sPessoa.titulosAbertos(route.params.id, modelPessoas.value)
     titulosAbertos.value = ret.data
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'warning',
-      message: error.response?.data?.message || 'Erro ao carregar títulos abertos',
-    })
+    notifyError(error, 'Erro ao carregar títulos abertos')
   }
 }, 500)
 

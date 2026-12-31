@@ -1,7 +1,8 @@
 <script setup>
 import { ref } from 'vue'
-import { abrirPdf } from 'src/utils/abrirPdf'
-import { notifyError } from 'src/utils/notify'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
+import { notifyError } from '@components/notify'
 import MgAutocomplete from 'src/components/MgAutocomplete.vue'
 import MgSelectEstoqueLocal from '@components/MgSelectEstoqueLocal.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -74,12 +75,12 @@ const gerarComparativo = () => {
     notifyError(null, 'Selecione a filial')
     return
   }
-  abrirPdf('v1/estoque-saldo/relatorio/comparativo-vendas', limpos(cmp.value), {
+  abrirPdf(api, 'v1/estoque-saldo/relatorio/comparativo-vendas', limpos(cmp.value), {
     title: 'Comparativo de Vendas',
   })
 }
 const gerarFisicoFiscal = () =>
-  abrirPdf('v1/estoque-saldo/relatorio/fisico-fiscal', limpos(ff.value), {
+  abrirPdf(api, 'v1/estoque-saldo/relatorio/fisico-fiscal', limpos(ff.value), {
     title: 'Físico × Fiscal',
   })
 const gerarTransferencias = () => {
@@ -87,7 +88,7 @@ const gerarTransferencias = () => {
     notifyError(null, 'Selecione origem e destino')
     return
   }
-  abrirPdf('v1/estoque-saldo/relatorio/transferencias', limpos(tr.value), {
+  abrirPdf(api, 'v1/estoque-saldo/relatorio/transferencias', limpos(tr.value), {
     title: 'Transferências',
   })
 }

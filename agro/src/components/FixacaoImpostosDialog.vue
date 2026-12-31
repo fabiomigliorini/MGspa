@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { api } from 'src/services/api'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 import { hoje } from '@components/utils/datas'

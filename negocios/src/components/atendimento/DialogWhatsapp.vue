@@ -1,10 +1,10 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { copyToClipboard, useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import MgInput from '@components/MgInput.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
+import { notifyError } from '@components/notify'
 // A senha pelo WhatsApp (TASK-323): quem pede pelo WhatsApp guarda o lugar na fila só com o nome
 // e o celular. A senha é normal e a espera conta de agora; os arquivos ficam no WhatsApp. Depois
 // a janela mostra a mensagem com o link do pedido, para o atendente copiar e mandar.
@@ -33,11 +33,7 @@ const salvar = async () => {
   try {
     criada.value = await sAtendimento.whatsapp(form.value)
   } catch (e) {
-    $q.notify({
-      color: 'red-5',
-      message: extrairErro(e, 'Não consegui criar a senha.'),
-      timeout: 6000,
-    })
+    notifyError(e, 'Não consegui criar a senha.', { timeout: 6000 })
   }
 }
 

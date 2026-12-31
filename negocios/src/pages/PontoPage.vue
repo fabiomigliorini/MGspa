@@ -15,6 +15,7 @@ import {
 import { pontoStore } from 'stores/ponto'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
+import { notifyError } from '@components/notify'
 // Bater o ponto no aparelho da loja (TASK-313): a câmera fica ligada, escondida atrás da tela de
 // espera e sem ler rosto, para não reconhecer quem só passa na frente (TASK-369); a pessoa toca
 // na tela e ela aparece, procurando o rosto por até 20 s. Ligada desde o começo, o toque não
@@ -319,7 +320,7 @@ const mostrarFeito = (ret) => {
 
 const avisarErro = (e, padrao) => {
   new Audio('/erro.mp3').play().catch(() => {})
-  $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
+  notifyError(e, padrao, { timeout: 6000 })
 }
 
 // reconhecido: o nome e o gesto sorteado, que o servidor confere na foto da câmera (TASK-396)

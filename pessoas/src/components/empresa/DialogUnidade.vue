@@ -6,8 +6,8 @@ import SelectFilial from '@components/MgSelectFilial.vue'
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { unidadeNegocioStore } from 'src/stores/unidadenegocio'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   unidade: { type: Object, default: () => ({}) },
@@ -53,12 +53,7 @@ const salvar = async () => {
     })
     await sUnidade.getListagem()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar unidade'),
-    })
+    notifyError(error, 'Erro ao salvar unidade')
   }
 }
 </script>

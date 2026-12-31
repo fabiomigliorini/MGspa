@@ -6,6 +6,7 @@ import { useCulturaStore } from 'src/stores/cultura'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 const route = useRoute()
 const codcultura = Number(route.params.codcultura)
@@ -27,14 +28,10 @@ onMounted(async () => {
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat class="q-mb-md">
         <q-card-section class="row items-center no-wrap">
-          <q-btn
-            flat
-            round
-            dense
+          <MgBotaoVoltar
             size="sm"
             color="grey-7"
-            icon="arrow_back"
-            :to="{ name: 'cultura-detalhe', params: { codcultura } }"
+            :para="{ name: 'cultura-detalhe', params: { codcultura } }"
           />
           <q-avatar color="teal-1" text-color="teal-8" icon="spa" class="q-ml-sm" />
           <div class="col q-ml-md">

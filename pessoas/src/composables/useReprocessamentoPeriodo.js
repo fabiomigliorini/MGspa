@@ -1,8 +1,8 @@
 import { ref, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 // Encapsula o reprocessamento assíncrono de indicadores de um período:
 // dispara o job, faz o polling do progresso e notifica no fim.
 // `getCodperiodo` é uma função que devolve o codperiodo atual (reativo).
@@ -85,12 +85,7 @@ export function useReprocessamentoPeriodo(getCodperiodo, onConcluido) {
         await sRh.reprocessarPeriodo(getCodperiodo(), opcoes.includes('limpar'))
         iniciarPolling()
       } catch (error) {
-        $q.notify({
-          color: 'red-5',
-          textColor: 'white',
-          icon: 'error',
-          message: extrairErro(error, 'Erro ao iniciar reprocessamento'),
-        })
+        notifyError(error, 'Erro ao iniciar reprocessamento')
       }
     })
   }
@@ -105,12 +100,7 @@ export function useReprocessamentoPeriodo(getCodperiodo, onConcluido) {
       try {
         await sRh.cancelarReprocessamento(getCodperiodo())
       } catch (error) {
-        $q.notify({
-          color: 'red-5',
-          textColor: 'white',
-          icon: 'error',
-          message: extrairErro(error, 'Erro ao cancelar'),
-        })
+        notifyError(error, 'Erro ao cancelar')
       }
     })
   }

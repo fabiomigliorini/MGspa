@@ -13,6 +13,7 @@ import {
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInputData from '@components/MgInputData.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sFeriado = feriadoStore()
 
@@ -49,16 +50,6 @@ watch(anos, (val) => {
 })
 
 // --- HELPERS ---
-
-const extrairErro = (error, fallback) => {
-  const data = error.response?.data
-  if (!data) return fallback
-  if (data.errors) {
-    const primeiro = Object.values(data.errors).flat()[0]
-    if (primeiro) return primeiro
-  }
-  return data.mensagem || data.message || fallback
-}
 
 // --- DIALOG ---
 
@@ -104,12 +95,7 @@ const submit = async () => {
     }
     await sFeriado.getListagem()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar feriado'),
-    })
+    notifyError(error, 'Erro ao salvar feriado')
   }
 }
 
@@ -129,12 +115,7 @@ const excluir = (feriado) => {
         message: 'Feriado excluído',
       })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir feriado'),
-      })
+      notifyError(error, 'Erro ao excluir feriado')
     }
   })
 }
@@ -149,12 +130,7 @@ const inativar = async (feriado) => {
       message: 'Inativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao inativar'),
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -168,12 +144,7 @@ const ativar = async (feriado) => {
       message: 'Ativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao ativar'),
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 
@@ -198,13 +169,7 @@ const submitGerarAno = async () => {
     await sFeriado.getListagem()
     tabAno.value = String(anoGerar.value)
   } catch (error) {
-    const data = error.response?.data
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: data?.erro || extrairErro(error, 'Erro ao gerar feriados'),
-    })
+    notifyError(error, 'Erro ao gerar feriados')
   } finally {
     gerandoAno.value = false
   }
@@ -219,12 +184,7 @@ onMounted(async () => {
       tabAno.value = anos.value[0]
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar feriados'),
-    })
+    notifyError(error, 'Erro ao carregar feriados')
   }
 })
 </script>

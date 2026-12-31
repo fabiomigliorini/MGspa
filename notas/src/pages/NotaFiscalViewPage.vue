@@ -32,7 +32,7 @@ import MgNotaFiscalAcoes from '@components/MgNotaFiscalAcoes.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { abrirXml } from '@components/abrirXml'
 import api from '../services/api'
-import { useAuth } from '../composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 
 const { temPermissao } = useAuth()
 

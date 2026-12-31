@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 import { db } from 'boot/db'
 import { uid } from 'quasar'
-import { Platform } from 'quasar'
 import { Notify } from 'quasar'
 import { formataDataIso } from '@components/formatters'
+import { localizar, dadosDoNavegador } from '@components/dispositivo'
 import { hoje, paraDate } from '@components/utils/datas'
 
+import { notifyError } from '@components/notify'
 // o negocio.js chama sincronizacaoStore() no topo do modulo: importar ele daqui de forma
 // estatica fecha um ciclo que quebra quando a sincronizacao carrega primeiro (Meu Dispositivo
 // como primeira tela). Por isso o negocio vem por import dinamico, so' na hora de usar.
@@ -85,56 +86,6 @@ const EM_ANDAMENTO = 'Já existe uma sincronização em andamento, nesta ou em o
 
 export const DISPOSITIVO_INATIVO =
   'Dispositivo inativo. Abra o Meu Dispositivo e peça a um administrador para ativá-lo.'
-
-// Localizacao (obrigatoria): vale a posicao de ate' 1 min, nunca mais velha. Cada tentativa
-// espera o navegador por 10 s; a resposta que chegar depois fica guardada so' em memoria e serve
-// para a proxima tentativa enquanto tiver ate' 1 min (TASK-197)
-const IDADE_POSICAO = 60 * 1000
-const ESPERA_POSICAO = 10 * 1000
-let posicao = null
-let pedido = null
-
-// pedido sem timeout: quem desiste e' o localizar(), e a resposta atrasada nao se perde. Um
-// pedido por vez: a janela ao abrir e a sincronizacao que abre sozinha pedem juntas
-const pedirPosicao = () => {
-  if (!pedido) {
-    pedido = new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          posicao = p
-          resolve(p)
-        },
-        reject,
-        { maximumAge: IDADE_POSICAO },
-      )
-    }).finally(() => (pedido = null))
-  }
-  return pedido
-}
-
-const posicaoRecente = () => posicao && Date.now() - posicao.timestamp <= IDADE_POSICAO
-
-// desiste em 10 s ou quando a sincronizacao e' cancelada (signal)
-const localizar = async (signal) => {
-  if (posicaoRecente()) {
-    return posicao
-  }
-  let espera
-  try {
-    return await Promise.race([
-      pedirPosicao(),
-      new Promise((_, reject) => {
-        espera = setTimeout(
-          () => reject(new Error('o navegador não respondeu em 10 segundos')),
-          ESPERA_POSICAO,
-        )
-        signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
-      }),
-    ])
-  } finally {
-    clearTimeout(espera)
-  }
-}
 
 const erro = (message) => {
   Notify.create({
@@ -233,11 +184,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         throw error
       }
 
-      const plat = Platform.is
-      this.pdv.plataforma = plat.platform
-      this.pdv.navegador = plat.name
-      this.pdv.versaonavegador = plat.version
-      this.pdv.desktop = plat.desktop ? 1 : 0
+      Object.assign(this.pdv, dadosDoNavegador())
       return {
         uuid: this.pdv.uuid,
         latitude: this.pdv.latitude,
@@ -775,10 +722,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Formas de Pagamento')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error.message,
-          timeout: 0, // 20 minutos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false
@@ -809,10 +754,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Locais de Estoque')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error.message,
-          timeout: 0, // 20 minutos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false
@@ -854,9 +797,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Setores')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error.message,
+        notifyError(error, 'Ocorreu um erro', {
           timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
@@ -911,10 +852,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Natureza Operacao')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error.message,
-          timeout: 0, // 20 minutos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false
@@ -960,10 +899,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Modelos de Vale')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error?.message,
-          timeout: 0, // 20 minutos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false
@@ -994,10 +931,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         console.log(error)
         console.log('Impossível sincronizar Prancheta')
         this.importacao.erro = true
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error.message,
-          timeout: 0, // 20 minutos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 0,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false
@@ -1181,10 +1116,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         return ret
       } catch (error) {
         console.log(error)
-        Notify.create({
-          type: 'negative',
-          message: error.response.data.message,
-          timeout: 3000, // 3 segundos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 3000,
           actions: [{ icon: 'close', color: 'white' }],
         })
       }
@@ -1210,10 +1143,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         return ret.data
       } catch (error) {
         console.log(error)
-        Notify.create({
-          type: 'negative',
-          message: error.response?.data?.message ?? 'Falha ao consultar os vales da escola!',
-          timeout: 3000, // 3 segundos
+        notifyError(error, 'Falha ao consultar os vales da escola!', {
+          timeout: 3000,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return null
@@ -1226,10 +1157,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         return ret
       } catch (error) {
         console.log(error)
-        Notify.create({
-          type: 'negative',
-          message: error.response.data.message,
-          timeout: 3000, // 3 segundos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 3000,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return null
@@ -1268,10 +1197,8 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         return data
       } catch (error) {
         console.log(error)
-        Notify.create({
-          type: 'negative',
-          message: error.response.data.message,
-          timeout: 3000, // 3 segundos
+        notifyError(error, 'Ocorreu um erro', {
+          timeout: 3000,
           actions: [{ icon: 'close', color: 'white' }],
         })
         return false

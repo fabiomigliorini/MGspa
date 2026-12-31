@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 
 // Painel (TASK-203): sem filial, as filiais por empresa com o total de pendências de cada uma
 // (v1/painel); com filial, tudo pendente nela, de qualquer usuário (v1/filial/{codfilial}/painel).

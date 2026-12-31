@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { useMaquinetaPeriodoStore } from 'src/stores/maquinetaPeriodoStore'
 
 // Domínio maquineta: listagem (por filial e adquirente, como o painel do portador), cadastro

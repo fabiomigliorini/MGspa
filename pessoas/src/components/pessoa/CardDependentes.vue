@@ -5,13 +5,14 @@ import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { pessoaStore } from 'stores/pessoa'
 import { dependenteStore } from 'stores/dependente'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataData } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const sPessoa = pessoaStore()
@@ -223,12 +224,7 @@ const submit = async () => {
         })
       })
     } else {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response?.data?.message || 'Erro ao salvar',
-      })
+      notifyError(error, 'Erro ao salvar')
     }
   }
 }
@@ -250,12 +246,7 @@ const excluir = (coddependente) => {
       })
       await sPessoa.get(route.params.id)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response?.data?.message || 'Erro ao excluir',
-      })
+      notifyError(error, 'Erro ao excluir')
     }
   })
 }
@@ -271,12 +262,7 @@ const inativar = async (coddependente) => {
     })
     await sPessoa.get(route.params.id)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao inativar',
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -291,12 +277,7 @@ const ativar = async (coddependente) => {
     })
     await sPessoa.get(route.params.id)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao ativar',
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 </script>

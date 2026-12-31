@@ -1,14 +1,14 @@
 <script setup>
 import MgInput from '@components/MgInput.vue'
 import { ref, watch, onMounted } from 'vue'
-import { useQuasar, debounce } from 'quasar'
+import { debounce } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'src/stores/pessoa'
 import { formataData } from '@components/formatters'
 import { hoje, inicioAno, inicioMes, somaAnos } from '@components/utils/datas'
 import SelectPessoas from 'components/pessoa/SelectPessoas.vue'
 
-const $q = useQuasar()
+import { notifyError } from '@components/notify'
 const route = useRoute()
 const sPessoa = pessoaStore()
 
@@ -113,12 +113,7 @@ const buscarNfeTerceiro = debounce(async () => {
     const ret = await sPessoa.nfeTerceiro(route.params.id, modelPessoas.value)
     nfeTerceiro.value = ret.data
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'warning',
-      message: error.response?.data?.message || 'Erro ao carregar nfe terceiro',
-    })
+    notifyError(error, 'Erro ao carregar nfe terceiro')
   }
 }, 500)
 

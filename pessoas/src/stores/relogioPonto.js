@@ -1,15 +1,15 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
+import { extrairErro } from '@components/extrairErro'
 import { formataData } from '@components/formatters'
 
+import { notifyError } from '@components/notify'
 // Relógios de ponto e batidas importadas (TASK-307). Cada ação devolve o que o
 // servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 // O relógio entrega o arquivo devagar: a importação espera até 5 minutos
 const TIMEOUT_IMPORTACAO = 300000

@@ -1,9 +1,9 @@
 // Caixa do PDV: qual é a gaveta deste PDV e se o caixa está aberto (M9 doc-3). A tela do caixa é
 // a do período do portador do contas, só com o período aberto (@components/portador).
 import { defineStore } from 'pinia'
-import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 
+import { notifyError } from '@components/notify'
 export const caixaStore = defineStore('caixa', {
   state: () => ({
     gaveta: null,
@@ -18,9 +18,7 @@ export const caixaStore = defineStore('caixa', {
         this.gaveta = data.data.gaveta
         return data.data
       } catch (error) {
-        Notify.create({
-          type: 'negative',
-          message: error?.response?.data?.message ?? error?.message ?? String(error),
+        notifyError(error, 'Ocorreu um erro', {
           timeout: 5000,
           actions: [{ icon: 'close', color: 'white' }],
         })

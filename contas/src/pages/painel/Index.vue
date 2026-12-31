@@ -11,6 +11,7 @@ import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 import { formataNumero, formataTimestamp, tempoRelativo } from '@components/formatters'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgOcorrenciaItem from '@components/MgOcorrenciaItem.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 const store = usePainelStore()
 const cache = useSelectCacheStore()
@@ -173,7 +174,7 @@ onMounted(() => {
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <div class="row items-center q-col-gutter-x-sm q-mb-md">
         <div v-if="store.codfilial" class="col-auto">
-          <q-btn flat dense round icon="arrow_back" color="grey-7" :to="{ name: 'painel' }" />
+          <MgBotaoVoltar color="grey-7" :para="{ name: 'painel' }" />
         </div>
         <div class="col" style="min-width: 0">
           <div v-if="store.codfilial" class="text-h5 text-grey-9 ellipsis">{{ nomeFilial }}</div>

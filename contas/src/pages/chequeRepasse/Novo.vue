@@ -3,11 +3,13 @@ import MgInput from '@components/MgInput.vue'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataNumero, formataData, formataDataIso } from '@components/formatters'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInputData from '@components/MgInputData.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 
@@ -76,7 +78,7 @@ async function salvar() {
       codcheques: selecionados.value.map((c) => c.codcheque),
     })
     notifySuccess('Repasse criado')
-    router.push({
+    router.replace({
       name: 'cheque-repasse-detalhe',
       params: { codchequerepasse: data.codchequerepasse },
     })
@@ -92,14 +94,7 @@ async function salvar() {
   <q-page class="q-pa-md">
     <div style="max-width: 1280px; margin: auto">
       <div class="row items-center q-mb-md">
-        <q-btn
-          flat
-          dense
-          round
-          icon="arrow_back"
-          :to="{ name: 'cheque-repasse' }"
-          aria-label="Voltar"
-        />
+        <MgBotaoVoltar :para="{ name: 'cheque-repasse' }" />
         <div class="text-h6 q-ml-sm">Novo Repasse de Cheques</div>
       </div>
 
@@ -223,7 +218,12 @@ async function salvar() {
             <span class="text-weight-bold">R$ {{ formataNumero(totalSelecionado) }}</span>
           </div>
           <q-space />
-          <q-btn flat label="Cancelar" color="grey-8" :to="{ name: 'cheque-repasse' }" />
+          <q-btn
+            flat
+            label="Cancelar"
+            color="grey-8"
+            @click="goBack(router, { name: 'cheque-repasse' })"
+          />
           <q-btn
             flat
             color="primary"

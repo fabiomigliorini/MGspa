@@ -94,6 +94,8 @@ export default defineConfig((/* ctx */) => {
         // Shared stores in ../components importam 'pinia'; como estão fora da raiz do
         // app, o resolver do build (Rolldown) não acha o pinia. Aliasa pro local.
         pinia: path.resolve(import.meta.dirname, 'node_modules/pinia'),
+        // idem para o login dos apps (@components/auth/authStore.js, TASK-383)
+        axios: path.resolve(import.meta.dirname, 'node_modules/axios'),
         // idem para o editor de imagem do logotipo da marca (@components/midia/MgUpload, TASK-348)
         cropperjs: path.resolve(import.meta.dirname, 'node_modules/cropperjs'),
       },

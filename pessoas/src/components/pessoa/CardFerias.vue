@@ -8,6 +8,7 @@ import { colaboradorStore } from 'stores/colaborador'
 import { hoje, lerDataBr, somaAnos, somaDias } from '@components/utils/datas'
 import MgInputData from '@components/MgInputData.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps(['colaborador'])
 
 const $q = useQuasar()
@@ -139,12 +140,7 @@ async function novaFerias() {
       dialogEditar.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -163,12 +159,7 @@ async function salvarFerias() {
       dialogEditar.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -192,12 +183,7 @@ async function excluir(ferias) {
         message: 'Férias excluida!',
       })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

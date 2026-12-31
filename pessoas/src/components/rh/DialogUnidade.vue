@@ -3,10 +3,10 @@ import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   unidade: { type: Object, default: null },
@@ -53,12 +53,7 @@ const submit = async () => {
     dialog.value = false
     emit('salvo')
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar unidade'),
-    })
+    notifyError(error, 'Erro ao salvar unidade')
   } finally {
     salvando.value = false
   }

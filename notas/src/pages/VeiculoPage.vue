@@ -8,7 +8,7 @@ import {
   TIPO_CARROCERIA_OPTIONS,
 } from '../stores/veiculoStore'
 import veiculoService from '../services/veiculoService'
-import { notificarSucesso, notificarErro } from '../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import VeiculoDialog from '../components/dialogs/VeiculoDialog.vue'
 import VeiculoConjuntoDialog from '../components/dialogs/VeiculoConjuntoDialog.vue'
 import VeiculoTipoDialog from '../components/dialogs/VeiculoTipoDialog.vue'
@@ -30,7 +30,7 @@ const rodadoLabel = (v) => labelDe(TIPO_RODADO_OPTIONS, v)
 const carroceriaLabel = (v) => labelDe(TIPO_CARROCERIA_OPTIONS, v)
 
 onMounted(() => {
-  store.fetchAll().catch((e) => notificarErro(e, 'Falha ao carregar veículos'))
+  store.fetchAll().catch((e) => notifyError(e, 'Falha ao carregar veículos'))
 })
 
 // ---- abrir dialogs ----
@@ -84,9 +84,9 @@ const toggleInativo = async (entidade, registro) => {
   try {
     const atualizado = registro.inativo ? await cfg.ativar(cfg.id) : await cfg.inativar(cfg.id)
     cfg.upsert(atualizado)
-    notificarSucesso(registro.inativo ? 'Reativado!' : 'Inativado!')
+    notifySuccess(registro.inativo ? 'Reativado!' : 'Inativado!')
   } catch (error) {
-    notificarErro(error, 'Falha ao alterar situação')
+    notifyError(error, 'Falha ao alterar situação')
   }
 }
 
@@ -120,9 +120,9 @@ const excluir = (entidade, registro) => {
     try {
       await cfg.delete(cfg.id)
       cfg.remove(cfg.id)
-      notificarSucesso('Excluído!')
+      notifySuccess('Excluído!')
     } catch (error) {
-      notificarErro(error, 'Falha ao excluir (já está em uso?)')
+      notifyError(error, 'Falha ao excluir (já está em uso?)')
     }
   })
 }

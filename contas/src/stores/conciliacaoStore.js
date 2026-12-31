@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { notifyError, notifySuccess } from 'src/utils/notify'
+import { notifyError, notifySuccess } from '@components/notify'
 import { hoje, inicioMes } from '@components/utils/datas'
 
 // Conciliação bancária (TASK-301): o extrato do banco × o razão do portador num período. Cada

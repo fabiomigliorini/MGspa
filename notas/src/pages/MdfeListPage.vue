@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useMdfeStore, statusColor } from '../stores/mdfeStore'
 import { formataCodigo, formataChave, tempoRelativo } from '@components/formatters'
-import { notificarErro } from '../utils/notify'
+import { notifyError } from '@components/notify'
 import MdfeCriarChaveDialog from '../components/dialogs/MdfeCriarChaveDialog.vue'
 
 const store = useMdfeStore()
@@ -16,14 +16,14 @@ const onLoad = async (index, done) => {
     await store.fetchMdfes()
     done(!store.pagination.hasMore)
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar MDFes')
+    notifyError(error, 'Falha ao carregar MDFes')
     done(true)
   }
 }
 
 onMounted(() => {
   if (!store.initialLoadDone) {
-    store.fetchMdfes(true).catch((e) => notificarErro(e, 'Falha ao carregar MDFes'))
+    store.fetchMdfes(true).catch((e) => notifyError(e, 'Falha ao carregar MDFes'))
   }
 })
 </script>

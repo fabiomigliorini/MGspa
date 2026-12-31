@@ -5,6 +5,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useCfopStore } from '../stores/cfopStore'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -93,7 +95,7 @@ const handleSubmit = async () => {
           message: 'CFOP criado com sucesso',
         })
       }
-      router.push({ name: 'cfop' })
+      goBack(router, { name: 'cfop' })
     } catch (error) {
       const errorMessage = formatValidationErrors(error)
       $q.notify({
@@ -109,10 +111,6 @@ const handleSubmit = async () => {
   })
 }
 
-const handleCancel = () => {
-  router.push({ name: 'cfop' })
-}
-
 onMounted(() => {
   loadFormData()
 })
@@ -124,15 +122,7 @@ onMounted(() => {
       <q-form @submit.prevent="handleSubmit">
         <!-- Header -->
         <div class="row items-center q-mb-md">
-          <q-btn
-            color="grey-7"
-            flat
-            dense
-            round
-            icon="arrow_back"
-            @click="handleCancel"
-            :disable="loading"
-          />
+          <MgBotaoVoltar color="grey-7" :para="{ name: 'cfop' }" :disable="loading" />
           <div class="text-h5 q-ml-sm">
             <template v-if="isEditMode">Alterar CFOP {{ route.params.codcfop }}</template>
             <template v-else>Novo CFOP</template>

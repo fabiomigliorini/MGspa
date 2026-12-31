@@ -13,6 +13,7 @@ import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 import { formataNumero, formataTimestamp, formataTimestampIso } from '@components/formatters'
 import MgBaixaTitulos from '@components/MgBaixaTitulos.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { contextoCobranca, FORMAS_TITULOS } from 'src/utils/cobranca'
 
 const route = useRoute()
@@ -115,14 +116,7 @@ const finalizado = (pags) =>
     <div style="max-width: 1086px; margin: auto">
       <q-item class="q-pb-md q-px-none">
         <q-item-section avatar>
-          <q-btn
-            flat
-            dense
-            round
-            icon="arrow_back"
-            :to="{ name: 'pagamento' }"
-            aria-label="Voltar"
-          />
+          <MgBotaoVoltar :para="{ name: 'pagamento' }" />
         </q-item-section>
         <q-item-section>
           <div class="text-h5 text-grey-9">Receber ou Pagar Títulos</div>

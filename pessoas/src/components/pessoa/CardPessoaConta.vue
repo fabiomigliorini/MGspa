@@ -4,7 +4,7 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import {
   tempoRelativo,
   formataCpf,
@@ -16,6 +16,7 @@ import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import SelectBanco from '@components/MgSelectBanco.vue'
 import MgInputFormatado from '@components/MgInputFormatado.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sPessoa = pessoaStore()
 const route = useRoute()
@@ -50,12 +51,7 @@ const novaContaBancaria = async () => {
       dialogNovaConta.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'warning',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -123,12 +119,7 @@ const salvarConta = async () => {
       editarConta.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -149,12 +140,7 @@ const excluirConta = async (cod) => {
       })
       sPessoa.get(route.params.id)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

@@ -1,11 +1,11 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import { formataCnpjCpf } from '@components/formatters'
 import MgInput from '@components/MgInput.vue'
 import { atendimentoStore } from 'stores/atendimento'
 
+import { notifyError } from '@components/notify'
 // O cliente do balcão (TASK-330), tudo opcional: o nome, o celular, o CPF/CNPJ e a observação do
 // atendimento, que só a loja vê. A mesma janela altera o card do cliente do atendimento e cria o
 // "Atender sem senha" (sem a senha): ela nasce normal, já em atendimento com quem tocou.
@@ -60,11 +60,7 @@ const salvar = async () => {
     })
     emit('salvo', ret)
   } catch (e) {
-    $q.notify({
-      color: 'red-5',
-      message: extrairErro(e, 'Não consegui salvar o cliente.'),
-      timeout: 6000,
-    })
+    notifyError(e, 'Não consegui salvar o cliente.', { timeout: 6000 })
   }
 }
 </script>

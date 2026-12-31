@@ -7,8 +7,8 @@ import MgInputValor from '@components/MgInputValor.vue'
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { empresaStore } from 'src/stores/empresa'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   empresa: { type: Object, default: () => ({}) },
@@ -57,12 +57,7 @@ const salvar = async () => {
     aberto.value = false
     await sEmpresa.buscarEmpresas()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar empresa'),
-    })
+    notifyError(error, 'Erro ao salvar empresa')
   } finally {
     salvando.value = false
   }

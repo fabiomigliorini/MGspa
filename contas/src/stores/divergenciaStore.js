@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 
 // Divergências (TASK-218): vendas que não fecham e pagamentos que não batem com as baixas ou com a
 // venda. Cada caso é pedido à parte, todos ao mesmo tempo: no histórico todo, cada um leva segundos.

@@ -42,7 +42,10 @@ const routes = [
         name: 'carga',
         component: () => import('pages/CargaPage.vue'),
         meta: {
-          auth: true,
+          // sem login, abre só num aparelho cadastrado e ativo (TASK-383): o guard do
+          // `dispositivo` no router/index.js; com login, valem as permissões
+          auth: false,
+          dispositivo: true,
           title: 'Pátio de Cargas',
           leftDrawer: CargaLeftDrawer,
           rightDrawer: CargaResumo,
@@ -204,6 +207,13 @@ const routes = [
         },
       },
       {
+        // Meu Dispositivo: o aparelho do pátio no cadastro de dispositivo do negocios (TASK-383)
+        path: 'dispositivo',
+        name: 'dispositivo',
+        component: () => import('pages/DispositivoPage.vue'),
+        meta: { auth: false, title: 'Meu Dispositivo', voltar: '/carga' },
+      },
+      {
         path: 'sem-permissao',
         name: 'sem-permissao',
         component: () => import('@components/MgSemPermissaoPage.vue'),
@@ -215,8 +225,10 @@ const routes = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('pages/Login.vue'),
-    meta: { auth: false },
+    // a tela de login dos apps (TASK-383): entrou, volta para a rota do ?volta=
+    component: () => import('@components/auth/MgLoginPage.vue'),
+    props: { app: 'Agro' },
+    meta: { auth: false, title: 'Entrar' },
   },
 
   {

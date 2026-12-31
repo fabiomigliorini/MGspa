@@ -9,8 +9,8 @@
 // já preenchidos e não cancela o original.
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { notifySuccess, notifyError } from 'src/utils/notify'
-import { useAuthStore } from 'src/stores/auth'
+import { notifySuccess, notifyError } from '@components/notify'
+import { useAuthStore } from '@components/auth/authStore'
 import { PERMISSOES } from 'src/constants/permissoes'
 import { configurarPagamentoLista } from 'src/utils/pagamentoLista'
 import { formataTimestampIso } from '@components/formatters'

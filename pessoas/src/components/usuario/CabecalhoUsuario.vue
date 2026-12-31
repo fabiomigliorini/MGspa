@@ -8,10 +8,11 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { usuarioStore } from 'src/stores/usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import DialogUsuario from 'components/usuario/DialogUsuario.vue'
 import DialogMinhaSenha from 'components/usuario/DialogMinhaSenha.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const router = useRouter()
 const sUsuario = usuarioStore()
@@ -94,12 +95,7 @@ const excluir = (codusuario) => {
         router.push('/usuarios')
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'warning',
-        message: error.response?.data?.message || 'Erro ao excluir',
-      })
+      notifyError(error, 'Erro ao excluir')
     }
   })
 }
@@ -116,12 +112,7 @@ const inativar = async (codusuario) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'negative',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data || 'Erro ao inativar',
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -137,12 +128,7 @@ const ativar = async (codusuario) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'negative',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data || 'Erro ao ativar',
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 </script>

@@ -9,8 +9,7 @@ import { empresaStore } from 'src/stores/empresa'
 import { unidadeNegocioStore } from 'src/stores/unidadenegocio'
 import { setorStore } from 'src/stores/setor'
 import { tipoSetorStore } from 'src/stores/tiposetor'
-import { useAuthStore } from 'src/stores/auth'
-import { extrairErro } from 'src/utils/rhFormatters'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataTimestamp } from '@components/formatters'
 import MGLayout from 'layouts/MGLayout.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
@@ -20,6 +19,7 @@ import DialogContingencia from 'components/empresa/DialogContingencia.vue'
 import DialogFilial from 'components/empresa/DialogFilial.vue'
 import DialogUnidade from 'components/empresa/DialogUnidade.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sEmpresa = empresaStore()
 const sUnidade = unidadeNegocioStore()
@@ -73,12 +73,7 @@ const avisaOk = (message) => {
 }
 
 const avisaErro = (error, fallback) => {
-  $q.notify({
-    color: 'red-5',
-    textColor: 'white',
-    icon: 'error',
-    message: extrairErro(error, fallback),
-  })
+  notifyError(error, fallback)
 }
 
 // --- EMPRESA ---

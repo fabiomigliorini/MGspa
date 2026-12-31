@@ -3,13 +3,13 @@ import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { rhStore } from 'src/stores/rh'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { formataNumero, formataData } from '@components/formatters'
 import { hoje } from '@components/utils/datas'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: Boolean,
   colaborador: Object,
@@ -103,12 +103,7 @@ const aplicarFaltas = async () => {
     emit('faltas')
     await buscarTitulos()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao lançar as faltas'),
-    })
+    notifyError(error, 'Erro ao lançar as faltas')
   } finally {
     aplicandoFaltas.value = false
   }
@@ -184,12 +179,7 @@ const carregar = async () => {
     faltas.value = dadosColaborador.value.faltas ?? null
     faltasSalvas.value = faltas.value
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar títulos'),
-    })
+    notifyError(error, 'Erro ao carregar títulos')
     emit('update:modelValue', false)
   } finally {
     loading.value = false
@@ -230,12 +220,7 @@ const confirmar = async () => {
     emit('efetivado')
     emit('update:modelValue', false)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao registrar acerto'),
-    })
+    notifyError(error, 'Erro ao registrar acerto')
   } finally {
     salvando.value = false
   }

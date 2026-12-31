@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgAutocomplete from 'src/components/MgAutocomplete.vue'
 import MgSelectTipoProduto from '@components/MgSelectTipoProduto.vue'
 import MgSelectTributacao from '@components/MgSelectTributacao.vue'
@@ -11,6 +11,8 @@ import MgInput from '@components/MgInput.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectNbs from '@components/MgSelectNbs.vue'
 import MgSelectTributacaoNacional from '@components/MgSelectTributacaoNacional.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const route = useRoute()
 const router = useRouter()
@@ -141,12 +143,12 @@ const submit = async () => {
     if (isEdit.value) {
       await api.put(`v1/produto/${codproduto.value}`, model.value)
       notifySuccess('Produto atualizado')
-      router.push({ name: 'produto-detalhe', params: { id: codproduto.value } })
+      goBack(router, { name: 'produto-detalhe', params: { id: codproduto.value } })
     } else {
       const { data } = await api.post('v1/produto', model.value)
       const novo = data.data || data
       notifySuccess('Produto criado')
-      router.push({ name: 'produto-detalhe', params: { id: novo.codproduto } })
+      router.replace({ name: 'produto-detalhe', params: { id: novo.codproduto } })
     }
   } catch (e) {
     notifyError(e, 'Erro ao salvar produto')
@@ -154,6 +156,15 @@ const submit = async () => {
     saving.value = false
   }
 }
+
+// Editando, volta para o produto; novo (ou duplicado), para onde veio, ou a listagem
+const cancelar = () =>
+  goBack(
+    router,
+    isEdit.value
+      ? { name: 'produto-detalhe', params: { id: codproduto.value } }
+      : { name: 'produto' },
+  )
 
 onMounted(async () => {
   if (isEdit.value) {
@@ -169,7 +180,7 @@ onMounted(async () => {
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat>
         <q-card-section class="row items-center q-gutter-sm">
-          <q-btn flat round dense icon="arrow_back" :to="{ name: 'produto' }" />
+          <MgBotaoVoltar :para="{ name: 'produto' }" />
           <div class="text-h6">{{ isEdit ? 'Editar Produto' : 'Novo Produto' }}</div>
         </q-card-section>
 
@@ -361,7 +372,7 @@ onMounted(async () => {
 
           <q-separator />
           <q-card-actions align="right" class="q-pa-md">
-            <q-btn flat label="Cancelar" color="grey-8" :to="{ name: 'produto' }" />
+            <q-btn flat label="Cancelar" color="grey-8" @click="cancelar" />
             <q-btn flat label="Salvar" color="primary" type="submit" :loading="saving" />
           </q-card-actions>
         </q-form>

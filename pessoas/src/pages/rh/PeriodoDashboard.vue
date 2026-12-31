@@ -4,12 +4,11 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { feriadoStore } from 'src/stores/feriado'
 import { api } from 'src/services/api'
 import { formataData, formataNumero } from '@components/formatters'
 import { abrirPdf } from '@components/abrirPdf'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { useReprocessamentoPeriodo } from 'src/composables/useReprocessamentoPeriodo'
 import CockpitResumo from 'src/components/rh/CockpitResumo.vue'
 import CockpitUnidade from 'src/components/rh/CockpitUnidade.vue'
@@ -18,6 +17,7 @@ import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectRubrica from '@components/MgSelectRubrica.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
@@ -84,12 +84,7 @@ const salvarDiasUteis = async () => {
     })
     await carregar(route.params.codperiodo)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao atualizar dias úteis'),
-    })
+    notifyError(error, 'Erro ao atualizar dias úteis')
   }
 }
 
@@ -131,12 +126,7 @@ const salvarPeriodo = async () => {
     await sRh.getPeriodos()
     await carregar(route.params.codperiodo)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao atualizar período'),
-    })
+    notifyError(error, 'Erro ao atualizar período')
   }
 }
 
@@ -155,12 +145,7 @@ const fecharPeriodo = () => {
       await sRh.getPeriodos()
       await carregar(route.params.codperiodo)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao fechar período'),
-      })
+      notifyError(error, 'Erro ao fechar período')
     }
   })
 }
@@ -178,12 +163,7 @@ const reabrirPeriodo = () => {
       await sRh.getPeriodos()
       await carregar(route.params.codperiodo)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao reabrir período'),
-      })
+      notifyError(error, 'Erro ao reabrir período')
     }
   })
 }
@@ -207,12 +187,7 @@ const duplicarPeriodo = () => {
       await sRh.getPeriodos()
       router.push({ name: 'rhDashboard', params: { codperiodo: ret.data.data.codperiodo } })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao duplicar período'),
-      })
+      notifyError(error, 'Erro ao duplicar período')
     }
   })
 }
@@ -236,12 +211,7 @@ const importarEstrutura = () => {
       await sRh.getPeriodos()
       await carregar(route.params.codperiodo)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao importar estrutura'),
-      })
+      notifyError(error, 'Erro ao importar estrutura')
     }
   })
 }
@@ -264,12 +234,7 @@ const excluirPeriodo = () => {
         router.push({ name: 'rhIndex' })
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir período'),
-      })
+      notifyError(error, 'Erro ao excluir período')
     }
   })
 }
@@ -312,12 +277,7 @@ const aplicarMassa = async () => {
     })
     await carregar(route.params.codperiodo)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao aplicar rubrica em massa'),
-    })
+    notifyError(error, 'Erro ao aplicar rubrica em massa')
   }
 }
 
@@ -357,12 +317,7 @@ const carregar = async (codperiodo) => {
       sFeriado.listagem.length === 0 ? sFeriado.getListagem() : Promise.resolve(),
     ])
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar período'),
-    })
+    notifyError(error, 'Erro ao carregar período')
   } finally {
     loading.value = false
   }

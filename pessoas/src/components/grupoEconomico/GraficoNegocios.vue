@@ -8,6 +8,7 @@ import { GrupoEconomicoStore } from 'src/stores/GrupoEconomico'
 import Chart from 'chart.js/auto'
 import SelectPessoas from 'components/pessoa/SelectPessoas.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const sGrupoEconomico = GrupoEconomicoStore()
@@ -87,12 +88,7 @@ const montaGrafico = async () => {
       },
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao carregar gráfico',
-    })
+    notifyError(error, 'Erro ao carregar gráfico')
   }
 }
 

@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { usuarioStore } from 'src/stores/usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import DialogUsuarioGrupo from 'components/usuario/DialogUsuarioGrupo.vue'
 import DialogCopiarPermissoes from 'components/usuario/DialogCopiarPermissoes.vue'
 

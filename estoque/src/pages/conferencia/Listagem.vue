@@ -1,18 +1,17 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from 'src/services/api'
 import { useConferenciaStore } from 'src/stores/conferenciaStore'
-import { goBack } from 'src/utils/goBack'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { formataData, formataTimestamp } from '@components/formatters'
 
 const route = useRoute()
-const router = useRouter()
 const $q = useQuasar()
 const store = useConferenciaStore()
 
@@ -219,7 +218,7 @@ onMounted(() => {
     <div class="q-pa-md" style="margin: auto; max-width: 1086px">
       <!-- Cabeçalho -->
       <div class="row items-center q-mb-sm">
-        <q-btn flat round dense icon="arrow_back" @click="goBack(router)" />
+        <MgBotaoVoltar :para="{ name: 'conferencia' }" />
         <div class="q-ml-sm">
           <div class="text-h6">{{ tituloLocal }}</div>
           <div class="text-caption text-grey-7">

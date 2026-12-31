@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do domínio "local de estoque" (TASK-55, etapa 2): serve a lista, o detalhe e o
 // diálogo de criar/editar. CRUD explícito na mão.

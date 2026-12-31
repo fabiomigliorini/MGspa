@@ -2,7 +2,7 @@
 import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch } from 'vue'
 import dominioService from '../../services/dominioService'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
@@ -41,11 +41,11 @@ const submit = async () => {
   loading.value = true
   try {
     const salvo = await dominioService.salvarAcumulador(form.value)
-    notificarSucesso('Acumulador salvo!')
+    notifySuccess('Acumulador salvo!')
     emit('saved', salvo)
     close()
   } catch (error) {
-    notificarErro(error, 'Falha ao salvar acumulador')
+    notifyError(error, 'Falha ao salvar acumulador')
   } finally {
     loading.value = false
   }

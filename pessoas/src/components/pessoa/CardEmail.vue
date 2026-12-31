@@ -4,11 +4,12 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataTimestamp } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInputFormatado from '@components/MgInputFormatado.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
 const sPessoa = pessoaStore()
@@ -62,12 +63,7 @@ const novoEmail = async () => {
         dialogEmail.value = false
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   } else {
     $q.notify({
@@ -98,12 +94,7 @@ const excluirEmail = async (codpessoaemail) => {
         sPessoa.get(route.params.id)
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }
@@ -138,12 +129,7 @@ const salvarEmail = async (codpessoa) => {
       dialogEmail.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -284,12 +270,7 @@ const postEmail = async (email, codpessoaemail, codverificacao) => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
     confirmaEmail(email, codpessoaemail)
   }
 }

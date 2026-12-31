@@ -11,8 +11,8 @@ import {
   formataNumeroNota,
   formataCodigo,
 } from '@components/formatters'
-import { notifySuccess, notifyError } from 'src/utils/notify'
-import { useAuthStore } from 'src/stores/auth'
+import { notifySuccess, notifyError } from '@components/notify'
+import { useAuthStore } from '@components/auth/authStore'
 import { PERMISSOES } from 'src/constants/permissoes'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInputData from '@components/MgInputData.vue'
@@ -24,7 +24,7 @@ import {
   getNotaFiscalStatusLabel,
   isNotaFiscalCanceladaInutilizada,
 } from '@components/notaFiscalStatus'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { abrirPdf } from '@components/abrirPdf'
 
 const route = useRoute()
 const $q = useQuasar()
@@ -58,6 +58,7 @@ async function carregar() {
 
 function abrirRelatorio() {
   abrirPdf(
+    api,
     `v1/titulo-agrupamento/${id.value}/relatorio`,
     {},
     {

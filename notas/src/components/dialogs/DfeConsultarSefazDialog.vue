@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import dfeDistribuicaoService from '../../services/dfeDistribuicaoService'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataNumero } from '@components/formatters'
 
 const props = defineProps({
@@ -30,7 +30,7 @@ const carregarFiliais = async () => {
       percentual: 0,
     }))
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar filiais')
+    notifyError(error, 'Falha ao carregar filiais')
   } finally {
     carregando.value = false
   }
@@ -64,7 +64,7 @@ const pesquisarFilial = async (filial) => {
     }
     filial.percentual = 1
   } catch (error) {
-    notificarErro(error, `Falha ao consultar ${filial.filial}`)
+    notifyError(error, `Falha ao consultar ${filial.filial}`)
   } finally {
     filial.buscando = false
     filial.indeterminado = false
@@ -76,7 +76,7 @@ const pesquisar = async () => {
   try {
     await Promise.all(filiais.value.filter((f) => f.selecionada).map((f) => pesquisarFilial(f)))
     if (!cancelado) {
-      notificarSucesso('Consulta à SEFAZ concluída')
+      notifySuccess('Consulta à SEFAZ concluída')
       emit('done')
     }
   } finally {

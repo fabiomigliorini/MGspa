@@ -11,6 +11,7 @@ import MgEmptyState from '@components/MgEmptyState.vue'
 import ListaOpcoes from '@components/cobranca/ListaOpcoes.vue'
 import { formataCodigo, formataTelefone, mascaraTelefone } from '@components/formatters'
 import { isTelefoneValido } from '@components/validador'
+import { goBack } from '@components/goBack'
 import {
   requisicaoStore,
   DESTINOS,
@@ -221,7 +222,8 @@ async function avancar() {
 
 function voltar() {
   if (passo.value === 0) {
-    router.push(
+    goBack(
+      router,
       isNovo.value ? sRequisicao.enderecoPainel : `/requisicao/${form.value.codrequisicao}`,
     )
     return
@@ -245,9 +247,13 @@ function tecla(e) {
   e.stopPropagation()
 }
 
+// nova: a requisição criada fica no lugar do formulário; alterada: volta para ela
 async function salvar() {
+  const nova = isNovo.value
   const salva = await sRequisicao.salvar()
-  if (salva) router.replace(`/requisicao/${salva.codrequisicao}`)
+  if (!salva) return
+  if (nova) router.replace(`/requisicao/${salva.codrequisicao}`)
+  else goBack(router, `/requisicao/${salva.codrequisicao}`)
 }
 
 onMounted(async () => {

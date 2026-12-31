@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MGLayout from 'layouts/MGLayout.vue'
@@ -120,7 +121,7 @@ onMounted(carregar)
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="voltar" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="voltar" />
     </template>
 
     <template #content>

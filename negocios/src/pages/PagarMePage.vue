@@ -1,9 +1,9 @@
 <script setup>
 import { formataNumero, formataTimestampCompleto, tempoRelativo } from '@components/formatters'
 import { onMounted, ref } from 'vue'
-import { Notify } from 'quasar'
 import { pagarMeStore } from '@components/stores/pagarMeStore'
 
+import { notifyError } from '@components/notify'
 const sPagarMe = pagarMeStore()
 // qual botão está rodando: só ele gira, os outros esperam
 const rodando = ref(null)
@@ -15,10 +15,8 @@ const consultar = async (ped) => {
     await sPagarMe.consultarPedido()
     await sPagarMe.consultarPedidosPendentes()
   } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error.response.data.message,
-      timeout: 3000, // 3 segundos
+    notifyError(error, 'Ocorreu um erro', {
+      timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })
   }
@@ -32,10 +30,8 @@ const cancelar = async (ped) => {
     await sPagarMe.cancelarPedido()
     await sPagarMe.consultarPedidosPendentes()
   } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error.response.data.message,
-      timeout: 3000, // 3 segundos
+    notifyError(error, 'Ocorreu um erro', {
+      timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })
   }
@@ -47,10 +43,8 @@ const atualizar = async () => {
   try {
     await sPagarMe.consultarPedidosPendentes()
   } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error.response.data.message,
-      timeout: 3000, // 3 segundos
+    notifyError(error, 'Ocorreu um erro', {
+      timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })
   }
@@ -62,10 +56,8 @@ const importar = async () => {
   try {
     await sPagarMe.importarPedidosPendentes()
   } catch (error) {
-    Notify.create({
-      type: 'negative',
-      message: error.response.data.message,
-      timeout: 3000, // 3 segundos
+    notifyError(error, 'Ocorreu um erro', {
+      timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })
   }

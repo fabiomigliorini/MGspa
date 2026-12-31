@@ -9,6 +9,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgInput from '@components/MgInput.vue'
 import MgSelect from '@components/MgSelect.vue'
 
+import { notifyError } from '@components/notify'
 const sProduto = produtoStore()
 const sSinc = sincronizacaoStore()
 const prancheta = ref([])
@@ -75,11 +76,7 @@ const salvar = async () => {
     } catch (error) {
       console.log(error)
       console.log('Impossível sincronizar Prancheta')
-      Notify.create({
-        type: 'negative',
-        message: error.response.data.message,
-        actions: [{ icon: 'close', color: 'white' }],
-      })
+      notifyError(error, 'Ocorreu um erro', { actions: [{ icon: 'close', color: 'white' }] })
     } finally {
       produto.value = null
       categoria.value = null

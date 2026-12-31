@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { api } from 'src/services/api'
 import { abrirPdf } from '@components/abrirPdf'
 import { useContratoDetalheStore } from 'src/stores/contratoDetalhe'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import MgEmptyState from '@components/MgEmptyState.vue'
 
 // Card "Anexos". Especialista nos documentos do contrato (PDF/imagem): a lista,

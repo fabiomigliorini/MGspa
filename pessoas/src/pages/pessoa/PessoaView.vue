@@ -1,8 +1,9 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import CardDetalhesPessoa from 'components/pessoa/CardDetalhesPessoa.vue'
 import CardCliente from 'components/pessoa/CardCliente.vue'
 import CardHistoricoCobranca from 'components/pessoa/CardHistoricoCobranca.vue'
@@ -67,7 +68,7 @@ watch(
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="{ name: 'pessoa' }" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="{ name: 'pessoa' }" />
     </template>
 
     <template #content>

@@ -9,13 +9,15 @@ import {
 } from '../stores/mdfeStore'
 import mdfeService from '../services/mdfeService'
 import veiculoService from '../services/veiculoService'
-import { notificarSucesso, notificarErro } from '../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { formataCodigo } from '@components/formatters'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import MgSelectCidade from '@components/MgSelectCidade.vue'
 import MgSelectEstado from '@components/MgSelectEstado.vue'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
+import { goBack } from '@components/goBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -62,7 +64,7 @@ const carregar = async () => {
       })),
     }
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar MDFe')
+    notifyError(error, 'Falha ao carregar MDFe')
     router.push({ name: 'mdfe' })
   } finally {
     loading.value = false
@@ -79,10 +81,10 @@ const submit = async () => {
   try {
     const salvo = await mdfeService.update(codmdfe.value, form.value)
     store.upsertMdfe(salvo)
-    notificarSucesso('MDFe atualizado!')
-    router.push({ name: 'mdfe-view', params: { codmdfe: codmdfe.value } })
+    notifySuccess('MDFe atualizado!')
+    goBack(router, { name: 'mdfe-view', params: { codmdfe: codmdfe.value } })
   } catch (error) {
-    notificarErro(error, 'Falha ao salvar MDFe')
+    notifyError(error, 'Falha ao salvar MDFe')
   } finally {
     loading.value = false
   }
@@ -93,13 +95,9 @@ const submit = async () => {
   <q-page class="q-pa-md">
     <div style="max-width: 800px; margin: auto">
       <div class="row items-center q-mb-md">
-        <q-btn
+        <MgBotaoVoltar
           color="grey-7"
-          dense
-          flat
-          round
-          icon="arrow_back"
-          :to="{ name: 'mdfe-view', params: { codmdfe } }"
+          :para="{ name: 'mdfe-view', params: { codmdfe } }"
           :disable="loading"
         />
         <div class="text-h5 q-ml-sm">Editar MDFe {{ formataCodigo(codmdfe) }}</div>

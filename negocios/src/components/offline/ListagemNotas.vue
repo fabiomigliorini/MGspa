@@ -13,6 +13,7 @@ import MgNotaFiscalAcoes from '@components/MgNotaFiscalAcoes.vue'
 import MgNotaFiscalServicoAcoes from '@components/MgNotaFiscalServicoAcoes.vue'
 import { negocioStore } from 'stores/negocio'
 
+import { notifyError } from '@components/notify'
 const sNegocio = negocioStore()
 
 const STATUS_OPTIONS = [
@@ -80,10 +81,8 @@ const nova = async (modelo) => {
     return data.data.notas.slice(-1)[0]
   } catch (error) {
     console.log(error)
-    Notify.create({
-      type: 'negative',
-      message: error.response?.data?.message || error.message,
-      timeout: 3000, // 3 segundos
+    notifyError(error, 'Ocorreu um erro', {
+      timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })
   }
@@ -136,9 +135,7 @@ const novaNfse = async () => {
     return data.data.notasServico.filter((n) => !antes.includes(n.codnotafiscalservico))
   } catch (error) {
     console.log(error)
-    Notify.create({
-      type: 'negative',
-      message: error.response?.data?.message || error.message,
+    notifyError(error, 'Ocorreu um erro', {
       timeout: 3000,
       actions: [{ icon: 'close', color: 'white' }],
     })

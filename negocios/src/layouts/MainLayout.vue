@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MgAppFooter from '@components/MgAppFooter.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
 import BtnSincronizacao from 'components/offline/BtnSincronizacao.vue'
@@ -101,7 +102,8 @@ const menuGroups = computed(() => [
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
 
-// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+// Voltar: a seta volta pelo histórico; o meta.voltar da rota é o destino padrão, para quando
+// não há página anterior do app (função quando depende do registro) (TASK-383)
 const voltar = computed(() => {
   const v = route.meta.voltar
   return typeof v === 'function' ? v(route) : v
@@ -121,7 +123,7 @@ const voltar = computed(() => {
           icon="menu"
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
-        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
+        <MgBotaoVoltar v-if="voltar" :para="voltar" />
 
         <!-- TITULO -->
         <MgPageTitle app-name="Negócios" home-route="/" />

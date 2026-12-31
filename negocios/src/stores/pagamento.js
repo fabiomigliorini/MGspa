@@ -6,6 +6,7 @@ import { Notify } from 'quasar'
 import { api } from 'src/services/api'
 import { negocioStore } from 'stores/negocio'
 
+import { notifyError } from '@components/notify'
 // formas que o caixa usa: recebe o que se confirma na hora; paga vale em dinheiro ou registrando
 // a devolução no cartão/PIX
 export const FORMAS_RECEBER = {
@@ -22,9 +23,7 @@ export const FORMAS_ADIANTAMENTO = {
 
 const avisar = (error) => {
   console.log(error)
-  Notify.create({
-    type: 'negative',
-    message: error?.response?.data?.message ?? error?.message ?? String(error),
+  notifyError(error, 'Ocorreu um erro', {
     timeout: 5000,
     actions: [{ icon: 'close', color: 'white' }],
   })

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Domínio conferência (M9 doc-3): o que o caixa movimentou e o gerente confere — venda
 // desbalanceada — e as correções dos lançamentos (também usadas na tela da maquineta e seus

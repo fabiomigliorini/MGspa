@@ -12,6 +12,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import MgInputProdutoBarras from '@components/MgInputProdutoBarras.vue'
 import { fracaoRecusada } from '../utils/quantidade.js'
+import { goBack } from '@components/goBack'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -97,7 +98,7 @@ const submit = () => {
     cancel: { label: 'Cancelar', color: 'grey-8', flat: true },
     ok: { label: 'Salvar', color: 'primary', flat: true },
   }).onOk(async () => {
-    if (await sVale.salvar()) router.push('/vale-modelo')
+    if (await sVale.salvar()) goBack(router, '/vale-modelo')
   })
 }
 

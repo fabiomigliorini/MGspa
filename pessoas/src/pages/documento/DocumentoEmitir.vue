@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -77,14 +78,7 @@ onMounted(() => sDocumento.carregarModelos())
     </template>
 
     <template #botaoVoltar>
-      <q-btn
-        flat
-        dense
-        round
-        :to="{ name: 'documentoLista' }"
-        icon="arrow_back"
-        aria-label="Voltar"
-      />
+      <MgBotaoVoltar :para="{ name: 'documentoLista' }" />
     </template>
 
     <template #content>

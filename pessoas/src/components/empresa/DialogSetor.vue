@@ -6,8 +6,8 @@ import SelectTipoSetor from '@components/MgSelectTipoSetor.vue'
 import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { setorStore } from 'src/stores/setor'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   setor: { type: Object, default: () => ({}) },
@@ -66,12 +66,7 @@ const salvar = async () => {
     })
     await sSetor.getListagem()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar setor'),
-    })
+    notifyError(error, 'Erro ao salvar setor')
   } finally {
     salvando.value = false
   }

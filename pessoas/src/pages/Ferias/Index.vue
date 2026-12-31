@@ -105,11 +105,12 @@
 </template>
 
 <script>
+import { notifyError } from '@components/notify'
 import MgInput from '@components/MgInput.vue'
 import { ref, defineAsyncComponent } from 'vue'
 import { hoje, inicioAno, somaDias } from '@components/utils/datas'
 import { pessoaStore } from 'src/stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { useRoute, useRouter } from 'vue-router'
 import { colaboradorStore } from 'src/stores/colaborador'
 import { formataDiaSemana, formataDataAbreviada } from '@components/formatters'
@@ -184,12 +185,7 @@ export default {
             }
           } catch (error) {
             console.log(error)
-            this.$q.notify({
-              color: 'green-5',
-              textColor: 'white',
-              icon: 'done',
-              message: error.response.data.message,
-            })
+            notifyError(error)
           }
         })
     },

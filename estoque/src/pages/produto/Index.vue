@@ -4,7 +4,7 @@ import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from 'src/services/api'
 import { useProdutoStore } from 'src/stores/produtoStore'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const $q = useQuasar()
 const store = useProdutoStore()

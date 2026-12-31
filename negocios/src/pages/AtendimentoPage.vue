@@ -2,7 +2,6 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import {
   formataCnpjCpf,
   formataCodigo,
@@ -21,6 +20,7 @@ import { atendimentoStore, situacao as situacaoDe } from 'stores/atendimento'
 import { negocioStore } from 'stores/negocio'
 import { produtoStore } from 'stores/produto'
 
+import { notifyError } from '@components/notify'
 // O atendimento de cópias (TASK-323/324): a fila e o detalhe são a mesma tela. Os painéis são os
 // da fila do setor do PDV (à esquerda o que está nas mãos da loja e as Últimas encerradas; à
 // direita quem espera e os números do dia); no meio, um atendimento por vez (com senha, ou o
@@ -392,7 +392,7 @@ const carregarDetalhe = async () => {
   try {
     await sAtendimento.carregarDetalhe(codigo.value)
   } catch (e) {
-    $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui carregar o atendimento.') })
+    notifyError(e, 'Não consegui carregar o atendimento.')
   }
 }
 
@@ -473,7 +473,7 @@ const executar = async (fazer, ok, erro) => {
     $q.notify({ color: 'green-5', message: ok })
     await carregarFila()
   } catch (e) {
-    $q.notify({ color: 'red-5', message: extrairErro(e, erro), timeout: 6000 })
+    notifyError(e, erro, { timeout: 6000 })
   }
 }
 

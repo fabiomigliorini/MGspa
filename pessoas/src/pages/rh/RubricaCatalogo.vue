@@ -3,14 +3,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
-import { extrairErro } from 'src/utils/rhFormatters'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataNumero } from '@components/formatters'
 import MGLayout from 'layouts/MGLayout.vue'
 import RubricaForm from 'src/components/rh/RubricaForm.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sRh = rhStore()
 const user = useAuthStore()
@@ -78,12 +78,7 @@ const submit = async () => {
     dialog.value = false
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar rubrica'),
-    })
+    notifyError(error, 'Erro ao salvar rubrica')
   } finally {
     salvando.value = false
   }
@@ -106,12 +101,7 @@ const excluir = (r) => {
       })
       await recarregar()
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir rubrica'),
-      })
+      notifyError(error, 'Erro ao excluir rubrica')
     }
   })
 }
@@ -131,12 +121,7 @@ const toggleInativo = async (r) => {
     })
     await recarregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao alterar situação da rubrica'),
-    })
+    notifyError(error, 'Erro ao alterar situação da rubrica')
   }
 }
 
@@ -164,12 +149,7 @@ const carregar = async () => {
   try {
     await sRh.getRubricas()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar rubricas'),
-    })
+    notifyError(error, 'Erro ao carregar rubricas')
   }
 }
 

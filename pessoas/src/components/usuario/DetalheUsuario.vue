@@ -1,7 +1,7 @@
 <script setup>
 import { watch } from 'vue'
 import { usuarioStore } from 'src/stores/usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import CabecalhoUsuario from 'components/usuario/CabecalhoUsuario.vue'
 import ResumoUsuario from 'components/usuario/ResumoUsuario.vue'
 import CardGruposUsuario from 'components/usuario/CardGruposUsuario.vue'

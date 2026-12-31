@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -87,14 +88,7 @@ onMounted(carregar)
     </template>
 
     <template #botaoVoltar>
-      <q-btn
-        flat
-        dense
-        round
-        :to="{ name: 'rhFolhaPagamentoLista' }"
-        icon="arrow_back"
-        aria-label="Voltar"
-      />
+      <MgBotaoVoltar :para="{ name: 'rhFolhaPagamentoLista' }" />
     </template>
 
     <template #content>

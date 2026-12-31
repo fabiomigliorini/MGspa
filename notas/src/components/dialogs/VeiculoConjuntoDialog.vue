@@ -2,7 +2,7 @@
 import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import veiculoService from '../../services/veiculoService'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
@@ -21,7 +21,7 @@ const carregarVeiculos = async () => {
   try {
     veiculoOptions.value = await veiculoService.selectVeiculos()
   } catch (error) {
-    notificarErro(error, 'Falha ao carregar veículos')
+    notifyError(error, 'Falha ao carregar veículos')
   }
 }
 
@@ -50,7 +50,7 @@ const close = () => emit('update:modelValue', false)
 
 const submit = async () => {
   if (form.value.veiculos.filter((v) => v.codveiculo).length < 2) {
-    notificarErro(null, 'Informe ao menos 2 veículos')
+    notifyError(null, 'Informe ao menos 2 veículos')
     return
   }
   loading.value = true
@@ -62,11 +62,11 @@ const submit = async () => {
     const salvo = isNovo.value
       ? await veiculoService.createConjunto(payload)
       : await veiculoService.updateConjunto(props.conjunto.codveiculoconjunto, payload)
-    notificarSucesso(isNovo.value ? 'Conjunto cadastrado!' : 'Conjunto atualizado!')
+    notifySuccess(isNovo.value ? 'Conjunto cadastrado!' : 'Conjunto atualizado!')
     emit('saved', salvo)
     close()
   } catch (error) {
-    notificarErro(error, 'Falha ao salvar conjunto')
+    notifyError(error, 'Falha ao salvar conjunto')
   } finally {
     loading.value = false
   }

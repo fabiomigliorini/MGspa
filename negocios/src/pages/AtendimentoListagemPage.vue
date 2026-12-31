@@ -1,17 +1,15 @@
 <script setup>
 import { onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataCodigo, formataReal, formataTimestamp } from '@components/formatters'
 import { atendimentoStore, fila as filaDe, situacao as situacaoDe } from 'stores/atendimento'
 
+import { notifyError } from '@components/notify'
 // Listagem de atendimentos de cópias (TASK-323): cada linha é um atendimento (com senha, ou o
 // pedido de quem ainda não chegou na loja), do mais novo para o mais antigo, nos
 // filtros do painel lateral (nenhum por padrão). A linha só navega; reabrir e desfazer o
 // cancelamento ficam no detalhe.
-const $q = useQuasar()
 const sAtendimento = atendimentoStore()
 const { filtros, atendimentos, carregandoListagem } = storeToRefs(sAtendimento)
 const scrollRef = ref(null)
@@ -20,7 +18,7 @@ const carregarMais = async (pagina, done) => {
   try {
     done(!(await sAtendimento.carregarListagem(pagina)))
   } catch (e) {
-    $q.notify({ color: 'red-5', message: extrairErro(e, 'Não consegui carregar os atendimentos.') })
+    notifyError(e, 'Não consegui carregar os atendimentos.')
     done(true)
   }
 }

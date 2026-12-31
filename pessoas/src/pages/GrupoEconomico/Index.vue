@@ -4,7 +4,7 @@ import { ref, onMounted } from 'vue'
 import { useQuasar, debounce } from 'quasar'
 import { useRouter } from 'vue-router'
 import { GrupoEconomicoStore } from 'stores/GrupoEconomico'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import MGLayout from 'layouts/MGLayout.vue'
 
 const $q = useQuasar()

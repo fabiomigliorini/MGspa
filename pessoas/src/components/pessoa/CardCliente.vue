@@ -5,13 +5,14 @@ import { ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { api } from 'src/services/api'
 
 import SelectGrupoCliente from '@components/MgSelectGrupoCliente.vue'
 import SelectFormaPagamento from '@components/MgSelectFormaPagamento.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sPessoa = pessoaStore()
 const route = useRoute()
@@ -79,12 +80,7 @@ const abrirRelatorio = async () => {
       dialogPdfRelatorio.value = true
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao carregar o relatório',
-    })
+    notifyError(error, 'Erro ao carregar o relatório')
   }
 }
 

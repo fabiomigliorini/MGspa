@@ -1,15 +1,14 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 // Ponto pelo aparelho da loja, o REP-P (TASK-313): as ocorrências da batida com senha que o
 // RH confere, os comprovantes do próprio colaborador e o AFD. Cada ação devolve o que o
 // servidor respondeu, ou null quando ele recusou (a mensagem já foi mostrada).
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 // Pedido com responseType blob: o erro também chega como Blob, e o extrairErro precisa do JSON
 const lerErroBlob = async (error) => {

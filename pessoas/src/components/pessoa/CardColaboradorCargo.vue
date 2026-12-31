@@ -10,6 +10,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelectCargo from '@components/MgSelectCargo.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps(['colaboradorCargos'])
 
 const $q = useQuasar()
@@ -94,12 +95,7 @@ async function novoCargo() {
       dialogColaboradorCargo.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -117,12 +113,7 @@ async function salvarCargo() {
       dialogColaboradorCargo.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -146,12 +137,7 @@ async function excluir(colaboradorCargo) {
         message: 'Colaborador Cargo excluido!',
       })
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

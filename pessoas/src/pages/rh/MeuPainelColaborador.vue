@@ -1,16 +1,14 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useQuasar } from 'quasar'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
 import { formataData, tempoRelativo } from '@components/formatters'
-import { extrairErro } from 'src/utils/rhFormatters'
 import CardIndicadores from 'src/components/rh/CardIndicadores.vue'
 import CardRubricas from 'src/components/rh/CardRubricas.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
-const $q = useQuasar()
+import { notifyError } from '@components/notify'
 const route = useRoute()
-const router = useRouter()
 const sRh = rhStore()
 
 const loading = ref(false)
@@ -38,12 +36,7 @@ const carregar = async () => {
     )
     colaborador.value = ret.colaborador
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar colaborador'),
-    })
+    notifyError(error, 'Erro ao carregar colaborador')
   } finally {
     loading.value = false
   }
@@ -73,9 +66,13 @@ onMounted(() => carregar())
           </div>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat dense round icon="arrow_back" color="grey-7" @click="router.back()">
-            <q-tooltip>Voltar</q-tooltip>
-          </q-btn>
+          <MgBotaoVoltar
+            color="grey-7"
+            :para="{
+              name: 'rhMeuPainelDashboard',
+              params: { codperiodo: route.params.codperiodo },
+            }"
+          />
         </q-item-section>
       </q-item>
 

@@ -1,16 +1,15 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { abrirPdf } from '@components/abrirPdf'
 
+import { notifyError } from '@components/notify'
 // Escala de folgas 5x2 (doc-10): mês → semana → dia, o dia de cada colaborador,
 // rodízio, ciente e diárias. Cada ação devolve o que o servidor respondeu, ou
 // null quando ele recusou (a mensagem já foi mostrada).
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 export const escalaStore = defineStore('escala', {
   state: () => ({

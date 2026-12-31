@@ -7,6 +7,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 import { useInutilizacaoStore } from '../../stores/inutilizacaoStore'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const inutilizacaoStore = useInutilizacaoStore()
 const { salvando } = storeToRefs(inutilizacaoStore)
@@ -67,11 +68,7 @@ const salvar = async () => {
         model.value = false
       }
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        icon: 'error',
-        message: error.response?.data?.message || error.message,
-      })
+      notifyError(error)
     }
   })
 }

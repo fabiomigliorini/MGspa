@@ -2,7 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do DOMÍNIO cultura. UMA store para TODAS as telas de cultura (lista,
 // detalhe, variedades, tabela de desconto) — não uma store por tela. Todas leem

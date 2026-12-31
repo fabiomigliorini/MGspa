@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { ref, computed, watch } from 'vue'
 import veiculoService from '../../services/veiculoService'
 import { TIPO_RODADO_OPTIONS, TIPO_CARROCERIA_OPTIONS } from '../../stores/veiculoStore'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
@@ -53,11 +53,11 @@ const submit = async () => {
     const salvo = isNovo.value
       ? await veiculoService.createTipo(form.value)
       : await veiculoService.updateTipo(props.tipo.codveiculotipo, form.value)
-    notificarSucesso(isNovo.value ? 'Tipo cadastrado!' : 'Tipo atualizado!')
+    notifySuccess(isNovo.value ? 'Tipo cadastrado!' : 'Tipo atualizado!')
     emit('saved', salvo)
     close()
   } catch (error) {
-    notificarErro(error, 'Falha ao salvar tipo')
+    notifyError(error, 'Falha ao salvar tipo')
   } finally {
     loading.value = false
   }

@@ -8,7 +8,7 @@ import { api } from 'src/services/api'
 import { formataTimestampIso } from '@components/formatters'
 import { agora, somaDias } from '@components/utils/datas'
 import { temMais } from '@components/utils/paginacao'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 export const MODOS = [
   { value: 'C', label: 'Conta como cédula (chips, ingressos)' },

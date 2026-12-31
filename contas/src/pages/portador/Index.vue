@@ -11,7 +11,7 @@ import PortadorDialog from 'components/portador/PortadorDialog.vue'
 import OfxDialog from 'components/portador/OfxDialog.vue'
 import ContabilidadeDialog from 'components/portador/ContabilidadeDialog.vue'
 import { usePortadorStore } from 'src/stores/portadorStore'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import { portadorTipoColor } from 'src/constants/portadorTipo'
 
 const store = usePortadorStore()

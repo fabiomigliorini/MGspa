@@ -3,10 +3,10 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import QRCode from 'qrcode'
 import { formataCodigo, formataNumero } from '@components/formatters'
-import { extrairErro } from '@components/extrairErro'
 import { atendimentoStore } from 'stores/atendimento'
 import { sincronizacaoStore } from 'stores/sincronizacao'
 
+import { notifyError } from '@components/notify'
 // Totem de senhas do xerox (TASK-323): o tablet da entrada, em modo quiosque e sem ninguém
 // logado, como o aparelho do ponto. O cliente toca na fila e a senha sai na térmica do
 // dispositivo pelo MGprint. O MGprint não confirma a impressão, então a senha aparece sempre
@@ -54,7 +54,7 @@ const emitindo = ref(false)
 
 const avisarErro = (e, padrao) => {
   new Audio('/erro.mp3').play().catch(() => {})
-  $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
+  notifyError(e, padrao, { timeout: 6000 })
 }
 
 const emitir = async (fila, codatendimentoorigem = null) => {

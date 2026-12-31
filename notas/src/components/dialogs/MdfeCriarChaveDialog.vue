@@ -3,7 +3,7 @@ import MgInput from '@components/MgInput.vue'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import mdfeService from '../../services/mdfeService'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { validarChaveNFe } from 'src/utils/validators'
 import { documentoLimpo } from '@components/validador'
 
@@ -36,17 +36,17 @@ const handlePaste = (evt) => {
 const submit = async () => {
   const chave = documentoLimpo(nfechave.value)
   if (chave.length !== 44 || !validarChaveNFe(chave)) {
-    notificarErro(null, 'Chave da NFe inválida')
+    notifyError(null, 'Chave da NFe inválida')
     return
   }
   loading.value = true
   try {
     const mdfe = await mdfeService.criarDaNfeChave(chave)
-    notificarSucesso('MDFe criado!')
+    notifySuccess('MDFe criado!')
     close()
     router.push({ name: 'mdfe-view', params: { codmdfe: mdfe.codmdfe } })
   } catch (error) {
-    notificarErro(error, 'Falha ao criar MDFe pela chave')
+    notifyError(error, 'Falha ao criar MDFe pela chave')
   } finally {
     loading.value = false
   }

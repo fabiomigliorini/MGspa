@@ -1,14 +1,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useQuasar } from 'quasar'
 import { useRouter, useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
 import { formataData } from '@components/formatters'
-import { extrairErro } from 'src/utils/rhFormatters'
 import { useNavegacaoPeriodo } from 'src/composables/useNavegacaoPeriodo'
 import MGLayout from 'layouts/MGLayout.vue'
 
-const $q = useQuasar()
+import { notifyError } from '@components/notify'
 const router = useRouter()
 const route = useRoute()
 const sRh = rhStore()
@@ -37,12 +35,7 @@ const carregar = async () => {
       })
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar períodos'),
-    })
+    notifyError(error, 'Erro ao carregar períodos')
   } finally {
     loading.value = false
   }

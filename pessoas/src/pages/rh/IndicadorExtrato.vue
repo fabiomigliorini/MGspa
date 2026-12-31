@@ -2,15 +2,10 @@
 import MgInput from '@components/MgInput.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { rhStore } from 'src/stores/rh'
-import { useAuthStore } from 'src/stores'
-import {
-  corProgresso,
-  tipoIndicadorLabel,
-  tipoIndicadorColor,
-  extrairErro,
-} from 'src/utils/rhFormatters'
+import { useAuthStore } from '@components/auth/authStore'
+import { corProgresso, tipoIndicadorLabel, tipoIndicadorColor } from 'src/utils/rhFormatters'
 import {
   formataNumero,
   formataPercentual,
@@ -19,14 +14,21 @@ import {
 } from '@components/formatters'
 import DialogEditarMeta from 'src/components/rh/DialogEditarMeta.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const route = useRoute()
-const router = useRouter()
 const sRh = rhStore()
 const user = useAuthStore()
 
 const podeEditar = computed(() => user.temPermissao('Recursos Humanos'))
+
+// Sem página anterior do app, a seta abre o painel do período (no Meu Painel, a rota espelho)
+const voltarPara = computed(() => ({
+  name: route.name === 'rhMeuPainelExtrato' ? 'rhMeuPainelDashboard' : 'rhDashboard',
+  params: { codperiodo: route.params.codperiodo },
+}))
 
 const loading = ref(false)
 const indicador = ref(null)
@@ -158,12 +160,7 @@ const submitLancamento = async () => {
     }
     await carregar()
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar lançamento'),
-    })
+    notifyError(error, 'Erro ao salvar lançamento')
   }
 }
 
@@ -184,12 +181,7 @@ const excluirLancamento = (lancamento) => {
       })
       await carregar()
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir lançamento'),
-      })
+      notifyError(error, 'Erro ao excluir lançamento')
     }
   })
 }
@@ -232,9 +224,7 @@ onMounted(() => {
           <div class="text-caption text-grey">#{{ indicador.codindicador }}</div>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat dense round icon="arrow_back" color="grey-7" @click="router.back()">
-            <q-tooltip>Voltar</q-tooltip>
-          </q-btn>
+          <MgBotaoVoltar color="grey-7" :para="voltarPara" />
         </q-item-section>
       </q-item>
 

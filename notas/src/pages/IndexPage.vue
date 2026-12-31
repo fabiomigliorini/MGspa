@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, computed, watch, shallowRef } from 'vue'
 import { useQuasar } from 'quasar'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import { useDashboardStore } from 'src/stores/dashboard'
 import { formataTimestamp, formataNumero } from '@components/formatters'
 import VChart from 'vue-echarts'

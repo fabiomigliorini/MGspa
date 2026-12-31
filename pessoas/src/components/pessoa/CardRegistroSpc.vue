@@ -4,11 +4,12 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataData } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgInputData from '@components/MgInputData.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sPessoa = pessoaStore()
 const route = useRoute()
@@ -47,12 +48,7 @@ const novoRegistroSpc = async () => {
       sPessoa.item.RegistroSpc.push(ret.data.data)
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'warning',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -97,12 +93,7 @@ const salvarRegistro = async () => {
       editarRegistro.value = false
     }
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response.data.message,
-    })
+    notifyError(error)
   }
 }
 
@@ -123,12 +114,7 @@ const excluirRegistro = async (codregistrospc) => {
       })
       sPessoa.get(route.params.id)
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: error.response.data.message,
-      })
+      notifyError(error)
     }
   })
 }

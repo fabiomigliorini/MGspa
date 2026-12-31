@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
@@ -241,7 +242,7 @@ onMounted(carregar)
     </template>
 
     <template #botaoVoltar>
-      <q-btn flat dense round :to="voltar" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="voltar" />
     </template>
 
     <template #content>

@@ -3,9 +3,10 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import MgUserMenu from '@components/MgUserMenu.vue'
 import MgAppFooter from '@components/MgAppFooter.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import MgAppsMenu from '@components/MgAppsMenu.vue'
 import MgPageTitle from '@components/MgPageTitle.vue'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
@@ -13,7 +14,8 @@ const rightDrawerOpen = ref(false)
 const auth = useAuth()
 const route = useRoute()
 
-// Voltar: destino fixo de cada tela, no meta da rota (função quando depende do registro)
+// Voltar: a seta volta pelo histórico; o meta.voltar da rota é o destino padrão, para quando
+// não há página anterior do app (função quando depende do registro) (TASK-383)
 const voltar = computed(() => {
   const v = route.meta.voltar
   return typeof v === 'function' ? v(route) : v
@@ -79,7 +81,7 @@ const menuGroups = [
           @click="leftDrawerOpen = !leftDrawerOpen"
         />
 
-        <q-btn dense v-if="voltar" flat round icon="arrow_back" :to="voltar" />
+        <MgBotaoVoltar v-if="voltar" :para="voltar" />
 
         <MgPageTitle app-name="Notas & Documentos Fiscais" :home-route="{ name: 'home' }" />
 

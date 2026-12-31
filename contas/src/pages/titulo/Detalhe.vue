@@ -11,8 +11,8 @@ import {
   formataCodigo,
 } from '@components/formatters'
 import { diasEntre, hoje, verificaPassadoFuturo } from '@components/utils/datas'
-import { notifySuccess, notifyError } from 'src/utils/notify'
-import { useAuthStore } from 'src/stores/auth'
+import { notifySuccess, notifyError } from '@components/notify'
+import { useAuthStore } from '@components/auth/authStore'
 import { PERMISSOES } from 'src/constants/permissoes'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'

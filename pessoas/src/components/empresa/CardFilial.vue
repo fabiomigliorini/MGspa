@@ -6,8 +6,7 @@ import { useQuasar } from 'quasar'
 import { empresaStore } from 'src/stores/empresa'
 import { unidadeNegocioStore } from 'src/stores/unidadenegocio'
 import { setorStore } from 'src/stores/setor'
-import { useAuthStore } from 'src/stores/auth'
-import { extrairErro } from 'src/utils/rhFormatters'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataCodigo, formataTimestamp } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import FilialSimples from 'components/empresa/FilialSimples.vue'
@@ -16,6 +15,7 @@ import DialogSenhaCertificado from 'components/empresa/DialogSenhaCertificado.vu
 import DialogUnidade from 'components/empresa/DialogUnidade.vue'
 import DialogSetor from 'components/empresa/DialogSetor.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   filial: { type: Object, required: true },
 })
@@ -238,12 +238,7 @@ function avisaOk(message) {
 }
 
 function avisaErro(error, fallback) {
-  $q.notify({
-    color: 'red-5',
-    textColor: 'white',
-    icon: 'error',
-    message: extrairErro(error, fallback),
-  })
+  notifyError(error, fallback)
 }
 </script>
 

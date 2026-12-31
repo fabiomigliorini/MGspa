@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from 'src/services/api'
 import { formataNumero, formataData, formataCodigo, formataCnpjCpf } from '@components/formatters'
-import { notifyError } from 'src/utils/notify'
+import { notifyError } from '@components/notify'
 import { chequeStatusLabel, chequeStatusColor } from 'src/constants/chequeStatus'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 

@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import { menuGroups } from 'src/constants/menu'
 
 const { usuario } = useAuth()
@@ -16,9 +16,7 @@ const router = useRouter()
           <q-avatar size="64px" color="brown-1" text-color="brown-7" icon="inventory_2" />
           <div>
             <div class="text-h5">MG Estoque</div>
-            <div class="text-subtitle2 text-grey-7">
-              Cadastro de Produtos e Controle de Estoque
-            </div>
+            <div class="text-subtitle2 text-grey-7">Cadastro de Produtos e Controle de Estoque</div>
             <div v-if="usuario?.usuario" class="text-caption text-grey-6 q-mt-xs">
               Olá, {{ usuario.usuario }}
             </div>

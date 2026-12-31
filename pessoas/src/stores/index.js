@@ -15,5 +15,3 @@ export const router = createRouter({
   linkActiveClass: 'active',
   routes: [{ path: '/' }, { path: '/login' }],
 })
-
-export { useAuthStore } from './auth'

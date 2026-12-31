@@ -1,9 +1,9 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { extrairErro } from '@components/extrairErro'
 import { atendimentoStore, fila as filaDe } from 'stores/atendimento'
 
+import { notifyError } from '@components/notify'
 // O "Zerar contador" (TASK-343): as filas do setor com a última senha de cada uma. O operador zera
 // uma fila e a próxima senha dela volta para 001. Só o contador: quem espera continua na fila, e o
 // número dele é pulado.
@@ -15,8 +15,7 @@ const sAtendimento = atendimentoStore()
 const contadores = ref([])
 const carregando = ref(false)
 
-const avisarErro = (e, padrao) =>
-  $q.notify({ color: 'red-5', message: extrairErro(e, padrao), timeout: 6000 })
+const avisarErro = (e, padrao) => notifyError(e, padrao, { timeout: 6000 })
 
 watch(model, async (aberto) => {
   if (!aberto) return

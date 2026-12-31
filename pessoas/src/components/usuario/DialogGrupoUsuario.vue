@@ -5,6 +5,7 @@ import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { grupoUsuarioStore } from 'src/stores/grupo-usuario'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sGrupoUsuario = grupoUsuarioStore()
 const { dialogGrupoUsuario, formGrupoUsuario } = storeToRefs(sGrupoUsuario)
@@ -25,12 +26,7 @@ const salvar = async () => {
     })
     dialogGrupoUsuario.value = false
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao salvar',
-    })
+    notifyError(error, 'Erro ao salvar')
   } finally {
     salvando.value = false
   }

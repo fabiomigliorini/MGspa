@@ -4,11 +4,12 @@ import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { pessoaStore } from 'stores/pessoa'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { formataTimestamp } from '@components/formatters'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sPessoa = pessoaStore()
 const route = useRoute()
@@ -105,12 +106,7 @@ const submit = async () => {
     })
     dialogCartao.value = false
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao salvar cartão',
-    })
+    notifyError(error, 'Erro ao salvar cartão')
   } finally {
     salvando.value = false
   }
@@ -121,12 +117,7 @@ const inativar = async (cod) => {
     await sPessoa.cartaoInativar(cod, route.params.id)
     $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Inativado!' })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao inativar',
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -135,12 +126,7 @@ const ativar = async (cod) => {
     await sPessoa.cartaoAtivar(cod, route.params.id)
     $q.notify({ color: 'green-5', textColor: 'white', icon: 'done', message: 'Ativado!' })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao ativar',
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 </script>

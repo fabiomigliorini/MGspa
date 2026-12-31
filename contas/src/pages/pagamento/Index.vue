@@ -12,10 +12,11 @@ import MgCobrancaDialog from '@components/MgCobrancaDialog.vue'
 import PixCobDialog from '@components/cobranca/PixCobDialog.vue'
 import PagarMePedidoDialog from '@components/cobranca/PagarMePedidoDialog.vue'
 import SaurusPedidoDialog from '@components/cobranca/SaurusPedidoDialog.vue'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
 import { configurarPagamentoLista } from 'src/utils/pagamentoLista'
 import { contextoCobranca, FORMAS_ADIANTAMENTO } from 'src/utils/cobranca'
-import { useAuthStore } from 'src/stores/auth'
+import { useAuthStore } from '@components/auth/authStore'
 import { PERMISSOES } from 'src/constants/permissoes'
 
 const store = configurarPagamentoLista()
@@ -41,7 +42,7 @@ function abrirRelatorio() {
     })
     return
   }
-  abrirPdf('v1/pagamento/relatorio', store.parametros(), { title: 'Pagamentos' })
+  abrirPdf(api, 'v1/pagamento/relatorio', store.parametros(), { title: 'Pagamentos' })
 }
 
 const adiantamentoLancado = (pags) =>

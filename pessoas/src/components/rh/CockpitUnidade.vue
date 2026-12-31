@@ -7,8 +7,8 @@ import {
   calcAtingimento,
   statusColaboradorLabel,
   statusColaboradorColor,
-  extrairErro,
 } from 'src/utils/rhFormatters'
+import { extrairErro } from '@components/extrairErro'
 import { formataNumero, formataPercentual } from '@components/formatters'
 import { api } from 'src/services/api'
 import { abrirPdf } from '@components/abrirPdf'
@@ -24,6 +24,7 @@ import DialogSetor from 'src/components/rh/DialogSetor.vue'
 import DialogAdicionarColaboradores from 'src/components/rh/DialogAdicionarColaboradores.vue'
 import DialogEditarMeta from 'src/components/rh/DialogEditarMeta.vue'
 
+import { notifyError } from '@components/notify'
 const props = defineProps({
   codperiodo: { type: [Number, String], required: true },
   codunidade: { type: [Number, String], required: true },
@@ -159,12 +160,7 @@ const carregar = async () => {
   try {
     dados.value = await sRh.getUnidade(props.codperiodo, props.codunidade)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar unidade'),
-    })
+    notifyError(error, 'Erro ao carregar unidade')
   } finally {
     loading.value = false
   }

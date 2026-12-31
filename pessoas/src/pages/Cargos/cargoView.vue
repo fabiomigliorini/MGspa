@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
@@ -9,6 +10,7 @@ import MGLayout from 'layouts/MGLayout.vue'
 import MgInfoCriacao from '@components/MgInfoCriacao.vue'
 import DialogCargo from 'components/cargo/DialogCargo.vue'
 
+import { notifyError } from '@components/notify'
 const $q = useQuasar()
 const sCargo = cargoStore()
 const sPessoa = pessoaStore()
@@ -26,16 +28,6 @@ const anteriores = computed(() => pessoasCargo.value.filter((p) => p.fim))
 
 // --- HELPERS ---
 
-const extrairErro = (error, fallback) => {
-  const data = error.response?.data
-  if (!data) return fallback
-  if (data.errors) {
-    const primeiro = Object.values(data.errors).flat()[0]
-    if (primeiro) return primeiro
-  }
-  return data.mensagem || data.message || fallback
-}
-
 // --- DIALOG ---
 
 const dialogCargoRef = ref(null)
@@ -51,12 +43,7 @@ const onSubmit = async (model) => {
       message: 'Cargo alterado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao salvar cargo'),
-    })
+    notifyError(error, 'Erro ao salvar cargo')
   }
 }
 
@@ -79,12 +66,7 @@ const excluir = () => {
       })
       router.push('/cargo')
     } catch (error) {
-      $q.notify({
-        color: 'red-5',
-        textColor: 'white',
-        icon: 'error',
-        message: extrairErro(error, 'Erro ao excluir cargo'),
-      })
+      notifyError(error, 'Erro ao excluir cargo')
     }
   })
 }
@@ -100,12 +82,7 @@ const inativar = async () => {
       message: 'Inativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao inativar'),
-    })
+    notifyError(error, 'Erro ao inativar')
   }
 }
 
@@ -120,12 +97,7 @@ const ativar = async () => {
       message: 'Ativado',
     })
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao ativar'),
-    })
+    notifyError(error, 'Erro ao ativar')
   }
 }
 
@@ -137,12 +109,7 @@ onMounted(async () => {
     pessoasCargo.value = ret.data.data.pessoasCargo
     cargo.value = ret.data.data.cargoS
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: extrairErro(error, 'Erro ao carregar cargo'),
-    })
+    notifyError(error, 'Erro ao carregar cargo')
   }
 })
 </script>
@@ -152,7 +119,7 @@ onMounted(async () => {
 
   <MGLayout back-button>
     <template #botaoVoltar>
-      <q-btn flat dense round :to="{ name: 'cargosindex' }" icon="arrow_back" aria-label="Voltar" />
+      <MgBotaoVoltar :para="{ name: 'cargosindex' }" />
     </template>
 
     <template #tituloPagina>

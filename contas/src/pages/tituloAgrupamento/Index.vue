@@ -2,7 +2,8 @@
 import { onMounted } from 'vue'
 import { formataNumero, formataData, formataCodigo } from '@components/formatters'
 import { useTituloAgrupamentoStore } from 'src/stores/tituloAgrupamentoStore'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
 
 const store = useTituloAgrupamentoStore()
 
@@ -11,7 +12,7 @@ function abrirRelatorio() {
   for (const [k, v] of Object.entries(store.filters)) {
     if (v !== null && v !== undefined && v !== '') params[k] = v
   }
-  abrirPdf('v1/titulo-agrupamento/relatorio', params, { title: 'Agrupamentos' })
+  abrirPdf(api, 'v1/titulo-agrupamento/relatorio', params, { title: 'Agrupamentos' })
 }
 
 async function carregarMais(index, done) {

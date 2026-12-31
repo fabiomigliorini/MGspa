@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 // Ponto (TASK-312, TASK-316): o ponto segue o período do RH (tblperiodo), apurado na
 // hora com o período aberto. Cada ação devolve o que o servidor respondeu, ou null quando ele
 // recusou (a mensagem já foi mostrada).
@@ -21,8 +21,7 @@ const lerErroBlob = async (error) => {
 }
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 export const pontoStore = defineStore('ponto', {
   state: () => ({

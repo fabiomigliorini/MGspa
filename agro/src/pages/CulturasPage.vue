@@ -5,6 +5,7 @@ import { useCulturaStore } from 'src/stores/cultura'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import MgInput from '@components/MgInput.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 // Lista do domínio cultura — tudo vem da store do domínio.
 const store = useCulturaStore()
@@ -27,15 +28,7 @@ onMounted(() => store.carregarCulturas())
     <div style="max-width: 1086px; margin: auto">
       <q-card bordered flat class="q-mb-md">
         <q-card-section class="row items-center no-wrap">
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            color="grey-7"
-            icon="arrow_back"
-            :to="{ name: 'home' }"
-          />
+          <MgBotaoVoltar size="sm" color="grey-7" :para="{ name: 'home' }" />
           <q-avatar color="blue-grey-1" text-color="blue-grey-8" icon="category" class="q-ml-sm" />
           <div class="col q-ml-md">
             <div class="text-h6">Culturas</div>

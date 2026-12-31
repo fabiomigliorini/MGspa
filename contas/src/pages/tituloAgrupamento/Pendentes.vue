@@ -3,7 +3,9 @@ import { onMounted, computed } from 'vue'
 import { formataNumero, formataData } from '@components/formatters'
 import { diasEntre, hoje } from '@components/utils/datas'
 import { useAgrupamentoPendenteStore } from 'src/stores/agrupamentoPendenteStore'
-import { abrirPdf } from 'src/utils/abrirPdf'
+import { api } from 'src/services/api'
+import { abrirPdf } from '@components/abrirPdf'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 const store = useAgrupamentoPendenteStore()
 const PESSOAS_URL = process.env.PESSOAS_URL
@@ -22,7 +24,7 @@ function abrirRelatorio() {
     if (v === null || v === undefined || v === '') continue
     params[k] = v
   }
-  abrirPdf('v1/titulo-agrupamento/relatorio-pendentes', params, {
+  abrirPdf(api, 'v1/titulo-agrupamento/relatorio-pendentes', params, {
     title: 'Fechamentos Pendentes',
   })
 }
@@ -39,14 +41,7 @@ onMounted(() => {
     <div style="max-width: 1086px; margin: auto">
       <q-item class="q-pb-md q-px-none">
         <q-item-section avatar>
-          <q-btn
-            flat
-            dense
-            round
-            icon="arrow_back"
-            :to="{ name: 'agrupamento' }"
-            aria-label="Voltar"
-          />
+          <MgBotaoVoltar :para="{ name: 'agrupamento' }" />
         </q-item-section>
         <q-item-section>
           <div class="text-h5 text-grey-9">Fechamentos Pendentes</div>

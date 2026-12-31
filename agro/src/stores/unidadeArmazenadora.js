@@ -1,7 +1,7 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 
 // Store do domínio unidade armazenadora (entidade única). Uma store para a tela:
 // lista + registro em edição + CRUD explícito (KISS, sem motor genérico).

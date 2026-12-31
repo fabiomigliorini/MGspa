@@ -303,7 +303,7 @@ import { formataCnpjCpf, formataIe } from '@components/formatters'
 import { ref, computed, onMounted, defineAsyncComponent, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { pessoaStore } from 'src/stores/pessoa'
 import { debounce } from 'quasar'
 

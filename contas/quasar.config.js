@@ -95,6 +95,8 @@ export default defineConfig((/* ctx */) => {
         // Shared stores in ../components importam 'pinia'; como estão fora da raiz do
         // app, o resolver do build (Rolldown) não acha o pinia. Aliasa pro local.
         pinia: path.resolve(import.meta.dirname, 'node_modules/pinia'),
+        // idem para o login dos apps (@components/auth/authStore.js, TASK-383)
+        axios: path.resolve(import.meta.dirname, 'node_modules/axios'),
         // idem para o QR do PIX (@components/cobranca/PixCobDialog.vue)
         qrcode: path.resolve(import.meta.dirname, 'node_modules/qrcode'),
       },

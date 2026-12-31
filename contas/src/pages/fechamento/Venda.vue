@@ -14,6 +14,7 @@ import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
 import { useConferenciaStore } from 'src/stores/conferenciaStore'
 import ListaLancamentos from 'src/components/conferencia/ListaLancamentos.vue'
 import CorrecaoPagamentoDialog from 'src/components/conferencia/CorrecaoPagamentoDialog.vue'
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 const route = useRoute()
 const $q = useQuasar()
@@ -95,15 +96,7 @@ watch(id, carregar)
 <template>
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
-      <q-btn
-        flat
-        dense
-        round
-        icon="arrow_back"
-        :to="{ name: 'painel' }"
-        aria-label="Voltar"
-        class="q-mb-sm"
-      />
+      <MgBotaoVoltar :para="{ name: 'painel' }" class="q-mb-sm" />
 
       <template v-if="venda">
         <q-card bordered flat class="q-mb-md">

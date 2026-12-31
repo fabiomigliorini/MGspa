@@ -2,7 +2,7 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
-import { notifySuccess, notifyError } from 'src/utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import { todasPaginas } from 'src/utils/paginas'
 
 // Store do DOMÍNIO safra. UMA store para TODAS as telas de safra (lista e

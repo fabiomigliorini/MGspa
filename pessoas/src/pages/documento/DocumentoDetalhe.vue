@@ -1,4 +1,5 @@
 <script setup>
+import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { copyToClipboard, Notify, useQuasar } from 'quasar'
@@ -124,14 +125,7 @@ onMounted(carregar)
     </template>
 
     <template #botaoVoltar>
-      <q-btn
-        flat
-        dense
-        round
-        :to="{ name: 'documentoLista' }"
-        icon="arrow_back"
-        aria-label="Voltar"
-      />
+      <MgBotaoVoltar :para="{ name: 'documentoLista' }" />
     </template>
 
     <template #content>

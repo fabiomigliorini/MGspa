@@ -4,7 +4,7 @@ import MgInputValor from '@components/MgInputValor.vue'
 import { ref, computed, watch } from 'vue'
 import veiculoService from '../../services/veiculoService'
 import { useVeiculoStore, TIPO_PROPRIETARIO_OPTIONS } from '../../stores/veiculoStore'
-import { notificarSucesso, notificarErro } from '../../utils/notify'
+import { notifySuccess, notifyError } from '@components/notify'
 import SelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectEstado from '@components/MgSelectEstado.vue'
 
@@ -71,11 +71,11 @@ const submit = async () => {
     const salvo = isNovo.value
       ? await veiculoService.createVeiculo(form.value)
       : await veiculoService.updateVeiculo(props.veiculo.codveiculo, form.value)
-    notificarSucesso(isNovo.value ? 'Veículo cadastrado!' : 'Veículo atualizado!')
+    notifySuccess(isNovo.value ? 'Veículo cadastrado!' : 'Veículo atualizado!')
     emit('saved', salvo)
     close()
   } catch (error) {
-    notificarErro(error, 'Falha ao salvar veículo')
+    notifyError(error, 'Falha ao salvar veículo')
   } finally {
     loading.value = false
   }

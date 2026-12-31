@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import MgSelect from '@components/MgSelect.vue'
 import { usuarioStore } from 'src/stores/usuario'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 
 // A janela do grupo no detalhe do usuário (TASK-99): o grupo e as filiais em que ele vale, de uma
 // vez. Sem nenhuma filial, o usuário sai do grupo. O grupo Administrador só um Administrador dá.

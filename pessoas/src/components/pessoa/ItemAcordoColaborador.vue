@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { formataData } from '@components/formatters'
-import { useAuthStore } from 'src/stores'
+import { useAuthStore } from '@components/auth/authStore'
 import { documentoStore, copiarMensagemAssinatura } from 'src/stores/documento'
 import DialogQrAssinatura from 'components/documento/DialogQrAssinatura.vue'
 

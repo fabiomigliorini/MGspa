@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { api } from 'src/services/api'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuth } from '@components/auth/useAuth'
 import { useCargaStore } from 'src/stores/carga'
 import { useSincronizacaoStore } from 'src/stores/sincronizacao'
 
@@ -190,7 +190,12 @@ onMounted(async () => {
         <template #avatar><q-icon name="cloud_off" color="orange-8" /></template>
         {{ pendentes }} carga(s) aguardando sincronização.
         <template #action>
-          <q-btn flat color="orange-9" label="Sincronizar" @click="store.sincronizar({ force: true })" />
+          <q-btn
+            flat
+            color="orange-9"
+            label="Sincronizar"
+            @click="store.sincronizar({ force: true })"
+          />
         </template>
       </q-banner>
 

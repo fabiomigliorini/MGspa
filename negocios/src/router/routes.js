@@ -338,6 +338,15 @@ const routes = [
     children: [{ path: '', component: () => import('pages/OrcamentoTermicaPage.vue') }],
   },
 
+  // a tela de login dos apps (TASK-383); no negocios nenhuma rota exige login, e a janela do
+  // menu é o caminho de sempre
+  {
+    path: '/login',
+    component: () => import('@components/auth/MgLoginPage.vue'),
+    props: { app: 'Negócios' },
+    meta: { title: 'Entrar' },
+  },
+
   // Always leave this as last one,
   // but you can also remove it
   {

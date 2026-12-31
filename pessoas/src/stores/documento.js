@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { copyToClipboard, Notify } from 'quasar'
 import { api } from 'src/services/api'
-import { extrairErro } from 'src/utils/rhFormatters'
 
+import { notifyError } from '@components/notify'
 // Documentos com assinatura eletrônica (TASK-337, doc-11): os modelos e os documentos.
 
 export const SITUACOES_DOCUMENTO = [
@@ -20,8 +20,7 @@ export const ROTULO_SITUACAO = {
 }
 
 const notificaOk = (message) => Notify.create({ type: 'positive', color: 'green-5', message })
-const notificaErro = (error, fallback) =>
-  Notify.create({ type: 'negative', color: 'red-5', message: extrairErro(error, fallback) })
+const notificaErro = (error, fallback) => notifyError(error, fallback)
 
 // Pedido com responseType blob: o erro também chega como Blob, e o extrairErro precisa do JSON.
 const lerErroBlob = async (error) => {

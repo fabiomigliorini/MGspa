@@ -5,9 +5,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { negocioStore } from 'stores/negocio'
 import { produtoStore } from 'stores/produto'
 import { atendimentoStore } from 'stores/atendimento'
-import { extrairErro } from '@components/extrairErro'
-import { useAuthStore } from 'stores/auth'
-import { useAuth } from 'src/composables/useAuth'
+import { useAuthStore } from '@components/auth/authStore'
+import { useAuth } from '@components/auth/useAuth'
 import { pagarMeStore } from '@components/stores/pagarMeStore'
 import { saurusStore } from '@components/stores/saurusStore'
 import { pixStore } from '@components/stores/pixStore'
@@ -28,6 +27,7 @@ import { db } from 'boot/db'
 import emitter from '../utils/emitter.js'
 import MgEmptyState from '@components/MgEmptyState.vue'
 
+import { notifyError } from '@components/notify'
 const route = useRoute()
 const router = useRouter()
 const sNegocio = negocioStore()
@@ -163,9 +163,7 @@ const ligarSenhasDaCopia = async (original, senhas) => {
     await aplicar(cards)
   } catch (e) {
     await aplicar([])
-    Notify.create({
-      type: 'negative',
-      message: extrairErro(e, 'A cópia não ficou ligada à senha do atendimento.'),
+    notifyError(e, 'A cópia não ficou ligada à senha do atendimento.', {
       actions: [{ icon: 'close', color: 'white' }],
     })
   }
@@ -200,7 +198,7 @@ const fecharDialogs = async () => {
   sCobranca.fechar()
   sNegocio.dialog.valores = false
   sNegocio.dialog.vale = false
-  sAuth.dialog.login = false
+  sAuth.janelaLogin = false
   sPagarMe.dialog.detalhesPedido = false
   sSaurus.dialog.detalhesPedido = false
   sPix.dialog.detalhesPixCob = false

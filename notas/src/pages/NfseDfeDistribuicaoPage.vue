@@ -15,6 +15,7 @@ import {
 import MgEmptyState from '@components/MgEmptyState.vue'
 import NfseDfeConsultarDialog from '../components/dialogs/NfseDfeConsultarDialog.vue'
 
+import { notifyError } from '@components/notify'
 // Caixa de DF-e da NFS-e (TASK-279): o que o ADN distribuiu para a filial — NFS-e em que
 // ela e' emitente, tomadora ou intermediaria, e os eventos delas. Lista no padrao da de
 // Notas de Servico, como a tela de DF-e das NF-e.
@@ -88,12 +89,7 @@ const consultarAdn = async (item, tipo) => {
     })
     if (ret.novos > 0 || ret.documentos > 0) dfeStore.fetchItems(true)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao consultar o ADN',
-    })
+    notifyError(error, 'Erro ao consultar o ADN')
   } finally {
     consultando.value = null
   }
@@ -112,12 +108,7 @@ const handleProcessar = async (item) => {
     })
     dfeStore.fetchItems(true)
   } catch (error) {
-    $q.notify({
-      color: 'red-5',
-      textColor: 'white',
-      icon: 'error',
-      message: error.response?.data?.message || 'Erro ao reprocessar',
-    })
+    notifyError(error, 'Erro ao reprocessar')
   } finally {
     reprocessando.value = null
   }
