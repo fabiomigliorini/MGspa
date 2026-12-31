@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@fabio'
 created_date: '2026-12-30 22:10'
-updated_date: '2026-12-31 17:56'
+updated_date: '2026-12-31 18:07'
 labels:
   - api
 dependencies: []
@@ -125,4 +125,6 @@ Parada às 12:33, cópia direta das 12:46 às 12:57 (11min23s), telas no ar por 
 - O 14 fica no container pg14, sem porta, com os dados em .db/data. Voltar para ele agora perde o que foi gravado no 19.
 
 agroproject aposentado (Fábio, 31/12/2026): a senha fica como está, sem regravar.
+
+MGsis a0f0265 (31/12/2026): a senha do banco saiu do main.php e do console.php e passou para o protected/.env.php (DB_PASSWORD), fora do git. Servidor limpo e MGsis funcionando.
 <!-- SECTION:NOTES:END -->

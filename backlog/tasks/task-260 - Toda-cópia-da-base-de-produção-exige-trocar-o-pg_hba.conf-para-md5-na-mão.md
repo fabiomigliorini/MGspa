@@ -1,9 +1,11 @@
 ---
 id: TASK-260
 title: Toda cópia da base de produção exige trocar o pg_hba.conf para md5 na mão
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@fabio'
 created_date: '2026-10-28 15:25'
+updated_date: '2026-12-31 18:10'
 labels: []
 dependencies: []
 priority: low
@@ -33,4 +35,5 @@ Risco: todo cliente precisa suportar SCRAM (libpq >= 10 no PHP pdo_pgsql/pgsql, 
 - [ ] #2 Senhas de mgsis, mgsis_yii e agroproject regravadas em SCRAM em produção, sem alterar as senhas
 - [ ] #3 pg_hba.conf de produção usando scram-sha-256 no lugar de md5
 - [ ] #4 Removido do MGdb/copiar-base-producao o passo AJUSTANDO PG_HBA.CONF PARA MD5
+- [ ] #5 copiar-base-producao volta o backup do Postgres 19 (schema public) no computador do desenvolvedor, sem a senha da produção
 <!-- AC:END -->
