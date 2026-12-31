@@ -12,6 +12,7 @@ import {
   formataTimestamp,
   formataCodigo,
 } from '@components/formatters'
+import { temMais } from '@components/utils/paginacao'
 import DialogEditarMeta from 'src/components/rh/DialogEditarMeta.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
@@ -35,8 +36,10 @@ const indicador = ref(null)
 const dialogMeta = ref(false)
 const lancamentos = ref([])
 const pagina = ref(1)
-const loadingScroll = ref(false)
-const totalRegistros = ref(0)
+// se a rolagem ainda tem o que buscar
+const temMaisLancamentos = ref(false)
+// a última busca pedida: resposta de uma anterior é descartada
+let ultimoPedido = 0
 
 // --- DIALOG LANÇAMENTO MANUAL ---
 const dialogLancamento = ref(false)
@@ -78,17 +81,16 @@ const atingimento = computed(() => {
 // --- LIFECYCLE ---
 
 const carregar = async () => {
+  const pedido = ++ultimoPedido
   loading.value = true
   pagina.value = 1
-  loadingScroll.value = false
+  temMaisLancamentos.value = false
   try {
     const ret = await sRh.getExtrato(route.params.codindicador, 1)
+    if (pedido !== ultimoPedido) return
     indicador.value = ret.data.indicador
     lancamentos.value = ret.data.lancamentos
-    totalRegistros.value = ret.meta.total
-    if (ret.meta.current_page >= ret.meta.last_page) {
-      loadingScroll.value = true
-    }
+    temMaisLancamentos.value = temMais({ data: ret.data.lancamentos, meta: ret.meta })
   } catch (error) {
     const msg =
       error.response?.data?.message || error.response?.data?.erro || 'Erro ao carregar extrato'
@@ -104,16 +106,17 @@ const carregar = async () => {
 }
 
 const scrollLancamentos = async (index, done) => {
-  pagina.value++
+  const pedido = ++ultimoPedido
   try {
-    const ret = await sRh.getExtrato(route.params.codindicador, pagina.value)
+    const ret = await sRh.getExtrato(route.params.codindicador, pagina.value + 1)
+    if (pedido !== ultimoPedido) return
     lancamentos.value.push(...ret.data.lancamentos)
-    if (pagina.value >= ret.meta.last_page) {
-      loadingScroll.value = true
-    }
-    done()
+    pagina.value++
+    temMaisLancamentos.value = temMais({ data: ret.data.lancamentos, meta: ret.meta })
   } catch {
-    done(true)
+    if (pedido === ultimoPedido) temMaisLancamentos.value = false
+  } finally {
+    done()
   }
 }
 
@@ -231,7 +234,7 @@ onMounted(() => {
       <div class="q-pa-md">
         <!-- CARDS RESUMO -->
         <div class="row q-col-gutter-md q-mb-md items-stretch">
-          <div class="col-xs-6 col-sm-3">
+          <div class="col-xs-6 col-sm-4">
             <q-card bordered flat class="full-height">
               <q-card-section class="text-center">
                 <div class="text-caption text-grey">Valor Acumulado</div>
@@ -241,7 +244,7 @@ onMounted(() => {
               </q-card-section>
             </q-card>
           </div>
-          <div class="col-xs-6 col-sm-3">
+          <div class="col-xs-6 col-sm-4">
             <q-card bordered flat class="full-height">
               <q-card-section class="text-center">
                 <div class="text-caption text-grey">Meta</div>
@@ -261,7 +264,7 @@ onMounted(() => {
               </q-card-section>
             </q-card>
           </div>
-          <div class="col-xs-6 col-sm-3">
+          <div class="col-xs-6 col-sm-4">
             <q-card bordered flat class="full-height">
               <q-card-section class="text-center">
                 <div class="text-caption text-grey">Atingimento</div>
@@ -283,20 +286,10 @@ onMounted(() => {
               </q-card-section>
             </q-card>
           </div>
-          <div class="col-xs-6 col-sm-3">
-            <q-card bordered flat class="full-height">
-              <q-card-section class="text-center">
-                <div class="text-caption text-grey">Lançamentos</div>
-                <div class="text-h6 text-grey-9">
-                  {{ totalRegistros }}
-                </div>
-              </q-card-section>
-            </q-card>
-          </div>
         </div>
 
         <!-- TABELA DE LANÇAMENTOS -->
-        <q-infinite-scroll @load="scrollLancamentos" :disable="loadingScroll" :offset="200">
+        <q-infinite-scroll @load="scrollLancamentos" :disable="!temMaisLancamentos" :offset="200">
           <q-card bordered flat>
             <q-card-section class="text-grey-9 text-overline row items-center">
               EXTRATO

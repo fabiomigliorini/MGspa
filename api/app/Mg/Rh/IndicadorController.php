@@ -81,8 +81,9 @@ class IndicadorController extends Controller
             ->orderByDesc('tblnegocio.lancamento')
             ->orderByDesc('tblindicadorlancamento.criacao')
             ->orderBy('tblindicadorlancamento.valor')
+            ->orderBy('tblindicadorlancamento.codindicadorlancamento')
             ->select('tblindicadorlancamento.*')
-            ->paginate(50);
+            ->simplePaginate(50);
 
         return response()->json([
             'data' => [
@@ -91,8 +92,9 @@ class IndicadorController extends Controller
             ],
             'meta' => [
                 'current_page' => $paginated->currentPage(),
-                'last_page' => $paginated->lastPage(),
-                'total' => $paginated->total(),
+                'per_page' => $paginated->perPage(),
+                // só para a aba aberta com a versão antiga (TASK-398)
+                'last_page' => $paginated->currentPage() + ($paginated->hasMorePages() ? 1 : 0),
             ],
         ]);
     }
