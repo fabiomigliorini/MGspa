@@ -148,15 +148,15 @@ const quantidadeCalculadaTexto = computed(() => {
   return `${base} (${formataNumero(qcom, 3)} ${emb.sigla || ''} × ${formataNumero(emb.quantidade, 3)})`
 })
 
-// Linha "ICMS Venda" com sufixo (alíquota @ redução)
+// Linha "ICMS Venda" com sufixo (alíquota @ redução). O valor já é por unidade,
+// e com ST não existe: não entra na sugestão de venda
 const linhaIcmsVenda = computed(() => {
   const a = analise.value
-  if (!a || !a.vicmsvenda) return null
+  if (!a || !a.vicmsvenda || a.vicmsstutilizado) return null
   const aliquota = formataNumero(a.picmsvenda || 0, 2)
   const reducao = formataNumero((a.picmsbasereducao || 0) * 100, 2)
   return {
-    total: a.vicmsvenda,
-    unitario: a.quantidade > 0 ? a.vicmsvenda / a.quantidade : null,
+    valor: a.vicmsvenda,
     suffix: `(${aliquota}% @ ${reducao}%)`,
   }
 })
@@ -451,11 +451,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
               </tbody>
             </q-markup-table>
             <q-card-section v-else class="text-center text-grey-6">
-              {{
-                analise?.vcusto !== null && analise?.vcusto !== undefined
-                  ? 'Margem zerada — informe margem em "Informar Detalhes"'
-                  : 'Sem dados de venda'
-              }}
+              Sem produto vinculado para calcular sugestão
             </q-card-section>
           </q-card>
         </div>
@@ -498,13 +494,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
                 </q-item-section>
                 <q-item-section side>
                   <q-item-label>
-                    R$ {{ formataNumero(linhaIcmsVenda.total) }}
-                    <span
-                      v-if="linhaIcmsVenda.unitario !== null"
-                      class="text-grey-7 text-caption q-ml-xs"
-                    >
-                      ({{ formataNumero(linhaIcmsVenda.unitario) }})
-                    </span>
+                    R$ {{ formataNumero(linhaIcmsVenda.valor) }}
                     <span class="text-grey-7 text-caption q-ml-xs">
                       {{ linhaIcmsVenda.suffix }}
                     </span>
@@ -533,7 +523,7 @@ watch(codnfeterceiroitem, () => carregarAnalise())
 
               <!-- Sugestão + Venda por embalagem -->
               <template v-for="v in vendasPorEmbalagem" :key="`emb-${v.codprodutoembalagem}`">
-                <q-item>
+                <q-item v-if="v.sugestao !== null">
                   <q-item-section>
                     <q-item-label class="text-grey-7">Sugestão</q-item-label>
                   </q-item-section>
