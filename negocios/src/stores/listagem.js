@@ -30,11 +30,13 @@ export const listagemStore = defineStore('listagem', {
         { label: 'PIX QR Code', value: 'm17' },
         { label: 'Cheque', value: 'm2' },
         { label: 'Vale Compras', value: 'm12' },
+        { label: 'Outros', value: 'm99' },
         { label: 'PIX Chave', value: 'cX' },
         { label: 'Entrega', value: 'cE' },
         { label: 'Fechamento', value: 'cF' },
         { label: 'Crediário', value: 'cP' },
         { label: 'Boleto', value: 'cB' },
+        { label: 'Vale da Devolução', value: 'cV' },
       ],
       integracao: ['Manual', 'Integrado'],
       codnegociostatus: [
