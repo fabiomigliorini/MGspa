@@ -320,6 +320,7 @@ watch(data, () => {
                     rowsPerPage: 0,
                   }"
                   :rows-per-page-options="[0]"
+                  hide-pagination
                   style="max-height: 60vh"
                 >
                   <!-- LINK NEGOCIO -->

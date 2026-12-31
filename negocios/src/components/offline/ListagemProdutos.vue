@@ -492,6 +492,7 @@ const linkProduto = (codproduto) => {
         virtual-scroll
         title="Itens Excluídos"
         :rows-per-page-options="[0]"
+        hide-pagination
         :columns="columns"
         selection="multiple"
       >
