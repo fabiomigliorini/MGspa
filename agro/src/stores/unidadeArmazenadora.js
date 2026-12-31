@@ -2,26 +2,18 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
 import { ref } from 'vue'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from '@components/notify'
+import { useListaRolagem } from 'src/composables/useListaRolagem'
 
 // Store do domínio unidade armazenadora (entidade única). Uma store para a tela:
 // lista + registro em edição + CRUD explícito (KISS, sem motor genérico).
 export const useUnidadeArmazenadoraStore = defineStore('unidadeArmazenadora', () => {
-  const unidades = ref([])
-  const carregando = ref(false)
+  const lista = useListaRolagem('v1/unidade-armazenadora', 'codunidadearmazenadora')
   const dialog = ref(false)
   const form = ref({})
   const salvando = ref(false)
 
   async function carregar() {
-    carregando.value = true
-    try {
-      const { data } = await api.get('v1/unidade-armazenadora', { params: { inativo: 9 } })
-      unidades.value = data.data ?? data
-    } catch (e) {
-      notifyError(e)
-    } finally {
-      carregando.value = false
-    }
+    await lista.carregar({ inativo: 9 })
   }
 
   function novo() {
@@ -72,8 +64,10 @@ export const useUnidadeArmazenadoraStore = defineStore('unidadeArmazenadora', ()
   }
 
   return {
-    unidades,
-    carregando,
+    unidades: lista.itens,
+    temMais: lista.temMaisItens,
+    carregarMais: lista.carregarMais,
+    carregando: lista.carregando,
     dialog,
     form,
     salvando,

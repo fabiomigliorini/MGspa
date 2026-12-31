@@ -3,7 +3,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
-import { api } from 'src/services/api'
+import { todasPaginas } from 'src/utils/paginas'
 import { useSafraStore } from 'src/stores/safra'
 import { useCargaStore } from 'src/stores/carga'
 import { useSincronizacaoStore } from 'src/stores/sincronizacao'
@@ -228,15 +228,15 @@ function excluirSafra() {
 }
 
 onMounted(async () => {
-  const [, { data: f }, { data: v }, { data: t }] = await Promise.all([
+  const [, f, v, t] = await Promise.all([
     store.carregarSafra(codsafra),
-    api.get('v1/fazenda'),
-    api.get('v1/variedade'),
-    api.get('v1/talhao'),
+    todasPaginas('v1/fazenda'),
+    todasPaginas('v1/variedade'),
+    todasPaginas('v1/talhao'),
   ])
-  fazendas.value = f.data ?? f
-  variedades.value = v.data ?? v
-  talhoesBase.value = t.data ?? t
+  fazendas.value = f
+  variedades.value = v
+  talhoesBase.value = t
   await store.carregarPlantios(codsafra)
   await carga.definirSafra(codsafra)
   await carga.carregarReferencias()

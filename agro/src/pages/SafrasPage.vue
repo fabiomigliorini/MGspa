@@ -9,13 +9,18 @@ import MgBotaoVoltar from '@components/MgBotaoVoltar.vue'
 
 // Lista do domínio safra — tudo vem da store do domínio.
 const store = useSafraStore()
-const { safras, dialogSafra, formSafra, salvandoSafra } = storeToRefs(store)
+const { safras, safrasForm, dialogSafra, formSafra, salvandoSafra } = storeToRefs(store)
 
 function safraAnos(s) {
   if (!s.anoplantio) return 'Sem ano'
   return s.anocolheita && s.anocolheita !== s.anoplantio
     ? `${s.anoplantio}/${s.anocolheita}`
     : `${s.anoplantio}`
+}
+
+const carregarMais = async (index, done) => {
+  await store.carregarMaisSafras()
+  done()
 }
 
 onMounted(() => store.carregarSafras())
@@ -40,34 +45,36 @@ onMounted(() => store.carregarSafras())
         </q-card-section>
       </q-card>
 
-      <div v-if="safras.length" class="row q-col-gutter-md">
-        <div v-for="s in safras" :key="s.codsafra" class="col-12 col-sm-6">
-          <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': s.inativo }">
-            <q-item
-              clickable
-              v-ripple
-              :to="{ name: 'safra-detalhe', params: { codsafra: s.codsafra } }"
-            >
-              <q-item-section avatar>
-                <IconeCultura :codcultura="s.codcultura" fallback-color="light-green-8" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-subtitle1">{{ s.safra }}</q-item-label>
-                <q-item-label caption>
-                  {{ s.Cultura?.cultura || '—' }} · {{ safraAnos(s) }}
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-icon name="chevron_right" color="grey-6" />
-              </q-item-section>
-            </q-item>
-          </q-card>
+      <q-infinite-scroll :offset="250" :disable="!store.temMaisSafras" @load="carregarMais">
+        <div v-if="safras.length" class="row q-col-gutter-md">
+          <div v-for="s in safras" :key="s.codsafra" class="col-12 col-sm-6">
+            <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': s.inativo }">
+              <q-item
+                clickable
+                v-ripple
+                :to="{ name: 'safra-detalhe', params: { codsafra: s.codsafra } }"
+              >
+                <q-item-section avatar>
+                  <IconeCultura :codcultura="s.codcultura" fallback-color="light-green-8" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-subtitle1">{{ s.safra }}</q-item-label>
+                  <q-item-label caption>
+                    {{ s.Cultura?.cultura || '—' }} · {{ safraAnos(s) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-icon name="chevron_right" color="grey-6" />
+                </q-item-section>
+              </q-item>
+            </q-card>
+          </div>
         </div>
-      </div>
 
-      <MgEmptyState v-else icon="eco">
-        Nenhuma safra. Crie a primeira com o botão <q-icon name="add" />.
-      </MgEmptyState>
+        <MgEmptyState v-else icon="eco">
+          Nenhuma safra. Crie a primeira com o botão <q-icon name="add" />.
+        </MgEmptyState>
+      </q-infinite-scroll>
 
       <q-dialog v-model="dialogSafra">
         <q-card flat style="width: 440px; max-width: 95vw">
@@ -77,7 +84,7 @@ onMounted(() => store.carregarSafras())
             }}</q-item-label>
             <q-separator inset />
             <q-card-section class="q-pt-md">
-              <SafraForm :form="formSafra" :safras="safras" />
+              <SafraForm :form="formSafra" :safras="safrasForm" />
             </q-card-section>
             <q-separator inset />
             <q-card-actions align="right">

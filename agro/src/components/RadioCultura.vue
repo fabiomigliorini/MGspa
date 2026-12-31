@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { api } from 'src/services/api'
+import { todasPaginas } from 'src/utils/paginas'
 
 // Radio de seleção de cultura mostrando o emoji de cada uma. Busca a lista de
 // culturas uma vez. Além do v-model (codcultura), emite o evento `change` com o
@@ -25,8 +25,7 @@ function selecionar(cod) {
 }
 
 onMounted(async () => {
-  const { data } = await api.get('v1/cultura')
-  culturas.value = data.data ?? data
+  culturas.value = await todasPaginas('v1/cultura')
   // q-option-group não foca sozinho: depois que os radios renderizam, foca o
   // primeiro pra ser o campo inicial do formulário.
   if (props.autofocus) {

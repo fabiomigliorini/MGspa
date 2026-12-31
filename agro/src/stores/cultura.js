@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from '@components/notify'
+import { useListaRolagem } from 'src/composables/useListaRolagem'
+import { todasPaginas } from 'src/utils/paginas'
 
 // Store do DOMÍNIO cultura. UMA store para TODAS as telas de cultura (lista,
 // detalhe, variedades, tabela de desconto) — não uma store por tela. Todas leem
@@ -23,33 +25,29 @@ const emVoo = new Map()
 
 export const useCulturaStore = defineStore('cultura', () => {
   // ======================= CULTURA (raiz) =======================
-  const culturas = ref([]) // lista (CulturasPage)
+  const listaCulturas = useListaRolagem('v1/cultura', 'codcultura')
+  const culturas = listaCulturas.itens // lista (CulturasPage)
   const cultura = ref(null) // aberta no detalhe (CulturaDetailPage)
   const resumo = ref(resumoVazio())
-  const safras = ref([])
+  const listaSafras = useListaRolagem('v1/safra', 'codsafra')
+  const safras = listaSafras.itens // safras da cultura aberta
   const formCultura = ref({}) // registro em edição
   const dialogCultura = ref(false)
   const salvandoCultura = ref(false)
 
   async function carregarCulturas() {
-    try {
-      const { data } = await api.get('v1/cultura')
-      culturas.value = data.data ?? data
-    } catch (e) {
-      notifyError(e)
-    }
+    await listaCulturas.carregar()
   }
 
   async function carregarCultura(cod) {
     try {
-      const [c, r, sf] = await Promise.all([
+      const [c, r] = await Promise.all([
         api.get(`v1/cultura/${cod}`),
         api.get(`v1/cultura/${cod}/resumo`),
-        api.get('v1/safra', { params: { codcultura: cod, sort: '-anoplantio' } }),
+        listaSafras.carregar({ codcultura: cod, sort: '-anoplantio' }),
       ])
       cultura.value = c.data.data ?? c.data
       resumo.value = r.data
-      safras.value = sf.data.data ?? sf.data
       cache.value[cod] = cultura.value // alimenta o cache do IconeCultura
     } catch (e) {
       notifyError(e)
@@ -97,18 +95,14 @@ export const useCulturaStore = defineStore('cultura', () => {
   }
 
   // ======================= VARIEDADE (filha) =======================
-  const variedades = ref([])
+  const listaVariedades = useListaRolagem('v1/variedade', 'codvariedade')
+  const variedades = listaVariedades.itens
   const formVariedade = ref({})
   const dialogVariedade = ref(false)
   const salvandoVariedade = ref(false)
 
   async function carregarVariedades(codcultura) {
-    try {
-      const { data } = await api.get('v1/variedade', { params: { codcultura } })
-      variedades.value = data.data ?? data
-    } catch (e) {
-      notifyError(e)
-    }
+    await listaVariedades.carregar({ codcultura })
   }
   function novaVariedade(codcultura) {
     formVariedade.value = { codcultura }
@@ -172,10 +166,10 @@ export const useCulturaStore = defineStore('cultura', () => {
 
   async function carregarCulturaTributos(codcultura) {
     try {
-      const { data } = await api.get('v1/cultura-tributo', {
-        params: { codcultura, sort: 'ordem' },
+      culturatributos.value = await todasPaginas('v1/cultura-tributo', {
+        codcultura,
+        sort: 'ordem',
       })
-      culturatributos.value = data.data ?? data
     } catch (e) {
       notifyError(e)
     }
@@ -183,8 +177,8 @@ export const useCulturaStore = defineStore('cultura', () => {
   async function carregarUnidadesReferencia() {
     if (unidadesReferencia.value.length) return
     try {
-      const { data } = await api.get('v1/unidade-referencia', { params: { sort: 'codigo' } })
-      unidadesReferencia.value = (data.data ?? data).map((u) => ({
+      const unidades = await todasPaginas('v1/unidade-referencia', { sort: 'codigo' })
+      unidadesReferencia.value = unidades.map((u) => ({
         value: u.codunidadereferencia,
         label: `${u.codigo} — ${u.descricao}`,
       }))
@@ -279,9 +273,13 @@ export const useCulturaStore = defineStore('cultura', () => {
   return {
     // cultura (raiz)
     culturas,
+    temMaisCulturas: listaCulturas.temMaisItens,
+    carregarMaisCulturas: listaCulturas.carregarMais,
     cultura,
     resumo,
     safras,
+    temMaisSafras: listaSafras.temMaisItens,
+    carregarMaisSafras: listaSafras.carregarMais,
     formCultura,
     dialogCultura,
     salvandoCultura,
@@ -294,6 +292,8 @@ export const useCulturaStore = defineStore('cultura', () => {
     excluirCultura,
     // variedade
     variedades,
+    temMaisVariedades: listaVariedades.temMaisItens,
+    carregarMaisVariedades: listaVariedades.carregarMais,
     formVariedade,
     dialogVariedade,
     salvandoVariedade,

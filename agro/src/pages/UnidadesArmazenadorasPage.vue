@@ -23,6 +23,11 @@ function meta(tipo) {
   return TIPOS.find((t) => t.value === tipo) || { label: tipo, icon: 'warehouse', color: 'grey-7' }
 }
 
+const carregarMais = async (index, done) => {
+  await store.carregarMais()
+  done()
+}
+
 onMounted(store.carregar)
 </script>
 
@@ -37,56 +42,58 @@ onMounted(store.carregar)
       </div>
 
       <q-card bordered flat>
-        <q-list separator>
-          <q-item v-for="u in unidades" :key="u.codunidadearmazenadora">
-            <q-item-section avatar>
-              <q-icon :name="meta(u.tipo).icon" :color="meta(u.tipo).color" size="sm" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label :class="{ 'text-strike text-grey-6': u.inativo }">
-                {{ u.unidadearmazenadora }}
-              </q-item-label>
-              <q-item-label caption>
-                {{ meta(u.tipo).label }}
-                <span v-if="u.Pessoa"> · {{ u.Pessoa.fantasia || u.Pessoa.pessoa }}</span>
-                <span v-if="u.capacidadesacas">
-                  · {{ Number(u.capacidadesacas).toLocaleString('pt-BR') }} sc</span
-                >
-              </q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <div class="row items-center no-wrap q-gutter-xs">
-                <MgInfoCriacao :registro="u" />
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  :icon="u.inativo ? 'play_arrow' : 'pause'"
-                  @click="store.alternarInativo(u)"
-                >
-                  <q-tooltip>{{ u.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  size="sm"
-                  color="grey-7"
-                  icon="edit"
-                  @click="store.editar(u)"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-              </div>
-            </q-item-section>
-          </q-item>
+        <q-infinite-scroll :offset="250" :disable="!store.temMais" @load="carregarMais">
+          <q-list separator>
+            <q-item v-for="u in unidades" :key="u.codunidadearmazenadora">
+              <q-item-section avatar>
+                <q-icon :name="meta(u.tipo).icon" :color="meta(u.tipo).color" size="sm" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label :class="{ 'text-strike text-grey-6': u.inativo }">
+                  {{ u.unidadearmazenadora }}
+                </q-item-label>
+                <q-item-label caption>
+                  {{ meta(u.tipo).label }}
+                  <span v-if="u.Pessoa"> · {{ u.Pessoa.fantasia || u.Pessoa.pessoa }}</span>
+                  <span v-if="u.capacidadesacas">
+                    · {{ Number(u.capacidadesacas).toLocaleString('pt-BR') }} sc</span
+                  >
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap q-gutter-xs">
+                  <MgInfoCriacao :registro="u" />
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    :icon="u.inativo ? 'play_arrow' : 'pause'"
+                    @click="store.alternarInativo(u)"
+                  >
+                    <q-tooltip>{{ u.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    @click="store.editar(u)"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                </div>
+              </q-item-section>
+            </q-item>
 
-          <MgEmptyState v-if="!unidades.length && !carregando" plain icon="warehouse">
-            Nenhuma unidade armazenadora cadastrada
-          </MgEmptyState>
-        </q-list>
+            <MgEmptyState v-if="!unidades.length && !carregando" plain icon="warehouse">
+              Nenhuma unidade armazenadora cadastrada
+            </MgEmptyState>
+          </q-list>
+        </q-infinite-scroll>
       </q-card>
     </div>
 

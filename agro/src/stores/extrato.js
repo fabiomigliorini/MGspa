@@ -41,8 +41,7 @@ export const useExtratoStore = defineStore('extrato', () => {
 
   // ---- GET ----
   async function carregarSafras() {
-    const { data } = await api.get('v1/safra')
-    safras.value = data.data ?? data
+    safras.value = await todasPaginas('v1/safra')
     if (!codsafra.value && safras.value.length) {
       codsafra.value = (safras.value.find((s) => !s.inativo) || safras.value[0]).codsafra
     }

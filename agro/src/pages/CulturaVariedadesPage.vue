@@ -17,6 +17,11 @@ const store = useCulturaStore()
 const { variedades, dialogVariedade, formVariedade, salvandoVariedade } = storeToRefs(store)
 const cultura = ref(null)
 
+const carregarMais = async (index, done) => {
+  await store.carregarMaisVariedades()
+  done()
+}
+
 onMounted(async () => {
   cultura.value = await store.buscar(codcultura)
   store.carregarVariedades(codcultura)
@@ -53,59 +58,65 @@ onMounted(async () => {
       </q-card>
 
       <q-card bordered flat>
-        <q-list separator>
-          <q-item v-for="v in variedades" :key="v.codvariedade" :class="{ 'bg-grey-2': v.inativo }">
-            <q-item-section avatar>
-              <q-avatar color="teal-1" text-color="teal-8" icon="spa" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label class="text-weight-medium">{{ v.variedade }}</q-item-label>
-              <q-item-label v-if="v.inativo" caption>Inativa</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <div class="row items-center no-wrap">
-                <MgInfoCriacao :registro="v" />
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="edit"
-                  @click="store.editarVariedade(v)"
-                >
-                  <q-tooltip>Editar</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  :icon="v.inativo ? 'play_arrow' : 'pause'"
-                  @click="store.inativarVariedade(v)"
-                >
-                  <q-tooltip>{{ v.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  color="grey-7"
-                  icon="delete"
-                  @click="store.excluirVariedade(v)"
-                >
-                  <q-tooltip>Excluir</q-tooltip>
-                </q-btn>
-              </div>
-            </q-item-section>
-          </q-item>
+        <q-infinite-scroll :offset="250" :disable="!store.temMaisVariedades" @load="carregarMais">
+          <q-list separator>
+            <q-item
+              v-for="v in variedades"
+              :key="v.codvariedade"
+              :class="{ 'bg-grey-2': v.inativo }"
+            >
+              <q-item-section avatar>
+                <q-avatar color="teal-1" text-color="teal-8" icon="spa" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="text-weight-medium">{{ v.variedade }}</q-item-label>
+                <q-item-label v-if="v.inativo" caption>Inativa</q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <MgInfoCriacao :registro="v" />
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    @click="store.editarVariedade(v)"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    :icon="v.inativo ? 'play_arrow' : 'pause'"
+                    @click="store.inativarVariedade(v)"
+                  >
+                    <q-tooltip>{{ v.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="delete"
+                    @click="store.excluirVariedade(v)"
+                  >
+                    <q-tooltip>Excluir</q-tooltip>
+                  </q-btn>
+                </div>
+              </q-item-section>
+            </q-item>
 
-          <MgEmptyState v-if="!variedades.length" plain icon="spa">
-            Nenhuma variedade. Use <q-icon name="add" /> para adicionar.
-          </MgEmptyState>
-        </q-list>
+            <MgEmptyState v-if="!variedades.length" plain icon="spa">
+              Nenhuma variedade. Use <q-icon name="add" /> para adicionar.
+            </MgEmptyState>
+          </q-list>
+        </q-infinite-scroll>
       </q-card>
 
       <q-dialog v-model="dialogVariedade">

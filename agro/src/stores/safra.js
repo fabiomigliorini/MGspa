@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from '@components/notify'
+import { useListaRolagem } from 'src/composables/useListaRolagem'
 import { todasPaginas } from 'src/utils/paginas'
 
 // Store do DOMÍNIO safra. UMA store para TODAS as telas de safra (lista e
@@ -19,7 +20,9 @@ import { todasPaginas } from 'src/utils/paginas'
 // (ContratosSafra) e as listas de referência (fazendas/variedades/talhões).
 export const useSafraStore = defineStore('safra', () => {
   // ======================= SAFRA (raiz) =======================
-  const safras = ref([]) // lista (SafrasPage)
+  const listaSafras = useListaRolagem('v1/safra', 'codsafra')
+  const safras = listaSafras.itens // lista (SafrasPage)
+  const safrasForm = ref([]) // todas, para o form sugerir o ano e copiar os talhões
   const safra = ref(null) // aberta no detalhe (SafraDetailPage)
   const comercial = ref(null) // KPIs comerciais (contratos da safra), via backend
   const formSafra = ref({}) // registro em edição
@@ -27,12 +30,7 @@ export const useSafraStore = defineStore('safra', () => {
   const salvandoSafra = ref(false)
 
   async function carregarSafras() {
-    try {
-      const { data } = await api.get('v1/safra')
-      safras.value = data.data ?? data
-    } catch (e) {
-      notifyError(e)
-    }
+    await listaSafras.carregar()
   }
 
   async function carregarSafra(cod) {
@@ -55,9 +53,16 @@ export const useSafraStore = defineStore('safra', () => {
     }
   }
 
-  function novaSafra(defaults = {}) {
+  async function novaSafra(defaults = {}) {
     formSafra.value = { ...defaults }
+    safrasForm.value = safras.value
     dialogSafra.value = true
+    if (!listaSafras.temMaisItens.value) return
+    try {
+      safrasForm.value = await todasPaginas('v1/safra')
+    } catch (e) {
+      notifyError(e)
+    }
   }
   function editarSafra(s) {
     formSafra.value = { ...s }
@@ -210,6 +215,9 @@ export const useSafraStore = defineStore('safra', () => {
   return {
     // safra (raiz)
     safras,
+    temMaisSafras: listaSafras.temMaisItens,
+    carregarMaisSafras: listaSafras.carregarMais,
+    safrasForm,
     safra,
     comercial,
     formSafra,

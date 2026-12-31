@@ -1,9 +1,9 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from 'src/services/api'
+import { useListaRolagem } from 'src/composables/useListaRolagem'
 import { useCadastro } from 'src/composables/useCadastro'
-import { notifyError } from '@components/notify'
 import ContratoForm from 'components/ContratoForm.vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { hoje } from '@components/utils/datas'
@@ -21,8 +21,12 @@ const emit = defineEmits(['changed'])
 
 const router = useRouter()
 const cad = useCadastro('contrato', 'codcontrato', 'Contrato')
-const contratos = ref([])
-const carregando = ref(false)
+const {
+  itens: contratos,
+  temMaisItens: temMaisContratos,
+  carregar: carregarContratos,
+  carregarMais: carregarMaisContratos,
+} = useListaRolagem('v1/contrato', 'codcontrato')
 
 const corTipo = { FIXO: 'green-7', FIXAR: 'orange-8', BARTER: 'deep-purple-6' }
 
@@ -42,15 +46,12 @@ function progresso(c) {
 
 async function recarregar() {
   if (!props.online) return
-  carregando.value = true
-  try {
-    const { data } = await api.get('v1/contrato', { params: { codsafra: props.codsafra } })
-    contratos.value = data.data ?? data
-  } catch (e) {
-    notifyError(e)
-  } finally {
-    carregando.value = false
-  }
+  await carregarContratos({ codsafra: props.codsafra })
+}
+
+// O fim da lista apareceu. Não devolve nada: com `false` o v-intersection para de observar
+function fimDaLista(entrada) {
+  if (entrada.isIntersecting) carregarMaisContratos()
 }
 
 async function novo() {
@@ -177,6 +178,13 @@ onMounted(() => {
           </q-item>
         </q-card>
       </div>
+      <!-- a lista fica no meio da página: busca mais quando o fim dela aparece -->
+      <div
+        v-if="temMaisContratos"
+        :key="contratos.length"
+        class="col-12"
+        v-intersection="fimDaLista"
+      />
     </div>
 
     <MgEmptyState v-else icon="description">

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from '@components/notify'
+import { todasPaginas } from 'src/utils/paginas'
 
 // Store do DOMÍNIO classificação: os parâmetros de classificação POR CULTURA.
 // Cada parâmetro carrega a fórmula inteira (metodo/reduzbase/ordem/tolerância/
@@ -20,8 +21,7 @@ export const useClassificacaoStore = defineStore('classificacao', () => {
     try {
       const params = { sort: 'codcultura,ordem' }
       if (codcultura) params.codcultura = codcultura
-      const { data } = await api.get('v1/parametro-classificacao', { params })
-      parametros.value = data.data ?? data
+      parametros.value = await todasPaginas('v1/parametro-classificacao', params)
     } catch (e) {
       notifyError(e)
     }

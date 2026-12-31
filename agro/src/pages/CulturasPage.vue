@@ -20,6 +20,11 @@ const opcoesCiclo = [
   { label: 'Vira o ano (ex.: soja)', value: 2 },
 ]
 
+const carregarMais = async (index, done) => {
+  await store.carregarMaisCulturas()
+  done()
+}
+
 onMounted(() => store.carregarCulturas())
 </script>
 
@@ -50,34 +55,36 @@ onMounted(() => store.carregarCulturas())
         </q-card-section>
       </q-card>
 
-      <div v-if="culturas.length" class="row q-col-gutter-md">
-        <div v-for="c in culturas" :key="c.codcultura" class="col-12 col-sm-6 col-md-4">
-          <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': c.inativo }">
-            <q-item
-              clickable
-              v-ripple
-              :to="{ name: 'cultura-detalhe', params: { codcultura: c.codcultura } }"
-            >
-              <q-item-section avatar>
-                <q-avatar v-if="c.icone" color="light-green-1">
-                  <span style="font-size: 26px">{{ c.icone }}</span>
-                </q-avatar>
-                <q-avatar v-else color="light-green-7" text-color="white" icon="grain" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-subtitle1">{{ c.cultura }}</q-item-label>
-                <q-item-label caption>{{ Number(c.pesosaca) }} kg por saca</q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-icon name="chevron_right" color="grey-6" />
-              </q-item-section>
-            </q-item>
-            <q-badge v-if="c.inativo" color="grey-6" label="Inativo" class="q-ma-sm" />
-          </q-card>
+      <q-infinite-scroll :offset="250" :disable="!store.temMaisCulturas" @load="carregarMais">
+        <div v-if="culturas.length" class="row q-col-gutter-md">
+          <div v-for="c in culturas" :key="c.codcultura" class="col-12 col-sm-6 col-md-4">
+            <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': c.inativo }">
+              <q-item
+                clickable
+                v-ripple
+                :to="{ name: 'cultura-detalhe', params: { codcultura: c.codcultura } }"
+              >
+                <q-item-section avatar>
+                  <q-avatar v-if="c.icone" color="light-green-1">
+                    <span style="font-size: 26px">{{ c.icone }}</span>
+                  </q-avatar>
+                  <q-avatar v-else color="light-green-7" text-color="white" icon="grain" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-subtitle1">{{ c.cultura }}</q-item-label>
+                  <q-item-label caption>{{ Number(c.pesosaca) }} kg por saca</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-icon name="chevron_right" color="grey-6" />
+                </q-item-section>
+              </q-item>
+              <q-badge v-if="c.inativo" color="grey-6" label="Inativo" class="q-ma-sm" />
+            </q-card>
+          </div>
         </div>
-      </div>
 
-      <MgEmptyState v-else icon="grass">Nenhuma cultura cadastrada.</MgEmptyState>
+        <MgEmptyState v-else icon="grass">Nenhuma cultura cadastrada.</MgEmptyState>
+      </q-infinite-scroll>
 
       <q-dialog v-model="dialogCultura">
         <q-card flat style="width: 440px; max-width: 95vw">

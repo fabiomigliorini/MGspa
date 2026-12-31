@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import { Dialog } from 'quasar'
 import { api } from 'src/services/api'
 import { notifySuccess, notifyError } from '@components/notify'
+import { useListaRolagem } from 'src/composables/useListaRolagem'
+import { todasPaginas } from 'src/utils/paginas'
 import { corTalhao, sugerirCor } from 'src/utils/coresTalhao'
 
 // Store do DOMÍNIO fazenda. UMA store para TODAS as telas de fazenda (lista e
@@ -23,7 +25,8 @@ const resumoVazio = () => ({
 
 export const useFazendaStore = defineStore('fazenda', () => {
   // ======================= FAZENDA (raiz) =======================
-  const fazendas = ref([]) // lista (FazendasPage)
+  const listaFazendas = useListaRolagem('v1/fazenda', 'codfazenda')
+  const fazendas = listaFazendas.itens // lista (FazendasPage)
   const fazenda = ref(null) // aberta no detalhe (FazendaDetailPage)
   const resumo = ref(resumoVazio())
   const formFazenda = ref({}) // registro em edição
@@ -38,12 +41,8 @@ export const useFazendaStore = defineStore('fazenda', () => {
 
   async function carregarFazendas() {
     try {
-      const [{ data: fz }, { data: tlh }] = await Promise.all([
-        api.get('v1/fazenda'),
-        api.get('v1/talhao'),
-      ])
-      fazendas.value = fz.data ?? fz
-      todosTalhoes.value = tlh.data ?? tlh
+      const [, tlh] = await Promise.all([listaFazendas.carregar(), todasPaginas('v1/talhao')])
+      todosTalhoes.value = tlh
     } catch (e) {
       notifyError(e)
     }
@@ -119,8 +118,8 @@ export const useFazendaStore = defineStore('fazenda', () => {
 
   async function carregarTalhoes(codfazenda) {
     try {
-      const { data } = await api.get('v1/talhao', { params: { codfazenda } })
-      talhoes.value = data.data ?? data
+      // Todas as páginas: a mesma lista desenha o mapa da fazenda.
+      talhoes.value = await todasPaginas('v1/talhao', { codfazenda })
     } catch (e) {
       notifyError(e)
     }
@@ -212,6 +211,8 @@ export const useFazendaStore = defineStore('fazenda', () => {
   return {
     // fazenda (raiz)
     fazendas,
+    temMaisFazendas: listaFazendas.temMaisItens,
+    carregarMaisFazendas: listaFazendas.carregarMais,
     fazenda,
     resumo,
     formFazenda,

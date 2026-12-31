@@ -28,6 +28,11 @@ function irParaFazenda(codtalhao) {
   if (t) router.push({ name: 'fazenda-detalhe', params: { codfazenda: t.codfazenda } })
 }
 
+const carregarMais = async (index, done) => {
+  await store.carregarMaisFazendas()
+  done()
+}
+
 onMounted(() => store.carregarFazendas())
 </script>
 
@@ -50,44 +55,50 @@ onMounted(() => store.carregarFazendas())
         </q-card-section>
       </q-card>
 
-      <div v-if="fazendas.length" class="row q-col-gutter-md">
-        <div v-for="f in fazendas" :key="f.codfazenda" class="col-12 col-sm-6 col-md-4">
-          <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': f.inativo }">
-            <q-item
-              clickable
-              v-ripple
-              :to="{ name: 'fazenda-detalhe', params: { codfazenda: f.codfazenda } }"
-            >
-              <q-item-section avatar>
-                <q-avatar color="green-7" text-color="white" icon="agriculture" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-subtitle1">{{ f.fazenda }}</q-item-label>
-                <q-item-label caption>{{ fmt(f.areatotal) }} ha</q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-icon name="chevron_right" color="grey-6" />
-              </q-item-section>
-            </q-item>
-            <q-badge v-if="f.inativo" color="grey-6" label="Inativo" class="q-ma-sm" />
-            <!-- Mini-mapa dos talhões desta fazenda -->
-            <MapaTalhoes
-              v-if="store.talhoesDaFazenda(f.codfazenda).length"
-              :talhoes="store.talhoesDaFazenda(f.codfazenda)"
-              height="180px"
-              @select="irParaFazenda"
-            />
-            <div v-else class="flex flex-center bg-grey-3 text-grey-6 column" style="height: 180px">
-              <q-icon name="map" size="md" />
-              <div class="text-caption q-mt-xs">Sem mapa</div>
-            </div>
-          </q-card>
+      <q-infinite-scroll :offset="250" :disable="!store.temMaisFazendas" @load="carregarMais">
+        <div v-if="fazendas.length" class="row q-col-gutter-md">
+          <div v-for="f in fazendas" :key="f.codfazenda" class="col-12 col-sm-6 col-md-4">
+            <q-card flat bordered class="overflow-hidden" :class="{ 'bg-grey-2': f.inativo }">
+              <q-item
+                clickable
+                v-ripple
+                :to="{ name: 'fazenda-detalhe', params: { codfazenda: f.codfazenda } }"
+              >
+                <q-item-section avatar>
+                  <q-avatar color="green-7" text-color="white" icon="agriculture" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-subtitle1">{{ f.fazenda }}</q-item-label>
+                  <q-item-label caption>{{ fmt(f.areatotal) }} ha</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-icon name="chevron_right" color="grey-6" />
+                </q-item-section>
+              </q-item>
+              <q-badge v-if="f.inativo" color="grey-6" label="Inativo" class="q-ma-sm" />
+              <!-- Mini-mapa dos talhões desta fazenda -->
+              <MapaTalhoes
+                v-if="store.talhoesDaFazenda(f.codfazenda).length"
+                :talhoes="store.talhoesDaFazenda(f.codfazenda)"
+                height="180px"
+                @select="irParaFazenda"
+              />
+              <div
+                v-else
+                class="flex flex-center bg-grey-3 text-grey-6 column"
+                style="height: 180px"
+              >
+                <q-icon name="map" size="md" />
+                <div class="text-caption q-mt-xs">Sem mapa</div>
+              </div>
+            </q-card>
+          </div>
         </div>
-      </div>
 
-      <MgEmptyState v-else icon="agriculture">
-        Nenhuma fazenda cadastrada. Use o botão <q-icon name="add" /> para adicionar.
-      </MgEmptyState>
+        <MgEmptyState v-else icon="agriculture">
+          Nenhuma fazenda cadastrada. Use o botão <q-icon name="add" /> para adicionar.
+        </MgEmptyState>
+      </q-infinite-scroll>
 
       <q-dialog v-model="dialogFazenda">
         <q-card flat style="width: 440px; max-width: 95vw">

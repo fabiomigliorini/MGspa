@@ -85,6 +85,11 @@ function excluirCultura() {
   })
 }
 
+// O fim da lista apareceu. Não devolve nada: com `false` o v-intersection para de observar
+function fimDaLista(entrada) {
+  if (entrada.isIntersecting) store.carregarMaisSafras()
+}
+
 onMounted(() => store.carregarCultura(codcultura))
 </script>
 
@@ -214,6 +219,8 @@ onMounted(() => store.carregarCultura(codcultura))
             Nenhuma safra desta cultura ainda.
           </MgEmptyState>
         </q-list>
+        <!-- a lista fica no meio da página: busca mais quando o fim dela aparece -->
+        <div v-if="store.temMaisSafras" :key="safras.length" v-intersection="fimDaLista" />
       </q-card>
 
       <!-- Tributos / descontos fiscais (FETHAB, SENAR, ...) -->
