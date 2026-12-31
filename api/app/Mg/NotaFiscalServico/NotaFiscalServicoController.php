@@ -26,7 +26,7 @@ class NotaFiscalServicoController extends Controller
             ->orderByDesc('codnotafiscalservico');
 
         return NotaFiscalServicoResource::collection(
-            $query->paginate($request->get('per_page', 20))
+            $query->simplePaginate($request->get('per_page', 20))
         );
     }
 

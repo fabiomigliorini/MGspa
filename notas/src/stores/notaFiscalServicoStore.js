@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { Notify } from 'quasar'
 import notaFiscalServicoService from '../services/notaFiscalServicoService'
 import { hoje, inicioMes } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
 
 // Nota fiscal de servico (NFS-e Nacional, TASK-279). Uma store para o dominio inteiro:
 // a lista, a nota aberta no detalhe e o formulario de criar/editar.
@@ -22,6 +23,9 @@ function mensagemErro(error, fallback) {
   return error?.response?.data?.message || error?.message || fallback
 }
 
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
+
 export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
   persist: {
     pick: ['filters'],
@@ -35,7 +39,6 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
       perPage: 50,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: filtrosVazios(),
     initialLoadDone: false,
@@ -86,7 +89,9 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
     // ==================== LISTA ====================
 
     async fetchNotas(reset = false) {
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) return
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) return
+
+      const id = ++pedido
 
       if (reset) {
         this.notas = []
@@ -101,21 +106,20 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
           page: this.pagination.page,
           per_page: this.pagination.perPage,
         })
+        if (id !== pedido) return
+
         const novas = response.data || []
         if (reset) {
           this.notas = novas
         } else {
           this.notas.push(...novas)
         }
-        this.pagination.total = response.meta?.total ?? this.notas.length
-        this.pagination.hasMore = response.meta
-          ? response.meta.current_page < response.meta.last_page
-          : false
+        this.pagination.hasMore = temMais(response)
         if (this.pagination.hasMore) this.pagination.page++
         this.initialLoadDone = true
         return response
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -156,7 +160,6 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
         this.notas[index] = { ...nota }
       } else {
         this.notas.unshift({ ...nota })
-        this.pagination.total++
       }
     },
 
@@ -164,7 +167,6 @@ export const useNotaFiscalServicoStore = defineStore('notaFiscalServico', {
       const index = this.notas.findIndex((n) => n.codnotafiscalservico === codnotafiscalservico)
       if (index !== -1) {
         this.notas.splice(index, 1)
-        this.pagination.total--
       }
       if (this.nota?.codnotafiscalservico === codnotafiscalservico) this.nota = null
     },
