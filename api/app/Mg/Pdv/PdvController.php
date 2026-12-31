@@ -43,7 +43,8 @@ class PdvController
         if ($filiais === []) {
             abort(403, 'Só Administrador ou Gerente!');
         }
-        $query = Pdv::with(['EstoqueLocal.Filial', 'Setor', 'Portador', 'UltimaLocalizacao'])->orderBy('criacao', 'desc');
+        $query = Pdv::with(['EstoqueLocal.Filial', 'Setor.UnidadeNegocio.Filial', 'Portador', 'UltimaLocalizacao'])
+            ->orderBy('criacao', 'desc');
         if ($filiais !== null) {
             $query->whereHas('Setor.UnidadeNegocio', fn ($q) => $q->whereIn('codfilial', $filiais));
         }
@@ -51,7 +52,12 @@ class PdvController
             $query->where('apelido', 'ilike', "%{$request->apelido}%");
         }
         if ($request->codfilial) {
-            $query->whereHas('EstoqueLocal', fn ($q) => $q->where('codfilial', $request->codfilial));
+            // a mesma do Pdv::filialDispositivo: a do local em quem faz negocio, a do setor nos outros (TASK-400)
+            $daFilial = fn ($q) => $q->where('codfilial', $request->codfilial);
+            $query->where(fn ($q) => $q
+                ->where(fn ($p) => $p->whereRaw('(pdv or quiosque)')->whereHas('EstoqueLocal', $daFilial))
+                ->orWhere(fn ($p) => $p->whereRaw('not (pdv or quiosque)')
+                    ->whereHas('Setor.UnidadeNegocio', $daFilial)));
         }
         // sem status, so' os ativos
         match ($request->status) {
@@ -269,6 +275,7 @@ class PdvController
     public function putNegocio(Request $request)
     {
         $pdv = $request->attributes->get('pdv');
+        PdvService::exigirSoOrcamento($pdv, $request->negocio);
         DB::beginTransaction();
         $negocio = PdvNegocioService::negocio($request->negocio, $pdv);
         DB::commit();
@@ -286,6 +293,7 @@ class PdvController
         ]);
         $pdv = $request->attributes->get('pdv');
         $negocio = Negocio::findOrFail($codnegocio);
+        PdvService::exigirOrcamentoProprio($pdv, $negocio);
         DB::beginTransaction();
         $negocio = PdvNegocioService::cancelar($negocio, $pdv, $request->justificativa);
         DB::commit();
@@ -557,7 +565,8 @@ class PdvController
         // a filial fiscal do dispositivo e' a do local de estoque (TASK-257): trocar o local pode
         // trocar a filial. Sem carregar a relacao, que ficaria com o local antigo na resposta
         $atual = EstoqueLocal::find($pdv->codestoquelocal)?->codfilial;
-        $codfilial = EstoqueLocal::findOrFail($dados['codestoquelocal'])->codfilial;
+        // o que nao faz negocio pode nao ter local (TASK-400)
+        $codfilial = EstoqueLocal::find($dados['codestoquelocal'] ?? null)?->codfilial;
         // quem manda e' o gerente da filial da unidade do setor (TASK-292): o xerox da Centro vai
         // para a FDF (local) e continua com o gerente da Centro
         $gerencialAtual = PdvService::filialGerencial($pdv);
@@ -577,21 +586,15 @@ class PdvController
         } else {
             abort(403, 'Só Administrador, Gerente da filial ou o próprio dispositivo!');
         }
-        // habilitar para o ponto (TASK-313) e para o totem de senhas (TASK-323): so' Administrador;
-        // mandar o valor que ja' tem passa
-        if (
-            array_key_exists('ponto', $dados)
-            && (bool) $dados['ponto'] !== (bool) $pdv->ponto
-            && !Autorizador::pode([])
-        ) {
-            abort(403, 'Só Administrador habilita o dispositivo para o ponto!');
-        }
-        if (
-            array_key_exists('totem', $dados)
-            && (bool) $dados['totem'] !== (bool) $pdv->totem
-            && !Autorizador::pode([])
-        ) {
-            abort(403, 'Só Administrador habilita o dispositivo como totem de senhas!');
+        // as funcoes (TASK-400): so' Administrador; mandar o valor que ja' tem passa
+        foreach (PdvService::FUNCOES as $funcao => $nome) {
+            if (
+                array_key_exists($funcao, $dados)
+                && (bool) $dados[$funcao] !== (bool) $pdv->$funcao
+                && !Autorizador::pode([])
+            ) {
+                abort(403, "Só Administrador altera a função {$nome} do dispositivo!");
+            }
         }
 
         $pdv = PdvService::update($pdv, $dados);

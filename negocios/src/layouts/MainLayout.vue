@@ -8,17 +8,24 @@ import MgPageTitle from '@components/MgPageTitle.vue'
 import BtnSincronizacao from 'components/offline/BtnSincronizacao.vue'
 import UsuarioConectado from 'components/UsuarioConectado.vue'
 import { sincronizacaoStore } from 'stores/sincronizacao'
+import { rotaPermitida } from 'src/utils/dispositivo'
 
 const route = useRoute()
 const sSinc = sincronizacaoStore()
 
 // Agrupado pelo setor que usa (TASK-338). O grupo Totem só mostra o que o Administrador
-// habilitou no cadastro do dispositivo; sem nenhum, o MgAppsMenu esconde o grupo
-const menuGroups = computed(() => [
+// habilitou no cadastro do dispositivo; sem nenhum, o MgAppsMenu esconde o grupo. Quem não é PDV
+// só vê o que o aparelho abre (TASK-400)
+const grupos = computed(() => [
   {
     label: 'Caixa',
     items: [
-      { label: 'PDV', icon: 'point_of_sale', color: 'secondary', to: '/' },
+      {
+        label: sSinc.vende ? 'PDV' : 'Orçamento',
+        icon: 'point_of_sale',
+        color: 'secondary',
+        to: '/',
+      },
       { label: 'Pagamentos', icon: 'payments', color: 'indigo', to: '/pagamento' },
       { label: 'Meu Caixa', icon: 'savings', color: 'green-8', to: '/caixa' },
       { label: 'Listagem de Negócios', icon: 'list', color: 'blue-8', to: '/listagem' },
@@ -99,6 +106,16 @@ const menuGroups = computed(() => [
   },
 ])
 
+const menuGroups = computed(() =>
+  grupos.value.map((grupo) => ({
+    ...grupo,
+    items: grupo.items.map((item) => ({
+      ...item,
+      hide: item.hide || !rotaPermitida(item.to, sSinc),
+    })),
+  })),
+)
+
 const leftDrawerOpen = ref(false)
 const rightDrawerOpen = ref(false)
 
@@ -128,8 +145,8 @@ const voltar = computed(() => {
         <!-- TITULO -->
         <MgPageTitle app-name="Negócios" home-route="/" />
 
-        <!-- SINCRONIZACAO: em todas as telas -->
-        <btn-sincronizacao />
+        <!-- SINCRONIZACAO: em todas as telas, de quem faz negócio (TASK-400) -->
+        <btn-sincronizacao v-if="sSinc.fazNegocio" />
 
         <!-- USUARIO  -->
         <usuario-conectado />

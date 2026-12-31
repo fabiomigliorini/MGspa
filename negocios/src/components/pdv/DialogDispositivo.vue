@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { dispositivoStore } from 'stores/dispositivo'
+import { FUNCOES, funcoesDispositivo } from 'src/utils/dispositivo'
 import MgInput from '@components/MgInput.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
+import MgSelect from '@components/MgSelect.vue'
 import MgSelectSetor from '@components/MgSelectSetor.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import MgSelectEstoqueLocal from '@components/MgSelectEstoqueLocal.vue'
@@ -12,11 +14,13 @@ import MgSelectImpressora from '@components/MgSelectImpressora.vue'
 import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
 
 // Editar o dispositivo (TASK-46): um formulário só, numa tela, agrupado por contexto — o
-// dispositivo (apelido, observações), os negócios (local de estoque, setor, natureza,
-// impressora), o pagamento (gaveta de dinheiro, maquineta e PIX pré-selecionados) e o
+// dispositivo (apelido, observações, funções, setor, impressora), os negócios (local de estoque,
+// natureza), o pagamento (gaveta de dinheiro, maquineta e PIX pré-selecionados) e o
 // monitoramento. A filial não aparece: é a do local de estoque.
-// Administrador ou Gerente da filial alteram tudo, menos o ponto, que só o Administrador habilita
-// (TASK-313); no próprio PDV o usuário altera só os padrões
+// Cada função mostra só o que usa (TASK-400); o que some continua gravado, e volta se a função
+// voltar.
+// Administrador ou Gerente da filial alteram tudo, menos as funções, que são só do
+// Administrador; no próprio PDV o usuário altera só os padrões
 // dos negócios (local de estoque da mesma filial, natureza, impressora, maquineta e PIX), o resto
 // fica desabilitado. O servidor recusa o que ele não pode.
 const props = defineProps({
@@ -34,8 +38,14 @@ const codfilial = ref(null)
 const gavetaFilial = ref(null)
 
 const cadastro = computed(() => !!sDispositivo.pode.cadastro)
-// habilitar para o ponto: só o Administrador (TASK-313)
+// marcar as funções: só o Administrador (TASK-400)
 const administrador = computed(() => !!sDispositivo.pode.ativar)
+
+const tem = (funcao) => !!model.value.funcoes?.includes(funcao)
+const vende = computed(() => tem('pdv'))
+const fazNegocio = computed(() => vende.value || tem('quiosque'))
+// o POS imprime a senha nele mesmo
+const usaImpressora = computed(() => fazNegocio.value || tem('totem'))
 const obrigatorio = (val) => !!val || 'Obrigatório'
 
 watch(
@@ -59,8 +69,7 @@ watch(
       monitoramento: props.pdv.monitoramento,
       minutosesquecido: props.pdv.minutosesquecido,
       observacoes: props.pdv.observacoes,
-      ponto: !!props.pdv.ponto,
-      totem: !!props.pdv.totem,
+      funcoes: funcoesDispositivo(props.pdv).map((f) => f.value),
     }
   },
 )
@@ -84,7 +93,9 @@ const avisoGaveta = computed(() => {
 })
 
 async function salvar() {
-  if (await sDispositivo.salvar(model.value)) {
+  const { funcoes, ...dados } = model.value
+  FUNCOES.forEach((f) => (dados[f.value] = funcoes.includes(f.value)))
+  if (await sDispositivo.salvar(dados)) {
     emit('update:modelValue', false)
   }
 }
@@ -118,21 +129,14 @@ async function salvar() {
               />
             </div>
             <div v-if="administrador" class="col-12">
-              <q-toggle v-model="model.ponto" label="Habilitado para bater o ponto" />
-            </div>
-            <div v-if="administrador" class="col-12">
-              <q-toggle v-model="model.totem" label="Totem de senhas do atendimento" />
-            </div>
-
-            <div class="col-12 text-subtitle2 text-grey-8">Negócios</div>
-            <div class="col-12 col-sm-6">
-              <MgSelectEstoqueLocal
-                v-model="model.codestoquelocal"
-                :codfilial="cadastro ? null : pdv.codfilial"
-                :autofocus="!cadastro"
-                :rules="[obrigatorio]"
-                hide-bottom-space
-                @select="trocarEstoque"
+              <MgSelect
+                v-model="model.funcoes"
+                label="Funções"
+                :options="FUNCOES"
+                multiple
+                use-chips
+                emit-value
+                map-options
               />
             </div>
             <div class="col-12 col-sm-6">
@@ -143,19 +147,31 @@ async function salvar() {
                 :disable="!cadastro"
               />
             </div>
-            <div class="col-12 col-sm-6">
+            <div v-if="usaImpressora" class="col-12 col-sm-6">
+              <MgSelectImpressora v-model="model.codimpressora" clearable />
+            </div>
+
+            <div v-if="fazNegocio" class="col-12 text-subtitle2 text-grey-8">Negócios</div>
+            <div v-if="fazNegocio" class="col-12 col-sm-6">
+              <MgSelectEstoqueLocal
+                v-model="model.codestoquelocal"
+                :codfilial="cadastro ? null : pdv.codfilial"
+                :autofocus="!cadastro"
+                :rules="[obrigatorio]"
+                hide-bottom-space
+                @select="trocarEstoque"
+              />
+            </div>
+            <div v-if="fazNegocio" class="col-12 col-sm-6">
               <MgSelectNaturezaOperacao
                 v-model="model.codnaturezaoperacao"
                 :rules="[obrigatorio]"
                 hide-bottom-space
               />
             </div>
-            <div class="col-12 col-sm-6">
-              <MgSelectImpressora v-model="model.codimpressora" clearable />
-            </div>
 
-            <div class="col-12 text-subtitle2 text-grey-8">Pagamento</div>
-            <div class="col-12">
+            <div v-if="vende" class="col-12 text-subtitle2 text-grey-8">Pagamento</div>
+            <div v-if="vende" class="col-12">
               <MgSelectPortador
                 v-model="model.codportador"
                 label="Portador da gaveta de dinheiro"
@@ -170,7 +186,7 @@ async function salvar() {
                 <template #prepend><q-icon name="mdi-cash" color="green-8" /></template>
               </MgSelectPortador>
             </div>
-            <div class="col-12 col-sm-6">
+            <div v-if="vende" class="col-12 col-sm-6">
               <MgSelectMaquineta
                 v-model="model.codmaquineta"
                 label="Maquineta padrão"
@@ -179,13 +195,13 @@ async function salvar() {
                 clearable
               />
             </div>
-            <div class="col-12 col-sm-6">
+            <div v-if="vende" class="col-12 col-sm-6">
               <MgSelectPortador v-model="model.codportadorpix" label="PIX padrão" pix clearable />
             </div>
 
             <!-- livro de ocorrências (TASK-205): sem data, o PDV não é monitorado -->
-            <div class="col-12 text-subtitle2 text-grey-8">Monitoramento</div>
-            <div class="col-12 col-sm-6">
+            <div v-if="vende" class="col-12 text-subtitle2 text-grey-8">Monitoramento</div>
+            <div v-if="vende" class="col-12 col-sm-6">
               <MgInputData
                 v-model="model.monitoramento"
                 label="Monitorar a partir de"
@@ -193,7 +209,7 @@ async function salvar() {
                 :disable="!cadastro"
               />
             </div>
-            <div class="col-12 col-sm-6">
+            <div v-if="vende" class="col-12 col-sm-6">
               <MgInputValor
                 v-model="model.minutosesquecido"
                 label="Minutos até o negócio esquecido"

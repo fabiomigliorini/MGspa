@@ -126,7 +126,7 @@ onMounted(async () => {
 
   <q-item-label header>
     Últimos
-    <q-btn to="/listagem" icon="checklist_rtl" flat dense color="primary">
+    <q-btn v-if="sSinc.vende" to="/listagem" icon="checklist_rtl" flat dense color="primary">
       <q-tooltip class="bg-accent"> Listagem </q-tooltip>
     </q-btn>
     <q-btn icon="launch" flat dense color="primary" @click="abrirNegocio()">

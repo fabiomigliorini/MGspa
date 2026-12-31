@@ -58,8 +58,9 @@ class NegocioComandaService
         // mesma unidade de negocio (TASK-292): a comanda vai para a filial e o local de quem le
         static::validarUnidade($negocio, $negocioComanda);
 
-        // verifica se tem item pra "puxar" (o excluido continua na tabela, inativo)
-        if ($negocioComanda->NegocioProdutoBarras()->whereNull('inativo')->count() == 0) {
+        // verifica se tem item ou vale compras pra "puxar" (o excluido continua na tabela, inativo)
+        $vales = $negocioComanda->NegocioValeS()->whereNull('inativo')->get();
+        if ($vales->isEmpty() && $negocioComanda->NegocioProdutoBarras()->whereNull('inativo')->count() == 0) {
             throw new \Exception("Comanda não tem nenhum item!", 1);
         }
 
@@ -69,9 +70,9 @@ class NegocioComandaService
         // resolve cliente, vendedor e observacoes divergentes entre os dois
         $merge = static::resolverMerge($negocio, $negocioComanda, $escolhas);
 
-        // se o negocio "destino" não tem nenhum item, "inverte" os papeis
+        // se o negocio "destino" não tem nenhum item nem vale, "inverte" os papeis
         // a "comanda" vira o negocio "destino"
-        if ($negocio->NegocioProdutoBarras()->count() == 0) {
+        if ($negocio->NegocioProdutoBarras()->count() == 0 && $negocio->NegocioValeS()->count() == 0) {
             // puxa pro usuario, e para o local e a filial de quem le (TASK-292): o caixa recebe no
             // dinheiro, na maquineta e no PIX dele. O setor fica o da comanda
             $negocioComanda->update(array_merge($merge, [
@@ -81,6 +82,14 @@ class NegocioComandaService
                 'codfilial' => $negocio->codfilial,
             ]));
             return $negocioComanda->fresh();
+        }
+
+        // o vale vira titulo de credito no fechamento: so' em natureza com financeiro, e so' o PDV
+        // soma o vale no total (TASK-400)
+        if ($vales->isNotEmpty() && ($codpdv == null || !$negocio->NaturezaOperacao->financeiro)) {
+            throw new \Exception($codpdv == null
+                ? "Comanda com vale compras só pode ser lida no PDV!"
+                : "A comanda tem vale compras e a natureza deste negócio não gera financeiro!", 1);
         }
 
         // aplica no destino o cliente, vendedor e observacoes resolvidos
@@ -103,6 +112,21 @@ class NegocioComandaService
                 $negocio->valoroutras += $pbComanda->valoroutras;
                 $negocio->valortotal += $pbComanda->valortotal;
             }
+        }
+        // duplica os vales da comanda pro destino, com os itens de cada um (TASK-400)
+        foreach ($vales as $valeComanda) {
+            $vale = $valeComanda->replicate(['codtitulo']);
+            $vale->codnegocio = $negocio->codnegocio;
+            $vale->uuid = Str::uuid();
+            $vale->save();
+            foreach ($valeComanda->NegocioValeProdutoBarraS()->whereNull('inativo')->get() as $itemComanda) {
+                $item = $itemComanda->replicate();
+                $item->codnegociovale = $vale->codnegociovale;
+                $item->uuid = Str::uuid();
+                $item->save();
+            }
+            $negocio->valorvales += $valeComanda->valorvale;
+            $negocio->valordesconto += $valeComanda->valordesconto;
         }
         $negocio->save();
         if ($codpdv != null) {

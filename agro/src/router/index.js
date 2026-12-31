@@ -11,10 +11,10 @@ import { useAuthStore } from '@components/auth/authStore'
 import { useDispositivoStore } from 'src/stores/dispositivo'
 
 // Pátio de cargas sem login (TASK-383): a rota com `meta.dispositivo` abre sem login só num
-// aparelho cadastrado e ativo (o mesmo cadastro de dispositivo do PDV do negocios); sem isso, vai
-// para o Meu Dispositivo. Com login, valem as permissões da rota. O aparelho ativo abre o app
-// direto no pátio. Sem internet vale o que está guardado; com ela, o servidor confere o aparelho
-// uma vez por abertura do app.
+// aparelho cadastrado, ativo e com a função Pátio do Agro (TASK-400), no mesmo cadastro de
+// dispositivo do negocios; sem isso, vai para o Meu Dispositivo. Com login, valem as permissões da
+// rota. O aparelho ativo abre o app direto no pátio. Sem internet vale o que está guardado; com
+// ela, o servidor confere o aparelho uma vez por abertura do app.
 let aparelhoConferido = false
 function guardDispositivo(to) {
   const auth = useAuthStore()

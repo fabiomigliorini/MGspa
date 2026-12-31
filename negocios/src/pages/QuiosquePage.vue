@@ -350,7 +350,9 @@ onUnmounted(() => {
             <q-tooltip anchor="center left" self="center right">Sincronizar</q-tooltip>
           </q-fab-action>
           <q-fab-action color="white" text-color="primary" icon="point_of_sale" :to="{ path: '/' }">
-            <q-tooltip anchor="center left" self="center right">Voltar ao PDV</q-tooltip>
+            <q-tooltip anchor="center left" self="center right">{{
+              sSinc.vende ? 'Voltar ao PDV' : 'Fazer orçamento'
+            }}</q-tooltip>
           </q-fab-action>
         </q-fab>
       </q-page-sticky>

@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataCodigo, tempoRelativo } from '@components/formatters'
 import { dispositivoStore } from 'stores/dispositivo'
-import { statusDispositivo } from 'src/utils/dispositivo'
+import { nomesFuncoes, statusDispositivo } from 'src/utils/dispositivo'
 
 // Lista dos dispositivos (TASK-46), agrupada por filial; o filtro fica na drawer e cada linha
 // leva para a página do dispositivo. Administrador vê todos; Gerente, os da filial dele.
@@ -67,7 +67,8 @@ onMounted(() => sDispositivo.carregar())
                 {{ d.apelido || 'Sem apelido' }}
               </q-item-label>
               <q-item-label caption class="ellipsis">
-                {{ formataCodigo(d.codpdv) }} · {{ d.setor }}
+                {{ formataCodigo(d.codpdv) }} · {{ d.setor }} ·
+                {{ nomesFuncoes(d) || 'Nenhuma função' }}
               </q-item-label>
               <q-item-label caption class="ellipsis">
                 <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" />

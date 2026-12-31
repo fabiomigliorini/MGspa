@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import OfflineLeftDrawerTabNegocios from './OfflineLeftDrawerTabNegocios.vue'
 import OfflineLeftDrawerTabPrancheta from './OfflineLeftDrawerTabPrancheta.vue'
 import OfflineLeftDrawerTabMercos from './OfflineLeftDrawerTabMercos.vue'
+import { sincronizacaoStore } from 'stores/sincronizacao'
+
+const sSinc = sincronizacaoStore()
 const tab = ref('negocios')
 </script>
 <template>
@@ -13,7 +16,7 @@ const tab = ref('negocios')
     <q-tab name="prancheta" icon="mdi-clipboard-text-outline">
       <q-tooltip class="bg-accent"> Prancheta </q-tooltip>
     </q-tab>
-    <q-tab name="mercos" icon="mdi-cloud-outline">
+    <q-tab v-if="sSinc.vende" name="mercos" icon="mdi-cloud-outline">
       <q-tooltip class="bg-accent"> Vendas Mercos </q-tooltip>
     </q-tab>
   </q-tabs>
@@ -28,7 +31,7 @@ const tab = ref('negocios')
       <offline-left-drawer-tab-prancheta />
     </q-tab-panel>
 
-    <q-tab-panel name="mercos" class="q-pa-none">
+    <q-tab-panel v-if="sSinc.vende" name="mercos" class="q-pa-none">
       <offline-left-drawer-tab-mercos />
     </q-tab-panel>
   </q-tab-panels>

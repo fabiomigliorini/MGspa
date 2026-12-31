@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { Notify } from 'quasar'
 import { sincronizacaoStore } from 'stores/sincronizacao'
+import { FUNCOES } from 'src/utils/dispositivo'
 
 // Store do dominio "dispositivo" (PDV, tblpdv — TASK-46). Serve a lista com filtro na
 // drawer e a pagina de cada dispositivo: dados, configuracao, cadastro e ultimos registros.
@@ -51,8 +52,8 @@ const CAMPOS_CONFIGURACAO = [
   'codportadorpix',
 ]
 
-// só o Administrador habilita o dispositivo para o ponto (TASK-313) e como totem de senhas (TASK-323)
-const CAMPOS_ADMINISTRADOR = ['ponto', 'totem']
+// só o Administrador marca as funções do dispositivo (TASK-400)
+const CAMPOS_ADMINISTRADOR = FUNCOES.map((f) => f.value)
 
 const registrosVazios = () => ({ negocios: [], pagamentos: [], ocorrencias: [], localizacoes: [] })
 
@@ -160,7 +161,8 @@ export const dispositivoStore = defineStore(
       }
     }
 
-    // ativar e' autorizar: o servidor exige apelido, local de estoque, setor e natureza
+    // ativar e' autorizar: o servidor exige uma função, apelido e setor; de quem faz
+    // negócio (PDV e Consulta de Preços), também local de estoque e natureza
     const ativar = (pdv) =>
       acao('delete', `/v1/pdv/dispositivo/${pdv.codpdv}/inativo`, 'Dispositivo ativado!')
 

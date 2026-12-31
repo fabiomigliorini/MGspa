@@ -107,10 +107,10 @@ class OcorrenciaService
 
     // A ocorrencia e' da loja do PDV (quem confere e' o gerente de la'),
     // mesmo quando o estoque do negocio e' de outra filial. A loja do PDV e' a
-    // do local de estoque dele (TASK-257)
+    // do local de estoque dele (TASK-257); do aparelho que nao faz negocio, a do setor (TASK-400)
     public static function filial(?Pdv $pdv, $codfilial): ?int
     {
-        return $pdv->EstoqueLocal->codfilial ?? $codfilial;
+        return $pdv?->filialDispositivo()?->codfilial ?? $codfilial;
     }
 
     // Uma vez so' por registro e tipo; com auditorias, amarra

@@ -151,7 +151,7 @@ class RequisicaoController extends Controller
         ]);
         $req = Requisicao::with(RequisicaoResource::RELACOES)->findOrFail($codrequisicao);
         if (!$request->hasValidSignature() && $request->via === RequisicaoImpressaoService::VIA_REQUISITANTE) {
-            $pdv = PdvService::podeAcessar(PdvService::uuid($request)) ?: null;
+            $pdv = PdvService::podeVender(PdvService::uuid($request)) ?: null;
             if (!RequisicaoService::ehRequisitante($req, $pdv) && !RequisicaoService::ehAdministrador()) {
                 abort(403, 'A via do cliente (com o código de retirada) só abre no dispositivo da loja que pediu!');
             }

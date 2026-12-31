@@ -698,6 +698,7 @@ const apropriar = () => {
         top
         side
         v-if="
+          sSinc.vende &&
           sNegocio.negocio.codnegociostatus == 1 &&
           sNegocio.negocio.codpdv != sSinc.pdv.codpdv &&
           sNegocio.negocio.sincronizado == true &&

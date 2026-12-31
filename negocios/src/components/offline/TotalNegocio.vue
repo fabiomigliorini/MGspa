@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Dialog } from 'quasar'
 import { negocioStore } from 'stores/negocio'
+import { sincronizacaoStore } from 'stores/sincronizacao'
 import { cobrancaStore } from '@components/stores/cobrancaStore'
 import { pixStore } from '@components/stores/pixStore'
 import { pagarMeStore } from '@components/stores/pagarMeStore'
@@ -30,6 +31,8 @@ import {
 } from '@components/cobranca/pagamento.js'
 
 const sNegocio = negocioStore()
+// a Consulta de Preços não recebe (TASK-400)
+const sSinc = sincronizacaoStore()
 const sCobranca = cobrancaStore()
 const sPix = pixStore()
 const sPagarMe = pagarMeStore()
@@ -385,6 +388,7 @@ const temPagamentoEfetivado = computed(
 // receber (venda vazia não mostra o botão). Com efetivado quem recebe é o Faltando (mostrarSaldo)
 const mostrarReceber = computed(
   () =>
+    sSinc.vende &&
     sNegocio.negocio.financeiro &&
     sNegocio.podeEditar &&
     !temPagamentoEfetivado.value &&
@@ -397,7 +401,7 @@ const mostrarSaldo = computed(
 
 const faltando = computed(() => sNegocio.valorapagar > 0)
 
-const podeReceber = computed(() => faltando.value && sNegocio.podeEditar)
+const podeReceber = computed(() => sSinc.vende && faltando.value && sNegocio.podeEditar)
 </script>
 <template>
   <!-- Editar Valores Desconto / Frete / etc -->

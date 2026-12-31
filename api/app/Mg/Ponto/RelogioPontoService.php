@@ -662,7 +662,10 @@ class RelogioPontoService
             FROM b
             JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
             LEFT JOIN tblestoquelocal el ON el.codestoquelocal = pdv.codestoquelocal
-            LEFT JOIN tblfilial f ON f.codfilial = el.codfilial
+            LEFT JOIN tblsetor st ON st.codsetor = pdv.codsetor
+            LEFT JOIN tblunidadenegocio un ON un.codunidadenegocio = st.codunidadenegocio
+            -- a do local em quem faz negocio, a do setor nos outros (TASK-400)
+            LEFT JOIN tblfilial f ON f.codfilial = CASE WHEN pdv.pdv OR pdv.quiosque THEN el.codfilial ELSE un.codfilial END
             JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
             LEFT JOIN tblpontodia d ON d.codcolaborador = b.codcolaborador AND d.data = :data

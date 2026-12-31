@@ -14,6 +14,7 @@ use Mg\Pix\Pix;
 use Mg\Pix\PixCob;
 use Mg\Usuario\Usuario;
 use Mg\Portador\Portador;
+use Mg\Filial\Filial;
 use Mg\Filial\Setor;
 use Mg\Estoque\EstoqueLocal;
 use Mg\NaturezaOperacao\NaturezaOperacao;
@@ -41,9 +42,13 @@ class Pdv extends MgModel
         'monitoramento',
         'navegador',
         'observacoes',
+        'patio',
+        'pdv',
         'plataforma',
         'ponto',
+        'quiosque',
         'totem',
+        'totempos',
         'uuid',
         'versaonavegador'
     ];
@@ -67,8 +72,12 @@ class Pdv extends MgModel
         'criacao' => 'datetime',
         'desktop' => 'boolean',
         'inativo' => 'datetime',
+        'patio' => 'boolean',
+        'pdv' => 'boolean',
         'ponto' => 'boolean',
+        'quiosque' => 'boolean',
         'totem' => 'boolean',
+        'totempos' => 'boolean',
         'sincronizacaocompleta' => 'datetime',
         'minutosesquecido' => 'integer',
         'monitoramento' => 'date:Y-m-d'
@@ -122,6 +131,25 @@ class Pdv extends MgModel
         return $this->belongsTo(Usuario::class, 'codusuariocriacao', 'codusuario');
     }
 
+
+    // tira as senhas da fila, no navegador (totem) ou no app do POS (totempos) (TASK-400)
+    public function tiraSenha(): bool
+    {
+        return $this->totem || $this->totempos;
+    }
+
+    // PDV ou quiosque: faz negocio, e por isso usa local de estoque e natureza (TASK-400)
+    public function fazNegocio(): bool
+    {
+        return $this->pdv || $this->quiosque;
+    }
+
+    // A filial do dispositivo: a do local de estoque em quem faz negocio (TASK-257); o que so' bate
+    // o ponto, tira senha ou fica no patio nao usa local, e vale a da unidade do setor (TASK-400)
+    public function filialDispositivo(): ?Filial
+    {
+        return $this->fazNegocio() ? $this->EstoqueLocal?->Filial : $this->Setor?->UnidadeNegocio?->Filial;
+    }
 
     // Tabelas Filhas
 

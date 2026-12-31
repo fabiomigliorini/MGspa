@@ -5,6 +5,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { negocioStore } from 'stores/negocio'
 import { produtoStore } from 'stores/produto'
 import { atendimentoStore } from 'stores/atendimento'
+import { sincronizacaoStore } from 'stores/sincronizacao'
 import { useAuthStore } from '@components/auth/authStore'
 import { useAuth } from '@components/auth/useAuth'
 import { pagarMeStore } from '@components/stores/pagarMeStore'
@@ -33,6 +34,8 @@ const router = useRouter()
 const sNegocio = negocioStore()
 const sProduto = produtoStore()
 const sAtendimento = atendimentoStore()
+// a Consulta de Preços só monta o orçamento: não recebe nem fecha, e só cancela o dela (TASK-400)
+const sSinc = sincronizacaoStore()
 const sAuth = useAuthStore()
 const { estaAutenticado, expiresAt } = useAuth()
 const sPagarMe = pagarMeStore()
@@ -226,6 +229,7 @@ const fechar = debounce(async () => {
     })
     return
   }
+  if (!sNegocio.exigirPdv()) return
   fechando = true
   try {
     if (!sNegocio.podeEditar) {
@@ -302,7 +306,7 @@ const reabrir = () => {
 }
 
 const receber = async () => {
-  if (!sNegocio.podeEditar) {
+  if (!sNegocio.podeEditar || !sNegocio.exigirPdv()) {
     return
   }
   if (!sNegocio.negocio.financeiro) {
@@ -389,7 +393,8 @@ const comanda = async () => {
     })
     return
   }
-  if (sNegocio.itensAtivos.length == 0) {
+  // a comanda só com vale compras também vale (TASK-400)
+  if (sNegocio.itensAtivos.length == 0 && sNegocio.valesAtivos.length == 0) {
     Notify.create({
       type: 'negative',
       message: 'Nenhum item!',
@@ -527,7 +532,7 @@ onUnmounted(() => {
 <template>
   <q-page v-if="sNegocio.negocio">
     <div class="q-pa-md q-col-gutter-md">
-      <q-item-label header v-if="sNegocio.negocio.codnegociostatus == 2">
+      <q-item-label header v-if="sSinc.vende && sNegocio.negocio.codnegociostatus == 2">
         Notas, Títulos e Documentos anexos
         <q-btn
           flat
@@ -771,7 +776,17 @@ onUnmounted(() => {
           <q-tooltip class="bg-accent">Duplicar</q-tooltip>
         </q-btn>
 
-        <q-fab color="accent" icon="print" direction="up" v-if="sNegocio.itensAtivos.length > 0">
+        <q-fab
+          color="accent"
+          icon="print"
+          direction="up"
+          v-if="
+            sNegocio.itensAtivos.length > 0 ||
+            (sNegocio.valesAtivos.length > 0 &&
+              sNegocio.negocio.sincronizado &&
+              sNegocio.negocio.codnegociostatus == 1)
+          "
+        >
           <!-- COMANDA -->
           <q-fab-action
             external-label
@@ -815,7 +830,9 @@ onUnmounted(() => {
           icon="move_down"
           color="brown"
           :to="`/requisicao/nova?codnegocio=${sNegocio.negocio.codnegocio}`"
-          v-if="sNegocio.negocio.codnegociostatus == 2 && sNegocio.negocio.codnegocio"
+          v-if="
+            sSinc.vende && sNegocio.negocio.codnegociostatus == 2 && sNegocio.negocio.codnegocio
+          "
         >
           <q-tooltip class="bg-accent">Requisitar de outra loja</q-tooltip>
         </q-btn>
@@ -826,7 +843,7 @@ onUnmounted(() => {
           icon="send"
           color="primary"
           @click="fechar()"
-          v-if="sNegocio.itensAtivos.length > 0 && sNegocio.podeEditar"
+          v-if="sSinc.vende && sNegocio.itensAtivos.length > 0 && sNegocio.podeEditar"
         >
           <q-tooltip class="bg-accent">Fechar (F3)</q-tooltip>
         </q-btn>
@@ -837,20 +854,16 @@ onUnmounted(() => {
           icon="lock_open"
           color="secondary"
           @click="reabrir()"
-          v-if="sNegocio.podeReabrir"
+          v-if="sSinc.vende && sNegocio.podeReabrir"
         >
           <q-tooltip class="bg-accent">Reabrir Negócio</q-tooltip>
         </q-btn>
 
         <!-- CANCELAR -->
-        <q-btn
-          fab
-          icon="delete"
-          color="negative"
-          @click="cancelar()"
-          v-if="sNegocio.podeEditar || sNegocio.negocio.codnegociostatus == 2"
-        >
-          <q-tooltip class="bg-accent">Cancelar Negócio</q-tooltip>
+        <q-btn fab icon="delete" color="negative" @click="cancelar()" v-if="sNegocio.podeCancelar">
+          <q-tooltip class="bg-accent">
+            {{ sSinc.vende ? 'Cancelar Negócio' : 'Cancelar Orçamento' }}
+          </q-tooltip>
         </q-btn>
 
         <q-btn
@@ -861,6 +874,7 @@ onUnmounted(() => {
           :itensDevolucao="sNegocio.negocio"
           :disable="sNegocio.negocio.codpessoa == 1"
           v-if="
+            sSinc.vende &&
             sNegocio.itensAtivos.length > 0 &&
             sNegocio.negocio.codnegociostatus == 2 &&
             sNegocio.negocio.venda
@@ -879,7 +893,7 @@ onUnmounted(() => {
   </q-page>
   <q-page v-else class="q-pa-md">
     <MgEmptyState icon="point_of_sale">
-      Aperte F2 ou clique em Novo para começar uma venda
+      Aperte F2 ou clique em Novo para começar {{ sSinc.vende ? 'uma venda' : 'um orçamento' }}
     </MgEmptyState>
   </q-page>
 </template>

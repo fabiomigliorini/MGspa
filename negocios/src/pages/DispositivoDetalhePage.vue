@@ -17,7 +17,7 @@ import {
 import { tituloPagamento } from '@components/cobranca/pagamento.js'
 import { dispositivoStore } from 'stores/dispositivo'
 import { sincronizacaoStore } from 'stores/sincronizacao'
-import { statusDispositivo } from 'src/utils/dispositivo'
+import { nomesFuncoes, statusDispositivo } from 'src/utils/dispositivo'
 import { useAuth } from '@components/auth/useAuth'
 import DialogDispositivo from 'components/pdv/DialogDispositivo.vue'
 
@@ -39,6 +39,11 @@ const { dispositivo: d, pode, registros, erro } = storeToRefs(sDispositivo)
 
 const codpdv = computed(() => (route.params.codpdv ? Number(route.params.codpdv) : null))
 const status = computed(() => statusDispositivo(d.value))
+
+// cada função mostra só o que usa (TASK-400), como no formulário
+const vende = computed(() => !!d.value?.pdv)
+const fazNegocio = computed(() => vende.value || !!d.value?.quiosque)
+const usaImpressora = computed(() => fazNegocio.value || !!d.value?.totem)
 
 const dialogEditar = ref(false)
 
@@ -69,7 +74,7 @@ function confirmar(titulo, mensagem, acao) {
   }).onOk(acao)
 }
 
-// ativar é autorizar: o dispositivo passa a vender e sincronizar
+// ativar é autorizar: o dispositivo passa a fazer o que as funções dele dizem
 const ativar = () =>
   confirmar('Ativar', `Ativar o dispositivo "${d.value.apelido}"?`, () =>
     sDispositivo.ativar(d.value),
@@ -151,7 +156,9 @@ onMounted(carregar)
               </div>
               <div class="text-caption text-grey-7 ellipsis">
                 <q-badge :color="status.cor" :label="status.label" />
-                · {{ formataCodigo(d.codpdv) }} · {{ d.filial }} · {{ d.setor }}
+                · {{ formataCodigo(d.codpdv) }}
+                <template v-if="d.filial"> · {{ d.filial }}</template>
+                <template v-if="d.setor"> · {{ d.setor }}</template>
                 <template v-if="sDispositivo.proprio"> · este dispositivo</template>
               </div>
             </div>
@@ -197,7 +204,7 @@ onMounted(carregar)
           <template #avatar>
             <q-icon name="hourglass_empty" color="orange-8" />
           </template>
-          Este dispositivo está inativo: não vende nem sincroniza. Peça a um administrador para
+          Este dispositivo está inativo: nenhuma função dele abre. Peça a um administrador para
           ativá-lo aqui nesta página ou na lista de Dispositivos, pelo código
           {{ formataCodigo(d.codpdv) }}.
         </q-banner>
@@ -230,22 +237,29 @@ onMounted(carregar)
                 </q-item>
                 <q-item>
                   <q-item-section avatar>
-                    <q-icon name="how_to_reg" color="grey-6" />
+                    <q-icon name="tune" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ d.ponto ? 'Habilitado' : 'Não habilitado' }}
-                    </q-item-label>
-                    <q-item-label caption>Bater o ponto</q-item-label>
+                    <q-item-label>{{ nomesFuncoes(d) || 'Nenhuma' }}</q-item-label>
+                    <q-item-label caption>Funções</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="d.totem">
+                <q-item v-if="d.setor">
                   <q-item-section avatar>
-                    <q-icon name="confirmation_number" color="grey-6" />
+                    <q-icon name="groups" color="grey-6" />
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label class="ellipsis">Habilitado</q-item-label>
-                    <q-item-label caption>Totem de senhas</q-item-label>
+                    <q-item-label class="ellipsis">{{ d.setor }}</q-item-label>
+                    <q-item-label caption>Setor</q-item-label>
+                  </q-item-section>
+                </q-item>
+                <q-item v-if="d.impressora && usaImpressora">
+                  <q-item-section avatar>
+                    <q-icon name="print" color="grey-6" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="ellipsis">{{ d.impressora }}</q-item-label>
+                    <q-item-label caption>Impressora</q-item-label>
                   </q-item-section>
                 </q-item>
                 <q-item v-if="d.navegador">
@@ -276,7 +290,7 @@ onMounted(carregar)
           </div>
 
           <!-- Negócios: padrões dos negócios deste PDV -->
-          <div class="col-12 col-md-6">
+          <div v-if="fazNegocio" class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
               <q-item-label header>Negócios</q-item-label>
               <q-list>
@@ -289,15 +303,6 @@ onMounted(carregar)
                     <q-item-label caption>Local de Estoque</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="d.setor">
-                  <q-item-section avatar>
-                    <q-icon name="groups" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis">{{ d.setor }}</q-item-label>
-                    <q-item-label caption>Setor</q-item-label>
-                  </q-item-section>
-                </q-item>
                 <q-item v-if="d.naturezaoperacao">
                   <q-item-section avatar>
                     <q-icon name="swap_horiz" color="grey-6" />
@@ -307,21 +312,12 @@ onMounted(carregar)
                     <q-item-label caption>Natureza da Operação</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="d.impressora">
-                  <q-item-section avatar>
-                    <q-icon name="print" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis">{{ d.impressora }}</q-item-label>
-                    <q-item-label caption>Impressora</q-item-label>
-                  </q-item-section>
-                </q-item>
               </q-list>
             </q-card>
           </div>
 
           <!-- Pagamento: pré-selecionados no recebimento -->
-          <div class="col-12 col-md-6">
+          <div v-if="vende" class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
               <q-item-label header>Pagamento</q-item-label>
               <q-card-section
@@ -371,7 +367,7 @@ onMounted(carregar)
           </div>
 
           <!-- Monitoramento: livro de ocorrências -->
-          <div class="col-12 col-md-6">
+          <div v-if="vende" class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
               <q-item-label header>Monitoramento</q-item-label>
               <q-list>
@@ -455,7 +451,7 @@ onMounted(carregar)
               </q-list>
             </q-card>
           </div>
-          <div class="col-12 col-md-6">
+          <div v-if="vende || registros.pagamentos.length" class="col-12 col-md-6">
             <!-- ÚLTIMOS PAGAMENTOS -->
             <q-card flat bordered class="full-height">
               <q-item-label header>Últimos pagamentos</q-item-label>
@@ -492,7 +488,7 @@ onMounted(carregar)
               </q-list>
             </q-card>
           </div>
-          <div class="col-12 col-md-6">
+          <div v-if="fazNegocio || registros.negocios.length" class="col-12 col-md-6">
             <!-- ÚLTIMOS NEGÓCIOS -->
             <q-card flat bordered class="full-height">
               <q-item-label header>Últimos negócios</q-item-label>

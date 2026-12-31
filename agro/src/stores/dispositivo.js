@@ -7,8 +7,8 @@ import { extrairErro } from '@components/extrairErro'
 
 // O aparelho do pátio (TASK-383): o mesmo cadastro de dispositivo do PDV do negocios (tblpdv),
 // cadastrado aqui e ativado por um Administrador na tela Dispositivos do negocios. Sem login, o
-// pátio de cargas só abre em aparelho cadastrado e ativo; as cargas lançadas ficam no aparelho e
-// sobem em nome de quem entrar depois.
+// pátio de cargas só abre em aparelho cadastrado, ativo e com a função Pátio do Agro (TASK-400); as
+// cargas lançadas ficam no aparelho e sobem em nome de quem entrar depois.
 //
 // O uuid é a senha do aparelho (TASK-197): fica guardado aqui e nunca aparece na tela. Para
 // mostrar o aparelho, o código (formataCodigo) e o apelido.
@@ -24,18 +24,22 @@ export const useDispositivoStore = defineStore(
     const apelido = ref(null)
     const setor = ref(null)
     const inativo = ref(null)
+    // a função Pátio do Agro (TASK-400); vazio = guardado de antes das funções, vale até o
+    // servidor responder
+    const patio = ref(null)
     const conferido = ref(null) // última vez que o servidor respondeu sobre o aparelho
     const trabalhando = ref(false)
     const erro = ref(null) // por que a última conferência ou o cadastro não foi
 
     const cadastrado = computed(() => !!codpdv.value)
-    const ativo = computed(() => cadastrado.value && !inativo.value)
+    const ativo = computed(() => cadastrado.value && !inativo.value && patio.value !== false)
 
     function aplicar(pdv) {
       codpdv.value = pdv.codpdv
       apelido.value = pdv.apelido
       setor.value = pdv.setor
       inativo.value = pdv.inativo
+      patio.value = pdv.patio
       conferido.value = Date.now()
     }
 
@@ -46,6 +50,7 @@ export const useDispositivoStore = defineStore(
       apelido.value = null
       setor.value = null
       inativo.value = null
+      patio.value = null
       conferido.value = Date.now()
     }
 
@@ -118,6 +123,7 @@ export const useDispositivoStore = defineStore(
       apelido,
       setor,
       inativo,
+      patio,
       conferido,
       trabalhando,
       erro,
@@ -127,7 +133,7 @@ export const useDispositivoStore = defineStore(
       conferir,
     }
   },
-  { persist: { pick: ['uuid', 'codpdv', 'apelido', 'setor', 'inativo', 'conferido'] } },
+  { persist: { pick: ['uuid', 'codpdv', 'apelido', 'setor', 'inativo', 'patio', 'conferido'] } },
 )
 
 if (import.meta.hot) {

@@ -969,10 +969,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // ============================================================
     Route::group(['prefix' => 'pdv'], function () {
         // O dispositivo se identifica pelo uuid no cabecalho X-Pdv (TASK-197): o middleware `pdv`
-        // exige o dispositivo ativo e entrega ele ao controller.
+        // exige o dispositivo ativo que vende e entrega ele ao controller; `pdv:orcamento` aceita
+        // tambem o quiosque, e `pdv:ativo`, qualquer um ativo (TASK-400).
         // Sem usuario logado (quiosque e sincronizacao)
         Route::withoutMiddleware('auth:api')->group(function () {
-            Route::middleware('pdv')->group(function () {
+            Route::middleware('pdv:orcamento')->group(function () {
                 // catalogo: versoes e arquivos da sincronizacao incremental, mais o bipe ao vivo
                 // que alimenta o mesmo cache
                 Route::get('catalogo/{tabela}/versoes', '\Mg\Pdv\PdvCatalogoController@versoes');
@@ -997,16 +998,22 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
             Route::get('dispositivo/{codpdv}/registros', '\Mg\Pdv\PdvController@registrosDispositivo')
                 ->whereNumber('codpdv');
         });
-        // Com usuario logado
-        Route::middleware('pdv')->group(function () {
+        // Com usuario logado, PDV ou quiosque: o cliente e o negocio em aberto. No quiosque o
+        // putNegocio recusa pagamento e negocio que nao esteja aberto, e o deleteNegocio so' cancela o
+        // orcamento dele (TASK-400)
+        Route::middleware('pdv:orcamento')->group(function () {
             Route::get('pessoa/cnpj/{cnpj}', '\Mg\Pdv\PdvCatalogoController@pessoaPeloCnpj');
             Route::post('pessoa', '\Mg\Pdv\PdvController@postPessoa');
-            Route::put('prancheta', '\Mg\Pdv\PdvController@putPrancheta');
             Route::put('negocio', '\Mg\Pdv\PdvController@putNegocio');
+            Route::delete('negocio/{codnegocio}', '\Mg\Pdv\PdvController@deleteNegocio');
+            Route::get('negocio/{codnegocio}', '\Mg\Pdv\PdvController@getNegocio')
+                ->where('codnegocio', '\d+|[0-9a-fA-F-]{36}');
+        });
+        // Com usuario logado, so' o PDV
+        Route::middleware('pdv')->group(function () {
+            Route::put('prancheta', '\Mg\Pdv\PdvController@putPrancheta');
             Route::get('negocio', '\Mg\Pdv\PdvController@getNegocios');
             Route::get('negocio/relatorio', '\Mg\Pdv\PdvController@relatorioNegocios');
-            Route::get('negocio/{codnegocio}', '\Mg\Pdv\PdvController@getNegocio');
-            Route::delete('negocio/{codnegocio}', '\Mg\Pdv\PdvController@deleteNegocio');
             Route::post('negocio/{codnegocio}/apropriar', '\Mg\Pdv\PdvController@apropriar');
             Route::post('negocio/{codnegocio}/fechar', '\Mg\Pdv\PdvController@fecharNegocio');
             Route::post('negocio/{codnegocio}/reabrir', '\Mg\Pdv\PdvController@reabrirNegocio');
@@ -1676,7 +1683,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     // dispositivo (X-Pdv), sem ninguem logado: o tablet fica aberto na loja.
     Route::prefix('ponto')->group(function () {
         $c = '\\Mg\\Ponto\\PontoAparelhoController';
-        Route::withoutMiddleware('auth:api')->middleware('pdv')->group(function () use ($c) {
+        Route::withoutMiddleware('auth:api')->middleware('pdv:ativo')->group(function () use ($c) {
             Route::get('aparelho', "{$c}@aparelho");
             Route::post('aparelho/reconhecimento', "{$c}@reconhecer");
             Route::post('aparelho/gesto', "{$c}@gesto");
@@ -1950,7 +1957,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::prefix('atendimento')->group(function () {
         $c = '\\Mg\\Atendimento\\AtendimentoController';
         // o totem da entrada: so' o dispositivo (X-Pdv), sem ninguem logado, como o aparelho do ponto
-        Route::withoutMiddleware('auth:api')->middleware('pdv')->group(function () use ($c) {
+        Route::withoutMiddleware('auth:api')->middleware('pdv:ativo')->group(function () use ($c) {
             Route::get('totem', "{$c}@totem");
             // cada grupo do atendimento tem o seu contador (o 3o parametro): sem ele, o throttle
             // conta por IP junto com todas as outras rotas, e os celulares no wi-fi da loja
@@ -1995,7 +2002,7 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         // Pedido do xerox pelo celular (TASK-324)
         $p = '\\Mg\\Atendimento\\AtendimentoPedidoController';
         // o QR da tela do totem, que troca a cada minuto
-        Route::get('totem/qr', "{$p}@qrTotem")->withoutMiddleware('auth:api')->middleware('pdv');
+        Route::get('totem/qr', "{$p}@qrTotem")->withoutMiddleware('auth:api')->middleware('pdv:ativo');
         // o atendente adianta e gera o negocio do pedido da fila do setor, e guarda o lugar de
         // quem pediu pelo WhatsApp
         Route::middleware('pdv')->group(function () use ($p) {

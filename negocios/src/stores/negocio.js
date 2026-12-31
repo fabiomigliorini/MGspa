@@ -205,6 +205,13 @@ export const negocioStore = defineStore('negocio', {
       const status = this.negocio?.codnegociostatus
       return (status == 2 || status == 3) && this.podeGerenciar
     },
+    // a Consulta de Preços só cancela o orçamento em aberto que ela mesma fez (TASK-400)
+    podeCancelar() {
+      if (!sSinc.vende) {
+        return this.podeEditar && !this.reaberto && !this.pagamentosAtivos.length
+      }
+      return this.podeEditar || this.negocio?.codnegociostatus == 2
+    },
     podeEditar() {
       if (this.reaberto) {
         return true
@@ -2051,9 +2058,22 @@ export const negocioStore = defineStore('negocio', {
       return true
     },
 
+    // a Consulta de Preços monta o orçamento, mas não recebe nem fecha (TASK-400)
+    exigirPdv() {
+      if (sSinc.vende) return true
+      Notify.create({
+        type: 'negative',
+        message: 'Este dispositivo só faz orçamento. Imprima a comanda e receba no PDV.',
+        timeout: 3000, // 3 segundos
+        actions: [{ icon: 'close', color: 'white' }],
+      })
+      return false
+    },
+
     // abre o wizard de cobrança para o negócio; forma/codtituloVale pulam direto para o passo
     // da forma (bipagem VAL…)
     async abrirReceber({ forma = null, codtituloVale = null } = {}) {
+      if (!this.exigirPdv()) return
       if (this.valorapagar <= 0) {
         Notify.create({
           type: 'negative',
@@ -2352,6 +2372,7 @@ export const negocioStore = defineStore('negocio', {
     },
 
     async fechar() {
+      if (!this.exigirPdv()) return false
       if (!(await this.garantirSincronizado())) {
         Notify.create({
           type: 'negative',

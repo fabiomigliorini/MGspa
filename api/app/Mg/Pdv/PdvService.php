@@ -14,6 +14,8 @@ use Mg\Maquineta\MaquinetaService;
 use Mg\Titulo\BoletoBb\BoletoBbService;
 use Mg\Estoque\EstoqueLocal;
 use Mg\NaturezaOperacao\NaturezaOperacao;
+use Mg\Negocio\Negocio;
+use Mg\Negocio\NegocioService;
 use Mg\Ocorrencia\OcorrenciaService;
 use Mg\Pagamento\PagamentoService;
 
@@ -47,18 +49,28 @@ class PdvService
         'codportadorpix',
     ];
 
-    // o que so' o Administrador altera: o dispositivo bate o ponto (TASK-313) e e' o totem de
-    // senhas do atendimento (TASK-323)
-    const CAMPOS_ADMINISTRADOR = [
-        'ponto',
-        'totem',
+    // o que so' o Administrador altera: as funcoes do dispositivo (TASK-400). Somam-se: vende (pdv),
+    // consulta precos e faz orcamento, sem pagamento nem fechamento (quiosque), bate o ponto
+    // (TASK-313), tira as senhas do atendimento no navegador (totem, TASK-323) ou no app do POS
+    // (totempos, o MGpos no Gertec, TASK-332) e abre o patio do Agro sem login (TASK-383)
+    const FUNCOES = [
+        'pdv' => 'PDV',
+        'quiosque' => 'Consulta de Preços',
+        'ponto' => 'Bater o Ponto',
+        'totem' => 'Senhas da Fila (PWA)',
+        'totempos' => 'Senhas da Fila (POS)',
+        'patio' => 'Pátio do Agro',
     ];
 
     // sem estes o dispositivo nao e' ativado
     const OBRIGATORIOS_ATIVAR = [
         'apelido' => 'Apelido',
-        'codestoquelocal' => 'Local de Estoque',
         'codsetor' => 'Setor',
+    ];
+
+    // so' quem faz negocio usa: PDV e quiosque
+    const OBRIGATORIOS_ATIVAR_NEGOCIO = [
+        'codestoquelocal' => 'Local de Estoque',
         'codnaturezaoperacao' => 'Natureza de Operação',
     ];
 
@@ -279,29 +291,83 @@ class PdvService
         return $pdv ?: false;
     }
 
-    // o middleware `pdv` chama nas rotas que exigem o dispositivo
-    public static function autoriza(Request $request)
+    // o dispositivo ativo que tem a funcao PDV (TASK-400)
+    public static function podeVender($uuid)
+    {
+        $pdv = static::podeAcessar($uuid);
+        return $pdv && $pdv->pdv ? $pdv : false;
+    }
+
+    // o middleware `pdv` chama nas rotas que exigem o dispositivo (TASK-400): `pdv` = quem vende;
+    // `pdv:orcamento` = quem vende ou o quiosque (consultar, montar o negocio); `pdv:ativo` = basta
+    // estar ativo (ponto e senhas, que conferem a funcao delas)
+    public static function autoriza(Request $request, ?string $modo = null)
     {
         if (!$pdv = static::podeAcessar(static::uuid($request))) {
             abort(403, 'Dispositivo não cadastrado ou inativo! Abra o Meu Dispositivo.');
         }
+        $pode = match ($modo) {
+            null => $pdv->pdv,
+            'orcamento' => $pdv->fazNegocio(),
+            'ativo' => true,
+        };
+        if (!$pode) {
+            abort(403, $pdv->quiosque
+                ? 'Este dispositivo só consulta preços e faz orçamento. Isso é feito no PDV.'
+                : 'Este dispositivo não está habilitado como PDV. Peça ao Administrador.');
+        }
         return $pdv;
     }
 
+    // o quiosque grava so' o orcamento: negocio aberto, sem pagamento nem parcela (TASK-400)
+    public static function exigirSoOrcamento(Pdv $pdv, array $negocio): void
+    {
+        if ($pdv->pdv) {
+            return;
+        }
+        abort_if(!empty($negocio['pagamentos']) || !empty($negocio['parcelas']), 403,
+            'Este dispositivo só faz orçamento, não lança pagamento. Receba no PDV.');
+        abort_if((int) ($negocio['codnegociostatus'] ?? 0) !== NegocioService::STATUS_ABERTO, 403,
+            'Este dispositivo só altera orçamento em aberto.');
+    }
+
+    // o quiosque cancela so' o orcamento que ele mesmo fez: em aberto, sem venda reaberta nem
+    // pagamento (TASK-400)
+    public static function exigirOrcamentoProprio(Pdv $pdv, Negocio $negocio): void
+    {
+        if ($pdv->pdv) {
+            return;
+        }
+        $proprio = $negocio->codpdv == $pdv->codpdv
+            && $negocio->codnegociostatus == NegocioService::STATUS_ABERTO
+            && empty($negocio->reabertura)
+            && !$negocio->PagamentoS()->where('estado', '!=', PagamentoService::ESTADO_CANCELADO)->exists();
+        abort_unless($proprio, 403,
+            'Este dispositivo só cancela o orçamento em aberto que ele mesmo fez. Cancele no PDV.');
+    }
+
+    // cada funcao exige so' o que usa (TASK-400)
     public static function exigirParaAtivar(Pdv $pdv)
     {
-        $faltam = [];
-        foreach (static::OBRIGATORIOS_ATIVAR as $campo => $nome) {
-            if (blank($pdv->$campo)) {
-                $faltam[] = $nome;
-            }
+        $marcadas = array_filter(array_keys(static::FUNCOES), fn ($funcao) => $pdv->$funcao);
+        if (empty($marcadas)) {
+            abort(422, 'O dispositivo ativo precisa de pelo menos uma função: '
+                . implode(', ', static::FUNCOES) . '.');
         }
+        $obrigatorios = static::OBRIGATORIOS_ATIVAR + ($pdv->fazNegocio() ? static::OBRIGATORIOS_ATIVAR_NEGOCIO : []);
+        $faltam = array_filter($obrigatorios, fn ($campo) => blank($pdv->$campo), ARRAY_FILTER_USE_KEY);
         if (!empty($faltam)) {
-            abort(422, 'Para ativar o dispositivo, preencha: ' . implode(', ', $faltam) . '.');
+            abort(422, 'Para o dispositivo ficar ativo, preencha: ' . implode(', ', $faltam) . '.');
+        }
+        // a fila e' do setor: em setor sem fila o totem nao emite
+        if ($pdv->tiraSenha()) {
+            $setor = Setor::find($pdv->codsetor);
+            abort_unless($setor?->indicadorfila, 422,
+                "O setor {$setor?->setor} não tem fila de senhas. Troque o setor ou desmarque Senhas da Fila.");
         }
     }
 
-    // ativar e' autorizar: o dispositivo passa a vender e sincronizar (TASK-46)
+    // ativar e' autorizar: o dispositivo passa a fazer o que as funcoes dele dizem (TASK-46)
     public static function ativar(Pdv $pdv)
     {
         static::exigirParaAtivar($pdv);
@@ -511,7 +577,7 @@ class PdvService
             array_flip(array_merge(
                 static::CAMPOS_CADASTRO,
                 static::CAMPOS_CONFIGURACAO,
-                static::CAMPOS_ADMINISTRADOR
+                array_keys(static::FUNCOES)
             ))
         );
         foreach (['monitoramento', 'minutosesquecido'] as $campo) {
@@ -533,6 +599,10 @@ class PdvService
             }
             // gaveta de outra filial e' permitida (TASK-292): o xerox da Centro vende pela FDF e o
             // dinheiro entra no caixa da loja. O cadastro do PDV avisa que a gaveta e' de outra filial
+        }
+        // trocar a funcao do que ja' esta' ativo pede o mesmo que ativar (TASK-400)
+        if (!$pdv->inativo && $pdv->isDirty(array_keys(static::FUNCOES))) {
+            static::exigirParaAtivar($pdv);
         }
         $pdv->save();
         return $pdv;

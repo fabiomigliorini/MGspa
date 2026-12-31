@@ -59,11 +59,11 @@ class AtendimentoSenhaService
     // O totem
     // ------------------------------------------------------------------
 
-    /** Só o dispositivo que o Administrador habilitou emite senha (tblpdv.totem). */
+    /** Só o dispositivo que o Administrador habilitou emite senha (tblpdv.totem, no navegador; tblpdv.totempos, no POS). */
     public static function exigirTotem(Pdv $pdv): void
     {
         abort_unless(
-            $pdv->totem,
+            $pdv->tiraSenha(),
             403,
             'Este dispositivo não está habilitado como totem de senhas. Peça ao Administrador.'
         );
@@ -86,7 +86,9 @@ class AtendimentoSenhaService
             'setor' => $pdv->Setor?->setor,
             'unidade' => $unidade?->descricao,
             // desligado, a tela avisa e nao mostra os botoes
-            'totem' => (bool) $pdv->totem,
+            'totem' => $pdv->tiraSenha(),
+            // a tela do navegador so' abre com a funcao dela; a do POS e' a do MGpos (TASK-400)
+            'pwa' => (bool) $pdv->totem,
             // setor sem fila: a tela tambem avisa e nao mostra os botoes
             'fila' => (bool) $pdv->Setor?->indicadorfila,
             'impressora' => $pdv->Impressora?->descricao,
@@ -298,6 +300,10 @@ class AtendimentoSenhaService
      */
     public static function imprimir(Atendimento $atendimento, Pdv $pdv): ?string
     {
+        // o POS imprime na bobina dele, pelo app (TASK-332)
+        if ($pdv->totempos && !$pdv->totem) {
+            return null;
+        }
         $impressora = $pdv->codimpressora ? Impressora::find($pdv->codimpressora) : null;
         if (!$impressora) {
             return 'O totem não tem impressora no cadastro do dispositivo.';

@@ -7,6 +7,7 @@ import {
 } from 'vue-router'
 import routes from './routes'
 import { sincronizacaoStore } from 'stores/sincronizacao'
+import { rotaPermitida } from 'src/utils/dispositivo'
 import { protegerRotas } from '@components/auth/instalarAuth'
 
 /*
@@ -43,9 +44,13 @@ export default defineRouter(function ({ store }) {
   // dispositivos: o Meu Dispositivo mostra o status, tem o Cadastrar e e' onde o Administrador
   // ativa
   // (TASK-46). A checagem e' local, vale offline; a pagina do proprio dispositivo atualiza.
+  // O ativo abre o que as funcoes dele permitem (TASK-400).
   Router.beforeEach((to) => {
-    const { pdv } = sincronizacaoStore(store)
-    if ((pdv.codpdv && !pdv.inativo) || to.path.startsWith('/dispositivo')) {
+    const sSinc = sincronizacaoStore(store)
+    if (to.path.startsWith('/dispositivo')) {
+      return true
+    }
+    if (sSinc.pdv.codpdv && !sSinc.pdv.inativo && rotaPermitida(to.path, sSinc)) {
       return true
     }
     return '/dispositivo/meu'

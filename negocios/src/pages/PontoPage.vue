@@ -492,8 +492,16 @@ onUnmounted(() => {
         >
           <q-tooltip>{{ $q.fullscreen.isActive ? 'Sair da tela cheia' : 'Tela cheia' }}</q-tooltip>
         </q-btn>
-        <q-btn flat dense round size="sm" color="grey-7" icon="point_of_sale" :to="{ path: '/' }">
-          <q-tooltip>Voltar ao PDV</q-tooltip>
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          color="grey-7"
+          :icon="sSinc.fazNegocio ? 'point_of_sale' : 'phonelink_setup'"
+          :to="{ path: '/' }"
+        >
+          <q-tooltip>{{ sSinc.fazNegocio ? 'Voltar ao PDV' : 'Meu Dispositivo' }}</q-tooltip>
         </q-btn>
       </div>
 

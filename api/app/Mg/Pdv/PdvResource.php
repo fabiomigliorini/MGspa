@@ -19,9 +19,10 @@ class PdvResource extends JsonResource
         $ret = parent::toArray($request);
 
         // Chave Extrangeira
-        // a filial do dispositivo e' a do local de estoque (TASK-257)
-        $ret['codfilial'] = $this->EstoqueLocal?->codfilial;
-        $ret['filial'] = $this->EstoqueLocal?->Filial?->filial;
+        // a do local de estoque em quem faz negocio (TASK-257), a do setor nos outros (TASK-400)
+        $filial = $this->filialDispositivo();
+        $ret['codfilial'] = $filial?->codfilial;
+        $ret['filial'] = $filial?->filial;
         $ret['setor'] = $this->Setor?->setor ?? null;
         $ret['portador'] = $this->Portador?->portador ?? null;
         // a gaveta pode ser de outra filial (TASK-292): o cadastro do PDV avisa

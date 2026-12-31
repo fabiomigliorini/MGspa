@@ -29,9 +29,9 @@ const TEMPO_SENHA = 5000 // quanto tempo a senha fica na tela
 const INTERVALO_QR = 30000 // o código do QR troca a cada minuto; o servidor aceita o anterior
 
 const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
-// só emite o dispositivo que o Administrador habilitou (tblpdv.totem); sem resposta do
-// servidor, segue, e a API recusa a senha se não estiver habilitado
-const habilitado = computed(() => sAtendimento.totem?.totem !== false)
+// só emite o dispositivo com a função Senhas da Fila (PWA) no cadastro (tblpdv.totem); sem
+// resposta do servidor, segue, e a API recusa a senha se não estiver habilitado
+const habilitado = computed(() => sAtendimento.totem?.pwa !== false)
 // a fila é do setor do dispositivo: setor sem fila (tblsetor.indicadorfila) não abre o totem
 const semFila = computed(() => sAtendimento.totem?.fila === false)
 // tablet de 7" deitado (1024 x 600): tudo menor, para caber sem rolar
@@ -286,8 +286,16 @@ onUnmounted(() => {
               $q.fullscreen.isActive ? 'Sair da tela cheia' : 'Tela cheia'
             }}</q-tooltip>
           </q-btn>
-          <q-btn flat dense round size="sm" color="grey-7" icon="point_of_sale" :to="{ path: '/' }">
-            <q-tooltip>Voltar ao PDV</q-tooltip>
+          <q-btn
+            flat
+            dense
+            round
+            size="sm"
+            color="grey-7"
+            :icon="sSinc.fazNegocio ? 'point_of_sale' : 'phonelink_setup'"
+            :to="{ path: '/' }"
+          >
+            <q-tooltip>{{ sSinc.fazNegocio ? 'Voltar ao PDV' : 'Meu Dispositivo' }}</q-tooltip>
           </q-btn>
         </div>
       </div>

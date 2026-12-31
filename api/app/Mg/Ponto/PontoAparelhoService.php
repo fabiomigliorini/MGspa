@@ -69,7 +69,7 @@ class PontoAparelhoService
         return [
             'codpdv' => $pdv->codpdv,
             'apelido' => $pdv->apelido,
-            'filial' => $pdv->EstoqueLocal?->Filial?->filial,
+            'filial' => $pdv->filialDispositivo()?->filial,
             // desligado, a tela avisa e nao liga a camera
             'ponto' => (bool) $pdv->ponto,
             // a tela mostra o relógio com os segundos pela hora do servidor (Anexo IX, item 3)

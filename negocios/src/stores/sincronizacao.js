@@ -84,6 +84,9 @@ export const DISPOSITIVO_NAO_CADASTRADO =
 const TRAVA = 'sincronizacao'
 const EM_ANDAMENTO = 'Já existe uma sincronização em andamento, nesta ou em outra janela.'
 
+export const DISPOSITIVO_SEM_NEGOCIO =
+  'Este dispositivo não é PDV nem Consulta de Preços: não sincroniza. Quem muda a função é o Administrador, no Meu Dispositivo.'
+
 export const DISPOSITIVO_INATIVO =
   'Dispositivo inativo. Abra o Meu Dispositivo e peça a um administrador para ativá-lo.'
 
@@ -144,9 +147,12 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       codsetor: null,
       observacoes: null,
       setor: null,
-      // o que o Administrador habilitou: o grupo Totem do menu so' mostra estes (TASK-338)
+      // as funcoes que o Administrador marcou (TASK-400): o que o aparelho abre e sincroniza
+      pdv: null,
+      quiosque: null,
       ponto: null,
       totem: null,
+      totempos: null,
     },
     // a configuracao que ficava so' no navegador ja foi enviada ao backend (TASK-46)
     configuracaoMigrada: false,
@@ -162,6 +168,14 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       etapas: Object.fromEntries(Object.entries(ETAPAS).map(([k, l]) => [k, etapaVazia(l)])),
     },
   }),
+
+  getters: {
+    // Funcoes do dispositivo (TASK-400). Vazio = o aparelho ainda nao ouviu do servidor (o
+    // guardado e' de antes das funcoes): segue como PDV, que e' o que todos eram
+    vende: (state) => state.pdv.pdv !== false,
+    // PDV ou quiosque: abre a venda e a consulta de precos, e sincroniza os cadastros
+    fazNegocio: (state) => state.pdv.pdv !== false || !!state.pdv.quiosque,
+  },
 
   actions: {
     // o que o navegador sabe de si: uuid, localizacao (obrigatoria) e plataforma
@@ -276,8 +290,11 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       this.pdv.codsetor = pdv.codsetor
       this.pdv.observacoes = pdv.observacoes
       this.pdv.setor = pdv.setor
+      this.pdv.pdv = pdv.pdv
+      this.pdv.quiosque = pdv.quiosque
       this.pdv.ponto = pdv.ponto
       this.pdv.totem = pdv.totem
+      this.pdv.totempos = pdv.totempos
       if (this.configuracaoMigrada) {
         const sNegocio = await negocio()
         sNegocio.aplicarConfiguracao(pdv)
@@ -286,13 +303,14 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
 
     // Ao abrir o sistema (TASK-197): sem ter sincronizado hoje (ultima de outro dia, ou nunca
     // feita), abre a janela e ja sincroniza. Quem chama e' a janela de sincronizar ao aparecer
-    // (PDV e quiosque). Sem cadastro ou inativo nao sincroniza: o router manda pro Meu Dispositivo.
+    // (PDV e quiosque). Sem cadastro, inativo ou sem fazer negocio (so' ponto, senhas ou patio,
+    // TASK-400) nao sincroniza: o router manda pro Meu Dispositivo.
     async sincronizarAoAbrir() {
       if (verificadaAoAbrir) {
         return
       }
       verificadaAoAbrir = true
-      if (!this.pdv.codpdv || this.pdv.inativo) {
+      if (!this.pdv.codpdv || this.pdv.inativo || !this.fazNegocio) {
         return
       }
       const completa = this.ultimaSincronizacao.completa
@@ -403,6 +421,13 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       if (this.pdv.inativo) {
         this.importacao.rodando = false
         erro(DISPOSITIVO_INATIVO)
+        return
+      }
+      // deixou de ser PDV ou quiosque desde a ultima: nao baixa cadastro nenhum
+      if (!this.fazNegocio) {
+        this.importacao.rodando = false
+        this.importacao.dialog = false
+        erro(DISPOSITIVO_SEM_NEGOCIO)
         return
       }
 

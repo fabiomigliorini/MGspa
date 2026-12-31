@@ -47,8 +47,8 @@ class PortadorAutorizador
     {
         $request = request();
         if (!$request->attributes->has('portadorlivre')) {
-            $pdv = $request->attributes->get('pdv') ?: PdvService::podeAcessar(PdvService::uuid($request));
-            $request->attributes->set('portadorlivre', ($pdv && $pdv->codportador) ? (int) $pdv->codportador : null);
+            $pdv = $request->attributes->get('pdv') ?: PdvService::podeVender(PdvService::uuid($request));
+            $request->attributes->set('portadorlivre', ($pdv && $pdv->pdv && $pdv->codportador) ? (int) $pdv->codportador : null);
         }
         return $request->attributes->get('portadorlivre');
     }

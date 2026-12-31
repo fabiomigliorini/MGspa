@@ -125,6 +125,8 @@ const responderConflito = (escolhas) => {
 }
 
 const unificarComanda = async (codnegociocomanda) => {
+  // juntar comandas é do PDV: a Consulta de Preços só emite a dela (TASK-400)
+  if (!sNegocio.exigirPdv()) return
   let escolhas = {}
 
   // negocio nao sincronizado nao le comanda, quem avisa o usuario é o store
@@ -240,6 +242,7 @@ const adicionarPeloCodigoBarras = async (txt) => {
 
       // Orçamento (Ex ORC7d5864f5)
       case 'ORC':
+        if (!sNegocio.exigirPdv()) return
         orcamento(codigo)
         return
 
@@ -459,6 +462,7 @@ onUnmounted(() => {
         <q-fab-action
           external-label
           label-class="bg-primary"
+          v-if="sSinc.vende"
           label="Importar Comanda"
           icon="receipt"
           color="primary"
@@ -469,6 +473,7 @@ onUnmounted(() => {
         <q-fab-action
           external-label
           label-class="bg-primary"
+          v-if="sSinc.vende"
           label="Importar Orçamento"
           icon="mdi-clipboard-edit-outline"
           color="primary"

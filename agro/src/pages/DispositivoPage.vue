@@ -11,7 +11,7 @@ import { useDispositivoStore } from 'src/stores/dispositivo'
 // Meu Dispositivo (TASK-383): o aparelho do pátio no mesmo cadastro de dispositivo do PDV do
 // negocios. Aqui ele se cadastra (nasce inativo) e mostra a situação; quem ativa é um
 // Administrador, na tela Dispositivos do negocios. O pátio manda para cá quem está sem login num
-// aparelho que não está ativo.
+// aparelho que não está ativo ou não tem a função Pátio do Agro (TASK-400).
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -54,7 +54,7 @@ onMounted(() => disp.conferir())
       <template v-if="!disp.cadastrado">
         <MgEmptyState icon="devices" class="q-mb-md">
           Este aparelho ainda não está cadastrado. Sem login, o pátio de cargas só abre num aparelho
-          cadastrado e ativado por um administrador.
+          cadastrado e ativado por um administrador, com a função Pátio do Agro.
           <div class="q-mt-md">
             <q-btn
               flat
@@ -116,7 +116,18 @@ onMounted(() => disp.conferir())
             <q-icon name="hourglass_empty" color="orange-8" />
           </template>
           Este aparelho está inativo: sem login, o pátio não abre nele. Peça a um administrador para
-          ativá-lo no Negócios, em Dispositivos.
+          marcar a função Pátio do Agro e ativá-lo no Negócios, em Dispositivos.
+        </q-banner>
+        <q-banner
+          v-else-if="disp.patio === false"
+          rounded
+          class="bg-orange-1 text-orange-10 q-mb-md"
+        >
+          <template #avatar>
+            <q-icon name="local_shipping" color="orange-8" />
+          </template>
+          Este aparelho não tem a função Pátio do Agro: sem login, o pátio não abre nele. Peça a um
+          administrador para marcá-la no Negócios, em Dispositivos.
         </q-banner>
       </template>
 
@@ -135,8 +146,8 @@ onMounted(() => disp.conferir())
           </q-item-section>
           <q-item-section>
             <q-item-label>
-              Num aparelho ativo, o pátio abre sem login. As cargas lançadas ficam guardadas aqui e
-              sobem em nome de quem entrar depois.
+              Num aparelho ativo com a função Pátio do Agro, o pátio abre sem login. As cargas
+              lançadas ficam guardadas aqui e sobem em nome de quem entrar depois.
             </q-item-label>
           </q-item-section>
         </q-item>
