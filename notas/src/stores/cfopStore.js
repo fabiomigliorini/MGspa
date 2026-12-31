@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
 import cfopService from '../services/cfopService'
+import { temMais } from '@components/utils/paginacao'
+
+// a última busca pedida: a resposta de um filtro que já mudou é descartada
+let pedido = 0
 
 export const useCfopStore = defineStore('cfop', {
   persist: {
@@ -13,7 +17,6 @@ export const useCfopStore = defineStore('cfop', {
       perPage: 20,
       hasMore: true,
       loading: false,
-      total: 0,
     },
     filters: {
       cfop: null,
@@ -46,9 +49,11 @@ export const useCfopStore = defineStore('cfop', {
   actions: {
     async fetchCfops(reset = false) {
       // Se já está carregando ou não tem mais dados, retorna
-      if (this.pagination.loading || (!reset && !this.pagination.hasMore)) {
+      if (!reset && (this.pagination.loading || !this.pagination.hasMore)) {
         return
       }
+
+      const id = ++pedido
 
       // Se é reset, limpa os dados
       if (reset) {
@@ -67,6 +72,7 @@ export const useCfopStore = defineStore('cfop', {
         }
 
         const response = await cfopService.list(params)
+        if (id !== pedido) return
 
         const newCfops = response.data || []
 
@@ -78,8 +84,7 @@ export const useCfopStore = defineStore('cfop', {
         }
 
         // Atualiza paginação
-        this.pagination.total = response.meta.total
-        this.pagination.hasMore = response.meta.current_page < response.meta.last_page
+        this.pagination.hasMore = temMais(response)
 
         // Incrementa página para próxima busca
         if (this.pagination.hasMore) {
@@ -90,10 +95,11 @@ export const useCfopStore = defineStore('cfop', {
 
         return response
       } catch (error) {
+        if (id !== pedido) return
         console.error('Erro ao buscar CFOPs:', error)
         throw error
       } finally {
-        this.pagination.loading = false
+        if (id === pedido) this.pagination.loading = false
       }
     },
 
@@ -160,7 +166,6 @@ export const useCfopStore = defineStore('cfop', {
 
         // Remove da lista
         this.cfops = this.cfops.filter((c) => c.codcfop !== codcfop)
-        this.pagination.total--
 
         // Limpa o CFOP atual se for o mesmo
         if (this.currentCfop?.codcfop === codcfop) {
@@ -213,7 +218,6 @@ export const useCfopStore = defineStore('cfop', {
           // Insere na posição correta
           this.cfops.splice(insertIndex, 0, newCfop)
         }
-        this.pagination.total++
       }
     },
   },

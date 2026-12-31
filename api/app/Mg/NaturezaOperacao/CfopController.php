@@ -26,7 +26,7 @@ class CfopController extends Controller
         $sortOrder = $request->get('order') === 'desc' ? 'desc' : 'asc';
         $query->orderBy($sortField, $sortOrder);
 
-        return CfopResource::collection($query->paginate($request->get('per_page', 20)));
+        return CfopResource::collection($query->orderBy('codcfop')->simplePaginate($request->get('per_page', 20)));
     }
 
     public function show(int $codcfop)
