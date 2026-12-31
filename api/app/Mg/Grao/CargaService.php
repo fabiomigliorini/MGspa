@@ -145,8 +145,8 @@ class CargaService extends MgService
      * Filtros de origem/destino, que vivem em tblcargaponto (N:N com a carga).
      *
      * `whereHas` (EXISTS correlacionado), NUNCA join: o join duplica a linha da
-     * carga quando ela tem 2+ pontos, e ai `->paginate()` conta errado — a pagina
-     * de 50 entrega 47 cargas distintas e o meta.total mente.
+     * carga quando ela tem 2+ pontos, e ai a paginacao erra — a pagina de 50
+     * entrega 47 cargas distintas.
      *
      * E UM whereHas POR FILTRO, nunca um so pros tres: `contatipo` e excludente
      * (sincronizarPontos grava apenas uma das tres FKs por linha), entao pedir

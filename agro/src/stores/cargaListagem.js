@@ -6,6 +6,7 @@ import { abrirPdf } from '@components/abrirPdf'
 import { notifyError } from '@components/notify'
 import { todasPaginas as todasPaginasApi } from 'src/utils/paginas'
 import { hoje, inicioMes } from '@components/utils/datas'
+import { temMais } from '@components/utils/paginacao'
 
 // Consulta do HISTÓRICO de romaneios — tela /cargas.
 //
@@ -47,7 +48,7 @@ export const useCargaListagemStore = defineStore(
   () => {
     const cargas = ref([])
     const totais = ref({ qtd: 0, bruto: 0, desconto: 0, liquido: 0, sentidos: {} })
-    const paginacao = ref({ page: 1, perPage: PER_PAGE, hasMore: true, loading: false, total: 0 })
+    const paginacao = ref({ page: 1, perPage: PER_PAGE, hasMore: true, loading: false })
     const filtros = ref({ ...filtrosVazios(), data_inicio: inicioMes(hoje()) })
     const carregadoUmaVez = ref(false)
 
@@ -116,7 +117,7 @@ export const useCargaListagemStore = defineStore(
       requisicaoId++
       emVoo = null
       cargas.value = []
-      paginacao.value = { page: 1, perPage: PER_PAGE, hasMore: true, loading: false, total: 0 }
+      paginacao.value = { page: 1, perPage: PER_PAGE, hasMore: true, loading: false }
       carregadoUmaVez.value = false
     }
 
@@ -139,12 +140,13 @@ export const useCargaListagemStore = defineStore(
         const novas = (data.data ?? []).map(normalizarCargaParaExibicao)
         cargas.value = reset ? novas : [...cargas.value, ...novas]
         totais.value = data.totais ?? totais.value
-        paginacao.value.total = data.meta?.total ?? novas.length
-        paginacao.value.hasMore = (data.meta?.current_page ?? 1) < (data.meta?.last_page ?? 1)
+        paginacao.value.hasMore = temMais(data)
         if (paginacao.value.hasMore) paginacao.value.page++
         carregadoUmaVez.value = true
       } catch (e) {
-        if (id === requisicaoId) notifyError(e)
+        if (id !== requisicaoId) return
+        paginacao.value.hasMore = false // para de paginar até a próxima busca
+        notifyError(e)
       } finally {
         if (id === requisicaoId) paginacao.value.loading = false
       }

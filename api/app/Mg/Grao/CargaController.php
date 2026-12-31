@@ -41,7 +41,7 @@ class CargaController extends MgController
 
         $totais = CargaService::totais($filter);
 
-        $res = $qry->paginate($request->integer('per_page') ?: null)->appends($request->all());
+        $res = $qry->orderBy('codcarga')->simplePaginate($request->integer('per_page') ?: null)->appends($request->all());
 
         return CargaListagemResource::collection($res)->additional(['totais' => $totais]);
     }
