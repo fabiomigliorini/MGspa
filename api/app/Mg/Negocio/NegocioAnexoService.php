@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Anexo\FotoService;
 
 
@@ -343,8 +344,8 @@ class NegocioAnexoService
             select distinct
                 n.codfilial,
                 f.filial,
-                n.codpdv,
-                p.apelido pdv,
+                n.coddispositivoperfil,
+                " . DispositivoPerfil::SQL_NOME . " as pdv,
                 n.codusuario,
                 u.usuario,
                 n.codpessoa,
@@ -360,7 +361,7 @@ class NegocioAnexoService
             inner join tblusuario u on (u.codusuario = n.codusuario)
             inner join s on (s.codnegocio = n.codnegocio)
             inner join tblnaturezaoperacao nat on (nat.codnaturezaoperacao = n.codnaturezaoperacao)
-            left join tblpdv p on (p.codpdv = n.codpdv)
+            " . DispositivoPerfil::sqlJoin('n.coddispositivoperfil') . "
             where n.codnegociostatus = 2
             and date_trunc('month', n.lancamento) = :mes
             and n.confissao is null

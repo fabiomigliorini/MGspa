@@ -34,9 +34,13 @@ class NegocioResource extends Resource
         $ret['sincronizado'] = true;
         $ret['usuario'] = $this->Usuario->usuario;
         $ret['Pdv'] = null;
-        if (!empty($this->codpdv)) {
-            $ret['Pdv'] = $this->Pdv->toArray();
-            $ret['Pdv']['setor'] = $this->Pdv->Setor->setor ?? null;
+        if (!empty($this->coddispositivoperfil)) {
+            $ret['Pdv'] = [
+                'coddispositivoperfil' => $this->coddispositivoperfil,
+                'coddispositivo' => $this->DispositivoPerfil->coddispositivo,
+                'apelido' => $this->DispositivoPerfil->nome(),
+                'setor' => $this->DispositivoPerfil->Dispositivo?->Setor?->setor,
+            ];
         }
         $ret['Pessoa'] = $this->Pessoa->toArray();
         $ret['Pessoa']['formapagamento'] = $this->Pessoa->FormaPagamento->formapagamento??null;

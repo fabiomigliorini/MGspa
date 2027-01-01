@@ -109,8 +109,9 @@ const banco = computed(() => portador.value?.tipo === 'B' && podeConciliar.value
 const deConciliacao = computed(() => periodo.value?.inicio?.slice(0, 10))
 const ateConciliacao = computed(() => periodo.value?.fim?.slice(0, 10) ?? hoje())
 
-// o cadastro do PDV fica no negocios
-const urlPdv = (codpdv) => `${process.env.NEGOCIOS_URL}/dispositivo/${codpdv}`
+// o cadastro do dispositivo fica no negocios
+const urlDispositivo = (coddispositivo) =>
+  `${process.env.NEGOCIOS_URL}/dispositivo/${coddispositivo}`
 
 function excluir() {
   $q.dialog({
@@ -249,15 +250,15 @@ function abrirPeriodo() {
           </div>
         </div>
 
-        <!-- PDVs que apontam para ele (o que o faz gaveta); a gaveta se troca no cadastro do PDV -->
-        <q-card v-if="portador.pdvs?.length" flat bordered class="q-mb-md">
-          <q-item-label header>PDVs vinculados</q-item-label>
+        <!-- dispositivos que apontam para ele (o que o faz gaveta); a gaveta se troca no cadastro deles -->
+        <q-card v-if="portador.dispositivos?.length" flat bordered class="q-mb-md">
+          <q-item-label header>Dispositivos vinculados</q-item-label>
           <q-list separator>
             <q-item
-              v-for="d in portador.pdvs"
-              :key="d.codpdv"
+              v-for="d in portador.dispositivos"
+              :key="d.coddispositivo"
               clickable
-              :href="urlPdv(d.codpdv)"
+              :href="urlDispositivo(d.coddispositivo)"
               target="_blank"
             >
               <q-item-section avatar>

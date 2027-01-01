@@ -14,7 +14,7 @@ use Mg\Negocio\Negocio;
 use Mg\PagarMe\PagarMePos;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Usuario;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 class PagarMePedido extends MgModel
 {
@@ -26,7 +26,7 @@ class PagarMePedido extends MgModel
         'codfilial',
         'codnegocio',
         'codpagarmepos',
-        'codpdv',
+        'coddispositivoperfil',
         'codpessoa',
         'descricao',
         'fechado',
@@ -50,7 +50,7 @@ class PagarMePedido extends MgModel
         'codnegocio' => 'integer',
         'codpagarmepedido' => 'integer',
         'codpagarmepos' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpessoa' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
@@ -86,9 +86,9 @@ class PagarMePedido extends MgModel
         return $this->belongsTo(PagarMePos::class, 'codpagarmepos', 'codpagarmepos');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function Pessoa()

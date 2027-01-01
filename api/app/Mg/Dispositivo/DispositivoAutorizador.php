@@ -1,18 +1,31 @@
 <?php
 
-namespace Mg\Pdv;
+namespace Mg\Dispositivo;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Pdv\PdvService;
 use Mg\Usuario\Autorizador;
 
 /**
  * Quem mexe nos dispositivos (TASK-46): Administrador em todas as filiais;
  * Gerente na filial dele. A configuracao (impressora, maquineta...) o
- * proprio PDV tambem altera. Ativar/inativar continua so' Administrador.
+ * proprio dispositivo tambem altera, por qualquer perfil ativo dele. Liberar,
+ * mover, ativar e inativar, o dispositivo ou o perfil, so' Administrador
+ * (TASK-401).
  */
-class PdvAutorizador
+class DispositivoAutorizador
 {
+    public static function administrador(): bool
+    {
+        return Autorizador::pode([]);
+    }
+
+    public static function autorizarAdministrador(string $mensagem): void
+    {
+        abort_unless(static::administrador(), 403, $mensagem);
+    }
+
     public static function pode(?int $codfilial): bool
     {
         if (Autorizador::pode([])) {
@@ -28,21 +41,22 @@ class PdvAutorizador
         }
     }
 
-    // a requisicao vem do proprio dispositivo, e ele esta ativo
-    public static function proprio(Pdv $pdv, ?string $uuid): bool
+    // a requisicao vem de um perfil do proprio dispositivo, e os dois estao ativos
+    public static function proprio(Dispositivo $dispositivo, ?string $uuid): bool
     {
-        if (empty($uuid) || $uuid !== $pdv->uuid) {
-            return false;
-        }
-        return (bool) PdvService::podeAcessar($uuid);
+        $perfil = PdvService::podeAcessar($uuid);
+        return $perfil && $perfil->coddispositivo === $dispositivo->coddispositivo;
     }
 
-    public static function autorizarProprio(Pdv $pdv, ?string $uuid): void
+    // Ver a pagina: o proprio dispositivo se ve mesmo inativo (para pedir a ativacao), por um perfil
+    // ativo dele; o perfil inativo foi cortado e nao ve
+    public static function autorizarVer(Dispositivo $dispositivo, ?string $uuid): void
     {
-        if (static::proprio($pdv, $uuid)) {
+        $perfil = DispositivoService::perfil($uuid);
+        if ($perfil && !$perfil->inativo && $perfil->coddispositivo === $dispositivo->coddispositivo) {
             return;
         }
-        static::autorizar(PdvService::filialGerencial($pdv));
+        static::autorizar(DispositivoService::filialGerencial($dispositivo));
     }
 
     // filiais cujos dispositivos o usuario ve; null = todas

@@ -15,7 +15,7 @@ use Mg\Impressora\Impressora;
 use Mg\Impressora\ImpressoraService;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioStatus;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Usuario;
 
 /**
@@ -59,39 +59,39 @@ class AtendimentoSenhaService
     // O totem
     // ------------------------------------------------------------------
 
-    /** Só o dispositivo que o Administrador habilitou emite senha (tblpdv.totem, no navegador; tblpdv.totempos, no POS). */
-    public static function exigirTotem(Pdv $pdv): void
+    /** Só o dispositivo que o Administrador habilitou emite senha (tbldispositivo.totem, no Chrome; tbldispositivo.totempos, no POS). */
+    public static function exigirTotem(DispositivoPerfil $pdv): void
     {
         abort_unless(
-            $pdv->tiraSenha(),
+            $pdv->Dispositivo->tiraSenha(),
             403,
             'Este dispositivo não está habilitado como totem de senhas. Peça ao Administrador.'
         );
-        abort_unless($pdv->codsetor, 422, 'O totem não tem setor no cadastro do dispositivo.');
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'O totem não tem setor no cadastro do dispositivo.');
         // a fila e' do setor: o totem so' abre em setor com fila (tblsetor.indicadorfila)
         abort_unless(
-            $pdv->Setor?->indicadorfila,
+            $pdv->Dispositivo->Setor?->indicadorfila,
             422,
-            "O setor {$pdv->Setor?->setor} não tem fila de senhas. Peça ao Administrador para trocar o setor no cadastro do dispositivo."
+            "O setor {$pdv->Dispositivo->Setor?->setor} não tem fila de senhas. Peça ao Administrador para trocar o setor no cadastro do dispositivo."
         );
     }
 
     /** O que a tela do totem mostra: o nome do xerox e as filas que ele emite. */
-    public static function totem(Pdv $pdv): array
+    public static function totem(DispositivoPerfil $pdv): array
     {
-        $unidade = SetorService::unidade($pdv->codsetor);
+        $unidade = SetorService::unidade($pdv->Dispositivo->codsetor);
         return [
-            'codpdv' => $pdv->codpdv,
-            'apelido' => $pdv->apelido,
-            'setor' => $pdv->Setor?->setor,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil,
+            'apelido' => $pdv->nome(),
+            'setor' => $pdv->Dispositivo->Setor?->setor,
             'unidade' => $unidade?->descricao,
             // desligado, a tela avisa e nao mostra os botoes
-            'totem' => $pdv->tiraSenha(),
-            // a tela do navegador so' abre com a funcao dela; a do POS e' a do MGpos (TASK-400)
-            'pwa' => (bool) $pdv->totem,
+            'totem' => $pdv->Dispositivo->tiraSenha(),
+            // a tela do Chrome so' abre com a funcao dela; a do POS e' a do MGpos (TASK-400)
+            'pwa' => (bool) $pdv->Dispositivo->totem,
             // setor sem fila: a tela tambem avisa e nao mostra os botoes
-            'fila' => (bool) $pdv->Setor?->indicadorfila,
-            'impressora' => $pdv->Impressora?->descricao,
+            'fila' => (bool) $pdv->Dispositivo->Setor?->indicadorfila,
+            'impressora' => $pdv->Dispositivo->Impressora?->descricao,
             'filas' => array_map(fn($f) => [
                 'fila' => $f,
                 'descricao' => Atendimento::FILAS[$f],
@@ -103,21 +103,21 @@ class AtendimentoSenhaService
      * A senha do totem. A de retirada pode já sair ligada ao serviço pronto que o cliente achou
      * pelo final do celular (TASK-331); sem ele, nasce solta e o atendente liga ao chamar.
      */
-    public static function emitir(Pdv $pdv, string $fila, ?int $codorigem = null): Atendimento
+    public static function emitir(DispositivoPerfil $pdv, string $fila, ?int $codorigem = null): Atendimento
     {
         static::exigirTotem($pdv);
         abort_unless(in_array($fila, Atendimento::FILAS_TOTEM, true), 422, 'Fila inválida!');
         $origem = null;
         if ($codorigem) {
             abort_unless($fila === Atendimento::FILA_RETIRADA, 422, 'Só a senha de retirada busca um serviço.');
-            static::travar($pdv->codsetor);
+            static::travar($pdv->Dispositivo->codsetor);
             $origem = Atendimento::find($codorigem);
-            static::exigirOrigem($origem, $pdv->codsetor, null);
+            static::exigirOrigem($origem, $pdv->Dispositivo->codsetor, null);
         }
-        $atendimento = static::criar($pdv->codsetor, $fila, $pdv->codpdv);
+        $atendimento = static::criar($pdv->Dispositivo->codsetor, $fila, $pdv->coddispositivoperfil);
         if ($origem) {
             $atendimento->update(['codatendimentoorigem' => $origem->codatendimento]);
-            AtendimentoEventoService::registrar(AtendimentoEvento::RETIRADA, $atendimento, null, $pdv->codpdv);
+            AtendimentoEventoService::registrar(AtendimentoEvento::RETIRADA, $atendimento, null, $pdv->coddispositivoperfil);
         }
         return $atendimento;
     }
@@ -210,11 +210,11 @@ class AtendimentoSenhaService
      * Os contadores das filas do setor do PDV, para o "Zerar contador": a última senha de cada
      * fila (null quando a fila ainda não deu nenhuma ou foi zerada).
      */
-    public static function contadores(Pdv $pdv): array
+    public static function contadores(DispositivoPerfil $pdv): array
     {
-        abort_unless($pdv->codsetor, 422, 'Este PDV não atende fila de setor.');
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'Este dispositivo não atende fila de setor.');
         $numeros = DB::table('tblatendimentonumero')
-            ->where('codsetor', $pdv->codsetor)
+            ->where('codsetor', $pdv->Dispositivo->codsetor)
             ->pluck('numero', 'fila');
         $ret = [];
         foreach (Atendimento::FILAS as $fila => $descricao) {
@@ -224,7 +224,7 @@ class AtendimentoSenhaService
                 'descricao' => $descricao,
                 'ultima' => $numero ? static::rotulo($fila, $numero) : null,
                 // a senha que sai depois de zerar: a 001, ou o primeiro número que ninguém na fila tem
-                'primeira' => static::rotulo($fila, static::primeiroLivre($pdv->codsetor, $fila)),
+                'primeira' => static::rotulo($fila, static::primeiroLivre($pdv->Dispositivo->codsetor, $fila)),
             ];
         }
         return $ret;
@@ -260,36 +260,36 @@ class AtendimentoSenhaService
      * O "Zerar contador" de uma fila do setor do PDV: a próxima senha dela volta para 001. Só o
      * contador: as senhas que esperam ficam como estão, e o número delas é pulado.
      */
-    public static function zerar(Pdv $pdv, string $fila): void
+    public static function zerar(DispositivoPerfil $pdv, string $fila): void
     {
-        abort_unless($pdv->codsetor, 422, 'Este PDV não atende fila de setor.');
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'Este dispositivo não atende fila de setor.');
         abort_unless(array_key_exists($fila, Atendimento::FILAS), 422, 'Fila inválida!');
-        static::travar($pdv->codsetor);
+        static::travar($pdv->Dispositivo->codsetor);
         DB::statement('
             insert into tblatendimentonumero (codsetor, fila, numero)
             values (:codsetor, :fila, 0)
             on conflict (codsetor, fila) do update set numero = 0
-        ', ['codsetor' => $pdv->codsetor, 'fila' => $fila]);
+        ', ['codsetor' => $pdv->Dispositivo->codsetor, 'fila' => $fila]);
     }
 
     /**
      * O atendimento novo que já nasce com a senha, na loja: o do totem (com o PDV), o "Atender
      * sem senha" e a retirada do "Já estou na loja".
      */
-    public static function criar(int $codsetor, string $fila, ?int $codpdv): Atendimento
+    public static function criar(int $codsetor, string $fila, ?int $coddispositivoperfil): Atendimento
     {
         abort_unless(array_key_exists($fila, Atendimento::FILAS), 422, 'Fila inválida!');
         $agora = Carbon::now();
         $atendimento = Atendimento::create([
             'codsetor' => $codsetor,
             'fila' => $fila,
-            'codpdv' => $codpdv,
+            'coddispositivoperfil' => $coddispositivoperfil,
             'chegada' => $agora,
             // o endereco publico (o QR) ja' sai na resposta do totem
             'token' => (string) Str::uuid(),
         ]);
         static::numerar($atendimento, $agora);
-        AtendimentoEventoService::registrar(AtendimentoEvento::SENHA, $atendimento, null, $codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::SENHA, $atendimento, null, $coddispositivoperfil);
         return $atendimento;
     }
 
@@ -298,13 +298,13 @@ class AtendimentoSenhaService
      * senha: o MGprint não confirma a impressão, então o totem sempre mostra a senha e o QR na
      * tela. Devolve o motivo quando nem chegou a mandar.
      */
-    public static function imprimir(Atendimento $atendimento, Pdv $pdv): ?string
+    public static function imprimir(Atendimento $atendimento, DispositivoPerfil $pdv): ?string
     {
         // o POS imprime na bobina dele, pelo app (TASK-332)
-        if ($pdv->totempos && !$pdv->totem) {
+        if ($pdv->Dispositivo->totempos && !$pdv->Dispositivo->totem) {
             return null;
         }
-        $impressora = $pdv->codimpressora ? Impressora::find($pdv->codimpressora) : null;
+        $impressora = $pdv->Dispositivo->codimpressora ? Impressora::find($pdv->Dispositivo->codimpressora) : null;
         if (!$impressora) {
             return 'O totem não tem impressora no cadastro do dispositivo.';
         }
@@ -412,14 +412,14 @@ class AtendimentoSenhaService
     // ------------------------------------------------------------------
 
     /** O atendimento é do setor do PDV e não foi cancelado. */
-    protected static function exigirDoSetor(Atendimento $atendimento, Pdv $pdv): void
+    protected static function exigirDoSetor(Atendimento $atendimento, DispositivoPerfil $pdv): void
     {
-        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este atendimento é de outro setor.');
+        abort_unless($atendimento->codsetor == $pdv->Dispositivo->codsetor, 403, 'Este atendimento é de outro setor.');
         abort_if($atendimento->cancelada, 422, static::nome($atendimento) . ' foi ' . static::concorda($atendimento, 'cancelado') . '.');
     }
 
     /** Trava a fila do setor e relê o atendimento: dois atendentes tocando nele ao mesmo tempo. */
-    protected static function relida(Atendimento $atendimento, Pdv $pdv): Atendimento
+    protected static function relida(Atendimento $atendimento, DispositivoPerfil $pdv): Atendimento
     {
         static::travar($atendimento->codsetor);
         $atendimento->refresh();
@@ -453,7 +453,7 @@ class AtendimentoSenhaService
     }
 
     /** O atendente tocou na senha da fila: chama aquela. */
-    public static function chamar(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function chamar(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->numero, 422, 'O cliente ainda não chegou na loja: adiante o pedido.');
@@ -466,14 +466,14 @@ class AtendimentoSenhaService
         $atendimento->update([
             'chamada' => Carbon::now(),
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
     /** O "Não veio": a senha chamada volta para a fila, na mesma fila, com a espera de agora. */
-    public static function devolver(Atendimento $atendimento, Pdv $pdv): Atendimento
+    public static function devolver(Atendimento $atendimento, DispositivoPerfil $pdv): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->chamada, 422, "A senha {$atendimento->senha} não está chamada.");
@@ -488,10 +488,10 @@ class AtendimentoSenhaService
         $atendimento->update([
             'chamada' => null,
             'codusuariochamada' => null,
-            'codpdvchamada' => null,
+            'coddispositivoperfilchamada' => null,
             'retorno' => Carbon::now(),
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::NAO_VEIO, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::NAO_VEIO, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -500,7 +500,7 @@ class AtendimentoSenhaService
      * antes (chamou errado, ou vai atender depois). O "Não veio" é outro: a espera conta de agora.
      * No pedido adiantado, desfaz o Adiantar: o pedido volta para fora da loja, sem a senha.
      */
-    public static function desfazerChamada(Atendimento $atendimento, Pdv $pdv): Atendimento
+    public static function desfazerChamada(Atendimento $atendimento, DispositivoPerfil $pdv): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->chamada, 422, "A senha {$atendimento->senha} não está chamada.");
@@ -523,36 +523,36 @@ class AtendimentoSenhaService
                 'retorno' => null,
                 'chamada' => null,
                 'codusuariochamada' => null,
-                'codpdvchamada' => null,
+                'coddispositivoperfilchamada' => null,
             ]);
-            AtendimentoEventoService::registrar(AtendimentoEvento::DEVOLVIDA, $atendimento, null, $pdv->codpdv);
+            AtendimentoEventoService::registrar(AtendimentoEvento::DEVOLVIDA, $atendimento, null, $pdv->coddispositivoperfil);
             return $atendimento;
         }
         $atendimento->update([
             'chamada' => null,
             'codusuariochamada' => null,
-            'codpdvchamada' => null,
+            'coddispositivoperfilchamada' => null,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::DEVOLVIDA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::DEVOLVIDA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
     /** O botão "Assumir": o atendimento do colega passa para quem tocou. */
-    public static function assumir(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function assumir(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->chamada, 422, "A senha {$atendimento->senha} não está chamada.");
         abort_if($atendimento->atendida, 422, "A senha {$atendimento->senha} já foi entregue.");
         $atendimento->update([
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::ASSUMIDA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::ASSUMIDA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
     /** O botão "Pronto": o serviço está feito e espera o cliente buscar (grupo Prontos). */
-    public static function aprontar(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function aprontar(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->chamada, 422, "A senha {$atendimento->senha} não está chamada.");
@@ -567,7 +567,7 @@ class AtendimentoSenhaService
             'pronto' => Carbon::now(),
             'codusuariopronto' => $usuario?->codusuario,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::PRONTO, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::PRONTO, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -576,7 +576,7 @@ class AtendimentoSenhaService
      * senha volta para o "Eu atendo" de quem desfez. Com o cliente já na loja pela senha de
      * retirada, recusa: a retirada se cancela antes.
      */
-    public static function desfazerPronto(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function desfazerPronto(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->pronto, 422, "A senha {$atendimento->senha} não está pronta.");
@@ -594,9 +594,9 @@ class AtendimentoSenhaService
             'pronto' => null,
             'codusuariopronto' => null,
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::PRONTO_DESFEITO, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::PRONTO_DESFEITO, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -604,7 +604,7 @@ class AtendimentoSenhaService
      * O "Entregue" (a coluna atendida). A senha de retirada entrega também o serviço pronto que
      * ela veio buscar; o pronto entregue direto no balcão encerra a retirada que o cliente tirou.
      */
-    public static function atender(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function atender(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->chamada, 422, 'A senha ainda não foi chamada.');
@@ -625,7 +625,7 @@ class AtendimentoSenhaService
             'codusuarioatendida' => $usuario?->codusuario,
         ];
         $atendimento->update($dados);
-        AtendimentoEventoService::registrar(AtendimentoEvento::ENTREGUE, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::ENTREGUE, $atendimento, null, $pdv->coddispositivoperfil);
         $ligadas = [];
         if ($atendimento->codatendimentoorigem) {
             $ligadas[] = $atendimento->codatendimentoorigem;
@@ -638,7 +638,7 @@ class AtendimentoSenhaService
             if ($outra && !$outra->atendida && !$outra->cancelada) {
                 // a retirada que ninguem chamou: o pronto foi entregue direto no balcao
                 $outra->update($dados + ['chamada' => $outra->chamada ?? $agora]);
-                AtendimentoEventoService::registrar(AtendimentoEvento::ENTREGUE, $outra, null, $pdv->codpdv);
+                AtendimentoEventoService::registrar(AtendimentoEvento::ENTREGUE, $outra, null, $pdv->coddispositivoperfil);
             }
         }
         return $atendimento;
@@ -705,7 +705,7 @@ class AtendimentoSenhaService
     }
 
     /** O "Reabrir": a entregue volta para "Eu atendo" de quem reabriu. */
-    public static function reabrir(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function reabrir(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless($atendimento->atendida, 422, "A senha {$atendimento->senha} não foi entregue.");
@@ -716,9 +716,9 @@ class AtendimentoSenhaService
             'pronto' => null,
             'codusuariopronto' => null,
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::REABERTA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::REABERTA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -726,7 +726,7 @@ class AtendimentoSenhaService
      * O "Cancelar": o atendente (o PDV do setor confere antes) ou o cliente, pela página dele (sem
      * usuário). A senha sai da fila; o entregue não cancela.
      */
-    public static function cancelar(Atendimento $atendimento, ?Usuario $usuario, ?int $codpdv = null): Atendimento
+    public static function cancelar(Atendimento $atendimento, ?Usuario $usuario, ?int $coddispositivoperfil = null): Atendimento
     {
         static::travar($atendimento->codsetor);
         $atendimento->refresh();
@@ -736,20 +736,20 @@ class AtendimentoSenhaService
             'cancelada' => Carbon::now(),
             'codusuariocancelada' => $usuario?->codusuario,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::CANCELADA, $atendimento, null, $codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::CANCELADA, $atendimento, null, $coddispositivoperfil);
         return $atendimento;
     }
 
     /** O "Desfazer cancelamento" da listagem: o atendimento volta para onde estava. */
-    public static function descancelar(Atendimento $atendimento, Pdv $pdv): Atendimento
+    public static function descancelar(Atendimento $atendimento, DispositivoPerfil $pdv): Atendimento
     {
         static::travar($atendimento->codsetor);
         $atendimento->refresh();
-        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este atendimento é de outro setor.');
+        abort_unless($atendimento->codsetor == $pdv->Dispositivo->codsetor, 403, 'Este atendimento é de outro setor.');
         abort_unless($atendimento->cancelada, 422, static::nome($atendimento) . ' não está ' . static::concorda($atendimento, 'cancelado') . '.');
         static::exigirNumeroLivre($atendimento);
         $atendimento->update(['cancelada' => null, 'codusuariocancelada' => null]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::DESCANCELADA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::DESCANCELADA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -761,7 +761,7 @@ class AtendimentoSenhaService
      */
     public static function ligarNegocio(
         Atendimento $atendimento,
-        Pdv $pdv,
+        DispositivoPerfil $pdv,
         int $codnegocio,
         ?int $codnegocioorigem = null
     ): Atendimento {
@@ -774,7 +774,7 @@ class AtendimentoSenhaService
             'A senha de retirada não tem negócio: gere no serviço pronto que ela veio buscar.'
         );
         $negocio = Negocio::findOrFail($codnegocio);
-        abort_unless($negocio->codpdv == $pdv->codpdv, 422, 'O negócio não é deste PDV.');
+        abort_unless($negocio->coddispositivoperfil == $pdv->coddispositivoperfil, 422, 'O negócio não é deste perfil.');
         $ligado = AtendimentoNegocio::where('codatendimento', $atendimento->codatendimento)
             ->where('codnegocio', $codnegocio)
             ->exists();
@@ -812,7 +812,7 @@ class AtendimentoSenhaService
             'codatendimento' => $atendimento->codatendimento,
             'codnegocio' => $codnegocio,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::NEGOCIO_GERADO, $atendimento, $codnegocio, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::NEGOCIO_GERADO, $atendimento, $codnegocio, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -820,7 +820,7 @@ class AtendimentoSenhaService
      * O "Veio buscar" da senha de retirada que nasceu solta (ou ligada ao serviço errado): o
      * atendente escolhe o serviço pronto do setor que o cliente veio buscar (TASK-331).
      */
-    public static function ligarOrigem(Atendimento $atendimento, Pdv $pdv, int $codorigem): Atendimento
+    public static function ligarOrigem(Atendimento $atendimento, DispositivoPerfil $pdv, int $codorigem): Atendimento
     {
         static::relida($atendimento, $pdv);
         abort_unless(
@@ -834,7 +834,7 @@ class AtendimentoSenhaService
         }
         static::exigirOrigem(Atendimento::find($codorigem), $atendimento->codsetor, $atendimento);
         $atendimento->update(['codatendimentoorigem' => $codorigem]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::RETIRADA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::RETIRADA, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento;
     }
 
@@ -843,7 +843,7 @@ class AtendimentoSenhaService
      * o cliente digitou, com o nome abreviado e o valor para ele escolher o dele. O que já tem
      * retirada esperando não aparece.
      */
-    public static function prontosPeloCelular(Pdv $pdv, string $final): array
+    public static function prontosPeloCelular(DispositivoPerfil $pdv, string $final): array
     {
         static::exigirTotem($pdv);
         $final = preg_replace('/\D/', '', $final);
@@ -864,7 +864,7 @@ class AtendimentoSenhaService
             )
             order by a.pronto
             limit 10
-        ', ['codsetor' => $pdv->codsetor, 'final' => '%' . $final]);
+        ', ['codsetor' => $pdv->Dispositivo->codsetor, 'final' => '%' . $final]);
         return array_map(fn($l) => [
             'codatendimento' => (int) $l->codatendimento,
             'nome' => static::nomeAbreviado($l->nome),
@@ -918,13 +918,13 @@ class AtendimentoSenhaService
                 a.retorno, a.chamada, a.pronto, a.codatendimentoorigem, a.criacao,
                 na.codnegocio, na.codnegocioaberto,
                 na.temfechado and na.codnegocioaberto is null as negociofechado,
-                a.codusuariochamada, uc.usuario as usuariochamada, pc.apelido as pdvchamada,
+                a.codusuariochamada, uc.usuario as usuariochamada, ' . DispositivoPerfil::SQL_NOME . ' as pdvchamada,
                 up.usuario as usuariopronto, o.filanumero as origemfilanumero, o.numero as origemnumero,
                 nao.codnegocio as codnegocioorigem, nao.codnegocioaberto as codnegocioabertoorigem,
                 nao.temfechado and nao.codnegocioaberto is null as negociofechadoorigem
             from tblatendimento a
             left join tblusuario uc on uc.codusuario = a.codusuariochamada
-            left join tblpdv pc on pc.codpdv = a.codpdvchamada
+            ' . DispositivoPerfil::sqlJoin('a.coddispositivoperfilchamada') . '
             left join tblusuario up on up.codusuario = a.codusuariopronto
             left join tblatendimento o on o.codatendimento = a.codatendimentoorigem
             ' . $cobranca('a') . ' na on true
@@ -1127,12 +1127,12 @@ class AtendimentoSenhaService
      * loja, juntos na ordem do peso), os Prontos (esperando o cliente buscar, de qualquer dia),
      * as Últimas encerradas e os indicadores do dia.
      */
-    public static function fila(Pdv $pdv, ?Usuario $usuario): array
+    public static function fila(DispositivoPerfil $pdv, ?Usuario $usuario): array
     {
-        abort_unless($pdv->codsetor, 422, 'O PDV não tem setor no cadastro do dispositivo.');
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'O dispositivo não tem setor no cadastro do dispositivo.');
         $agora = Carbon::now();
         $metas = static::metas();
-        $abertas = static::abertas($pdv->codsetor, true);
+        $abertas = static::abertas($pdv->Dispositivo->codsetor, true);
 
         $comSenha = array_values(array_filter($abertas, fn($s) => $s->numero !== null));
         $fora = array_values(array_filter($abertas, fn($s) => $s->numero === null));
@@ -1196,20 +1196,20 @@ class AtendimentoSenhaService
             where codsetor = :codsetor
             and atendida >= :hoje
             and codatendimentoorigem is null
-        ', ['codsetor' => $pdv->codsetor, 'hoje' => Carbon::today()])->quantidade;
+        ', ['codsetor' => $pdv->Dispositivo->codsetor, 'hoje' => Carbon::today()])->quantidade;
 
         return [
-            'codsetor' => $pdv->codsetor,
-            'setor' => $pdv->Setor?->setor,
+            'codsetor' => $pdv->Dispositivo->codsetor,
+            'setor' => $pdv->Dispositivo->Setor?->setor,
             'agora' => $agora->format('Y-m-d H:i:s'),
             'atendidas' => $atendidas,
-            'indicadores' => static::indicadores($pdv->codsetor),
+            'indicadores' => static::indicadores($pdv->Dispositivo->codsetor),
             'filas' => array_values($resumo),
             'eu' => array_map(fn($s) => static::linha($s), $eu),
             'outros' => array_map(fn($s) => static::linha($s), $outros),
             'fila' => $fila,
             'prontos' => array_map(fn($s) => static::linha($s), $prontos),
-            'ultimas' => static::ultimas($pdv->codsetor),
+            'ultimas' => static::ultimas($pdv->Dispositivo->codsetor),
         ];
     }
 

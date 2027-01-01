@@ -12,7 +12,7 @@ use Mg\Cheque\ChequeRepasse;
 use Mg\Cobranca\Cobranca;
 use Mg\Portador\ExtratoBancario;
 use Mg\Titulo\MovimentoTitulo;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\Dispositivo;
 use Mg\Pix\Pix;
 use Mg\Pix\PixCob;
 use Mg\Portador\PortadorMovimento;
@@ -127,7 +127,7 @@ class Portador extends MgModel
 
     public function ehGaveta(): bool
     {
-        return $this->gaveta ??= $this->tipo === self::TIPO_ESPECIE && $this->PdvS()->exists();
+        return $this->gaveta ??= $this->tipo === self::TIPO_ESPECIE && $this->DispositivoS()->exists();
     }
 
     // Chaves Estrangeiras
@@ -190,9 +190,9 @@ class Portador extends MgModel
         return $this->hasMany(MovimentoTitulo::class, 'codportador', 'codportador');
     }
 
-    public function PdvS()
+    public function DispositivoS()
     {
-        return $this->hasMany(Pdv::class, 'codportador', 'codportador');
+        return $this->hasMany(Dispositivo::class, 'codportador', 'codportador');
     }
 
     public function PortadorPeriodoS()

@@ -17,16 +17,19 @@ import {
 import { tituloPagamento } from '@components/cobranca/pagamento.js'
 import { dispositivoStore } from 'stores/dispositivo'
 import { sincronizacaoStore } from 'stores/sincronizacao'
-import { nomesFuncoes, statusDispositivo } from 'src/utils/dispositivo'
+import { descricaoPerfil, nomePerfil, nomesFuncoes, statusDispositivo } from 'src/utils/dispositivo'
 import { useAuth } from '@components/auth/useAuth'
 import DialogDispositivo from 'components/pdv/DialogDispositivo.vue'
+import DialogMoverPerfil from 'components/pdv/DialogMoverPerfil.vue'
+import DialogPerfil from 'components/pdv/DialogPerfil.vue'
 
 // Página do dispositivo (TASK-46): status e ações no cabeçalho; os cards com os mesmos grupos, a
 // mesma ordem e os mesmos nomes do formulário (DialogDispositivo) — dispositivo, negócios,
-// pagamento e monitoramento —; e os últimos negócios, pagamentos, ocorrências e localizações
-// (IP e posição de cada sincronização). Serve a lista
-// (/dispositivo/:codpdv) e o "Meu Dispositivo" (/dispositivo/meu), atalho para o deste
-// navegador; sem cadastro, ele mostra o Cadastrar. O servidor diz o que o usuário pode fazer
+// pagamento e monitoramento —; os perfis do Chrome dele (TASK-401); e os últimos negócios,
+// pagamentos, ocorrências e localizações (IP e posição de cada sincronização), somando os perfis.
+// Serve a lista (/dispositivo/:coddispositivo) e o "Meu Dispositivo" (/dispositivo/meu), atalho
+// para o deste perfil; sem cadastro, ele mostra o Cadastrar e, cadastrado e ainda sem dispositivo,
+// que aguarda a liberação. O servidor diz o que o usuário pode fazer
 // aqui (`pode`); a tela só mostra os botões. Sem login (quiosque) a página só mostra.
 
 const $q = useQuasar()
@@ -37,7 +40,9 @@ const sDispositivo = dispositivoStore()
 const sSinc = sincronizacaoStore()
 const { dispositivo: d, pode, registros, erro } = storeToRefs(sDispositivo)
 
-const codpdv = computed(() => (route.params.codpdv ? Number(route.params.codpdv) : null))
+const coddispositivo = computed(() =>
+  route.params.coddispositivo ? Number(route.params.coddispositivo) : null,
+)
 const status = computed(() => statusDispositivo(d.value))
 
 // cada função mostra só o que usa (TASK-400), como no formulário
@@ -85,7 +90,42 @@ const inativar = () =>
     sDispositivo.inativar(d.value),
   )
 
+// ---- perfis ----
+const inativos = ref(false)
+const perfis = computed(() =>
+  (d.value?.perfis ?? [])
+    .filter((p) => inativos.value || !p.inativo)
+    .sort(
+      (a, b) =>
+        !!a.inativo - !!b.inativo ||
+        (b.sincronizacaocompleta || '').localeCompare(a.sincronizacaocompleta || '') ||
+        b.coddispositivoperfil - a.coddispositivoperfil,
+    ),
+)
+const estePerfil = (p) => p.coddispositivoperfil === sSinc.pdv.coddispositivoperfil
+
+const perfil = ref(null)
+const dialogPerfil = ref(false)
+const dialogMover = ref(false)
+const editarPerfil = (p) => {
+  perfil.value = p
+  dialogPerfil.value = true
+}
+const moverPerfil = (p) => {
+  perfil.value = p
+  dialogMover.value = true
+}
+const ativarPerfil = (p) =>
+  confirmar('Ativar', `Ativar o perfil "${nomePerfil(p)}"?`, () => sDispositivo.ativarPerfil(p))
+const inativarPerfil = (p) =>
+  confirmar(
+    'Inativar',
+    `Inativar o perfil "${nomePerfil(p)}"? Os outros perfis do dispositivo continuam entrando.`,
+    () => sDispositivo.inativarPerfil(p),
+  )
+
 const cadastrando = ref(false)
+const conferindo = ref(false)
 
 // cadastrar exige usuário logado: sem ele (ou com a sessão vencida) avisa e abre o login; depois
 // de entrar, o Cadastrar é outro clique
@@ -95,8 +135,8 @@ async function cadastrar() {
     $q.notify({
       type: 'negative',
       message: vencida
-        ? 'Sua sessão expirou. Entre de novo para cadastrar o dispositivo.'
-        : 'Entre com seu usuário para cadastrar o dispositivo.',
+        ? 'Sua sessão expirou. Entre de novo para cadastrar o perfil.'
+        : 'Entre com seu usuário para cadastrar o perfil.',
     })
     login()
     return
@@ -105,21 +145,49 @@ async function cadastrar() {
   const ok = await sSinc.cadastrar()
   cadastrando.value = false
   if (ok) {
-    router.replace(`/dispositivo/${sSinc.pdv.codpdv}`)
+    abrirMeu()
+  }
+}
+
+// a página do dispositivo deste perfil, se ele já foi liberado para um
+function abrirMeu() {
+  if (sSinc.pdv.coddispositivo) {
+    router.replace(`/dispositivo/${sSinc.pdv.coddispositivo}`)
+  }
+}
+
+// a página é a do dispositivo guardado neste perfil; se ela não abre, o perfil foi inativado ou movido
+const doPerfil = computed(
+  () => !!coddispositivo.value && coddispositivo.value === sSinc.pdv.coddispositivo,
+)
+
+// pergunta ao servidor a situação deste perfil: se já foi liberado, ativado ou movido
+async function conferir() {
+  conferindo.value = true
+  try {
+    await sSinc.dispositivo()
+    if (doPerfil.value) await carregar()
+    else abrirMeu()
+  } catch {
+    // o dispositivo() já avisou o erro
+  } finally {
+    conferindo.value = false
   }
 }
 
 async function carregar() {
-  // Meu Dispositivo: abre a página do dispositivo deste navegador, se já tiver cadastro
-  if (!codpdv.value) {
-    if (sSinc.pdv.codpdv) {
-      router.replace(`/dispositivo/${sSinc.pdv.codpdv}`)
+  // Meu Dispositivo: abre a página do dispositivo deste perfil, se já tiver um
+  if (!coddispositivo.value) {
+    if (sSinc.pdv.coddispositivo) {
+      abrirMeu()
+    } else if (sSinc.pdv.coddispositivoperfil) {
+      await conferir()
     }
     return
   }
-  await sDispositivo.buscar(codpdv.value)
+  await sDispositivo.buscar(coddispositivo.value)
   if (d.value) {
-    sDispositivo.carregarRegistros(codpdv.value)
+    sDispositivo.carregarRegistros(coddispositivo.value)
   }
 }
 
@@ -129,8 +197,8 @@ onMounted(carregar)
 <template>
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
-      <MgEmptyState v-if="!codpdv && !sSinc.pdv.codpdv" icon="devices">
-        Este navegador ainda não está cadastrado como dispositivo.
+      <MgEmptyState v-if="!coddispositivo && !sSinc.pdv.coddispositivoperfil" icon="devices">
+        Este perfil ainda não está cadastrado.
         <div class="q-mt-md">
           <q-btn
             flat
@@ -143,9 +211,43 @@ onMounted(carregar)
         </div>
       </MgEmptyState>
 
-      <MgEmptyState v-else-if="codpdv && erro" icon="block">{{ erro }}</MgEmptyState>
+      <!-- cadastrado, à espera do Administrador -->
+      <MgEmptyState v-else-if="!coddispositivo && !sSinc.pdv.coddispositivo" icon="hourglass_empty">
+        Este perfil aguarda a liberação. Peça a um administrador para liberá-lo em Dispositivos,
+        pelo código {{ formataCodigo(sSinc.pdv.coddispositivoperfil) }}.
+        <div class="q-mt-md">
+          <q-btn
+            flat
+            color="primary"
+            icon="refresh"
+            label="Conferir"
+            :loading="conferindo"
+            @click="conferir"
+          />
+        </div>
+      </MgEmptyState>
 
-      <template v-else-if="codpdv && d">
+      <MgEmptyState v-else-if="coddispositivo && erro" icon="block">
+        {{ erro }}
+        <template v-if="doPerfil">
+          <div class="q-mt-sm">
+            Este perfil é o {{ formataCodigo(sSinc.pdv.coddispositivoperfil) }}. Se ele foi
+            inativado, peça a um administrador para ativá-lo em Dispositivos.
+          </div>
+          <div class="q-mt-md">
+            <q-btn
+              flat
+              color="primary"
+              icon="refresh"
+              label="Conferir"
+              :loading="conferindo"
+              @click="conferir"
+            />
+          </div>
+        </template>
+      </MgEmptyState>
+
+      <template v-else-if="coddispositivo && d">
         <!-- Cabeçalho: situação, apelido e resumo; ações do dispositivo à direita -->
         <div class="row items-center q-mb-md">
           <div class="col-12 col-sm row items-center no-wrap">
@@ -156,7 +258,6 @@ onMounted(carregar)
               </div>
               <div class="text-caption text-grey-7 ellipsis">
                 <q-badge :color="status.cor" :label="status.label" />
-                · {{ formataCodigo(d.codpdv) }}
                 <template v-if="d.filial"> · {{ d.filial }}</template>
                 <template v-if="d.setor"> · {{ d.setor }}</template>
                 <template v-if="sDispositivo.proprio"> · este dispositivo</template>
@@ -197,20 +298,25 @@ onMounted(carregar)
         </div>
 
         <q-banner
-          v-if="sDispositivo.proprio && d.inativo"
+          v-if="sDispositivo.proprio && (d.inativo || sSinc.pdv.inativo)"
           rounded
           class="bg-orange-1 text-orange-10 q-mb-md"
         >
           <template #avatar>
             <q-icon name="hourglass_empty" color="orange-8" />
           </template>
-          Este dispositivo está inativo: nenhuma função dele abre. Peça a um administrador para
-          ativá-lo aqui nesta página ou na lista de Dispositivos, pelo código
-          {{ formataCodigo(d.codpdv) }}.
+          <template v-if="d.inativo">
+            Este dispositivo está inativo: nenhuma função dele abre. Peça a um administrador para
+            ativá-lo aqui nesta página.
+          </template>
+          <template v-else>
+            Este perfil está inativo: nenhuma função do dispositivo abre nele. Peça a um
+            administrador para ativá-lo na lista de Perfis desta página, pelo código
+            {{ formataCodigo(sSinc.pdv.coddispositivoperfil) }}.
+          </template>
         </q-banner>
 
-        <!-- os mesmos grupos e a mesma ordem do formulário (DialogDispositivo); no dispositivo,
-        depois do que se edita, o que o navegador informou na última sincronização -->
+        <!-- os mesmos grupos e a mesma ordem do formulário (DialogDispositivo) -->
         <div class="row q-col-gutter-md q-mb-md">
           <!-- Dispositivo -->
           <div class="col-12 col-md-6">
@@ -262,34 +368,11 @@ onMounted(carregar)
                     <q-item-label caption>Impressora</q-item-label>
                   </q-item-section>
                 </q-item>
-                <q-item v-if="d.navegador">
-                  <q-item-section avatar>
-                    <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ d.plataforma }} {{ d.navegador }} {{ d.versaonavegador }}
-                    </q-item-label>
-                    <q-item-label caption>Navegador</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="d.sincronizacaocompleta">
-                  <q-item-section avatar>
-                    <q-icon name="sync" color="grey-6" />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="ellipsis">
-                      {{ formataTimestamp(d.sincronizacaocompleta) }} ·
-                      {{ tempoRelativo(d.sincronizacaocompleta) }}
-                    </q-item-label>
-                    <q-item-label caption>Última sincronização completa</q-item-label>
-                  </q-item-section>
-                </q-item>
               </q-list>
             </q-card>
           </div>
 
-          <!-- Negócios: padrões dos negócios deste PDV -->
+          <!-- Negócios: padrões dos negócios deste dispositivo -->
           <div v-if="fazNegocio" class="col-12 col-md-6">
             <q-card flat bordered class="full-height">
               <q-item-label header>Negócios</q-item-label>
@@ -397,10 +480,99 @@ onMounted(carregar)
           </div>
         </div>
 
+        <!-- PERFIS do Chrome deste dispositivo (TASK-401): cada um entra e sincroniza por si. A
+        lista mostra os ativos; o olho mostra também os inativos -->
+        <q-card flat bordered class="q-mb-md">
+          <q-item-label header class="row items-center no-wrap">
+            Perfis
+            <q-space />
+            <q-btn
+              flat
+              dense
+              round
+              size="sm"
+              color="grey-7"
+              :icon="inativos ? 'visibility' : 'visibility_off'"
+              @click="inativos = !inativos"
+            >
+              <q-tooltip>{{ inativos ? 'Ocultar inativos' : 'Mostrar inativos' }}</q-tooltip>
+            </q-btn>
+          </q-item-label>
+          <MgEmptyState v-if="!perfis.length" plain icon="account_circle">
+            {{ d.perfis?.length ? 'Nenhum perfil ativo.' : 'Nenhum perfil neste dispositivo.' }}
+          </MgEmptyState>
+          <q-list v-else separator>
+            <q-item v-for="p in perfis" :key="p.coddispositivoperfil">
+              <q-item-section avatar>
+                <q-avatar
+                  :icon="statusDispositivo(p).icone"
+                  :color="statusDispositivo(p).cor"
+                  text-color="white"
+                />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="ellipsis" :class="{ 'text-strike text-grey-6': p.inativo }">
+                  {{ nomePerfil(p) }}
+                </q-item-label>
+                <q-item-label caption>
+                  {{ formataCodigo(p.coddispositivoperfil) }} · {{ descricaoPerfil(p) }}
+                  <template v-if="estePerfil(p)"> · este perfil</template>
+                </q-item-label>
+                <q-item-label v-if="p.sincronizacaocompleta" caption>
+                  Sincronizado {{ tempoRelativo(p.sincronizacaocompleta) }}
+                  <q-tooltip>{{ formataTimestamp(p.sincronizacaocompleta) }}</q-tooltip>
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center no-wrap">
+                  <MgInfoCriacao v-if="estaAutenticado" :registro="p" />
+                  <q-btn
+                    v-if="pode.cadastro"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="edit"
+                    @click="editarPerfil(p)"
+                  >
+                    <q-tooltip>Editar</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="pode.ativar"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    icon="drive_file_move"
+                    @click="moverPerfil(p)"
+                  >
+                    <q-tooltip>Mover para outro dispositivo</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="pode.ativar"
+                    flat
+                    dense
+                    round
+                    size="sm"
+                    color="grey-7"
+                    :icon="p.inativo ? 'play_arrow' : 'pause'"
+                    :disable="sDispositivo.salvando"
+                    @click="p.inativo ? ativarPerfil(p) : inativarPerfil(p)"
+                  >
+                    <q-tooltip>{{ p.inativo ? 'Ativar' : 'Inativar' }}</q-tooltip>
+                  </q-btn>
+                </div>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card>
+
         <!-- últimos registros, dois por linha: localizações e ocorrências; pagamentos e negócios -->
         <div class="row q-col-gutter-md">
           <div class="col-12 col-md-6">
-            <!-- LOCALIZAÇÕES: o que o navegador informou em cada sincronização, uma linha nova
+            <!-- LOCALIZAÇÕES: o que o Chrome informou em cada sincronização, uma linha nova
             quando muda o IP ou a posição. Desktop sem GPS é localizado pelo IP público (cidade,
             não a loja): a precisão diz o quanto confiar -->
             <q-card flat bordered class="full-height">
@@ -411,7 +583,7 @@ onMounted(carregar)
               <q-list v-else separator>
                 <q-item
                   v-for="l in registros.localizacoes"
-                  :key="l.codpdvlocalizacao"
+                  :key="l.coddispositivoperfillocalizacao"
                   :clickable="!!mapa(l)"
                   :href="mapa(l)"
                   target="_blank"
@@ -423,7 +595,7 @@ onMounted(carregar)
                       {{ l.latitude ? `${l.latitude}, ${l.longitude}` : 'Sem localização' }}
                     </q-item-label>
                     <q-item-label caption>
-                      {{ l.sincronizacoes }}
+                      Perfil {{ nomePerfil({ ...l, apelido: l.perfil }) }} · {{ l.sincronizacoes }}
                       {{ l.sincronizacoes == 1 ? 'sincronização' : 'sincronizações' }}
                     </q-item-label>
                   </q-item-section>
@@ -526,5 +698,7 @@ onMounted(carregar)
     </div>
 
     <DialogDispositivo v-if="d" v-model="dialogEditar" :pdv="d" />
+    <DialogPerfil v-if="perfil" v-model="dialogPerfil" :perfil="perfil" />
+    <DialogMoverPerfil v-if="perfil" v-model="dialogMover" :perfil="perfil" />
   </q-page>
 </template>

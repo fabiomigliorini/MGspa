@@ -22,7 +22,7 @@ class PdvPagamentoController
     {
         $pdv = $request->attributes->get('pdv');
         $filtros = $request->only(PagamentoListaService::FILTROS);
-        $filtros['codpdv'] = $pdv->codpdv;
+        $filtros['coddispositivoperfil'] = $pdv->coddispositivoperfil;
         unset($filtros['codfilial']);
         return PagamentoListaResource::collection(PagamentoListaService::listar($filtros));
     }

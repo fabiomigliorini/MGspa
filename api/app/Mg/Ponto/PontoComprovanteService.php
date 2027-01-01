@@ -5,6 +5,7 @@ namespace Mg\Ponto;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Escala\EscalaService as E;
 use Mpdf\Mpdf;
 
@@ -24,14 +25,14 @@ class PontoComprovanteService
     {
         $b = DB::selectOne("
             SELECT b.codbatida, b.batida, b.nsr, b.codfilial, d.codcolaborador, b.semelhanca,
-                c.codpessoa, p.pessoa, pdv.apelido AS aparelho,
+                c.codpessoa, p.pessoa, " . DispositivoPerfil::SQL_NOME . " AS aparelho,
                 substr(r.linha, 35, 12) AS cpf, substr(r.linha, 74, 64) AS hash
             FROM tblbatida b
             JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
             JOIN tblpontoregistro r ON r.codfilial = b.codfilial AND r.nsr = b.nsr AND r.tipo = 7
-            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
+            " . DispositivoPerfil::sqlJoin('b.coddispositivoperfil') . "
             WHERE b.codbatida = :cod AND b.origem = 'P'
         ", ['cod' => $codbatida]);
         abort_unless($b, 404, 'Comprovante não encontrado.');
@@ -84,11 +85,11 @@ class PontoComprovanteService
         $codpessoa = Auth::user()->codpessoa ?? null;
         abort_unless($codpessoa, 404, 'Seu usuário não está ligado a uma pessoa.');
         $regs = DB::select('
-            SELECT b.codbatida, b.batida, b.nsr, pdv.apelido AS aparelho, b.semelhanca
+            SELECT b.codbatida, b.batida, b.nsr, ' . DispositivoPerfil::SQL_NOME . ' AS aparelho, b.semelhanca
             FROM tblbatida b
             JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
-            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
+            ' . DispositivoPerfil::sqlJoin('b.coddispositivoperfil') . '
             WHERE b.origem = \'P\' AND c.codpessoa = :p AND b.batida >= :desde
             ORDER BY b.batida DESC, b.codbatida DESC
         ', ['p' => $codpessoa, 'desde' => Carbon::today()->subDays(static::DIAS_MEU_PAINEL)]);

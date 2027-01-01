@@ -4,7 +4,7 @@ namespace Mg\Atendimento;
 
 use Mg\Filial\Setor;
 use Mg\MgModel;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Usuario;
 
 /**
@@ -67,8 +67,8 @@ class Atendimento extends MgModel
         'chegada',
         'cnpj',
         'codatendimentoorigem',
-        'codpdv',
-        'codpdvchamada',
+        'coddispositivoperfil',
+        'coddispositivoperfilchamada',
         'codsetor',
         'codusuarioatendida',
         'codusuariocancelada',
@@ -102,8 +102,8 @@ class Atendimento extends MgModel
         'chegada' => 'datetime',
         'codatendimento' => 'integer',
         'codatendimentoorigem' => 'integer',
-        'codpdv' => 'integer',
-        'codpdvchamada' => 'integer',
+        'coddispositivoperfil' => 'integer',
+        'coddispositivoperfilchamada' => 'integer',
         'codsetor' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuarioatendida' => 'integer',
@@ -140,14 +140,14 @@ class Atendimento extends MgModel
         return $this->belongsTo(Setor::class, 'codsetor', 'codsetor');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
-    public function PdvChamada()
+    public function DispositivoPerfilChamada()
     {
-        return $this->belongsTo(Pdv::class, 'codpdvchamada', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfilchamada', 'coddispositivoperfil');
     }
 
     public function UsuarioChamada()

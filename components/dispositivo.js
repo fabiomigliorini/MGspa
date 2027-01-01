@@ -1,6 +1,6 @@
 import { Platform } from 'quasar'
 
-// O que o navegador sabe de si para o cadastro de dispositivo (tblpdv): a localização,
+// O que o navegador sabe de si para o cadastro do perfil (tbldispositivoperfil): a localização,
 // obrigatória, e a plataforma. Usado pelo PDV do negocios e pelo aparelho do pátio do agro
 // (TASK-197, TASK-383).
 

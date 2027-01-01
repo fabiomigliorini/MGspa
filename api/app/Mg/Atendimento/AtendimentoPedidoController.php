@@ -215,7 +215,7 @@ class AtendimentoPedidoController extends Controller
     {
         $pdv = $request->attributes->get('pdv');
         AtendimentoSenhaService::exigirTotem($pdv);
-        return ['data' => ['url' => AtendimentoPedidoService::urlTotem($pdv->codsetor)]];
+        return ['data' => ['url' => AtendimentoPedidoService::urlTotem($pdv->Dispositivo->codsetor)]];
     }
 
     // ------------------------------------------------------------------
@@ -226,7 +226,7 @@ class AtendimentoPedidoController extends Controller
     {
         $pdv = $request->attributes->get('pdv');
         $atendimento = Atendimento::findOrFail($codatendimento);
-        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este atendimento é de outro setor.');
+        abort_unless($atendimento->codsetor == $pdv->Dispositivo->codsetor, 403, 'Este atendimento é de outro setor.');
         return $atendimento;
     }
 
@@ -252,9 +252,9 @@ class AtendimentoPedidoController extends Controller
             'celular' => ['required', 'string', 'regex:/^\D*(\d\D*){10,11}$/'],
         ], static::mensagens());
         $pdv = $request->attributes->get('pdv');
-        abort_unless($pdv->codsetor, 422, 'O PDV não tem setor no cadastro do dispositivo.');
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'O dispositivo não tem setor no cadastro do dispositivo.');
         $atendimento = DB::transaction(
-            fn() => AtendimentoPedidoService::whatsapp($pdv->codsetor, $dados['nome'], $dados['celular'])
+            fn() => AtendimentoPedidoService::whatsapp($pdv->Dispositivo->codsetor, $dados['nome'], $dados['celular'])
         );
         return response()->json([
             'data' => [

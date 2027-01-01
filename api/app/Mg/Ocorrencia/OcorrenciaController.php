@@ -17,7 +17,8 @@ class OcorrenciaController extends Controller
     {
         $filtros = $request->validate([
             'codfilial' => 'nullable|integer',
-            'codpdv' => 'nullable|integer',
+            'coddispositivo' => 'nullable|integer',
+            'coddispositivoperfil' => 'nullable|integer',
             'tipo' => 'nullable|integer',
             'codusuario' => 'nullable|integer',
             'codnegocio' => 'nullable|integer',

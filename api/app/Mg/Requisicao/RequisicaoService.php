@@ -8,7 +8,7 @@ use Mg\Auditoria\AuditoriaService;
 use Mg\Estoque\EstoqueLocal;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Produto\ProdutoBarra;
 use Mg\Produto\ProdutoBarraPesquisaResource;
 use Mg\Produto\UnidadeMedidaService;
@@ -51,15 +51,15 @@ class RequisicaoService
 
     // o lado de quem pediu: o local de estoque do dispositivo e' a loja requisitante (o mesmo
     // que o Fechar confere no negocio)
-    public static function ehRequisitante(Requisicao $req, ?Pdv $pdv): bool
+    public static function ehRequisitante(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
-        return !empty($pdv->codestoquelocal) && $pdv->codestoquelocal == $req->codestoquelocalrequisitante;
+        return !empty($pdv->Dispositivo->codestoquelocal) && $pdv->Dispositivo->codestoquelocal == $req->codestoquelocalrequisitante;
     }
 
     // o lado de quem atende
-    public static function ehRequisitada(Requisicao $req, ?Pdv $pdv): bool
+    public static function ehRequisitada(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
-        return !empty($pdv->codestoquelocal) && $pdv->codestoquelocal == $req->codestoquelocalrequisitada;
+        return !empty($pdv->Dispositivo->codestoquelocal) && $pdv->Dispositivo->codestoquelocal == $req->codestoquelocalrequisitada;
     }
 
     public static function ehGerente(): bool
@@ -76,13 +76,13 @@ class RequisicaoService
     // Os botoes sao do lado do PDV (28/10/2026): quem pede edita, cancela, troca a prioridade e
     // da' o recebido; quem atende separa, justifica, finaliza e entrega ao cliente. Gerente nao
     // faz o servico do outro lado; so' o Administrador age em qualquer PDV.
-    public static function podeEditar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeEditar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return $req->status == Requisicao::STATUS_AGUARDANDO
             && (static::ehRequisitante($req, $pdv) || static::ehAdministrador());
     }
 
-    public static function podeCancelar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeCancelar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return !in_array($req->status, [Requisicao::STATUS_CANCELADA, Requisicao::STATUS_ENTREGUE])
             && (static::ehRequisitante($req, $pdv) || static::ehAdministrador());
@@ -90,7 +90,7 @@ class RequisicaoService
 
     // justificar os itens e finalizar: quem atende, enquanto a separacao nao acabou (tambem
     // sem nada separado: e' assim que quem atende diz que nao tem)
-    public static function podeFinalizar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeFinalizar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return in_array($req->status, [
             Requisicao::STATUS_AGUARDANDO,
@@ -100,7 +100,7 @@ class RequisicaoService
     }
 
     // separar: so' a loja que atende, enquanto nao esta' finalizada
-    public static function podeSeparar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeSeparar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return in_array($req->status, [
             Requisicao::STATUS_AGUARDANDO,
@@ -110,7 +110,7 @@ class RequisicaoService
     }
 
     // trocar a prioridade: quem pediu, enquanto a requisicao esta' aberta
-    public static function podePrioridade(Requisicao $req, ?Pdv $pdv): bool
+    public static function podePrioridade(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return in_array($req->status, [
             Requisicao::STATUS_AGUARDANDO,
@@ -123,14 +123,14 @@ class RequisicaoService
 
     // reabrir, desfazendo o Finalizar com divergencias (tambem a nao atendida): o Gerente, no
     // PDV da loja que atende
-    public static function podeReabrir(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeReabrir(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         return $req->status == Requisicao::STATUS_DIVERGENCIA
             && (static::ehAdministrador() || (static::ehGerente() && static::ehRequisitada($req, $pdv)));
     }
 
     // depois de criada, a prioridade so' muda aqui, com o motivo na auditoria
-    public static function prioridade(Requisicao $req, int $prioridade, string $motivo, ?Pdv $pdv): Requisicao
+    public static function prioridade(Requisicao $req, int $prioridade, string $motivo, ?DispositivoPerfil $pdv): Requisicao
     {
         if (!static::podePrioridade($req, $pdv)) {
             abort(403, 'Só a loja que pediu ou um Administrador troca a prioridade, e só com a requisição aberta!');
@@ -155,7 +155,7 @@ class RequisicaoService
         return $req;
     }
 
-    protected static function exigirJustificar(Requisicao $req, ?Pdv $pdv): void
+    protected static function exigirJustificar(Requisicao $req, ?DispositivoPerfil $pdv): void
     {
         if (!static::podeFinalizar($req, $pdv)) {
             abort(403, 'Só a loja que atende justifica e finaliza, e só enquanto a separação não acabou (finalizada, reabra antes)!');
@@ -163,7 +163,7 @@ class RequisicaoService
     }
 
     // motivo, observacao e substituto de um item (o substituto e' campo a parte)
-    public static function justificarItem(RequisicaoItem $item, array $dados, ?Pdv $pdv): RequisicaoItem
+    public static function justificarItem(RequisicaoItem $item, array $dados, ?DispositivoPerfil $pdv): RequisicaoItem
     {
         static::exigirJustificar($item->Requisicao, $pdv);
         $item->motivo = $dados['motivo'] ?? null;
@@ -176,7 +176,7 @@ class RequisicaoService
 
     // produto que veio fora do pedido e nao substitui nada: entra como item com pedido 0
     // e motivo "enviado a mais" (o processo distribui as linhas dele para ca')
-    public static function incluirEnviadoAMais(Requisicao $req, array $dados, ?Pdv $pdv): RequisicaoItem
+    public static function incluirEnviadoAMais(Requisicao $req, array $dados, ?DispositivoPerfil $pdv): RequisicaoItem
     {
         static::exigirJustificar($req, $pdv);
         $item = RequisicaoItem::firstOrNew([
@@ -196,7 +196,7 @@ class RequisicaoService
     // Finalizar = acabou a separacao, o que nao foi nao vai mais: nada em separacao, cada
     // item que nao bateu com motivo, e cada produto fora do pedido como substituto de um
     // item ou incluido a mais (faltou, recusa dizendo o que justificar)
-    public static function finalizar(Requisicao $req, ?Pdv $pdv): Requisicao
+    public static function finalizar(Requisicao $req, ?DispositivoPerfil $pdv): Requisicao
     {
         static::exigirJustificar($req, $pdv);
         $calc = RequisicaoProcessamentoService::calcular([$req->codrequisicao]);
@@ -235,7 +235,7 @@ class RequisicaoService
     // tira a justificativa de um item (achou o produto, tem saldo): enquanto a separacao
     // nao acabou, quem pode finalizar. O "enviado a mais" (item com pedido 0) sai da
     // requisicao e o produto volta ao fora do pedido
-    public static function tirarJustificativa(RequisicaoItem $item, ?Pdv $pdv): void
+    public static function tirarJustificativa(RequisicaoItem $item, ?DispositivoPerfil $pdv): void
     {
         $req = $item->Requisicao;
         static::exigirJustificar($req, $pdv);
@@ -253,10 +253,10 @@ class RequisicaoService
     // desfaz o Finalizar: o processo devolve a pendente (ou aguardando, sem nada
     // fechado); as justificativas dos itens ficam
     // (cada uma sai pelo tirarJustificativa)
-    public static function reabrir(Requisicao $req, string $motivo, ?Pdv $pdv): Requisicao
+    public static function reabrir(Requisicao $req, string $motivo, ?DispositivoPerfil $pdv): Requisicao
     {
         if (!static::podeReabrir($req, $pdv)) {
-            abort(403, 'Só o Gerente da loja que atende (no PDV dela) ou um Administrador reabre, e só requisição finalizada!');
+            abort(403, 'Só o Gerente da loja que atende (num dispositivo dela) ou um Administrador reabre, e só requisição finalizada!');
         }
         if (trim($motivo) === '') {
             abort(422, 'Informe o motivo!');
@@ -282,16 +282,16 @@ class RequisicaoService
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
-    public static function criar(array $dados, Pdv $pdv): Requisicao
+    public static function criar(array $dados, DispositivoPerfil $pdv): Requisicao
     {
-        $dados['codestoquelocalrequisitante'] = $dados['codestoquelocalrequisitante'] ?? $pdv->codestoquelocal;
+        $dados['codestoquelocalrequisitante'] = $dados['codestoquelocalrequisitante'] ?? $pdv->Dispositivo->codestoquelocal;
         if (empty($dados['codestoquelocalrequisitante'])) {
             abort(422, 'Informe a loja que pede (este dispositivo não tem local de estoque configurado)!');
         }
         // quem pede e' a loja do PDV; outra, so' Gerente escolhe
-        if ($dados['codestoquelocalrequisitante'] != $pdv->codestoquelocal && !static::ehGerente()) {
-            $loja = $pdv->EstoqueLocal->estoquelocal ?? 'sem local de estoque';
-            abort(422, "A loja que pede é a deste PDV ({$loja}). Só Gerente escolhe outra!");
+        if ($dados['codestoquelocalrequisitante'] != $pdv->Dispositivo->codestoquelocal && !static::ehGerente()) {
+            $loja = $pdv->Dispositivo->EstoqueLocal->estoquelocal ?? 'sem local de estoque';
+            abort(422, "A loja que pede é a deste dispositivo ({$loja}). Só Gerente escolhe outra!");
         }
         static::validarCabecalho($dados);
 
@@ -299,7 +299,7 @@ class RequisicaoService
         $req->fill($dados);
         $req->atendimento = Requisicao::ATENDIMENTO_LOJA;
         $req->codigoretirada = static::gerarCodigoRetirada();
-        $req->codpdv = $pdv->codpdv;
+        $req->coddispositivoperfil = $pdv->coddispositivoperfil;
         $req->status = Requisicao::STATUS_AGUARDANDO;
         // fora do fillable: o atualizar nao mexe nela
         $req->prioridade = $dados['prioridade'] ?? Requisicao::PRIORIDADE_NORMAL;
@@ -310,7 +310,7 @@ class RequisicaoService
         return $req->fresh();
     }
 
-    public static function atualizar(Requisicao $req, array $dados, Pdv $pdv): Requisicao
+    public static function atualizar(Requisicao $req, array $dados, DispositivoPerfil $pdv): Requisicao
     {
         if (!static::podeEditar($req, $pdv)) {
             abort(422, 'Só a loja que pediu altera, e só enquanto a requisição está aguardando!');
@@ -324,7 +324,7 @@ class RequisicaoService
         return $req->fresh();
     }
 
-    public static function cancelar(Requisicao $req, Pdv $pdv): Requisicao
+    public static function cancelar(Requisicao $req, DispositivoPerfil $pdv): Requisicao
     {
         if (!static::podeCancelar($req, $pdv)) {
             abort(403, 'Só a loja que pediu cancela a requisição!');

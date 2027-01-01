@@ -233,7 +233,10 @@ export const negocioStore = defineStore('negocio', {
       if (this.reaberto) {
         return true
       }
-      return this.negocio?.codnegociostatus == 1 && this.negocio?.codpdv == sSinc.pdv?.codpdv
+      return (
+        this.negocio?.codnegociostatus == 1 &&
+        this.negocio?.coddispositivoperfil == sSinc.pdv?.coddispositivoperfil
+      )
     },
     // o cancelado (C) e a parcela inativa da venda reaberta não contam
     pagamentosAtivos() {
@@ -296,7 +299,7 @@ export const negocioStore = defineStore('negocio', {
   },
 
   actions: {
-    // a configuracao do dispositivo (tblpdv) vira o padrao dos negocios deste PDV
+    // a configuracao do dispositivo (tbldispositivo) vira o padrao dos negocios dele
     aplicarConfiguracao(pdv) {
       this.padrao = {
         codestoquelocal: pdv.codestoquelocal,
@@ -313,8 +316,8 @@ export const negocioStore = defineStore('negocio', {
     async atualizarListagem() {
       // busca todos negocios abertos do PDV
       let negs = await db.negocio
-        .where('[codnegociostatus+codpdv]')
-        .equals([1, sSinc.pdv.codpdv])
+        .where('[codnegociostatus+coddispositivoperfil]')
+        .equals([1, sSinc.pdv.coddispositivoperfil])
         .reverse()
         .sortBy('criacao')
       this.negocios = negs
@@ -533,7 +536,7 @@ export const negocioStore = defineStore('negocio', {
         parcelas: [],
         titulos: [],
         notas: [],
-        codpdv: sSinc.pdv.codpdv,
+        coddispositivoperfil: sSinc.pdv.coddispositivoperfil,
         Pdv: pdvDoNegocio(),
       }
       // transferência nasce com o controle de entrega marcado (TASK-55)
@@ -749,7 +752,7 @@ export const negocioStore = defineStore('negocio', {
           if (neg.codnaturezaoperacao != this.padrao.codnaturezaoperacao) {
             return false
           }
-          if (neg.codpdv != sSinc.pdv.codpdv) {
+          if (neg.coddispositivoperfil != sSinc.pdv.coddispositivoperfil) {
             return false
           }
           return true
@@ -768,7 +771,7 @@ export const negocioStore = defineStore('negocio', {
         .where({ codnegociostatus: 1 })
         .filter(
           (neg) =>
-            neg.codpdv == sSinc.pdv.codpdv &&
+            neg.coddispositivoperfil == sSinc.pdv.coddispositivoperfil &&
             (neg.requisicoes ?? []).some((r) => !r.inativo && r.codrequisicao == codrequisicao),
         )
         .first()
@@ -778,10 +781,10 @@ export const negocioStore = defineStore('negocio', {
     // servidor uma vez só (o Separar da requisição: dois envios seguidos do negócio novo
     // chegavam juntos e o segundo batia no uuid que o primeiro acabava de criar)
     async carregarPrimeiroVazioOuCriar(sincronizar = true) {
-      if (!sSinc.pdv.codpdv) {
+      if (!sSinc.pdv.coddispositivoperfil) {
         Notify.create({
           type: 'negative',
-          message: 'Registro de PDV ainda não criado no servidor!',
+          message: 'Perfil ainda não cadastrado no servidor!',
           timeout: 3000, // 3 segundos
           actions: [{ icon: 'close', color: 'white' }],
         })
@@ -825,7 +828,7 @@ export const negocioStore = defineStore('negocio', {
       negocio.criacao = formataTimestampIso(new Date())
       negocio.alteracao = formataTimestampIso(new Date())
       negocio.sincronizado = false
-      negocio.codpdv = sSinc.pdv.codpdv
+      negocio.coddispositivoperfil = sSinc.pdv.coddispositivoperfil
       negocio.Pdv = pdvDoNegocio()
       negocio.pagamentos = []
       negocio.parcelas = []
@@ -942,8 +945,8 @@ export const negocioStore = defineStore('negocio', {
       if (this.negocio.notas == null) {
         this.negocio.notas = []
       }
-      if (this.negocio.codpdv == null) {
-        this.negocio.codpdv = sSinc.pdv.codpdv
+      if (this.negocio.coddispositivoperfil == null) {
+        this.negocio.coddispositivoperfil = sSinc.pdv.coddispositivoperfil
       }
       await this.carregarChavesEstrangeiras()
     },
@@ -1403,7 +1406,7 @@ export const negocioStore = defineStore('negocio', {
           codprodutobarra: parseInt(im.codprodutobarra),
           barras: prod?.barras ?? null,
           codproduto: prod?.codproduto ?? null,
-          produto: prod?.produto ?? 'Produto fora do cache do PDV',
+          produto: prod?.produto ?? 'Produto fora do cache do dispositivo',
           codimagem: prod?.codimagem ?? null,
           quantidade: parseFloat(im.quantidade),
           valorunitario: parseFloat(im.valorunitario),
@@ -1981,13 +1984,13 @@ export const negocioStore = defineStore('negocio', {
       if (
         negocio?.codnegociostatus == 1 &&
         !negocio.reabertura &&
-        negocio.codpdv &&
-        negocio.codpdv != sSinc.pdv.codpdv
+        negocio.coddispositivoperfil &&
+        negocio.coddispositivoperfil != sSinc.pdv.coddispositivoperfil
       ) {
         Notify.create({
           type: 'negative',
           message:
-            'Este negócio está aberto em outro PDV! Para continuar nele aqui, use o Apropriar (botão vermelho).',
+            'Este negócio está aberto em outro dispositivo ou perfil! Para continuar nele aqui, use o Apropriar (botão vermelho).',
           timeout: 3000, // 3 segundos
           actions: [{ icon: 'close', color: 'white' }],
         })
@@ -2003,7 +2006,7 @@ export const negocioStore = defineStore('negocio', {
           const atrasada = respostaAtrasada(atual, ret)
 
           // O Dexie precisa da mesma proteção da store: `atualizarListagem` lê dele pelo
-          // índice [codnegociostatus+codpdv] e `recarregar()` copia dele para a tela, então
+          // índice [codnegociostatus+coddispositivoperfil] e `recarregar()` copia dele para a tela, então
           // gravar 1 aqui reabria o negócio fechado pelos dois caminhos.
           db.negocio.update(ret.uuid, {
             codnegocio: ret.codnegocio,

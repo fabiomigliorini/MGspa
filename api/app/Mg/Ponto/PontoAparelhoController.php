@@ -24,11 +24,11 @@ class PontoAparelhoController extends Controller
         return ['data' => PontoAparelhoService::aparelho($request->attributes->get('pdv'))];
     }
 
-    // so' o dispositivo que o Administrador habilitou bate o ponto (tblpdv.ponto)
+    // so' o dispositivo que o Administrador habilitou bate o ponto (tbldispositivo.ponto)
     private static function habilitado(Request $request): void
     {
         abort_unless(
-            $request->attributes->get('pdv')->ponto,
+            $request->attributes->get('pdv')->Dispositivo->ponto,
             403,
             'Este dispositivo não está habilitado para o ponto. Peça ao Administrador.'
         );

@@ -5,6 +5,7 @@ namespace Mg\Pagamento;
 use Carbon\Carbon;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoService;
 
 /**
  * Listagem unica de pagamentos (M6.1 doc-3): venda e titulo, em qualquer
@@ -31,7 +32,8 @@ class PagamentoListaService
         'valor_de',
         'valor_ate',
         'codfilial',
-        'codpdv',
+        'coddispositivo',
+        'coddispositivoperfil',
         'codportador',
         'meio',
         'estado',
@@ -47,7 +49,8 @@ class PagamentoListaService
         'Negocio:codnegocio,codpessoa,lancamento',
         'Portador:codportador,portador,codfilial,tipo',
         'Maquineta:codmaquineta,apelido,codpessoa,codfilial',
-        'Pdv:codpdv,apelido',
+        'DispositivoPerfil:coddispositivoperfil,coddispositivo,apelido',
+        'DispositivoPerfil.Dispositivo:coddispositivo,apelido',
         'UsuarioCriacao:codusuario,usuario',
         'MovimentoTituloS:codmovimentotitulo,codpagamento,codtitulo,codtipomovimentotitulo,codmovimentotituloestorno',
         'MovimentoTituloS.Titulo:codtitulo,numero',
@@ -130,11 +133,17 @@ class PagamentoListaService
             $params['valor_ate'] = (float) $filtros['valor_ate'];
         }
 
-        foreach (['codfilial', 'codpdv', 'codportador', 'codpessoa', 'codmaquineta', 'codusuariocriacao'] as $col) {
+        foreach (['codfilial', 'coddispositivoperfil', 'codportador', 'codpessoa', 'codmaquineta', 'codusuariocriacao'] as $col) {
             if (!empty($filtros[$col])) {
                 $where[] = "p.{$col} = :{$col}";
                 $params[$col] = (int) $filtros[$col];
             }
+        }
+
+        // todos os perfis do dispositivo (TASK-401)
+        if (!empty($filtros['coddispositivo'])) {
+            $perfis = DispositivoService::codperfis((int) $filtros['coddispositivo']);
+            $where[] = 'p.coddispositivoperfil in (' . implode(', ', $perfis ?: [0]) . ')';
         }
 
         if (!empty($filtros['meio'])) {
@@ -196,10 +205,11 @@ class PagamentoListaService
     {
         return Pagamento::with([
             'Pessoa',
-            'Negocio:codnegocio,codpessoa,codfilial,codpdv,lancamento,valortotal,codnegociostatus',
+            'Negocio:codnegocio,codpessoa,codfilial,coddispositivoperfil,lancamento,valortotal,codnegociostatus',
             'Portador:codportador,portador,codfilial,tipo',
             'Maquineta:codmaquineta,apelido,serial,codpessoa',
-            'Pdv:codpdv,apelido',
+            'DispositivoPerfil:coddispositivoperfil,coddispositivo,apelido',
+            'DispositivoPerfil.Dispositivo:coddispositivo,apelido',
             'Filial:codfilial,filial',
             'PagamentoOrigem:codpagamento,meio,total,transacao,codnegocio',
             'PagamentoContrarioS:codpagamento,codpagamentoorigem,meio,estado,total,transacao',

@@ -11,12 +11,12 @@ use Mg\Negocio\Negocio;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
 use Mg\Negocio\NegocioProdutoBarra;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 class MercosPedidoService
 {
 
-    public static function importarPedidoApos($alterado_apos, Pdv $pdv = null)
+    public static function importarPedidoApos($alterado_apos, DispositivoPerfil $pdv = null)
     {
 
         // busca ultima alteracao importada do mercos
@@ -58,7 +58,7 @@ class MercosPedidoService
         return $ret;
     }
 
-    public static function parsePedido($ped, Pdv $pdv = null)
+    public static function parsePedido($ped, DispositivoPerfil $pdv = null)
     {
 
         $mp = MercosPedido::firstOrNew([
@@ -112,7 +112,7 @@ class MercosPedidoService
         $n->codusuariocriacao = $n->codusuario;
         $n->codusuarioalteracao = $n->codusuario;
         if ($pdv) {
-            $n->codpdv = $pdv->codpdv;
+            $n->coddispositivoperfil = $pdv->coddispositivoperfil;
         }
 
         $mc = MercosClienteService::buscaOuCriaPeloId($ped->cliente_id);
@@ -332,7 +332,7 @@ class MercosPedidoService
                 mp.ultimaalteracaomercos, 
                 mp.codnegocio, 
                 n.uuid, 
-                n.codpdv,
+                n.coddispositivoperfil,
                 n.valortotal, 
                 n.codpessoa, 
                 p.fantasia

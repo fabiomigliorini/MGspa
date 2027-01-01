@@ -16,7 +16,7 @@ use Mg\Pix\Safra\PixSafraService;
 use Mg\Pix\Sicredi\PixSicrediService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pessoa\Pessoa;
 
 class PixService
@@ -117,15 +117,15 @@ class PixService
     // Cobranca PIX do wizard do PDV para um documento (M5 doc-3): o negocio,
     // ou nenhum (recebimento no balcao, M7), com a pessoa que paga
     // PDV nulo: cobranca feita pelo contas (recebimento de titulo, M6.1)
-    public static function criarPixCobPdv(Float $valor, ?Pdv $pdv, ?Negocio $negocio, int $codportador = null, ?Pessoa $pessoa = null)
+    public static function criarPixCobPdv(Float $valor, ?DispositivoPerfil $pdv, ?Negocio $negocio, int $codportador = null, ?Pessoa $pessoa = null)
     {
         $pessoa = $negocio->Pessoa ?? $pessoa;
-        $codfilial = $negocio->codfilial ?? $pdv->EstoqueLocal->codfilial ?? null;
+        $codfilial = $negocio->codfilial ?? $pdv->Dispositivo->EstoqueLocal->codfilial ?? null;
 
         // procura ou cria registro
         $cob = new PixCob([
             'codnegocio' => $negocio->codnegocio ?? null,
-            'codpdv' => $pdv->codpdv ?? null,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil ?? null,
             'valororiginal' => $valor
         ]);
 
@@ -148,15 +148,15 @@ class PixService
             }
         }
 
-        // Texto para ser apresentado pro cliente. O PDV vai pelo codigo: o uuid e' a senha do
+        // Texto para ser apresentado pro cliente. O perfil vai pelo codigo: o uuid e' a senha do
         // dispositivo (TASK-197)
         if ($negocio && $pdv) {
             $codnegocio = str_pad($negocio->codnegocio, 8, '0', STR_PAD_LEFT);
-            $codpdv = str_pad($pdv->codpdv, 8, '0', STR_PAD_LEFT);
-            $cob->solicitacaopagador = "MG Papelaria! Pagamento referente negócio #{$codnegocio} PDV #{$codpdv}!";
+            $coddispositivoperfil = str_pad($pdv->coddispositivoperfil, 8, '0', STR_PAD_LEFT);
+            $cob->solicitacaopagador = "MG Papelaria! Pagamento referente negócio #{$codnegocio} dispositivo #{$coddispositivoperfil}!";
         } elseif ($pdv) {
-            $codpdv = str_pad($pdv->codpdv, 8, '0', STR_PAD_LEFT);
-            $cob->solicitacaopagador = "MG Papelaria! Pagamento PDV #{$codpdv}!";
+            $coddispositivoperfil = str_pad($pdv->coddispositivoperfil, 8, '0', STR_PAD_LEFT);
+            $cob->solicitacaopagador = "MG Papelaria! Pagamento dispositivo #{$coddispositivoperfil}!";
         } else {
             $cob->solicitacaopagador = "MG Papelaria! Pagamento de títulos!";
         }
@@ -448,8 +448,8 @@ class PixService
         ]);
         PagamentoService::preencher($pag, [
             'codnegocio' => $cob->codnegocio,
-            'codfilial' => $cob->Negocio->codfilial ?? $cob->Pdv->EstoqueLocal->codfilial ?? $cob->Portador->codfilial,
-            'codpdv' => $cob->codpdv ?? $cob->Negocio->codpdv ?? null,
+            'codfilial' => $cob->Negocio->codfilial ?? $cob->DispositivoPerfil->Dispositivo->EstoqueLocal->codfilial ?? $cob->Portador->codfilial,
+            'coddispositivoperfil' => $cob->coddispositivoperfil ?? $cob->Negocio->coddispositivoperfil ?? null,
             'meio' => PagamentoService::MEIO_PIX,
             'principal' => $valorpagamento,
             'codportador' => $cob->codportador,
@@ -634,7 +634,7 @@ class PixService
                 uu.usuario as usuarioutilizacao,
                 cob.criacao as cobrancacriacao,
                 uc.usuario as usuariocobranca,
-                pdv.apelido as pdv
+                ' . DispositivoPerfil::SQL_NOME . ' as pdv
             from tblpix pix
             left join tblusuario uu on (uu.codusuario = pix.codusuarioutilizacao)
         ';
@@ -653,7 +653,7 @@ class PixService
             left join tblnegocio n on (n.codnegocio = cob.codnegocio)
             left join tblusuario u on (u.codusuario = n.codusuario)
             left join tblusuario uc on (uc.codusuario = cob.codusuariocriacao)
-            left join tblpdv pdv on (pdv.codpdv = cob.codpdv)
+            ' . DispositivoPerfil::sqlJoin('cob.coddispositivoperfil') . '
         ';
 
         // o pagamento que usou o PIX: o do PIX ou o da cobranca dele
@@ -792,12 +792,12 @@ class PixService
                 port.portador,
                 port.codbanco,
                 uc.usuario as usuariocobranca,
-                pdv.apelido as pdv
+                " . DispositivoPerfil::SQL_NOME . " as pdv
             from tblpixcob cob
             inner join tblpixcobstatus st on (st.codpixcobstatus = cob.codpixcobstatus)
             left join tblportador port on (port.codportador = cob.codportador)
             left join tblusuario uc on (uc.codusuario = cob.codusuariocriacao)
-            left join tblpdv pdv on (pdv.codpdv = cob.codpdv)
+            " . DispositivoPerfil::sqlJoin('cob.coddispositivoperfil') . "
             where st.pixcobstatus = 'ATIVA'
             and cob.criacao + cob.expiracao * interval '1 second' > now()
             and not exists (select 1 from tblpix p where p.codpixcob = cob.codpixcob)

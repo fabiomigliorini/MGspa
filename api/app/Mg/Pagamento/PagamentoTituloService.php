@@ -11,7 +11,7 @@ use Mg\Cheque\Cmc7\Cmc7;
 use Mg\Maquineta\Maquineta;
 use Mg\PagarMe\PagarMePedido;
 use Mg\PagarMe\PagarMeService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pdv\PdvNegocioPagamentoService;
 use Mg\Pix\Pix;
 use Mg\Pix\PixUsoService;
@@ -133,7 +133,7 @@ class PagamentoTituloService
      * O pagamento guarda so' o dinheiro; juros, multa e desconto ficam nos
      * movimentos dos titulos. $pdv: baixa feita no PDV.
      */
-    public static function baixar(array $dados, ?Pdv $pdv = null): array
+    public static function baixar(array $dados, ?DispositivoPerfil $pdv = null): array
     {
         if (empty($dados['titulos']) || !is_array($dados['titulos'])) {
             abort(422, 'Selecione ao menos um título!');
@@ -240,12 +240,12 @@ class PagamentoTituloService
         bool $compensacao,
         array $dados,
         Carbon $transacao,
-        ?Pdv $pdv,
+        ?DispositivoPerfil $pdv,
         int $codfilialTitulos
     ): Pagamento {
         $total = round((float) ($forma['total'] ?? 0), 2);
         // a filial do PDV e' a do local de estoque dele (TASK-257)
-        $codfilialPdv = $pdv->EstoqueLocal->codfilial ?? null;
+        $codfilialPdv = $pdv->Dispositivo->EstoqueLocal->codfilial ?? null;
 
         // o cartao cobrado na maquininha integrada (Stone, SafraPay): o
         // pagamento nasce com o pedido, quando a tela grava (TASK-220)
@@ -257,7 +257,7 @@ class PagamentoTituloService
                 'codpessoa' => (int) $dados['codpessoa'],
                 'observacoes' => $dados['observacao'] ?? null,
                 'referente' => $dados['referente'] ?? null,
-                'codpdv' => $pdv->codpdv ?? null,
+                'coddispositivoperfil' => $pdv->coddispositivoperfil ?? null,
                 'codfilial' => $codfilialPdv,
             ];
             return !empty($forma['codpagarmepedido'])
@@ -275,7 +275,7 @@ class PagamentoTituloService
                 'codpessoa' => (int) $dados['codpessoa'],
                 'observacoes' => $dados['observacao'] ?? null,
                 'referente' => $dados['referente'] ?? null,
-                'codpdv' => $pdv->codpdv ?? null,
+                'coddispositivoperfil' => $pdv->coddispositivoperfil ?? null,
                 'codfilial' => $codfilialPdv,
             ]);
         }
@@ -294,7 +294,7 @@ class PagamentoTituloService
             'transacao' => $transacao,
             'efetivacao' => Carbon::now(),
             'codusuarioefetivacao' => auth()->user()->codusuario ?? null,
-            'codpdv' => $pdv->codpdv ?? null,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil ?? null,
             'codfilial' => $codfilialPdv ?? $codfilialTitulos,
         ];
 
@@ -361,7 +361,7 @@ class PagamentoTituloService
 
     // O portador em que a forma vai mexer, para conferir o papel do usuario
     // antes de gravar (PagamentoTituloAutorizador). Sem validar a forma.
-    public static function portadorPrevisto(array $forma, bool $entrada, ?Pdv $pdv): ?Portador
+    public static function portadorPrevisto(array $forma, bool $entrada, ?DispositivoPerfil $pdv): ?Portador
     {
         if (!empty($forma['codpagarmepedido'])) {
             $ped = PagarMePedido::find((int) $forma['codpagarmepedido']);
@@ -391,8 +391,8 @@ class PagamentoTituloService
         if (in_array($meio, PagamentoService::MEIOS_CARTAO) && $entrada && !empty($forma['codmaquineta'])) {
             return static::portadorDaMaquineta(Maquineta::find((int) $forma['codmaquineta']));
         }
-        if ($meio == PagamentoService::MEIO_DINHEIRO && $pdv && !empty($pdv->codportador)) {
-            return Portador::find($pdv->codportador);
+        if ($meio == PagamentoService::MEIO_DINHEIRO && $pdv && !empty($pdv->Dispositivo->codportador)) {
+            return Portador::find($pdv->Dispositivo->codportador);
         }
         if ($meio == PagamentoService::MEIO_CHEQUE && $entrada) {
             return Portador::find(Portador::CARTEIRA);
@@ -404,7 +404,7 @@ class PagamentoTituloService
     // gaveta dele vem pre-selecionada: sem escolha, e' ela); cheque recebido
     // na Carteira; cartao na adquirente da maquineta; banco e cartao da
     // empresa escolhidos no contas
-    protected static function portadorDaForma(array $forma, int $meio, bool $entrada, ?Pdv $pdv): ?Portador
+    protected static function portadorDaForma(array $forma, int $meio, bool $entrada, ?DispositivoPerfil $pdv): ?Portador
     {
         $escolhido = !empty($forma['codportador']) ? Portador::findOrFail((int) $forma['codportador']) : null;
         if ($escolhido && !empty($escolhido->inativo)) {
@@ -414,10 +414,10 @@ class PagamentoTituloService
         switch ($meio) {
             case PagamentoService::MEIO_DINHEIRO:
                 if ($pdv && !$escolhido) {
-                    if (empty($pdv->codportador)) {
-                        abort(422, 'PDV sem gaveta: vincule o portador em Config → PDV.');
+                    if (empty($pdv->Dispositivo->codportador)) {
+                        abort(422, 'Dispositivo sem gaveta: vincule o portador na página dele, em Dispositivos.');
                     }
-                    return Portador::findOrFail($pdv->codportador);
+                    return Portador::findOrFail($pdv->Dispositivo->codportador);
                 }
                 if (!$escolhido || $escolhido->tipo != Portador::TIPO_ESPECIE) {
                     abort(422, 'Escolha o cofre, troco ou caixa do dinheiro!');

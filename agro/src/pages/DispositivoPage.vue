@@ -9,8 +9,8 @@ import { destinoDaVolta } from '@components/auth/instalarAuth'
 import { useDispositivoStore } from 'src/stores/dispositivo'
 
 // Meu Dispositivo (TASK-383): o aparelho do pátio no mesmo cadastro de dispositivo do PDV do
-// negocios. Aqui ele se cadastra (nasce inativo) e mostra a situação; quem ativa é um
-// Administrador, na tela Dispositivos do negocios. O pátio manda para cá quem está sem login num
+// negocios. Aqui o perfil do Chrome se cadastra (nasce sem dispositivo, TASK-401) e mostra a
+// situação; quem libera é um Administrador, na tela Dispositivos do negocios. O pátio manda para cá quem está sem login num
 // aparelho que não está ativo ou não tem a função Pátio do Agro (TASK-400).
 
 const route = useRoute()
@@ -22,25 +22,29 @@ const destino = computed(() =>
   route.query.volta ? destinoDaVolta(route.query.volta) : { name: 'carga' },
 )
 const podeAbrir = computed(() => disp.ativo || auth.logado)
-const linkNegocios = computed(() => `${process.env.NEGOCIOS_URL}/dispositivo/${disp.codpdv}`)
+const linkNegocios = computed(() =>
+  [process.env.NEGOCIOS_URL, 'dispositivo', disp.coddispositivo].filter(Boolean).join('/'),
+)
 const status = computed(() =>
-  disp.inativo
-    ? { label: 'Inativo', icone: 'pause', cor: 'grey-6' }
-    : { label: 'Ativo', icone: 'check', cor: 'green-7' },
+  !disp.apelido
+    ? { label: 'Aguardando liberação', icone: 'hourglass_empty', cor: 'orange-8' }
+    : disp.inativo
+      ? { label: 'Inativo', icone: 'pause', cor: 'grey-6' }
+      : { label: 'Ativo', icone: 'check', cor: 'green-7' },
 )
 
 // cadastrar exige usuário logado, como no PDV do negocios
 async function cadastrar() {
   if (!auth.logado) {
-    notifyWarning('Entre com seu usuário para cadastrar o aparelho.')
+    notifyWarning('Entre com seu usuário para cadastrar o perfil.')
     auth.abrirLogin()
     return
   }
   if (await disp.cadastrar()) {
     notifySuccess(
       disp.ativo
-        ? 'Aparelho cadastrado e ativo.'
-        : 'Aparelho cadastrado. Peça a um administrador para ativá-lo no Negócios.',
+        ? 'Perfil cadastrado e ativo.'
+        : 'Perfil cadastrado. Peça a um administrador para liberá-lo no Negócios.',
     )
   }
 }
@@ -53,8 +57,8 @@ onMounted(() => disp.conferir())
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <template v-if="!disp.cadastrado">
         <MgEmptyState icon="devices" class="q-mb-md">
-          Este aparelho ainda não está cadastrado. Sem login, o pátio de cargas só abre num aparelho
-          cadastrado e ativado por um administrador, com a função Pátio do Agro.
+          Este perfil ainda não está cadastrado. Sem login, o pátio de cargas só abre no perfil
+          liberado por um administrador para um dispositivo ativo, com a função Pátio do Agro.
           <div class="q-mt-md">
             <q-btn
               flat
@@ -73,12 +77,15 @@ onMounted(() => disp.conferir())
         <div class="row items-center no-wrap q-mb-md">
           <q-avatar :icon="status.icone" :color="status.cor" text-color="white" />
           <div class="col q-ml-md overflow-hidden">
-            <div class="text-h5 ellipsis" :class="{ 'text-strike text-grey-6': disp.inativo }">
-              {{ disp.apelido || 'Sem apelido' }}
+            <div
+              class="text-h5 ellipsis"
+              :class="{ 'text-strike text-grey-6': disp.apelido && disp.inativo }"
+            >
+              {{ disp.apelido || `Perfil ${formataCodigo(disp.coddispositivoperfil)}` }}
             </div>
             <div class="text-caption text-grey-7 ellipsis">
               <q-badge :color="status.cor" :label="status.label" />
-              · {{ formataCodigo(disp.codpdv) }}
+              · {{ formataCodigo(disp.coddispositivoperfil) }}
               <template v-if="disp.setor"> · {{ disp.setor }}</template>
               <template v-if="disp.conferido">
                 · conferido {{ tempoRelativo(new Date(disp.conferido)) }}
@@ -107,16 +114,24 @@ onMounted(() => disp.conferir())
             :href="linkNegocios"
             target="_blank"
           >
-            <q-tooltip>Abrir no Negócios, onde o administrador ativa</q-tooltip>
+            <q-tooltip>Abrir no Negócios, onde o administrador libera e ativa</q-tooltip>
           </q-btn>
         </div>
 
-        <q-banner v-if="disp.inativo" rounded class="bg-orange-1 text-orange-10 q-mb-md">
+        <q-banner v-if="!disp.apelido" rounded class="bg-orange-1 text-orange-10 q-mb-md">
           <template #avatar>
             <q-icon name="hourglass_empty" color="orange-8" />
           </template>
-          Este aparelho está inativo: sem login, o pátio não abre nele. Peça a um administrador para
-          marcar a função Pátio do Agro e ativá-lo no Negócios, em Dispositivos.
+          Este perfil aguarda a liberação: sem login, o pátio não abre nele. Peça a um administrador
+          para liberá-lo no Negócios, em Dispositivos, pelo código
+          {{ formataCodigo(disp.coddispositivoperfil) }}.
+        </q-banner>
+        <q-banner v-else-if="disp.inativo" rounded class="bg-orange-1 text-orange-10 q-mb-md">
+          <template #avatar>
+            <q-icon name="hourglass_empty" color="orange-8" />
+          </template>
+          Este dispositivo, ou o perfil dele, está inativo: sem login, o pátio não abre aqui. Peça a
+          um administrador para ativá-lo no Negócios, em Dispositivos.
         </q-banner>
         <q-banner
           v-else-if="disp.patio === false"
@@ -126,8 +141,8 @@ onMounted(() => disp.conferir())
           <template #avatar>
             <q-icon name="local_shipping" color="orange-8" />
           </template>
-          Este aparelho não tem a função Pátio do Agro: sem login, o pátio não abre nele. Peça a um
-          administrador para marcá-la no Negócios, em Dispositivos.
+          Este dispositivo não tem a função Pátio do Agro: sem login, o pátio não abre nele. Peça a
+          um administrador para marcá-la no Negócios, em Dispositivos.
         </q-banner>
       </template>
 
@@ -146,7 +161,7 @@ onMounted(() => disp.conferir())
           </q-item-section>
           <q-item-section>
             <q-item-label>
-              Num aparelho ativo com a função Pátio do Agro, o pátio abre sem login. As cargas
+              Num dispositivo ativo com a função Pátio do Agro, o pátio abre sem login. As cargas
               lançadas ficam guardadas aqui e sobem em nome de quem entrar depois.
             </q-item-label>
           </q-item-section>

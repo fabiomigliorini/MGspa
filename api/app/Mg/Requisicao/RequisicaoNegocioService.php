@@ -5,7 +5,7 @@ namespace Mg\Requisicao;
 use Exception;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioEntrega;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 // O que o negocio do PDV carrega da requisicao (TASK-55, doc-6): so' a lista das
 // requisicoes que ele atende. Gravar a lista e conferir a coerencia no Fechar; o
@@ -68,7 +68,7 @@ class RequisicaoNegocioService
     // pediu pode cancelar ela. Entregue ao cliente ou recebida nao cancela: estorna antes, como
     // no reabrir. A saida (etapa C) nao trava, e o tblnegocio.entregue nao serve: na entrega no
     // endereco ele ja' marca na retirada pelo entregador
-    public static function validarCancelamento(Negocio $negocio, ?Pdv $pdv): void
+    public static function validarCancelamento(Negocio $negocio, ?DispositivoPerfil $pdv): void
     {
         $req = static::requisicoesAtivas($negocio->codnegocio)->first();
         if (!$req) {

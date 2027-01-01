@@ -134,7 +134,7 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
           </q-item-section>
         </q-item>
 
-        <!-- GRUPOS E PDV (negocios), numa linha de texto para não dar rolagem -->
+        <!-- GRUPOS E DISPOSITIVO (negocios), numa linha de texto para não dar rolagem -->
         <template v-if="permissoes.length || pdv">
           <q-separator />
           <q-card-section class="q-pa-sm">
@@ -147,7 +147,9 @@ const perfilUrl = computed(() => (PESSOAS_URL ? `${PESSOAS_URL}/perfil` : '/perf
             >
               {{ perm }}
             </q-chip>
-            <div v-if="pdv" class="text-caption text-grey-7 ellipsis q-px-xs">PDV {{ pdv }}</div>
+            <div v-if="pdv" class="text-caption text-grey-7 ellipsis q-px-xs">
+              Dispositivo {{ pdv }}
+            </div>
           </q-card-section>
         </template>
 

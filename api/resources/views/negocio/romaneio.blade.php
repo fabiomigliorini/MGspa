@@ -310,9 +310,9 @@
                         @endif
                         <br>
                         Usuário <b>{{ $negocio->Usuario->usuario }}</b>
-                        @if (@$negocio->Pdv->apelido)
+                        @if ($negocio->DispositivoPerfil)
                             <br>
-                            PDV <b>{{ $negocio->Pdv->apelido }}</b>
+                            Dispositivo <b>{{ $negocio->DispositivoPerfil->nome() }}</b>
                         @endif
                     </p>
                 @endif

@@ -236,7 +236,7 @@ const fechar = debounce(async () => {
       if (sNegocio.negocio.codnegociostatus == 1) {
         Notify.create({
           type: 'negative',
-          message: 'Você não pode fechar um negócio de outro PDV!',
+          message: 'Você não pode fechar um negócio de outro dispositivo ou perfil!',
           timeout: 3000, // 3 segundos
           actions: [{ icon: 'close', color: 'white' }],
         })
@@ -289,7 +289,7 @@ const reabrir = () => {
   Dialog.create({
     title: 'Justificativa da Reabertura',
     message:
-      'Descreva o motivo da reabertura, com no mínimo 15 caracteres. O F3 fecha de novo com a mesma data, caixa e PDV.',
+      'Descreva o motivo da reabertura, com no mínimo 15 caracteres. O F3 fecha de novo com a mesma data, caixa e dispositivo.',
     prompt: {
       model: '',
       isValid: (val) => val.trim().length > 14,

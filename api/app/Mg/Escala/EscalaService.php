@@ -4,6 +4,7 @@ namespace Mg\Escala;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Ponto\PontoDiaService;
 use Mg\Usuario\Autorizador;
 
@@ -476,15 +477,15 @@ class EscalaService
                 -- a incluída pelo gerente ou o RH não tem relógio; a desconsiderada não conta (TASK-312)
                 COALESCE(json_agg(DISTINCT r.relogioponto) FILTER (WHERE r.relogioponto IS NOT NULL), '[]') AS relogios,
                 -- a batida no dispositivo da loja (REP-P, TASK-313)
-                COALESCE(json_agg(DISTINCT COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')))
-                    FILTER (WHERE b.codpdv IS NOT NULL), '[]') AS dispositivos
+                COALESCE(json_agg(DISTINCT " . DispositivoPerfil::SQL_NOME . ")
+                    FILTER (WHERE b.coddispositivoperfil IS NOT NULL), '[]') AS dispositivos
             FROM tblbatida b
             -- pelo dia quando a batida tem (TASK-342); senão pelo PIS
             LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             LEFT JOIN tblcolaborador c ON c.codcolaborador = d.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa OR (d.codpontodia IS NULL AND p.pispasep = b.pis)
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
-            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
+            " . DispositivoPerfil::sqlJoin('b.coddispositivoperfil') . "
             WHERE p.codpessoa IN ({$in})
               AND b.batida >= :ini AND b.batida < :fim
               AND b.desconsiderada IS NOT TRUE

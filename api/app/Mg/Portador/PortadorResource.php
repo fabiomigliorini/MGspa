@@ -22,12 +22,12 @@ class PortadorResource extends Resource
         $ret['portadorvinculado'] = optional($this->PortadorVinculado)->portador;
         $ret['gaveta'] = $this->ehGaveta();
         $ret['caixa'] = $this->ehCaixa();
-        // PDVs que apontam para ele (o que o faz gaveta)
-        $ret['pdvs'] = $this->PdvS()->with('EstoqueLocal.Filial')->orderBy('apelido')->get()->map(fn ($pdv) => [
-            'codpdv' => $pdv->codpdv,
-            'apelido' => $pdv->apelido,
-            'filial' => $pdv->EstoqueLocal?->Filial?->filial,
-            'inativo' => $pdv->inativo,
+        // dispositivos que apontam para ele (o que o faz gaveta)
+        $ret['dispositivos'] = $this->DispositivoS()->with('EstoqueLocal.Filial')->orderBy('apelido')->get()->map(fn ($d) => [
+            'coddispositivo' => $d->coddispositivo,
+            'apelido' => $d->apelido,
+            'filial' => $d->EstoqueLocal?->Filial?->filial,
+            'inativo' => $d->inativo,
         ]);
         $ret['banco'] = $this->whenLoaded('Banco', function () {
             return optional($this->Banco)->banco;

@@ -6,9 +6,7 @@ import { hoje, somaDias } from '@components/utils/datas'
 import { temMais } from '@components/utils/paginacao'
 import { unionBy, orderBy } from 'lodash'
 import { negocioStore } from './negocio'
-import { sincronizacaoStore } from './sincronizacao'
 const sNegocio = negocioStore()
-const sSinc = sincronizacaoStore()
 
 // a busca em andamento: a rolagem espera por ela em vez de pedir junto
 let emVoo = null
@@ -130,9 +128,6 @@ export const wooStore = defineStore('woo', {
         criacaowoo_ate: formataData(hoje()),
         valortotal_de: null,
         valortotal_ate: null,
-      }
-      if (sSinc.pdv.codpdv) {
-        filtro.codpdv = sSinc.pdv.codpdv
       }
       this.filtro = filtro
       await this.getPedidos()

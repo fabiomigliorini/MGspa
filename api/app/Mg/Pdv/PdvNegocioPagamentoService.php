@@ -130,7 +130,7 @@ class PdvNegocioPagamentoService
             'uuid' => $dados['uuid'],
             'codnegocio' => $negocio->codnegocio,
             'codfilial' => $negocio->codfilial,
-            'codpdv' => $negocio->codpdv,
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
             'meio' => $meio,
             'estado' => PagamentoService::ESTADO_PENDENTE,
             // o PDV manda o valor sem sinal; quem e' o cliente e onde o

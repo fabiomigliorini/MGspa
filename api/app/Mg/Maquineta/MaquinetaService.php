@@ -17,11 +17,11 @@ class MaquinetaService
     const RELACOES = ['Filial', 'Pessoa', 'SaurusPdv'];
 
     // a maquineta de cada PDV ativo e a filial do PDV, pelo setor
-    // (tblpdv.codsetor -> tblsetor -> tblunidadenegocio), nao pelo local de
+    // (tbldispositivo.codsetor -> tblsetor -> tblunidadenegocio), nao pelo local de
     // estoque: as copias usam o local da FDF (TASK-276)
     private const SQL_PDV_FILIAL = '
         select pdv.codmaquineta
-          from tblpdv pdv
+          from tbldispositivo pdv
           join tblsetor st on (st.codsetor = pdv.codsetor)
           join tblunidadenegocio un on (un.codunidadenegocio = st.codunidadenegocio)
          where pdv.inativo is null
@@ -38,7 +38,7 @@ class MaquinetaService
         }
         $regs = DB::select('
             select distinct pdv.codmaquineta, un.codfilial, f.filial
-              from tblpdv pdv
+              from tbldispositivo pdv
               join tblsetor st on (st.codsetor = pdv.codsetor)
               join tblunidadenegocio un on (un.codunidadenegocio = st.codunidadenegocio)
               join tblfilial f on (f.codfilial = un.codfilial)

@@ -5,7 +5,8 @@ import { useOcorrenciaStore } from 'src/stores/ocorrenciaStore'
 import { TIPOS } from '@components/ocorrencia.js'
 import MgFilterDrawerShell from '@components/MgFilterDrawerShell.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
-import MgSelectPdv from '@components/MgSelectPdv.vue'
+import MgSelectDispositivo from '@components/MgSelectDispositivo.vue'
+import MgSelectDispositivoPerfil from '@components/MgSelectDispositivoPerfil.vue'
 import MgSelectUsuario from '@components/MgSelectUsuario.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgSelect from '@components/MgSelect.vue'
@@ -57,12 +58,18 @@ const clear = () => {
         />
       </div>
       <div class="col-12">
-        <MgSelectPdv
-          v-model="store.filters.codpdv"
+        <MgSelectDispositivo
+          v-model="store.filters.coddispositivo"
           :codfilial="store.filters.codfilial"
           clearable
           :bottom-slots="false"
-          label="PDV"
+          @update:model-value="store.filters.coddispositivoperfil = null"
+        />
+      </div>
+      <div class="col-12">
+        <MgSelectDispositivoPerfil
+          v-model="store.filters.coddispositivoperfil"
+          :coddispositivo="store.filters.coddispositivo"
         />
       </div>
       <div class="col-12">

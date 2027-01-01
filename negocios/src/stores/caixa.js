@@ -38,7 +38,7 @@ export const caixaStore = defineStore('caixa', {
           skipLogin: true,
         })
         if (!data.data.gaveta) {
-          return 'PDV não habilitado para receber em dinheiro'
+          return 'Dispositivo não habilitado para receber em dinheiro'
         }
         if (!data.data.sessao) {
           return 'Caixa fechado: abra o caixa (menu Caixa)'

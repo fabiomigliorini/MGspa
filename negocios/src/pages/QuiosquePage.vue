@@ -17,7 +17,7 @@ const sSinc = sincronizacaoStore()
 const alternarTelaCheia = () => $q.fullscreen.toggle()
 
 // so abre o quiosque se o dispositivo (PDV) estiver ativo (ativo = autorizado)
-const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
+const ativo = computed(() => !!sSinc.pdv.coddispositivoperfil && !sSinc.pdv.inativo)
 
 const TEMPO_ESPERA = 60000 // 60s sem uso -> volta pra tela de espera
 const TEMPO_NAO_ENCONTRADO = 8000 // limpa o "nao encontrado" mais rapido
@@ -244,9 +244,9 @@ onUnmounted(() => {
         color="grey-3"
         text-color="grey-9"
         size="lg"
-        v-if="sSinc.pdv.codpdv"
+        v-if="sSinc.pdv.coddispositivoperfil"
       >
-        Dispositivo {{ formataCodigo(sSinc.pdv.codpdv) }}
+        Dispositivo {{ formataCodigo(sSinc.pdv.coddispositivoperfil) }}
       </q-chip>
       <q-btn
         flat

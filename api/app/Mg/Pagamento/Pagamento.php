@@ -12,7 +12,7 @@ use Mg\Maquineta\Maquineta;
 use Mg\Maquineta\MaquinetaLote;
 use Mg\Negocio\Negocio;
 use Mg\PagarMe\PagarMePedido;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pessoa\Pessoa;
 use Mg\Pix\Pix;
 use Mg\Pix\PixCob;
@@ -59,7 +59,7 @@ class Pagamento extends MgModel
         'codusuariocancelamento',
         'justificativa',
         'codpessoa',
-        'codpdv',
+        'coddispositivoperfil',
         'codfilial',
         'codnegocio',
         'codpagamentoorigem',
@@ -107,7 +107,7 @@ class Pagamento extends MgModel
         'codpagamento' => 'integer',
         'codpagamentoorigem' => 'integer',
         'codpagarmepedido' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpessoa' => 'integer',
         'codpix' => 'integer',
         'codpixcob' => 'integer',
@@ -210,9 +210,9 @@ class Pagamento extends MgModel
         return $this->belongsTo(PagarMePedido::class, 'codpagarmepedido', 'codpagarmepedido');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function Pessoa()

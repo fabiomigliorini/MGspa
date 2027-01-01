@@ -210,7 +210,7 @@ class AtendimentoListagemService
                 'retorno' => $data($a->retorno),
                 'chamada' => $data($a->chamada),
                 'usuariochamada' => $a->UsuarioChamada?->usuario,
-                'pdvchamada' => $a->PdvChamada?->apelido,
+                'pdvchamada' => $a->DispositivoPerfilChamada?->apelido,
                 'pronto' => $data($a->pronto),
                 'usuariopronto' => $a->UsuarioPronto?->usuario,
                 'atendida' => $data($a->atendida),

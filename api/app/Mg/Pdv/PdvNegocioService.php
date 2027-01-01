@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\NaturezaOperacao\NaturezaOperacao;
 use Mg\Estoque\EstoqueLocal;
 use Mg\Estoque\EstoqueMovimentoTipo;
@@ -38,7 +39,7 @@ class PdvNegocioService
     // front do negocios recusa o 201o item com o mesmo numero
     const LIMITE_ITENS = 200;
 
-    public static function negocio($data, Pdv $pdv)
+    public static function negocio($data, DispositivoPerfil $pdv)
     {
         // Procura se já existe um negocio com o uuid na base
         $negocio = Negocio::firstOrNew(['uuid' => $data['uuid']]);
@@ -50,7 +51,7 @@ class PdvNegocioService
             }
             $back = NegocioService::CODNEGOCIOSTATUS_DESCRICAO[$negocio->codnegociostatus] ?? $negocio->codnegociostatus;
             $front = NegocioService::CODNEGOCIOSTATUS_DESCRICAO[$data['codnegociostatus']] ?? $data['codnegociostatus'];
-            throw new Exception("Negocio consta como {$back} no Servidor, mas {$front} no PDV. Verifique com o suporte!");
+            throw new Exception("Negocio consta como {$back} no Servidor, mas {$front} no dispositivo. Verifique com o suporte!");
         }
 
         // Se Fechado/Cancelado
@@ -252,7 +253,7 @@ class PdvNegocioService
         }
     }
 
-    public static function negocioAberto(Negocio $negocio, $data, Pdv $pdv)
+    public static function negocioAberto(Negocio $negocio, $data, DispositivoPerfil $pdv)
     {
 
         // só considera o status do frontend caso seja novo
@@ -266,21 +267,19 @@ class PdvNegocioService
         $reaberta = PdvNegocioReaberturaService::reaberto($negocio);
         if ($reaberta) {
             static::exigirMesmaNatureza($negocio, $data);
-            unset($data['codusuario'], $data['lancamento'], $data['codpdv']);
+            unset($data['codusuario'], $data['lancamento'], $data['coddispositivoperfil']);
         }
 
         // negocio aberto de outro PDV so' muda de PDV pelo Apropriar (TASK-187)
-        if (!$reaberta && !empty($negocio->codpdv) && $negocio->codpdv != $pdv->codpdv) {
-            $codigo = '#' . str_pad($negocio->codpdv, 8, '0', STR_PAD_LEFT);
-            $apelido = $negocio->Pdv->apelido ?? null;
-            $outro = $apelido ? "{$codigo} ({$apelido})" : $codigo;
-            throw new Exception("Este negócio está aberto no PDV {$outro}! Para continuar nele aqui, use o Apropriar (botão vermelho).", 1);
+        if (!$reaberta && !empty($negocio->coddispositivoperfil) && $negocio->coddispositivoperfil != $pdv->coddispositivoperfil) {
+            $outro = $negocio->DispositivoPerfil->nome();
+            throw new Exception("Este negócio está aberto no dispositivo {$outro}! Para continuar nele aqui, use o Apropriar (botão vermelho).", 1);
         }
 
         // importa os dados do negocio
         $negocio->fill($data);
         if (!$reaberta) {
-            $negocio->codpdv = $pdv->codpdv;
+            $negocio->coddispositivoperfil = $pdv->coddispositivoperfil;
             $negocio->codusuario = Auth::user()->codusuario;
         }
         $negocio->codfilial = $negocio->EstoqueLocal->codfilial;
@@ -329,7 +328,7 @@ class PdvNegocioService
         return $negocio;
     }
 
-    public static function negocioFechado(Negocio $negocio, $data, Pdv $pdv)
+    public static function negocioFechado(Negocio $negocio, $data, DispositivoPerfil $pdv)
     {
         // Vale do sistema antigo convertido em negocio (vale_conversao.sql):
         // e' registro historico. O loop do fim reescreveria tipo e conta dos
@@ -350,7 +349,7 @@ class PdvNegocioService
         unset($data['codusuario']);
         unset($data['lancamento']);
         unset($data['codnegociostatus']);
-        unset($data['codpdv']);
+        unset($data['coddispositivoperfil']);
         $negocio->fill($data);
         $negocio->codfilial = $negocio->EstoqueLocal->codfilial;
         static::normalizarDestino($negocio);
@@ -434,7 +433,7 @@ class PdvNegocioService
         }
     }
 
-    public static function fechar(Negocio $negocio, Pdv $pdv)
+    public static function fechar(Negocio $negocio, DispositivoPerfil $pdv)
     {
         // inicia transacao no Banco
         DB::beginTransaction();
@@ -603,7 +602,7 @@ class PdvNegocioService
             if ($usuario = Auth::user()) {
                 $negocio->codusuario = $usuario->codusuario;
             }
-            $negocio->codpdv = $pdv->codpdv;
+            $negocio->coddispositivoperfil = $pdv->coddispositivoperfil;
             $negocio->lancamento = Carbon::now();
         }
         $negocio->save();
@@ -638,7 +637,7 @@ class PdvNegocioService
                 if ($pag->meio == PagamentoService::MEIO_DINHEIRO && empty($pag->codportador)) {
                     $pag->codportador = $reaberta
                         ? (PdvNegocioReaberturaService::portadorDinheiro($negocio)
-                            ?? abort(422, 'O PDV desta venda não tem gaveta: não há onde receber o dinheiro.'))
+                            ?? abort(422, 'O dispositivo desta venda não tem gaveta: não há onde receber o dinheiro.'))
                         : CaixaService::gavetaAberta($pdv)->codportador;
                 }
                 if ($reaberta) {
@@ -706,22 +705,22 @@ class PdvNegocioService
         return $negocio;
     }
 
-    public static function apropriar(Negocio $negocio, Pdv $pdv)
+    public static function apropriar(Negocio $negocio, DispositivoPerfil $pdv)
     {
         if (!in_array($negocio->codnegociostatus, [NegocioService::STATUS_ABERTO])) {
-            throw new Exception("Status do Negócio Não Permite Troca do PDV!", 1);
+            throw new Exception("Status do Negócio Não Permite Troca do Perfil!", 1);
         }
 
-        if ($negocio->codpdv == $pdv->codpdv) {
-            throw new Exception("Este negócio já está vinculado à este PDV!", 1);
+        if ($negocio->coddispositivoperfil == $pdv->coddispositivoperfil) {
+            throw new Exception("Este negócio já está vinculado a este perfil!", 1);
         }
 
         // a reaberta mantem o PDV e a data do fechamento original (TASK-30)
         if (PdvNegocioReaberturaService::reaberto($negocio)) {
-            throw new Exception("Venda reaberta não muda de PDV!", 1);
+            throw new Exception("Venda reaberta não muda de perfil!", 1);
         }
 
-        $negocio->codpdv = $pdv->codpdv;
+        $negocio->coddispositivoperfil = $pdv->coddispositivoperfil;
         $negocio->lancamento = Carbon::now();
         $negocio->save();
 
@@ -729,7 +728,7 @@ class PdvNegocioService
     }
 
 
-    public static function cancelar(Negocio $negocio, Pdv $pdv, String $justificativa)
+    public static function cancelar(Negocio $negocio, DispositivoPerfil $pdv, String $justificativa)
     {
         if (!in_array($negocio->codnegociostatus, [NegocioService::STATUS_ABERTO, NegocioService::STATUS_FECHADO])) {
             throw new Exception("Status do Negócio Não Permite Cancelamento!", 1);

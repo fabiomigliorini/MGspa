@@ -98,7 +98,7 @@ return [
         'codestoquelocal' => env('WOO_CODESTOQUELOCAL'),
         'codestoquelocal_disponivel' => env('WOO_API_CODESTOQUELOCAL_DISPONIVEL'),
         'codnaturezaoperacao' => env('WOO_CODNATUREZAOPERACAO'),
-        'codpdv' => env('WOO_CODPDV'),
+        'coddispositivoperfil' => env('WOO_CODPDV'),
         'codpessoavendedor' => env('WOO_CODPESSOAVENDEDOR'),
         'codusuario' => env('WOO_CODUSUARIO'),
         'codprodutobarra_nao_cadastrado' => env('WOO_CODPRODUTOBARRA_NAO_CADASTRADO'),

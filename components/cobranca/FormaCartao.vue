@@ -143,7 +143,8 @@ const opcoesModo = computed(() => {
     ...m,
     label: `${m.pos.apelido} · ${m.nome}`,
     caption:
-      avisoFilial(m.pos) ?? (m === padrao ? 'Maquineta Padrão do PDV' : 'Enviar para a maquineta'),
+      avisoFilial(m.pos) ??
+      (m === padrao ? 'Maquineta Padrão do dispositivo' : 'Enviar para a maquineta'),
     icone: 'point_of_sale',
     cor: outraFilial(m.pos) ? COR_OUTRA_FILIAL : VISUAL.cartao.cor,
     grupo: outraFilial(m.pos) ? 'Outras filiais' : grupo,

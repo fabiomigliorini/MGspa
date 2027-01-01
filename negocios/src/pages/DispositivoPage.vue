@@ -1,12 +1,19 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import MgEmptyState from '@components/MgEmptyState.vue'
 import { formataCodigo, tempoRelativo } from '@components/formatters'
 import { dispositivoStore } from 'stores/dispositivo'
-import { nomesFuncoes, statusDispositivo } from 'src/utils/dispositivo'
+import {
+  descricaoPerfil,
+  nomesFuncoes,
+  statusDispositivo,
+  ultimaSincronizacao,
+} from 'src/utils/dispositivo'
+import DialogLiberarPerfil from 'components/pdv/DialogLiberarPerfil.vue'
 
 // Lista dos dispositivos (TASK-46), agrupada por filial; o filtro fica na drawer e cada linha
-// leva para a página do dispositivo. Administrador vê todos; Gerente, os da filial dele.
+// leva para a página do dispositivo. Administrador vê todos; Gerente, os da filial dele. Em cima,
+// só para o Administrador, os perfis do Chrome que ainda não são de nenhum dispositivo (TASK-401).
 const sDispositivo = dispositivoStore()
 
 const grupos = computed(() => {
@@ -26,6 +33,24 @@ const grupos = computed(() => {
     }))
 })
 
+// '2 perfis ativos · sincronizado há 8 minutos'
+const resumoPerfis = (d) => {
+  const ativos = d.perfis.filter((p) => !p.inativo)
+  const ultima = ultimaSincronizacao(ativos)
+  const quantos =
+    ativos.length === 0
+      ? 'Nenhum perfil ativo'
+      : `${ativos.length} ${ativos.length === 1 ? 'perfil ativo' : 'perfis ativos'}`
+  return ultima ? `${quantos} · sincronizado ${tempoRelativo(ultima)}` : quantos
+}
+
+const dialogLiberar = ref(false)
+const perfil = ref(null)
+const liberar = (p) => {
+  perfil.value = p
+  dialogLiberar.value = true
+}
+
 onMounted(() => sDispositivo.carregar())
 </script>
 
@@ -37,11 +62,56 @@ onMounted(() => sDispositivo.carregar())
       </MgEmptyState>
 
       <MgEmptyState
-        v-else-if="!sDispositivo.carregando && !sDispositivo.dispositivos.length"
+        v-else-if="
+          !sDispositivo.carregando &&
+          !sDispositivo.dispositivos.length &&
+          !sDispositivo.perfis.length
+        "
         icon="devices"
       >
         Nenhum dispositivo encontrado.
       </MgEmptyState>
+
+      <!-- PERFIS SEM DISPOSITIVO -->
+      <q-card v-if="sDispositivo.perfis.length" flat bordered class="q-mb-md">
+        <q-item>
+          <q-item-section>
+            <q-item-label class="text-subtitle1 text-weight-medium">
+              Aguardando liberação
+            </q-item-label>
+            <q-item-label caption>Perfis que ainda não são de nenhum dispositivo</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-separator />
+        <q-list separator>
+          <q-item v-for="p in sDispositivo.perfis" :key="p.coddispositivoperfil">
+            <q-item-section avatar>
+              <q-avatar
+                :icon="p.inativo ? 'pause' : 'hourglass_empty'"
+                :color="p.inativo ? 'grey-6' : 'orange-8'"
+                text-color="white"
+              />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label class="ellipsis" :class="{ 'text-strike text-grey-6': p.inativo }">
+                Perfil {{ formataCodigo(p.coddispositivoperfil) }}
+              </q-item-label>
+              <q-item-label caption class="ellipsis">
+                <q-icon :name="p.desktop ? 'desktop_windows' : 'smartphone'" />
+                {{ descricaoPerfil(p) }}
+              </q-item-label>
+              <q-item-label caption class="ellipsis">
+                Cadastrado
+                <template v-if="p.usuariocriacao">por {{ p.usuariocriacao }}</template>
+                {{ tempoRelativo(p.criacao) }}
+              </q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <q-btn flat color="primary" label="Liberar" @click="liberar(p)" />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
 
       <q-card v-for="g in grupos" :key="g.filial" flat bordered class="q-mb-md">
         <q-item>
@@ -54,7 +124,12 @@ onMounted(() => sDispositivo.carregar())
         </q-item>
         <q-separator />
         <q-list separator>
-          <q-item v-for="d in g.itens" :key="d.codpdv" clickable :to="`/dispositivo/${d.codpdv}`">
+          <q-item
+            v-for="d in g.itens"
+            :key="d.coddispositivo"
+            clickable
+            :to="`/dispositivo/${d.coddispositivo}`"
+          >
             <q-item-section avatar>
               <q-avatar
                 :icon="statusDispositivo(d).icone"
@@ -67,17 +142,9 @@ onMounted(() => sDispositivo.carregar())
                 {{ d.apelido || 'Sem apelido' }}
               </q-item-label>
               <q-item-label caption class="ellipsis">
-                {{ formataCodigo(d.codpdv) }} · {{ d.setor }} ·
-                {{ nomesFuncoes(d) || 'Nenhuma função' }}
+                {{ d.setor }} · {{ nomesFuncoes(d) || 'Nenhuma função' }}
               </q-item-label>
-              <q-item-label caption class="ellipsis">
-                <q-icon :name="d.desktop ? 'desktop_windows' : 'smartphone'" />
-                {{ d.plataforma }} {{ d.navegador }} {{ d.versaonavegador }}
-                <template v-if="d.ip"> · {{ d.ip }}</template>
-                <template v-if="d.sincronizacaocompleta">
-                  · sincronizado {{ tempoRelativo(d.sincronizacaocompleta) }}
-                </template>
-              </q-item-label>
+              <q-item-label caption class="ellipsis">{{ resumoPerfis(d) }}</q-item-label>
             </q-item-section>
             <q-item-section side class="gt-xs">
               <q-badge :color="statusDispositivo(d).cor" :label="statusDispositivo(d).label" />
@@ -89,5 +156,7 @@ onMounted(() => sDispositivo.carregar())
         </q-list>
       </q-card>
     </div>
+
+    <DialogLiberarPerfil v-if="perfil" v-model="dialogLiberar" :perfil="perfil" />
   </q-page>
 </template>

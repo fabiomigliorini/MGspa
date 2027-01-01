@@ -3,6 +3,7 @@
 namespace Mg\Pdv;
 
 use Illuminate\Support\Facades\Auth;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Impressora\ImpressoraService;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoListaService;
@@ -54,7 +55,7 @@ class PdvPagamentoService
     // Baixa pelo PDV: pelo papel do usuario no portador da forma (o
     // dinheiro entra = depositante; sai = operador); a gaveta do PDV nao pede
     // papel (TASK-276)
-    public static function baixar(Pdv $pdv, array $dados): array
+    public static function baixar(DispositivoPerfil $pdv, array $dados): array
     {
         $bloqueio = PagamentoTituloAutorizador::motivoBloqueioBaixa(Auth::user()->codusuario, $dados, $pdv);
         if ($bloqueio !== null) {
@@ -66,22 +67,22 @@ class PdvPagamentoService
     // Pagamento visto no PDV: os dele, os da gaveta dele (transferencia,
     // M11) e os de portador em que o usuario tem papel (o PIX do banco usado
     // na baixa)
-    public static function carregar(Pdv $pdv, int $codpagamento): Pagamento
+    public static function carregar(DispositivoPerfil $pdv, int $codpagamento): Pagamento
     {
         $pag = PagamentoListaService::carregar($codpagamento);
-        $daGaveta = !empty($pdv->codportador) && $pdv->codportador == $pag->codportador;
+        $daGaveta = !empty($pdv->Dispositivo->codportador) && $pdv->Dispositivo->codportador == $pag->codportador;
         $portador = $pag->codportador;
         $temPapel = !empty($portador)
             && \Mg\Portador\PortadorAutorizador::pode((int) $portador, \Mg\Portador\PortadorUsuario::PAPEL_DEPOSITANTE);
-        if ($pag->codpdv != $pdv->codpdv && !$daGaveta && !$temPapel) {
-            abort(403, 'Pagamento de outro PDV!');
+        if ($pag->coddispositivoperfil != $pdv->coddispositivoperfil && !$daGaveta && !$temPapel) {
+            abort(403, 'Pagamento de outro dispositivo!');
         }
         return $pag;
     }
 
     // Cancelar (estorna as baixas junto, TASK-218). Caixa: os proprios, nas
     // primeiras 2 horas; Gerente: a filial
-    public static function cancelar(Pdv $pdv, int $codpagamento, string $justificativa): Pagamento
+    public static function cancelar(DispositivoPerfil $pdv, int $codpagamento, string $justificativa): Pagamento
     {
         $pag = static::carregar($pdv, $codpagamento);
         $bloqueio = PagamentoTituloAutorizador::motivoBloqueioEstorno($pag, Auth::user()->codusuario);

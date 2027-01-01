@@ -60,7 +60,7 @@ const colunasTabelaNegocios = [
   { name: 'usuario', align: 'left', label: 'Usuário', field: 'usuario', sortable: true },
   {
     name: 'pdv',
-    label: 'PDV',
+    label: 'Dispositivo',
     align: 'left',
     field: 'pdv',
     sortable: true,

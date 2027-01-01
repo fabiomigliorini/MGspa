@@ -4,7 +4,7 @@ namespace Mg\Atendimento;
 
 use Mg\MgModel;
 use Mg\Negocio\Negocio;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Usuario;
 
 /**
@@ -58,7 +58,7 @@ class AtendimentoEvento extends MgModel
     protected $fillable = [
         'codatendimento',
         'codnegocio',
-        'codpdv',
+        'coddispositivoperfil',
         'evento',
     ];
 
@@ -67,7 +67,7 @@ class AtendimentoEvento extends MgModel
         'codatendimentoevento' => 'integer',
         'codatendimento' => 'integer',
         'codnegocio' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'criacao' => 'datetime',
@@ -84,9 +84,9 @@ class AtendimentoEvento extends MgModel
         return $this->belongsTo(Negocio::class, 'codnegocio', 'codnegocio');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function UsuarioCriacao()

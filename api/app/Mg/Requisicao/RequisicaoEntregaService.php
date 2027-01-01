@@ -6,7 +6,7 @@ use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioEntrega;
 use Mg\Negocio\NegocioEntregaService;
 use Mg\Negocio\NegocioService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 // Entrega pela requisicao (TASK-55, doc-6): cada parte (negocio fechado ainda sem
 // entrega) ganha um registro de entrega do negocio. Retirada/entrega ao cliente pede o
@@ -80,7 +80,7 @@ class RequisicaoEntregaService
     // pediu entrega (o entregador e' dela); reposicao: a loja que pediu da' o recebido (quem
     // enviou nao confirma o proprio recebido). Gerente nao faz o servico do outro lado; so' o
     // Administrador age em qualquer PDV (28/10/2026)
-    public static function podeEntregar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeEntregar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         if (in_array($req->status, [Requisicao::STATUS_CANCELADA, Requisicao::STATUS_ENTREGUE])) {
             return false;
@@ -93,7 +93,7 @@ class RequisicaoEntregaService
 
     // entrega no endereco e reposicao: a loja que atende registra a saida (o entregador da
     // loja que pediu buscou, ou o funcionario dela levou)
-    public static function podeRetirar(Requisicao $req, ?Pdv $pdv): bool
+    public static function podeRetirar(Requisicao $req, ?DispositivoPerfil $pdv): bool
     {
         if (!static::emDoisPassos($req)
             || in_array($req->status, [Requisicao::STATUS_CANCELADA, Requisicao::STATUS_ENTREGUE])) {
@@ -103,7 +103,7 @@ class RequisicaoEntregaService
             && !empty(static::partesARetirar($req));
     }
 
-    public static function retirar(Requisicao $req, array $dados, ?Pdv $pdv): array
+    public static function retirar(Requisicao $req, array $dados, ?DispositivoPerfil $pdv): array
     {
         $reposicao = $req->destino === Requisicao::DESTINO_LOJA;
         if (!static::podeRetirar($req, $pdv)) {
@@ -132,7 +132,7 @@ class RequisicaoEntregaService
         return $registros;
     }
 
-    public static function entregar(Requisicao $req, array $dados, ?Pdv $pdv): array
+    public static function entregar(Requisicao $req, array $dados, ?DispositivoPerfil $pdv): array
     {
         if (!static::podeEntregar($req, $pdv)) {
             abort(403, match ($req->destino) {

@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Autorizador;
 
 /**
@@ -649,35 +650,35 @@ class RelogioPontoService
         $aparelhos = [];
         foreach (DB::select("
             WITH b AS (
-                SELECT b.codpdv, bd.codcolaborador,
+                SELECT b.coddispositivoperfil, bd.codcolaborador,
                     json_agg(to_char(b.batida, 'HH24:MI') ORDER BY b.batida) AS horas
                 FROM tblbatida b
                 JOIN tblpontodia bd ON bd.codpontodia = b.codpontodia
                 WHERE b.batida >= :ini AND b.batida < :fim
                   AND b.origem = 'P'
-                GROUP BY b.codpdv, bd.codcolaborador
+                GROUP BY b.coddispositivoperfil, bd.codcolaborador
             )
-            SELECT b.codpdv, pdv.apelido, f.filial, b.codcolaborador, b.horas,
+            SELECT b.coddispositivoperfil, " . DispositivoPerfil::SQL_NOME . " AS apelido, f.filial, b.codcolaborador, b.horas,
                 p.codpessoa, p.pessoa, d.codpontodia, d.tipo
             FROM b
-            JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
-            LEFT JOIN tblestoquelocal el ON el.codestoquelocal = pdv.codestoquelocal
-            LEFT JOIN tblsetor st ON st.codsetor = pdv.codsetor
+            " . DispositivoPerfil::sqlJoin('b.coddispositivoperfil') . "
+            LEFT JOIN tblestoquelocal el ON el.codestoquelocal = disp.codestoquelocal
+            LEFT JOIN tblsetor st ON st.codsetor = disp.codsetor
             LEFT JOIN tblunidadenegocio un ON un.codunidadenegocio = st.codunidadenegocio
             -- a do local em quem faz negocio, a do setor nos outros (TASK-400)
-            LEFT JOIN tblfilial f ON f.codfilial = CASE WHEN pdv.pdv OR pdv.quiosque THEN el.codfilial ELSE un.codfilial END
+            LEFT JOIN tblfilial f ON f.codfilial = CASE WHEN disp.pdv OR disp.quiosque THEN el.codfilial ELSE un.codfilial END
             JOIN tblcolaborador c ON c.codcolaborador = b.codcolaborador
             JOIN tblpessoa p ON p.codpessoa = c.codpessoa
             LEFT JOIN tblpontodia d ON d.codcolaborador = b.codcolaborador AND d.data = :data
-            ORDER BY pdv.apelido NULLS LAST, b.codpdv, p.pessoa
+            ORDER BY apelido, b.coddispositivoperfil, p.pessoa
         ", [
             'ini' => $data,
             'fim' => $c0->copy()->addDay()->toDateString(),
             'data' => $data,
         ]) as $l) {
-            $cod = (int) $l->codpdv;
+            $cod = (int) $l->coddispositivoperfil;
             $aparelhos[$cod] ??= [
-                'codpdv' => $cod,
+                'coddispositivoperfil' => $cod,
                 'apelido' => $l->apelido,
                 'filial' => $l->filial,
                 'pessoas' => [],

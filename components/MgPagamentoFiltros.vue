@@ -1,6 +1,6 @@
 <script setup>
 // Filtros da listagem única de pagamentos (M6.1 doc-3), no drawer de cada app.
-// No PDV a listagem é travada nele: sem filial nem PDV.
+// No PDV a listagem é travada nele: sem filial nem dispositivo.
 import { ref } from 'vue'
 import { pagamentoListaStore } from '@components/stores/pagamentoListaStore'
 import { MEIOS } from '@components/cobranca/pagamento.js'
@@ -9,7 +9,8 @@ import MgSelect from '@components/MgSelect.vue'
 import MgInputData from '@components/MgInputData.vue'
 import MgInputValor from '@components/MgInputValor.vue'
 import MgSelectFilial from '@components/MgSelectFilial.vue'
-import MgSelectPdv from '@components/MgSelectPdv.vue'
+import MgSelectDispositivo from '@components/MgSelectDispositivo.vue'
+import MgSelectDispositivoPerfil from '@components/MgSelectDispositivoPerfil.vue'
 import MgSelectPortador from '@components/MgSelectPortador.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
@@ -130,12 +131,18 @@ function filtrarMeio(val, update) {
       />
     </div>
     <div class="col-12" v-if="!store.travadoPdv">
-      <MgSelectPdv
-        v-model="store.filtros.codpdv"
+      <MgSelectDispositivo
+        v-model="store.filtros.coddispositivo"
         :codfilial="store.filtros.codfilial"
-        label="PDV"
         clearable
         :bottom-slots="false"
+        @update:model-value="store.filtros.coddispositivoperfil = null"
+      />
+    </div>
+    <div class="col-12" v-if="!store.travadoPdv">
+      <MgSelectDispositivoPerfil
+        v-model="store.filtros.coddispositivoperfil"
+        :coddispositivo="store.filtros.coddispositivo"
       />
     </div>
     <div class="col-12">

@@ -434,7 +434,7 @@ class DimpConciliacaoService
             left join pag p on (p.codnegocio = n.codnegocio)
             where n.codnegociostatus = 2
               and n.codoperacao = 2
-              and n.codpdv is not null
+              and n.coddispositivoperfil is not null
               and nat.financeiro = true
               and n.lancamento between :inicio and :fim
               and abs(n.valortotal - coalesce(p.liquido, 0)) >= 0.005

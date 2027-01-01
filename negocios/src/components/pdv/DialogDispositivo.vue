@@ -20,7 +20,7 @@ import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
 // Cada função mostra só o que usa (TASK-400); o que some continua gravado, e volta se a função
 // voltar.
 // Administrador ou Gerente da filial alteram tudo, menos as funções, que são só do
-// Administrador; no próprio PDV o usuário altera só os padrões
+// Administrador; no próprio dispositivo o usuário altera só os padrões
 // dos negócios (local de estoque da mesma filial, natureza, impressora, maquineta e PIX), o resto
 // fica desabilitado. O servidor recusa o que ele não pode.
 const props = defineProps({
@@ -57,7 +57,7 @@ watch(
       ? { codfilial: props.pdv.portadorcodfilial, filial: props.pdv.portadorfilial }
       : null
     model.value = {
-      codpdv: props.pdv.codpdv,
+      coddispositivo: props.pdv.coddispositivo,
       apelido: props.pdv.apelido,
       codestoquelocal: props.pdv.codestoquelocal,
       codsetor: props.pdv.codsetor,
@@ -89,7 +89,7 @@ function escolherGaveta(op) {
 const avisoGaveta = computed(() => {
   if (!model.value.codportador || !gavetaFilial.value || !codfilial.value) return null
   if (Number(gavetaFilial.value.codfilial) === Number(codfilial.value)) return null
-  return `A gaveta é da filial ${gavetaFilial.value.filial}: o dinheiro deste PDV entra no caixa de outra filial.`
+  return `A gaveta é da filial ${gavetaFilial.value.filial}: o dinheiro deste dispositivo entra no caixa de outra filial.`
 })
 
 async function salvar() {
@@ -199,7 +199,7 @@ async function salvar() {
               <MgSelectPortador v-model="model.codportadorpix" label="PIX padrão" pix clearable />
             </div>
 
-            <!-- livro de ocorrências (TASK-205): sem data, o PDV não é monitorado -->
+            <!-- livro de ocorrências (TASK-205): sem data, o dispositivo não é monitorado -->
             <div v-if="vende" class="col-12 text-subtitle2 text-grey-8">Monitoramento</div>
             <div v-if="vende" class="col-12 col-sm-6">
               <MgInputData

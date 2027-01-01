@@ -4,6 +4,7 @@ namespace Mg\Conferencia;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Caixa\CaixaService;
 use Mg\Maquineta\MaquinetaLoteService;
 use Mg\Pagamento\Pagamento;
@@ -84,16 +85,16 @@ class ConferenciaService
         $where = static::whereFilial('p.codfilial', $filiais, $params);
         foreach (DB::select("
             select p.codpagamento, p.meio, p.total, p.transacao, p.codfilial, f.filial, p.codnegocio,
-                coalesce(pn.fantasia, pe.fantasia) as fantasia, pdv.apelido as pdv
+                coalesce(pn.fantasia, pe.fantasia) as fantasia, " . DispositivoPerfil::SQL_NOME . " as pdv
             from tblpagamento p
             left join tblfilial f on (f.codfilial = p.codfilial)
-            left join tblpdv pdv on (pdv.codpdv = p.codpdv)
+            " . DispositivoPerfil::sqlJoin('p.coddispositivoperfil') . "
             left join tblnegocio n on (n.codnegocio = p.codnegocio)
             left join tblpessoa pn on (pn.codpessoa = n.codpessoa)
             left join tblpessoa pe on (pe.codpessoa = p.codpessoa)
             where p.meio in (2, 12)
             and p.estado = 'E'
-            and p.codpdv is not null
+            and p.coddispositivoperfil is not null
             and p.codpagamentoorigem is null
             and p.conferencia is null
             and p.transacao >= :inicio
@@ -116,14 +117,14 @@ class ConferenciaService
         $params = ['inicio' => $inicio];
         $where = static::whereFilial('n.codfilial', $filiais, $params);
         foreach (DB::select("
-            select n.codnegocio, n.lancamento, n.valortotal, n.codfilial, f.filial, pe.fantasia, pdv.apelido as pdv,
+            select n.codnegocio, n.lancamento, n.valortotal, n.codfilial, f.filial, pe.fantasia, " . DispositivoPerfil::SQL_NOME . " as pdv,
                 (select sum(np.valor) from tblnegocioparcela np where np.codnegocio = n.codnegocio
                     and np.condicao in ('F', 'P', 'B') and np.inativo is null) as valorprazo
             from tblnegocio n
             inner join tblnaturezaoperacao nat on (nat.codnaturezaoperacao = n.codnaturezaoperacao)
             left join tblfilial f on (f.codfilial = n.codfilial)
             left join tblpessoa pe on (pe.codpessoa = n.codpessoa)
-            left join tblpdv pdv on (pdv.codpdv = n.codpdv)
+            " . DispositivoPerfil::sqlJoin('n.coddispositivoperfil') . "
             where n.codnegociostatus = 2
             and nat.venda
             and n.confissao is null

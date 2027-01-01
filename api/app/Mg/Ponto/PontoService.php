@@ -4,6 +4,7 @@ namespace Mg\Ponto;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Escala\EscalaService as E;
 use Mg\Ocorrencia\OcorrenciaService;
 
@@ -437,7 +438,7 @@ class PontoService
                 b.desconsiderada, b.nsr, b.codrelogioponto,
                 -- a do dispositivo (REP-P, TASK-313) leva o nome dele, como Dispositivo Dev Fabio
                 COALESCE(r.relogioponto, CASE WHEN b.origem = 'P' THEN
-                    'Dispositivo ' || COALESCE(pdv.apelido, '#' || lpad(b.codpdv::text, 8, '0')) END)
+                    'Dispositivo ' || " . DispositivoPerfil::SQL_NOME . " END)
                     AS relogioponto,
                 b.tratamento, ut.usuario AS usuariotratamento,
                 b.criacao, uc.usuario AS usuariocriacao,
@@ -449,7 +450,7 @@ class PontoService
             FROM tblbatida b
             LEFT JOIN tblpontodia d ON d.codpontodia = b.codpontodia
             LEFT JOIN tblrelogioponto r ON r.codrelogioponto = b.codrelogioponto
-            LEFT JOIN tblpdv pdv ON pdv.codpdv = b.codpdv
+            " . DispositivoPerfil::sqlJoin('b.coddispositivoperfil') . "
             LEFT JOIN tblusuario ut ON ut.codusuario = b.codusuariotratamento
             LEFT JOIN tblusuario uc ON uc.codusuario = b.codusuariocriacao
             WHERE b.codpontodia IN ({$inDias})

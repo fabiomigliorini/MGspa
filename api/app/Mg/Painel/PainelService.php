@@ -3,6 +3,7 @@
 namespace Mg\Painel;
 
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Conferencia\ConferenciaService;
 use Mg\Filial\Filial;
 use Mg\Maquineta\MaquinetaLoteService;
@@ -134,16 +135,16 @@ class PainelService
     private static function negocios(int $codfilial): array
     {
         return DB::select('
-            select n.codnegocio, n.valortotal, n.alteracao, p.apelido as pdv, u.usuario
+            select n.codnegocio, n.valortotal, n.alteracao, ' . DispositivoPerfil::SQL_NOME . ' as pdv, u.usuario
             from tblnegocio n
-            inner join tblpdv p on (p.codpdv = n.codpdv)
-            inner join tblestoquelocal el on (el.codestoquelocal = p.codestoquelocal)
+            ' . DispositivoPerfil::sqlJoin('n.coddispositivoperfil', 'inner') . '
+            inner join tblestoquelocal el on (el.codestoquelocal = disp.codestoquelocal)
             left join tblusuario u on (u.codusuario = n.codusuario)
             where n.codnegociostatus = :aberto
             and el.codfilial = :codfilial
-            and p.monitoramento is not null
-            and n.criacao >= p.monitoramento
-            and n.alteracao < now() - make_interval(mins => p.minutosesquecido)
+            and disp.monitoramento is not null
+            and n.criacao >= disp.monitoramento
+            and n.alteracao < now() - make_interval(mins => disp.minutosesquecido)
             and exists (
                 select 1 from tblnegocioprodutobarra i
                 where i.codnegocio = n.codnegocio and i.inativo is null

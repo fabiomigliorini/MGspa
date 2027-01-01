@@ -3,12 +3,13 @@ import { ref, computed, onMounted } from 'vue'
 import { useSelectCacheStore } from '@components/stores/selectCacheStore'
 import MgSelect from '@components/MgSelect.vue'
 
-// ===== Padrão LOCAL (ativos, ~130) =====
-// Carrega TUDO uma vez de v1/select/pdv, cacheia (lista + byId no store compartilhado)
+// ===== Padrão LOCAL (ativos, ~110) =====
+// O dispositivo é o computador; os perfis do Chrome dele são o MgSelectDispositivoPerfil (TASK-401).
+// Carrega TUDO uma vez de v1/select/dispositivo, cacheia (lista + byId no store compartilhado)
 // e filtra no FRONT ao digitar. clearable é opcional (default false).
 const props = defineProps({
   modelValue: { type: [Number, String], default: null },
-  label: { type: String, default: 'PDV' },
+  label: { type: String, default: 'Dispositivo' },
   // restringe aos da filial
   codfilial: { type: [Number, String], default: null },
   clearable: { type: Boolean, default: false },
@@ -17,8 +18,8 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'select'])
 
 const cache = useSelectCacheStore()
-const ENTITY = 'pdv'
-const ENDPOINT = 'v1/select/pdv'
+const ENTITY = 'dispositivo'
+const ENDPOINT = 'v1/select/dispositivo'
 
 const opcoes = ref([])
 const carregando = ref(false)
@@ -79,7 +80,7 @@ onMounted(() => carregar())
     v-bind="$attrs"
   >
     <template #no-option>
-      <q-item><q-item-section class="text-grey-6">Nenhum PDV</q-item-section></q-item>
+      <q-item><q-item-section class="text-grey-6">Nenhum dispositivo</q-item-section></q-item>
     </template>
     <template #option="scope">
       <q-item v-bind="scope.itemProps">
@@ -87,7 +88,9 @@ onMounted(() => carregar())
           <q-item-label :class="scope.opt.inativo ? 'text-strike text-grey-6' : ''">
             {{ scope.opt.label }}
           </q-item-label>
-          <q-item-label caption>{{ scope.opt.filial }}</q-item-label>
+          <q-item-label caption>
+            {{ scope.opt.filial }}<template v-if="scope.opt.inativo"> · inativo</template>
+          </q-item-label>
         </q-item-section>
       </q-item>
     </template>

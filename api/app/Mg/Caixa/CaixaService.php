@@ -6,7 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Portador\Portador;
 use Mg\Portador\PortadorMovimento;
 use Mg\Portador\PortadorPeriodo;
@@ -21,11 +21,11 @@ use Mg\Portador\PortadorPeriodo;
  */
 class CaixaService
 {
-    public static function gaveta(Pdv $pdv): Portador
+    public static function gaveta(DispositivoPerfil $pdv): Portador
     {
-        $portador = $pdv->Portador;
+        $portador = $pdv->Dispositivo->Portador;
         if (!$portador || $portador->tipo !== Portador::TIPO_ESPECIE) {
-            abort(422, 'Este PDV não tem gaveta (portador em espécie): peça ao administrador para vincular em Configurações → PDV.');
+            abort(422, 'Este dispositivo não tem gaveta (portador em espécie): peça ao administrador para vincular na página dele, em Dispositivos.');
         }
         return $portador;
     }
@@ -136,7 +136,7 @@ class CaixaService
 
     // gaveta que recebe o dinheiro do PDV agora: sem gaveta ou com o caixa
     // fechado o Dinheiro fica bloqueado (TASK-188 AC #34)
-    public static function gavetaAberta(Pdv $pdv): Portador
+    public static function gavetaAberta(DispositivoPerfil $pdv): Portador
     {
         $gaveta = static::gaveta($pdv);
         static::exigirAberta($gaveta);
@@ -242,8 +242,8 @@ class CaixaService
         $regs = DB::select("
             select p.meio, sum(p.total) as valor, count(*) as quantidade
             from tblpagamento p
-            inner join tblpdv pdv on (pdv.codpdv = p.codpdv)
-            where pdv.codportador = :portador
+            " . DispositivoPerfil::sqlJoin('p.coddispositivoperfil', 'inner') . "
+            where disp.codportador = :portador
             and p.transacao between :inicio and :fim
             and p.estado = 'E'
             and p.meio <> 1
@@ -264,8 +264,8 @@ class CaixaService
             select coalesce(sum(np.valor), 0) as valor, count(*) as quantidade
             from tblnegocioparcela np
             inner join tblnegocio n on (n.codnegocio = np.codnegocio)
-            inner join tblpdv pdv on (pdv.codpdv = n.codpdv)
-            where pdv.codportador = :portador
+            " . DispositivoPerfil::sqlJoin('n.coddispositivoperfil', 'inner') . "
+            where disp.codportador = :portador
             and n.codnegociostatus = 2
             and np.inativo is null
             and n.lancamento between :inicio and :fim
@@ -277,9 +277,9 @@ class CaixaService
         $maquinetas = DB::select("
             select m.apelido as maquineta, count(*) as quantidade
             from tblpagamento p
-            inner join tblpdv pdv on (pdv.codpdv = p.codpdv)
+            " . DispositivoPerfil::sqlJoin('p.coddispositivoperfil', 'inner') . "
             inner join tblmaquineta m on (m.codmaquineta = p.codmaquineta)
-            where pdv.codportador = :portador
+            where disp.codportador = :portador
             and p.transacao between :inicio and :fim
             and p.estado = 'E'
             and p.meio in (3, 4)

@@ -92,7 +92,7 @@ class PagarMeService
         string $idpedido,
         int $status,
         ?int $codnegocio,
-        ?int $codpdv,
+        ?int $coddispositivoperfil,
         ?int $codpagarmepos,
         ?int $codpessoa,
         ?string $descricao,
@@ -115,8 +115,8 @@ class PagarMeService
         if (!empty($codnegocio)) {
             $reg->codnegocio = $codnegocio;
         }
-        if (!empty($codpdv)) {
-            $reg->codpdv = $codpdv;
+        if (!empty($coddispositivoperfil)) {
+            $reg->coddispositivoperfil = $coddispositivoperfil;
         }
         $reg->codpagarmepos = $codpagarmepos;
         if (!empty($codpessoa)) {
@@ -191,7 +191,7 @@ class PagarMeService
         bool $jurosloja,
         ?string $descricao,
         ?int $codnegocio,
-        ?int $codpdv,
+        ?int $coddispositivoperfil,
         ?int $codpessoa
     ) {
 
@@ -246,7 +246,7 @@ class PagarMeService
             $api->response->id,
             static::STATUS_NUMBER[$api->response->status],
             $codnegocio,
-            $codpdv,
+            $coddispositivoperfil,
             $codpagarmepos,
             $codpessoa,
             $descricao,
@@ -391,7 +391,7 @@ class PagarMeService
         PagamentoService::preencher($pag, array_merge(static::cartaoDoPedido($ped), [
             'codnegocio' => $ped->codnegocio,
             'codfilial' => $ped->Negocio->codfilial ?? $ped->codfilial,
-            'codpdv' => $ped->Negocio->codpdv ?? $ped->codpdv,
+            'coddispositivoperfil' => $ped->Negocio->coddispositivoperfil ?? $ped->coddispositivoperfil,
             'estado' => ($pag->estado == PagamentoService::ESTADO_CANCELADO) ? PagamentoService::ESTADO_PENDENTE : $pag->estado,
             'cancelamento' => null,
             'codusuariocancelamento' => null,
@@ -407,7 +407,7 @@ class PagarMeService
 
     // Cartao cobrado na baixa de titulos ou no adiantamento: o pagamento
     // nasce quando a tela grava, um por pedido (TASK-220). $campos: codpessoa,
-    // observacoes, referente, codpdv, codfilial.
+    // observacoes, referente, coddispositivoperfil, codfilial.
     public static function pagar(int $codpagarmepedido, float $valor, array $campos): Pagamento
     {
         $ped = PagarMePedido::lockForUpdate()->findOrFail($codpagarmepedido);
@@ -431,7 +431,7 @@ class PagarMeService
         PagamentoService::preencher($pag, array_merge($cartao, [
             'codnegocio' => null,
             'codfilial' => $campos['codfilial'] ?? $ped->codfilial,
-            'codpdv' => $campos['codpdv'] ?? $ped->codpdv,
+            'coddispositivoperfil' => $campos['coddispositivoperfil'] ?? $ped->coddispositivoperfil,
             'estado' => PagamentoService::ESTADO_PENDENTE,
             'transacao' => $passou ? Carbon::parse($passou) : Carbon::now(),
             // o pedido volta a ser usado depois do cancelamento (TASK-218):

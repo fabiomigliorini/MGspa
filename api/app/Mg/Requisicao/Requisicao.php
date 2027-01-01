@@ -6,7 +6,7 @@ use Mg\MgModel;
 use Mg\PgArray;
 use Mg\Estoque\EstoqueLocal;
 use Mg\Negocio\Negocio;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Usuario;
 
@@ -98,7 +98,7 @@ class Requisicao extends MgModel
         'codestoquelocalrequisitada' => 'integer',
         'codestoquelocalrequisitante' => 'integer',
         'codnegocio' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpessoa' => 'integer',
         'codrequisicao' => 'integer',
         'codusuarioalteracao' => 'integer',
@@ -133,9 +133,9 @@ class Requisicao extends MgModel
         return $this->belongsTo(Negocio::class, 'codnegocio', 'codnegocio');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function UsuarioFinalizacao()

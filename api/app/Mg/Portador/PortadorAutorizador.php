@@ -4,7 +4,7 @@ namespace Mg\Portador;
 
 use Illuminate\Support\Facades\Auth;
 use Mg\Conferencia\ConferenciaAutorizador;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pdv\PdvService;
 use Mg\Usuario\Autorizador;
 
@@ -18,7 +18,7 @@ use Mg\Usuario\Autorizador;
  *   especie da filial dele (podeConsultar)
  *   confirmar transferencia chegando, reabrir, datas, dividir, unificar,
  *   a lista de usuarios: gestor
- * Pelo negocios, a gaveta do proprio PDV (tblpdv.codportador, o dispositivo
+ * Pelo negocios, a gaveta do proprio PDV (tbldispositivo.codportador, o dispositivo
  * do cabecalho X-Pdv) nao pede papel, menos o de gestor (TASK-276). O
  * destino de uma transferencia em especie vem da lista do portador
  * (PortadorFluxoService), sem papel.
@@ -48,7 +48,7 @@ class PortadorAutorizador
         $request = request();
         if (!$request->attributes->has('portadorlivre')) {
             $pdv = $request->attributes->get('pdv') ?: PdvService::podeVender(PdvService::uuid($request));
-            $request->attributes->set('portadorlivre', ($pdv && $pdv->pdv && $pdv->codportador) ? (int) $pdv->codportador : null);
+            $request->attributes->set('portadorlivre', ($pdv && $pdv->Dispositivo->pdv && $pdv->Dispositivo->codportador) ? (int) $pdv->Dispositivo->codportador : null);
         }
         return $request->attributes->get('portadorlivre');
     }

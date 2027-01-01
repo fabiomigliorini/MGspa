@@ -19,7 +19,8 @@ class NegocioListagemResource extends Resource
         'EstoqueLocal:codestoquelocal,estoquelocal',
         'PessoaVendedor:codpessoa,fantasia',
         'Usuario:codusuario,usuario',
-        'Pdv:codpdv,apelido',
+        'DispositivoPerfil:coddispositivoperfil,coddispositivo,apelido',
+        'DispositivoPerfil.Dispositivo:coddispositivo,apelido',
         'Setor:codsetor,setor',
     ];
 
@@ -48,7 +49,7 @@ class NegocioListagemResource extends Resource
         $ret['estoquelocal'] = $this->EstoqueLocal->estoquelocal;
         $ret['fantasiavendedor'] = $this->PessoaVendedor->fantasia ?? null;
         $ret['usuario'] = $this->Usuario->usuario ?? null;
-        $ret['pdv'] = $this->Pdv->apelido ?? null;
+        $ret['pdv'] = $this->DispositivoPerfil?->nome();
         // o setor gravado no negocio, nao o atual do PDV (TASK-8)
         $ret['setor'] = $this->Setor->setor ?? null;
         return $ret;

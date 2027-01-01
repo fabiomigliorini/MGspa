@@ -79,7 +79,7 @@ const limitar = (n) => {
 }
 
 export const DISPOSITIVO_NAO_CADASTRADO =
-  'Este navegador não está cadastrado como dispositivo. Abra o Meu Dispositivo e clique em Cadastrar.'
+  'Este perfil não está cadastrado. Abra o Meu Dispositivo e clique em Cadastrar.'
 // trava do Web Locks: uma sincronizacao por vez entre as janelas do navegador
 const TRAVA = 'sincronizacao'
 const EM_ANDAMENTO = 'Já existe uma sincronização em andamento, nesta ou em outra janela.'
@@ -88,7 +88,10 @@ export const DISPOSITIVO_SEM_NEGOCIO =
   'Este dispositivo não é PDV nem Consulta de Preços: não sincroniza. Quem muda a função é o Administrador, no Meu Dispositivo.'
 
 export const DISPOSITIVO_INATIVO =
-  'Dispositivo inativo. Abra o Meu Dispositivo e peça a um administrador para ativá-lo.'
+  'Dispositivo ou perfil inativo. Abra o Meu Dispositivo e peça a um administrador para ativá-lo.'
+
+export const PERFIL_AGUARDANDO =
+  'Este perfil ainda não foi liberado. Abra o Meu Dispositivo e peça a um administrador para liberá-lo.'
 
 const erro = (message) => {
   Notify.create({
@@ -102,7 +105,16 @@ const erro = (message) => {
 
 export const sincronizacaoStore = defineStore('sincronizacao', {
   persist: {
-    pick: ['ultimaSincronizacao', 'versao', 'pdv', 'configuracaoMigrada'],
+    pick: ['ultimaSincronizacao', 'versao', 'pdv'],
+    // o guardado antes da TASK-401 tem o codigo do perfil com o nome antigo; o numero e' o mesmo,
+    // e com ele o PDV segue vendendo, inclusive sem internet, ate' sincronizar
+    afterHydrate: ({ store }) => {
+      const pdv = store.pdv
+      if (!pdv.coddispositivoperfil && pdv.codpdv) {
+        pdv.coddispositivoperfil = pdv.codpdv
+      }
+      delete pdv.codpdv
+    },
   },
 
   state: () => ({
@@ -140,10 +152,13 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       navegador: null,
       versaonavegador: null,
       desktop: null,
-      // backend retorna (inativo preenchido: nao vende nem sincroniza; ativar e' autorizar)
+      // backend retorna: o codigo deste perfil do Chrome, o dispositivo dele (vazio = aguarda a
+      // liberacao, TASK-401) e a configuracao. O apelido e' o do dispositivo com o do perfil; o
+      // inativo vem preenchido se um dos dois estiver inativo: nao vende nem sincroniza
       inativo: null,
       apelido: null,
-      codpdv: null,
+      coddispositivoperfil: null,
+      coddispositivo: null,
       codsetor: null,
       observacoes: null,
       setor: null,
@@ -154,8 +169,6 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       totem: null,
       totempos: null,
     },
-    // a configuracao que ficava so' no navegador ja foi enviada ao backend (TASK-46)
-    configuracaoMigrada: false,
     importacao: {
       progresso: 0,
       rodando: false,
@@ -238,7 +251,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
     },
 
-    // Meu Dispositivo > Cadastrar: o navegador vira um dispositivo, que nasce inativo
+    // Meu Dispositivo > Cadastrar: o perfil do Chrome entra na lista dos que aguardam a liberacao
     async cadastrar() {
       try {
         const params = await this.coletarDispositivo('cadastrar')
@@ -253,26 +266,12 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
     },
 
-    // sincronizacao: atualiza o que o backend sabe do navegador e traz de volta o cadastro e a
-    // configuracao; navegador nao cadastrado leva 404
+    // sincronizacao: atualiza o que o backend sabe do perfil e traz de volta o cadastro e a
+    // configuracao do dispositivo; perfil nao cadastrado leva 404
     async dispositivo(signal) {
       const params = await this.coletarDispositivo('sincronizar', signal)
-      // uma vez so': o backend preenche com isto as colunas de configuracao ainda vazias
-      if (!this.configuracaoMigrada) {
-        const padrao = (await negocio()).padrao
-        params.legado = {
-          codestoquelocal: padrao.codestoquelocal,
-          codnaturezaoperacao: padrao.codnaturezaoperacao,
-          impressora: padrao.impressora,
-          codportador: padrao.codportador,
-          maquineta: padrao.maquineta,
-          codpagarmepos: padrao.codpagarmepos,
-          codsauruspos: padrao.codsauruspos,
-        }
-      }
       try {
         let { data } = await api.put('/v1/pdv/dispositivo', params)
-        this.configuracaoMigrada = true
         await this.aplicarDispositivo(data.data)
       } catch (error) {
         erro(error?.response?.data?.message || error.message)
@@ -280,13 +279,13 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
     },
 
-    // o que o backend guarda do dispositivo: cadastro aqui, configuracao no padrao do negocio.
-    // Antes da 1a sincronizacao o padrao ainda e' o do navegador, que a sincronizacao envia
-    // como legado: nao pode ser trocado antes disso.
+    // o que o backend guarda deste perfil: cadastro aqui, configuracao do dispositivo no padrao do
+    // negocio. Sem dispositivo (aguardando a liberacao) nao ha' configuracao para aplicar
     async aplicarDispositivo(pdv) {
       this.pdv.inativo = pdv.inativo
       this.pdv.apelido = pdv.apelido
-      this.pdv.codpdv = pdv.codpdv
+      this.pdv.coddispositivoperfil = pdv.coddispositivoperfil
+      this.pdv.coddispositivo = pdv.coddispositivo
       this.pdv.codsetor = pdv.codsetor
       this.pdv.observacoes = pdv.observacoes
       this.pdv.setor = pdv.setor
@@ -295,10 +294,24 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       this.pdv.ponto = pdv.ponto
       this.pdv.totem = pdv.totem
       this.pdv.totempos = pdv.totempos
-      if (this.configuracaoMigrada) {
+      if (pdv.coddispositivo) {
         const sNegocio = await negocio()
         sNegocio.aplicarConfiguracao(pdv)
       }
+    },
+
+    // Meu Dispositivo mudou a pagina deste mesmo dispositivo (TASK-401): a resposta e' do
+    // dispositivo inteiro, entao o nome e o acesso deste perfil se montam com o perfil da lista,
+    // como o DispositivoPerfil::nome e o semAcessoDesde do servidor
+    async aplicarDispositivoDaPagina(d) {
+      const perfil = d.perfis?.find((p) => p.coddispositivoperfil === this.pdv.coddispositivoperfil)
+      if (!perfil) return
+      await this.aplicarDispositivo({
+        ...d,
+        coddispositivoperfil: perfil.coddispositivoperfil,
+        apelido: [d.apelido, perfil.apelido].filter(Boolean).join(' · '),
+        inativo: perfil.inativo ?? d.inativo,
+      })
     },
 
     // Ao abrir o sistema (TASK-197): sem ter sincronizado hoje (ultima de outro dia, ou nunca
@@ -310,7 +323,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
         return
       }
       verificadaAoAbrir = true
-      if (!this.pdv.codpdv || this.pdv.inativo || !this.fazNegocio) {
+      if (!this.pdv.coddispositivoperfil || this.pdv.inativo || !this.fazNegocio) {
         return
       }
       const completa = this.ultimaSincronizacao.completa
@@ -420,7 +433,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       }
       if (this.pdv.inativo) {
         this.importacao.rodando = false
-        erro(DISPOSITIVO_INATIVO)
+        erro(this.pdv.coddispositivo ? DISPOSITIVO_INATIVO : PERFIL_AGUARDANDO)
         return
       }
       // deixou de ser PDV ou quiosque desde a ultima: nao baixa cadastro nenhum
@@ -614,7 +627,7 @@ export const sincronizacaoStore = defineStore('sincronizacao', {
       // la' depois disso, recusa em vez de baixar tudo por conta propria
       if (!versoes.desde?.conhecida) {
         throw new Error(
-          'a versão deste PDV não está mais no servidor, use a Sincronização completa',
+          'a versão deste perfil não está mais no servidor, use a Sincronização completa',
         )
       }
       return await this.aplicarDiffs(chave, pk, etapa, tabela, atual, diffs)

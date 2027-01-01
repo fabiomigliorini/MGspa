@@ -93,13 +93,13 @@ class PagamentoCorrecaoService
     // gaveta do PDV, ainda nao conferida
     private static function sessaoDoDinheiro(Pagamento $pag): PortadorPeriodo
     {
-        $pdv = $pag->Pdv ?? optional($pag->Negocio)->Pdv;
-        if (!$pdv || empty($pdv->codportador)) {
-            abort(422, 'Dinheiro só em pagamento feito num PDV com gaveta.');
+        $pdv = $pag->DispositivoPerfil ?? optional($pag->Negocio)->DispositivoPerfil;
+        if (empty($pdv?->Dispositivo?->codportador)) {
+            abort(422, 'Dinheiro só em pagamento feito num dispositivo com gaveta.');
         }
-        $sessao = CaixaService::sessaoDe($pdv->codportador, $pag->transacao);
+        $sessao = CaixaService::sessaoDe($pdv->Dispositivo->codportador, $pag->transacao);
         if (!$sessao) {
-            abort(422, 'Não havia caixa aberto na gaveta do PDV quando o pagamento foi feito.');
+            abort(422, 'Não havia caixa aberto na gaveta do dispositivo quando o pagamento foi feito.');
         }
         if (!empty($sessao->conferencia)) {
             abort(422, 'O caixa daquele momento já foi fechado: reabra a sessão antes.');
@@ -202,7 +202,7 @@ class PagamentoCorrecaoService
         }
         $pag = new Pagamento();
         $pag->codnegocio = $negocio->codnegocio;
-        $pag->codpdv = $negocio->codpdv;
+        $pag->coddispositivoperfil = $negocio->coddispositivoperfil;
         $pag->transacao = $negocio->lancamento;
         if ($meio == PagamentoService::MEIO_DINHEIRO) {
             $sessao = static::sessaoDoDinheiro($pag);
@@ -216,7 +216,7 @@ class PagamentoCorrecaoService
         PagamentoService::preencher($pag, [
             'codnegocio' => $negocio->codnegocio,
             'codfilial' => $negocio->codfilial,
-            'codpdv' => $negocio->codpdv,
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
             'meio' => $meio,
             'estado' => PagamentoService::ESTADO_EFETIVADO,
             'efetivacao' => Carbon::now(),

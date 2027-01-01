@@ -2,7 +2,7 @@
 // O período do portador (doc-4), igual no contas (/portador/{cod}/{codperiodo}) e no caixa do PDV
 // (negocios /caixa): cabeçalho e resumo à esquerda, lançamentos à direita (uma coluna no celular)
 // e os diálogos de movimento, todos do periodoStore. O que cada tela mostra quem decide é o store
-// (no PDV, o contexto com o codpdv). O slot entra embaixo dos lançamentos.
+// (no PDV, o contexto com o perfil do dispositivo). O slot entra embaixo dos lançamentos.
 import PeriodoCabecalho from '@components/portador/PeriodoCabecalho.vue'
 import PeriodoLancamentos from '@components/portador/PeriodoLancamentos.vue'
 import TransferirCaixaDialog from '@components/caixa/TransferirCaixaDialog.vue'

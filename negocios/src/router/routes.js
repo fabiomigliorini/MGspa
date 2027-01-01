@@ -117,26 +117,28 @@ const routes = [
         meta: { title: 'Prancheta', voltar: '/' },
       },
 
-      // DISPOSITIVOS (PDVs)
+      // DISPOSITIVOS E PERFIS DO CHROME (TASK-401)
       {
         path: '/dispositivo',
         component: () => import('pages/DispositivoPage.vue'),
         meta: { title: 'Dispositivos', leftDrawer: drawer.dispositivo },
       },
-      // Meu Dispositivo: atalho para a pagina do dispositivo deste navegador (ou o Cadastrar)
+      // Meu Dispositivo: atalho para a pagina do dispositivo deste perfil (ou o Cadastrar)
       {
         path: '/dispositivo/meu',
         component: () => import('pages/DispositivoDetalhePage.vue'),
         meta: { title: 'Dispositivo', voltar: '/' },
       },
       {
-        path: '/dispositivo/:codpdv(\\d+)',
+        path: '/dispositivo/:coddispositivo(\\d+)',
         component: () => import('pages/DispositivoDetalhePage.vue'),
         meta: {
           title: 'Dispositivo',
           // o proprio dispositivo (Meu Dispositivo) volta para o PDV; os outros, para a lista
           voltar: (route) =>
-            Number(route.params.codpdv) === sincronizacaoStore().pdv.codpdv ? '/' : '/dispositivo',
+            Number(route.params.coddispositivo) === sincronizacaoStore().pdv.coddispositivo
+              ? '/'
+              : '/dispositivo',
         },
       },
 

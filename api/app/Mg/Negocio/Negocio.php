@@ -26,7 +26,7 @@ use Mg\Negocio\NegocioStatus;
 use Mg\NaturezaOperacao\Operacao;
 use Mg\Pessoa\Pessoa;
 use Mg\Usuario\Usuario;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Filial\Setor;
 
 class Negocio extends MgModel
@@ -65,7 +65,7 @@ class Negocio extends MgModel
         'codnaturezaoperacao',
         'codnegociostatus',
         'codoperacao',
-        'codpdv',
+        'coddispositivoperfil',
         'codpessoa',
         'codpessoatransportador',
         'codpessoavendedor',
@@ -103,7 +103,7 @@ class Negocio extends MgModel
         'codnegocio' => 'integer',
         'codnegociostatus' => 'integer',
         'codoperacao' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpessoa' => 'integer',
         'codpessoatransportador' => 'integer',
         'codpessoavendedor' => 'integer',
@@ -165,9 +165,9 @@ class Negocio extends MgModel
         return $this->belongsTo(Operacao::class, 'codoperacao', 'codoperacao');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function Pessoa()

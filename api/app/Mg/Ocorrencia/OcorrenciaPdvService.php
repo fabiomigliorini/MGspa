@@ -35,7 +35,7 @@ class OcorrenciaPdvService
     // Chamado dentro da transacao do PdvNegocioService::fechar
     public static function noFechamento(Negocio $negocio): void
     {
-        if (!OcorrenciaService::monitorado($negocio->Pdv, $negocio->criacao)) {
+        if (!OcorrenciaService::monitorado($negocio->DispositivoPerfil, $negocio->criacao)) {
             return;
         }
         $codusuario = $negocio->codusuario;
@@ -200,8 +200,8 @@ class OcorrenciaPdvService
             'tabela' => 'tblnegocio',
             'codigo' => $negocio->codnegocio,
             'codnegocio' => $negocio->codnegocio,
-            'codpdv' => $negocio->codpdv,
-            'codfilial' => OcorrenciaService::filial($negocio->Pdv, $negocio->codfilial),
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
+            'codfilial' => OcorrenciaService::filial($negocio->DispositivoPerfil, $negocio->codfilial),
             'codusuario' => $negocio->codusuario,
             'descricao' => "Fechou em {$nat->naturezaoperacao} — R$ " . formataNumero($negocio->valortotal),
             'valor' => (float) $negocio->valortotal,
@@ -244,8 +244,8 @@ class OcorrenciaPdvService
             'tabela' => 'tblnegocio',
             'codigo' => $negocio->codnegocio,
             'codnegocio' => $negocio->codnegocio,
-            'codpdv' => $negocio->codpdv,
-            'codfilial' => OcorrenciaService::filial($negocio->Pdv, $negocio->codfilial),
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
+            'codfilial' => OcorrenciaService::filial($negocio->DispositivoPerfil, $negocio->codfilial),
             'codusuario' => $negocio->codusuario,
             'descricao' => 'Desconto de R$ ' . formataNumero($desconto) . ' (' . formataNumero($percentual, 1) . '%)'
                 . ', permitido R$ ' . formataNumero($permitido),
@@ -268,7 +268,7 @@ class OcorrenciaPdvService
         if (abs($nova - $atual) < 0.0005) {
             return;
         }
-        if (!OcorrenciaService::monitorado($negocio->Pdv, $negocio->criacao)) {
+        if (!OcorrenciaService::monitorado($negocio->DispositivoPerfil, $negocio->criacao)) {
             return;
         }
         $jaDiminuiu = Auditoria::where('tabela', 'tblnegocioprodutobarra')
@@ -291,7 +291,7 @@ class OcorrenciaPdvService
     // Pagamento pendente que o PDV tirou (o servidor apaga a linha)
     public static function pagamentosApagados(Negocio $negocio, $pagamentos): void
     {
-        if ($pagamentos->isEmpty() || !OcorrenciaService::monitorado($negocio->Pdv, $negocio->criacao)) {
+        if ($pagamentos->isEmpty() || !OcorrenciaService::monitorado($negocio->DispositivoPerfil, $negocio->criacao)) {
             return;
         }
         $auditorias = $pagamentos->map(fn ($pag) => AuditoriaService::registrar(
@@ -315,7 +315,7 @@ class OcorrenciaPdvService
     // Parcela a prazo (sem titulo) que o PDV tirou
     public static function parcelasApagadas(Negocio $negocio, $parcelas): void
     {
-        if ($parcelas->isEmpty() || !OcorrenciaService::monitorado($negocio->Pdv, $negocio->criacao)) {
+        if ($parcelas->isEmpty() || !OcorrenciaService::monitorado($negocio->DispositivoPerfil, $negocio->criacao)) {
             return;
         }
         $auditorias = $parcelas->map(fn ($np) => AuditoriaService::registrar(

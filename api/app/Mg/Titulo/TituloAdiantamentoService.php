@@ -7,7 +7,7 @@ use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoListaService;
 use Mg\Pagamento\PagamentoService;
 use Mg\Pagamento\PagamentoTituloService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Portador\LancamentoDataService;
 
 /**
@@ -35,7 +35,7 @@ class TituloAdiantamentoService
      * observacao, codfilial e transacao (contas) e pagamentos[] (as formas do
      * wizard, no formato da baixa de titulos). Devolve os pagamentos criados.
      */
-    public static function lancar(array $dados, ?Pdv $pdv = null): array
+    public static function lancar(array $dados, ?DispositivoPerfil $pdv = null): array
     {
         $tipo = TipoTitulo::findOrFail((int) $dados['codtipotitulo']);
         if (!$tipo->movimentaportador || !empty($tipo->inativo)) {
@@ -43,7 +43,7 @@ class TituloAdiantamentoService
         }
         $entrada = !$tipo->ehReceber();
         // no PDV, a filial do local de estoque dele (TASK-257)
-        $codfilial = $pdv->EstoqueLocal->codfilial ?? (int) ($dados['codfilial'] ?? 0);
+        $codfilial = $pdv->Dispositivo->EstoqueLocal->codfilial ?? (int) ($dados['codfilial'] ?? 0);
         if (empty($codfilial)) {
             abort(422, 'Informe a filial!');
         }

@@ -40,9 +40,9 @@ export default defineRouter(function ({ store }) {
   // login feito em outro app e confere o guardado ao abrir
   protegerRotas(Router)
 
-  // Navegador sem cadastro ou com o dispositivo inativo (PDV e quiosque) so' usa a area de
-  // dispositivos: o Meu Dispositivo mostra o status, tem o Cadastrar e e' onde o Administrador
-  // ativa
+  // Perfil sem cadastro, aguardando a liberacao, inativo ou de dispositivo inativo so' usa a area
+  // de dispositivos: o Meu Dispositivo mostra o status, tem o Cadastrar e e' onde o Administrador
+  // libera e ativa
   // (TASK-46). A checagem e' local, vale offline; a pagina do proprio dispositivo atualiza.
   // O ativo abre o que as funcoes dele permitem (TASK-400).
   Router.beforeEach((to) => {
@@ -50,7 +50,7 @@ export default defineRouter(function ({ store }) {
     if (to.path.startsWith('/dispositivo')) {
       return true
     }
-    if (sSinc.pdv.codpdv && !sSinc.pdv.inativo && rotaPermitida(to.path, sSinc)) {
+    if (sSinc.pdv.coddispositivoperfil && !sSinc.pdv.inativo && rotaPermitida(to.path, sSinc)) {
       return true
     }
     return '/dispositivo/meu'

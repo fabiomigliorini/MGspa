@@ -56,11 +56,11 @@ export const envioVendasStore = defineStore('envioVendas', {
 
     async enviarPendentes(discreto, menos) {
       const sSinc = sincronizacaoStore()
-      if (!sSinc.pdv.codpdv || sSinc.pdv.inativo || !sSinc.fazNegocio) return
+      if (!sSinc.pdv.coddispositivoperfil || sSinc.pdv.inativo || !sSinc.fazNegocio) return
 
       const abertas = await db.negocio
-        .where('[codnegociostatus+codpdv]')
-        .equals([1, sSinc.pdv.codpdv])
+        .where('[codnegociostatus+coddispositivoperfil]')
+        .equals([1, sSinc.pdv.coddispositivoperfil])
         .sortBy('criacao')
       const pendentes = abertas.filter(
         (neg) => !neg.sincronizado && neg.uuid !== menos && temConteudo(neg),

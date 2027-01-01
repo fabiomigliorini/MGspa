@@ -9,7 +9,8 @@ import MgSelect from '@components/MgSelect.vue'
 import MgSelectEstoqueLocal from '@components/MgSelectEstoqueLocal.vue'
 import MgSelectMaquineta from '@components/MgSelectMaquineta.vue'
 import MgSelectNaturezaOperacao from '@components/MgSelectNaturezaOperacao.vue'
-import MgSelectPdv from '@components/MgSelectPdv.vue'
+import MgSelectDispositivo from '@components/MgSelectDispositivo.vue'
+import MgSelectDispositivoPerfil from '@components/MgSelectDispositivoPerfil.vue'
 import MgSelectPessoa from '@components/MgSelectPessoa.vue'
 import MgSelectUsuario from '@components/MgSelectUsuario.vue'
 
@@ -104,7 +105,17 @@ onMounted(() => {
           />
         </div>
         <div class="col-12">
-          <MgSelectPdv v-model="sListagem.filtro.codpdv" clearable />
+          <MgSelectDispositivo
+            v-model="sListagem.filtro.coddispositivo"
+            clearable
+            @update:model-value="sListagem.filtro.coddispositivoperfil = null"
+          />
+        </div>
+        <div class="col-12">
+          <MgSelectDispositivoPerfil
+            v-model="sListagem.filtro.coddispositivoperfil"
+            :coddispositivo="sListagem.filtro.coddispositivo"
+          />
         </div>
         <div class="col-12">
           <MgSelectUsuario v-model="sListagem.filtro.codusuario" clearable />

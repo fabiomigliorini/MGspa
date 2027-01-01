@@ -9,7 +9,7 @@ use Exception;
 use Mg\Auditoria\AuditoriaService;
 use Mg\Pagamento\PagamentoService;
 use Mg\PagarMe\PagarMeService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pdv\PdvNegocioService;
 use Mg\Pix\PixService;
 use Mg\Filial\SetorService;
@@ -39,7 +39,7 @@ class NegocioService
             return false;
         }
         // se for de um PDV, deixa o usuario fechar pela interface
-        if (!empty($negocio->codpdv)) {
+        if (!empty($negocio->coddispositivoperfil)) {
             return false;
         }
         return static::fechar($negocio);
@@ -83,8 +83,8 @@ class NegocioService
     public static function fechar (Negocio $negocio)
     {
         // se for PDV, utiliza rotina de fechamento daquela classe
-        if (!empty($negocio->codpdv)) {
-            return PdvNegocioService::fechar($negocio, $negocio->Pdv);
+        if (!empty($negocio->coddispositivoperfil)) {
+            return PdvNegocioService::fechar($negocio, $negocio->DispositivoPerfil);
         }
 
         if ($negocio->codnegociostatus != static::STATUS_ABERTO) {
@@ -151,10 +151,10 @@ class NegocioService
     // so' quando o negocio chega sem setor
     public static function preencherSetor(Negocio $negocio): void
     {
-        if (!empty($negocio->codsetor) || empty($negocio->codpdv)) {
+        if (!empty($negocio->codsetor) || empty($negocio->coddispositivoperfil)) {
             return;
         }
-        $codsetor = Pdv::whereKey($negocio->codpdv)->value('codsetor');
+        $codsetor = DispositivoPerfil::find($negocio->coddispositivoperfil)?->Dispositivo?->codsetor;
         if (!empty($codsetor)) {
             $negocio->codsetor = $codsetor;
         }
@@ -175,7 +175,7 @@ class NegocioService
 
     public static function auditarTroca(Negocio $negocio)
     {
-        $campos = ['codpdv', 'codusuario'];
+        $campos = ['coddispositivoperfil', 'codusuario'];
         if ($negocio->getOriginal('codnegociostatus') != static::STATUS_ABERTO || !empty($negocio->getOriginal('reabertura'))) {
             $campos = array_merge($campos, ['codpessoavendedor', 'codfilial', 'codestoquelocal', 'codestoquelocaldestino', 'codsetor', 'codnaturezaoperacao', 'codpessoa']);
         }

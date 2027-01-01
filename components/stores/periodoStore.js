@@ -8,7 +8,7 @@
 // (TASK-390: o banco junta milhares num período): o período traz só o resumo (na espécie, também
 // as linhas todas, para o quadro, a contagem e o dividir).
 //   contas:   carregar(codportador, codportadorperiodo)
-//   negocios: carregar(gaveta do PDV, null, { codpdv, impressora }): com o codpdv o servidor não
+//   negocios: carregar(gaveta do PDV, null, { coddispositivoperfil, impressora }): com o perfil o servidor não
 //             valida o papel na gaveta e só deixa o que é do caixa (abrir, contar, sangria/reforço,
 //             borderô da maquineta, cancelar o que ainda pode); quem fecha é o gerente, no contas
 import { defineStore } from 'pinia'
@@ -108,7 +108,7 @@ export const periodoStore = defineStore('periodo', {
     carregando: false,
     salvando: false,
     // no caixa do PDV: o PDV (a gaveta dele) e a impressora térmica do borderô
-    contexto: { codpdv: null, impressora: null },
+    contexto: { coddispositivoperfil: null, impressora: null },
     dialogLancar: false,
     dialogTransferir: false,
     dialogAvulso: false,
@@ -125,15 +125,15 @@ export const periodoStore = defineStore('periodo', {
   }),
 
   getters: {
-    gestor: (state) => state.papel === 'G' && !state.contexto.codpdv,
+    gestor: (state) => state.papel === 'G' && !state.contexto.coddispositivoperfil,
     // a tela do caixa do PDV (negocios)
-    pdv: (state) => !!state.contexto.codpdv,
+    pdv: (state) => !!state.contexto.coddispositivoperfil,
   },
 
   actions: {
     async carregar(codportador, codportadorperiodo = null, contexto = null) {
       this.carregando = true
-      this.contexto = { codpdv: null, impressora: null, ...contexto }
+      this.contexto = { coddispositivoperfil: null, impressora: null, ...contexto }
       try {
         const { data } = await api.get(
           `v1/portador/${codportador}/periodo` +
@@ -160,9 +160,11 @@ export const periodoStore = defineStore('periodo', {
       }
     },
 
-    // o codpdv nas rotas que o caixa do PDV usa (sem ele, nada)
+    // o coddispositivoperfil nas rotas que o caixa do PDV usa (sem ele, nada)
     params() {
-      return this.contexto.codpdv ? { codpdv: this.contexto.codpdv } : {}
+      return this.contexto.coddispositivoperfil
+        ? { coddispositivoperfil: this.contexto.coddispositivoperfil }
+        : {}
     },
 
     // troca os períodos que vieram da rota (R14); o da tela também. `removido`: o período que
@@ -306,7 +308,7 @@ export const periodoStore = defineStore('periodo', {
             observacoes,
             transacao: transacao || null,
             codportadorperiodo: this.periodo?.codportadorperiodo ?? null,
-            codpdv: this.contexto.codpdv,
+            coddispositivoperfil: this.contexto.coddispositivoperfil,
           }),
         (mov) =>
           mov.estado === 'E'
@@ -330,7 +332,7 @@ export const periodoStore = defineStore('periodo', {
         () =>
           api.put(`v1/portador-movimento/${codportadormovimento}`, {
             ...dados,
-            codpdv: this.contexto.codpdv,
+            coddispositivoperfil: this.contexto.coddispositivoperfil,
           }),
         'Lançamento alterado',
       )
@@ -342,7 +344,7 @@ export const periodoStore = defineStore('periodo', {
         () =>
           api.post(`v1/portador-movimento/${codportadormovimento}/cancelar`, {
             justificativa,
-            codpdv: this.contexto.codpdv,
+            coddispositivoperfil: this.contexto.coddispositivoperfil,
           }),
         'Lançamento cancelado',
       )
@@ -396,7 +398,7 @@ export const periodoStore = defineStore('periodo', {
             observacoes: observacoes || null,
             transacao: transacao || null,
             anexoBase64: anexoBase64 || null,
-            codpdv: this.contexto.codpdv,
+            coddispositivoperfil: this.contexto.coddispositivoperfil,
           }),
         anexoBase64 ? 'Borderô lançado' : 'Borderô lançado sem a foto: anexe depois',
       )

@@ -4,6 +4,7 @@ namespace Mg\Ponto;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Escala\EscalaService as E;
 use Mg\Midia\Midia;
 use Mg\Midia\MidiaService;
@@ -113,7 +114,7 @@ class PontoOcorrenciaService
     {
         return '
             select o.codocorrencia, o.tipo, o.descricao, o.conferencia, o.observacao, o.criacao,
-                o.codfilial, f.filial, o.codpdv, pdv.apelido as aparelho, u.usuario,
+                o.codfilial, f.filial, o.coddispositivoperfil, ' . DispositivoPerfil::SQL_NOME . ' as aparelho, u.usuario,
                 uc.usuario as usuarioconferencia,
                 b.codbatida, b.batida, b.nsr, b.codmidia, b.latitude, b.longitude, b.precisao,
                 b.desconsiderada, b.motivo as motivobatida, b.tratamento, ut.usuario as usuariotratamento,
@@ -128,7 +129,7 @@ class PontoOcorrenciaService
             join tblpessoa p on (p.codpessoa = c.codpessoa)
             join tblfilial f on (f.codfilial = o.codfilial)
             left join tblpessoamidia pm on (pm.codpessoamidia = p.codpessoamidia)
-            left join tblpdv pdv on (pdv.codpdv = o.codpdv)
+            ' . DispositivoPerfil::sqlJoin('o.coddispositivoperfil') . '
             left join tblusuario u on (u.codusuario = o.codusuario)
             left join tblusuario uc on (uc.codusuario = o.codusuarioconferencia)
             left join tblusuario ut on (ut.codusuario = b.codusuariotratamento)
@@ -155,7 +156,7 @@ class PontoOcorrenciaService
             'pessoa' => $r->pessoa,
             'codfilial' => (int) $r->codfilial,
             'filial' => $r->filial,
-            'codpdv' => $r->codpdv ? (int) $r->codpdv : null,
+            'coddispositivoperfil' => $r->coddispositivoperfil ? (int) $r->coddispositivoperfil : null,
             'aparelho' => $r->aparelho,
             'usuario' => $r->usuario,
             'latitude' => $r->latitude !== null ? (float) $r->latitude : null,

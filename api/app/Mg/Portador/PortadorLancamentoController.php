@@ -84,7 +84,7 @@ class PortadorLancamentoController extends Controller
             'observacoes' => 'nullable|string|max:300',
             'transacao' => 'nullable|date',
             'anexoBase64' => 'nullable|string',
-            'codpdv' => 'nullable|integer',
+            'coddispositivoperfil' => 'nullable|integer',
         ]);
         $mov = DB::transaction(fn () => PortadorLancamentoService::lancarMaquineta(
             PortadorPeriodo::with('Portador')->findOrFail($id),
@@ -128,7 +128,7 @@ class PortadorLancamentoController extends Controller
             'observacoes' => 'nullable|string|max:300',
             'transacao' => 'nullable|date',
             'codportadorperiodo' => 'nullable|integer',
-            'codpdv' => 'nullable|integer',
+            'coddispositivoperfil' => 'nullable|integer',
         ]);
         $mov = DB::transaction(fn () => PortadorLancamentoService::transferir(
             Portador::findOrFail($dados['codportadororigem']),
@@ -157,7 +157,7 @@ class PortadorLancamentoController extends Controller
             'transacao' => 'nullable|date',
             'justificativa' => 'required_with:transacao|nullable|string|min:5|max:300',
             'observacoes' => 'nullable|string|max:300',
-            'codpdv' => 'nullable|integer',
+            'coddispositivoperfil' => 'nullable|integer',
         ]);
         $mov = PortadorMovimento::with('Pagamento')->findOrFail($id);
         $mexidos = DB::transaction(function () use ($mov, $dados) {
@@ -184,7 +184,7 @@ class PortadorLancamentoController extends Controller
     {
         $request->validate([
             'justificativa' => 'required|string|min:5|max:300',
-            'codpdv' => 'nullable|integer',
+            'coddispositivoperfil' => 'nullable|integer',
         ]);
         $mov = PortadorMovimento::findOrFail($id);
         $livre = PortadorAutorizador::livre();

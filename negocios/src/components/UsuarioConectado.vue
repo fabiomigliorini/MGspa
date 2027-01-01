@@ -17,8 +17,8 @@ import { sincronizacaoStore } from 'src/stores/sincronizacao'
 // Ao menu se junta o dispositivo, pelo código e apelido (o uuid é a senha dele, TASK-197).
 const sSinc = sincronizacaoStore()
 const pdv = computed(() =>
-  sSinc.pdv?.codpdv
-    ? [formataCodigo(sSinc.pdv.codpdv), sSinc.pdv.apelido].filter(Boolean).join(' ')
+  sSinc.pdv?.coddispositivoperfil
+    ? [formataCodigo(sSinc.pdv.coddispositivoperfil), sSinc.pdv.apelido].filter(Boolean).join(' ')
     : null,
 )
 const auth = { ...useAuth(), pdv }

@@ -63,10 +63,10 @@
         "coluna": "codportador",
         "metodo": "MovimentoTituloS"
       },
-      "tblpdv.codportador": {
-        "tabela": "tblpdv",
+      "tbldispositivo.codportador": {
+        "tabela": "tbldispositivo",
         "coluna": "codportador",
-        "metodo": "PdvS"
+        "metodo": "DispositivoS"
       },
       "tblpix.codportador": {
         "tabela": "tblpix",
@@ -543,10 +543,10 @@
         "coluna": "codpagarmepedido",
         "metodo": "PagarMePedido"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       },
       "codpix": {
         "tabela": "tblpix",
@@ -1550,10 +1550,10 @@
         "coluna": "codpessoatransportador",
         "metodo": "PessoaTransportador"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       },
       "codusuarioconfissao": {
         "tabela": "tblusuario",
@@ -3593,10 +3593,10 @@
         "coluna": "codusuariocriacao",
         "metodo": "UsuarioCriacao"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       }
     },
     "hasMany": {
@@ -3639,10 +3639,10 @@
         "coluna": "codusuariocriacao",
         "metodo": "UsuarioCriacao"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       }
     },
     "hasMany": {
@@ -5258,10 +5258,10 @@
         "coluna": "codusuariocriacao",
         "metodo": "UsuarioCriacao"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       }
     },
     "hasMany": []
@@ -5303,10 +5303,10 @@
         "coluna": "codusuariocriacao",
         "metodo": "UsuarioCriacao"
       },
-      "codpdv": {
-        "tabela": "tblpdv",
-        "coluna": "codpdv",
-        "metodo": "Pdv"
+      "coddispositivoperfil": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivoperfil",
+        "metodo": "DispositivoPerfil"
       }
     },
     "hasMany": {
@@ -5612,12 +5612,12 @@
       }
     }
   },
-  "tblpdv": {
-    "tabela": "tblpdv",
-    "campocodigo": "codpdv",
-    "namespace": "Mg\\Pdv",
-    "classe": "Pdv",
-    "arquivo": "/opt/www/MGspa/api/app/Mg/Pdv/Pdv.php",
+  "tbldispositivo": {
+    "tabela": "tbldispositivo",
+    "campocodigo": "coddispositivo",
+    "namespace": "Mg\\Dispositivo",
+    "classe": "Dispositivo",
+    "arquivo": "/opt/www/MGspa/api/app/Mg/Dispositivo/Dispositivo.php",
     "belongsTo": {
       "codusuarioalteracao": {
         "tabela": "tblusuario",
@@ -5641,34 +5641,65 @@
       }
     },
     "hasMany": {
-      "tblliquidacaotitulo.codpdv": {
+      "tbldispositivoperfil.coddispositivo": {
+        "tabela": "tbldispositivoperfil",
+        "coluna": "coddispositivo",
+        "metodo": "DispositivoPerfilS"
+      }
+    }
+  },
+  "tbldispositivoperfil": {
+    "tabela": "tbldispositivoperfil",
+    "campocodigo": "coddispositivoperfil",
+    "namespace": "Mg\\Dispositivo",
+    "classe": "DispositivoPerfil",
+    "arquivo": "/opt/www/MGspa/api/app/Mg/Dispositivo/DispositivoPerfil.php",
+    "belongsTo": {
+      "coddispositivo": {
+        "tabela": "tbldispositivo",
+        "coluna": "coddispositivo",
+        "metodo": "Dispositivo"
+      },
+      "codusuarioalteracao": {
+        "tabela": "tblusuario",
+        "coluna": "codusuarioalteracao",
+        "metodo": "UsuarioAlteracao"
+      },
+      "codusuariocriacao": {
+        "tabela": "tblusuario",
+        "coluna": "codusuariocriacao",
+        "metodo": "UsuarioCriacao"
+      }
+    },
+    "hasMany": {
+      "tblliquidacaotitulo.coddispositivoperfil": {
         "tabela": "tblliquidacaotitulo",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "LiquidacaoTituloS"
       },
-      "tblnegocio.codpdv": {
+      "tblnegocio.coddispositivoperfil": {
         "tabela": "tblnegocio",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "NegocioS"
       },
-      "tblpagarmepagamento.codpdv": {
+      "tblpagarmepagamento.coddispositivoperfil": {
         "tabela": "tblpagarmepagamento",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "PagarMePagamentoS"
       },
-      "tblpagarmepedido.codpdv": {
+      "tblpagarmepedido.coddispositivoperfil": {
         "tabela": "tblpagarmepedido",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "PagarMePedidoS"
       },
-      "tblpix.codpdv": {
+      "tblpix.coddispositivoperfil": {
         "tabela": "tblpix",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "PixS"
       },
-      "tblpixcob.codpdv": {
+      "tblpixcob.coddispositivoperfil": {
         "tabela": "tblpixcob",
-        "coluna": "codpdv",
+        "coluna": "coddispositivoperfil",
         "metodo": "PixCobS"
       }
     }
@@ -7036,10 +7067,10 @@
         "coluna": "codsetor",
         "metodo": "IndicadorS"
       },
-      "tblpdv.codsetor": {
-        "tabela": "tblpdv",
+      "tbldispositivo.codsetor": {
+        "tabela": "tbldispositivo",
         "coluna": "codsetor",
-        "metodo": "PdvS"
+        "metodo": "DispositivoS"
       },
       "tblperiodocolaboradorsetor.codsetor": {
         "tabela": "tblperiodocolaboradorsetor",

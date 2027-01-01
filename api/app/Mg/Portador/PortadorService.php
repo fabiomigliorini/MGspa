@@ -71,7 +71,7 @@ class PortadorService
             ->orderByRaw("position(tipo in 'EBIACO')")
             ->orderBy('portador')
             ->get();
-        $gavetas = DB::table('tblpdv')->whereNotNull('codportador')->distinct()->pluck('codportador')
+        $gavetas = DB::table('tbldispositivo')->whereNotNull('codportador')->distinct()->pluck('codportador')
             ->map(fn ($c) => (int) $c)->all();
         $caixas = $portadores->filter(fn ($p) => $p->ehCaixa())->pluck('codportador')->all();
         $periodos = PortadorPeriodo::whereIn('codportador', $caixas ?: [0])

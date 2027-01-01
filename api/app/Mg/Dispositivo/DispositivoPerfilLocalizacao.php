@@ -1,21 +1,21 @@
 <?php
 
-namespace Mg\Pdv;
+namespace Mg\Dispositivo;
 
 use Mg\MgModel;
 use Mg\Usuario\Usuario;
 
-// Historico do IP e da localizacao que o navegador informou (TASK-46): uma linha por periodo no
+// Historico do IP e da localizacao que o perfil informou (TASK-46): uma linha por periodo no
 // mesmo lugar, de criacao (a 1a sincronizacao) a alteracao (a ultima), com quantas foram. O atual
 // e' a ultima linha.
-class PdvLocalizacao extends MgModel
+class DispositivoPerfilLocalizacao extends MgModel
 {
-    protected $table = 'tblpdvlocalizacao';
-    protected $primaryKey = 'codpdvlocalizacao';
+    protected $table = 'tbldispositivoperfillocalizacao';
+    protected $primaryKey = 'coddispositivoperfillocalizacao';
 
 
     protected $fillable = [
-        'codpdv',
+        'coddispositivoperfil',
         'ip',
         'latitude',
         'longitude',
@@ -25,8 +25,8 @@ class PdvLocalizacao extends MgModel
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codpdv' => 'integer',
-        'codpdvlocalizacao' => 'integer',
+        'coddispositivoperfil' => 'integer',
+        'coddispositivoperfillocalizacao' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'criacao' => 'datetime',
@@ -38,9 +38,9 @@ class PdvLocalizacao extends MgModel
 
 
     // Chaves Estrangeiras
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function UsuarioAlteracao()

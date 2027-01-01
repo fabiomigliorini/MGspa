@@ -5,6 +5,7 @@ namespace Mg\Pdv;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Auth;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Auditoria\AuditoriaService;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioProdutoBarra;
@@ -16,7 +17,7 @@ use Mg\NotaFiscal\NotaFiscalNegocioService;
 
 class PdvNegocioDevolucaoService
 {
-    public static function gerarDevolucao(Pdv $pdv, Negocio $negocioOriginal, $itensDevolucao)
+    public static function gerarDevolucao(DispositivoPerfil $pdv, Negocio $negocioOriginal, $itensDevolucao)
     {
 
         if ($negocioOriginal->codpessoa == 1) {
@@ -39,7 +40,7 @@ class PdvNegocioDevolucaoService
         $negocio->codnaturezaoperacao = $negocioOriginal->NaturezaOperacao->codnaturezaoperacaodevolucao;
         $negocio->codoperacao = $negocio->NaturezaOperacao->codoperacao;
         $negocio->codnegociostatus = 2;
-        $negocio->codpdv = $pdv->codpdv;
+        $negocio->coddispositivoperfil = $pdv->coddispositivoperfil;
         $negocio->save();
         // a devolucao ja' nasce fechada (TASK-209)
         AuditoriaService::registrar(

@@ -7,6 +7,7 @@ import {
   sincronizacaoStore,
   DISPOSITIVO_NAO_CADASTRADO,
   DISPOSITIVO_INATIVO,
+  PERFIL_AGUARDANDO,
 } from 'stores/sincronizacao'
 import DialogSincronizacao from './DialogSincronizacao.vue'
 
@@ -21,16 +22,16 @@ const erro = (message) =>
   })
 
 // Sincronizar só sincroniza (TASK-46) e não pede usuário logado (TASK-197): o backend autoriza
-// pelo dispositivo. Com o navegador sem cadastro ou com o dispositivo inativo, só avisa e não
+// pelo perfil. Com ele sem cadastro, sem dispositivo ou inativo, só avisa e não
 // abre janela nenhuma; com outra janela sincronizando, o abrirJanela recusa. O cadastro e a
 // ativação ficam no Meu Dispositivo.
 const abrirSincronizacao = () => {
-  if (!sSinc.pdv.codpdv) {
+  if (!sSinc.pdv.coddispositivoperfil) {
     erro(DISPOSITIVO_NAO_CADASTRADO)
     return
   }
   if (sSinc.pdv.inativo) {
-    erro(DISPOSITIVO_INATIVO)
+    erro(sSinc.pdv.coddispositivo ? DISPOSITIVO_INATIVO : PERFIL_AGUARDANDO)
     return
   }
   sSinc.abrirJanela()

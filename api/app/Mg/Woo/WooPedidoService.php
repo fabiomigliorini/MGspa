@@ -206,7 +206,7 @@ class WooPedidoService
                 'valoraprazo' => 0,
                 'valoravista' => 0,
                 'uuid' => Str::uuid(),
-                'codpdv' => config('services.woo.codpdv'),
+                'coddispositivoperfil' => config('services.woo.coddispositivoperfil'),
             ]);
 
             // Amarra o Negocio ao Pedido do Woo

@@ -14,7 +14,6 @@ use Mg\Negocio\Negocio;
 use Mg\NotaFiscal\NotaFiscalService;
 use Mg\NotaFiscal\NotaFiscalNegocioService;
 use Mg\NotaFiscalServico\NotaFiscalServicoNegocioService;
-use Mg\Filial\SetorService;
 use Mg\Pagamento\CobrancaService;
 use Mg\PagarMe\PagarMePedidoResource;
 use Mg\Pix\PixCobResource;
@@ -23,170 +22,15 @@ use Mg\PagarMe\PagarMePedido;
 use Mg\Titulo\Titulo;
 use Mg\Titulo\TituloResource;
 use App\Rules\InscricaoEstadual;
-use Mg\Estoque\EstoqueLocal;
 use Mg\Produto\ProdutoService;
 use Mg\Saurus\SaurusPdv;
 use Mg\Saurus\SaurusPedido;
 use Mg\Saurus\SaurusPedidoResource;
 use Mg\Saurus\SaurusService;
 use Mg\Rh\ProcessarVendaJob;
-use Mg\Usuario\Autorizador;
 
 class PdvController
 {
-
-    public function getDispositivo(Request $request)
-    {
-        // Administrador ve todos; Gerente, os da filial dele: a da unidade de negocio do setor
-        // (TASK-292), nao a fiscal do local de estoque. O xerox da Centro na FDF e' da Centro
-        $filiais = PdvAutorizador::filiais();
-        if ($filiais === []) {
-            abort(403, 'Só Administrador ou Gerente!');
-        }
-        $query = Pdv::with(['EstoqueLocal.Filial', 'Setor.UnidadeNegocio.Filial', 'Portador', 'UltimaLocalizacao'])
-            ->orderBy('criacao', 'desc');
-        if ($filiais !== null) {
-            $query->whereHas('Setor.UnidadeNegocio', fn ($q) => $q->whereIn('codfilial', $filiais));
-        }
-        if ($request->apelido) {
-            $query->where('apelido', 'ilike', "%{$request->apelido}%");
-        }
-        if ($request->codfilial) {
-            // a mesma do Pdv::filialDispositivo: a do local em quem faz negocio, a do setor nos outros (TASK-400)
-            $daFilial = fn ($q) => $q->where('codfilial', $request->codfilial);
-            $query->where(fn ($q) => $q
-                ->where(fn ($p) => $p->whereRaw('(pdv or quiosque)')->whereHas('EstoqueLocal', $daFilial))
-                ->orWhere(fn ($p) => $p->whereRaw('not (pdv or quiosque)')
-                    ->whereHas('Setor.UnidadeNegocio', $daFilial)));
-        }
-        // sem status, so' os ativos
-        match ($request->status) {
-            'inativo' => $query->whereNotNull('inativo'),
-            'todos' => null,
-            default => $query->whereNull('inativo'),
-        };
-        // no historico: acha tambem quem ja usou o IP
-        if ($request->ip) {
-            $query->whereHas('PdvLocalizacaoS', fn ($q) => $q->whereRaw('host(ip) ilike ?', ["%{$request->ip}%"]));
-        }
-        // o uuid nao sai na lista nem filtra: e' a senha do dispositivo (TASK-197)
-        if ($request->codpdv) {
-            $query->where('codpdv', (int) $request->codpdv);
-        }
-        if ($request->codsetor) {
-            $query->where('codsetor', $request->codsetor);
-        }
-        return PdvResource::collection($query->get());
-    }
-
-    public function showDispositivo(Request $request, $codpdv)
-    {
-        $pdv = Pdv::findOrFail($codpdv);
-        // o proprio dispositivo se ve mesmo inativo (mostra o codigo para pedir a ativacao)
-        $uuid = PdvService::uuid($request);
-        if (empty($uuid) || $uuid !== $pdv->uuid) {
-            PdvAutorizador::autorizar(PdvService::filialGerencial($pdv));
-        }
-        // a tela so' mostra os botoes; quem garante e' cada rota. Sem login (quiosque) a
-        // pagina so' mostra: toda acao exige usuario
-        $logado = !empty(Auth::user() ?? Auth::guard('api')->user());
-        $gestor = $logado && PdvAutorizador::pode(PdvService::filialGerencial($pdv));
-        return (new PdvResource($pdv))->additional(['pode' => [
-            'editar' => $gestor || ($logado && PdvAutorizador::proprio($pdv, $uuid)),
-            'cadastro' => $gestor,
-            'ativar' => $logado && Autorizador::pode([]),
-        ]]);
-    }
-
-    public function registrosDispositivo(Request $request, $codpdv)
-    {
-        $pdv = Pdv::findOrFail($codpdv);
-        $uuid = PdvService::uuid($request);
-        if (empty($uuid) || $uuid !== $pdv->uuid) {
-            PdvAutorizador::autorizar(PdvService::filialGerencial($pdv));
-        }
-        return response()->json(PdvService::registros($pdv->codpdv));
-    }
-
-    private function validarNavegador(Request $request)
-    {
-        $request->validate([
-            'uuid' => 'required|uuid',
-            'desktop' => 'required|boolean',
-            'navegador' => 'required',
-            'versaonavegador' => 'required',
-            'plataforma' => 'required',
-        ]);
-    }
-
-    public function postDispositivo(Request $request)
-    {
-        $this->validarNavegador($request);
-        // o dispositivo e a 1a linha do historico de localizacao juntos
-        $pdv = DB::transaction(fn () => PdvService::cadastrar(
-            $request->uuid,
-            $request->ip(),
-            $request->latitude,
-            $request->longitude,
-            $request->precisao,
-            $request->desktop,
-            $request->navegador,
-            $request->versaonavegador,
-            $request->plataforma
-        ));
-        return new PdvResource($pdv);
-    }
-
-    public function putDispositivo(Request $request)
-    {
-        $this->validarNavegador($request);
-        $pdv = DB::transaction(fn () => PdvService::dispositivo(
-            $request->uuid,
-            $request->ip(),
-            $request->latitude,
-            $request->longitude,
-            $request->precisao,
-            $request->desktop,
-            $request->navegador,
-            $request->versaonavegador,
-            $request->plataforma,
-            is_array($request->legado) ? $request->legado : null
-        ));
-        return new PdvResource($pdv);
-    }
-
-    // fim da sincronizacao: sem usuario (quiosque), autoriza pelo dispositivo (middleware `pdv`)
-    public function putSincronizacaoCompleta(Request $request)
-    {
-        $request->validate(['completa' => 'required|date']);
-        $pdv = $request->attributes->get('pdv');
-        $pdv = PdvService::sincronizacaoCompleta($pdv, $request->completa);
-        return new PdvResource($pdv);
-    }
-
-    private static function somenteAdministrador()
-    {
-        if (!Autorizador::pode([])) {
-            abort(403, 'Só Administrador ativa ou inativa o dispositivo!');
-        }
-    }
-
-    public static function inativar($codpdv)
-    {
-        static::somenteAdministrador();
-        $pdv = Pdv::findOrFail($codpdv);
-        $pdv = PdvService::inativar($pdv);
-        return new PdvResource($pdv);
-    }
-
-    // ativar e' autorizar: so' Administrador
-    public static function ativar($codpdv)
-    {
-        static::somenteAdministrador();
-        $pdv = Pdv::findOrFail($codpdv);
-        $pdv = PdvService::ativar($pdv);
-        return new PdvResource($pdv);
-    }
 
     public function produtoDetalhe(Request $request, $barras)
     {
@@ -558,51 +402,6 @@ class PdvController
         $negocio = Negocio::findOrFail($codnegocio);
         DB::transaction(fn () => NotaFiscalServicoNegocioService::gerar($negocio));
         return new NegocioResource($negocio->fresh());
-    }
-
-    // Editar o dispositivo (TASK-46): Administrador ou Gerente da filial alteram tudo; o
-    // proprio PDV, so' a configuracao (os padroes dos negocios dele)
-    public function update(PdvUpdateRequest $request, $codpdv)
-    {
-        $pdv = Pdv::findOrFail($codpdv);
-        $dados = $request->validated();
-        // a filial fiscal do dispositivo e' a do local de estoque (TASK-257): trocar o local pode
-        // trocar a filial. Sem carregar a relacao, que ficaria com o local antigo na resposta
-        $atual = EstoqueLocal::find($pdv->codestoquelocal)?->codfilial;
-        // o que nao faz negocio pode nao ter local (TASK-400)
-        $codfilial = EstoqueLocal::find($dados['codestoquelocal'] ?? null)?->codfilial;
-        // quem manda e' o gerente da filial da unidade do setor (TASK-292): o xerox da Centro vai
-        // para a FDF (local) e continua com o gerente da Centro
-        $gerencialAtual = PdvService::filialGerencial($pdv);
-        $gerencialNova = SetorService::filial($dados['codsetor'] ?? $pdv->codsetor) ?? $codfilial;
-        if (PdvAutorizador::pode($gerencialAtual)) {
-            // Gerente nao manda o dispositivo para filial onde nao e' gerente
-            if ($gerencialNova != $gerencialAtual) {
-                PdvAutorizador::autorizar($gerencialNova);
-            }
-        } elseif (PdvAutorizador::proprio($pdv, PdvService::uuid($request))) {
-            if ($request->hasAny(PdvService::CAMPOS_CADASTRO)) {
-                abort(403, 'Só Administrador ou Gerente da filial altera o cadastro do dispositivo!');
-            }
-            if ($codfilial != $atual) {
-                abort(403, 'Local de estoque de outra filial muda a filial do dispositivo: só Administrador ou Gerente!');
-            }
-        } else {
-            abort(403, 'Só Administrador, Gerente da filial ou o próprio dispositivo!');
-        }
-        // as funcoes (TASK-400): so' Administrador; mandar o valor que ja' tem passa
-        foreach (PdvService::FUNCOES as $funcao => $nome) {
-            if (
-                array_key_exists($funcao, $dados)
-                && (bool) $dados[$funcao] !== (bool) $pdv->$funcao
-                && !Autorizador::pode([])
-            ) {
-                abort(403, "Só Administrador altera a função {$nome} do dispositivo!");
-            }
-        }
-
-        $pdv = PdvService::update($pdv, $dados);
-        return new PdvResource($pdv);
     }
 
     public function devolucao(Request $request, $codnegocio)

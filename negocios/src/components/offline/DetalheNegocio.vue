@@ -676,20 +676,20 @@ const apropriar = () => {
         <q-item-label lines="1" v-if="sNegocio.negocio.codusuario">
           {{ sNegocio.negocio.usuario }}
         </q-item-label>
-        <template v-if="sNegocio.negocio.codpdv">
+        <template v-if="sNegocio.negocio.coddispositivoperfil">
           <template v-if="sNegocio.negocio.Pdv">
             <q-item-label lines="1" v-if="sNegocio.negocio.Pdv.apelido">
               {{ sNegocio.negocio.Pdv.apelido }}
             </q-item-label>
             <q-item-label caption>
-              {{ formataCodigo(sNegocio.negocio.codpdv) }}
+              {{ formataCodigo(sNegocio.negocio.coddispositivoperfil) }}
             </q-item-label>
             <q-item-label caption v-if="sNegocio.negocio.Pdv.setor">
               {{ sNegocio.negocio.Pdv.setor }}
             </q-item-label>
           </template>
           <q-item-label lines="1" v-else>
-            {{ formataCodigo(sNegocio.negocio.codpdv) }}
+            {{ formataCodigo(sNegocio.negocio.coddispositivoperfil) }}
           </q-item-label>
         </template>
       </q-item-section>
@@ -700,7 +700,7 @@ const apropriar = () => {
         v-if="
           sSinc.vende &&
           sNegocio.negocio.codnegociostatus == 1 &&
-          sNegocio.negocio.codpdv != sSinc.pdv.codpdv &&
+          sNegocio.negocio.coddispositivoperfil != sSinc.pdv.coddispositivoperfil &&
           sNegocio.negocio.sincronizado == true &&
           !sNegocio.reaberto
         "

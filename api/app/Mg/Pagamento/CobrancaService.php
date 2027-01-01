@@ -5,7 +5,7 @@ namespace Mg\Pagamento;
 use Mg\Negocio\Negocio;
 use Mg\PagarMe\PagarMePos;
 use Mg\PagarMe\PagarMeService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pessoa\Pessoa;
 use Mg\Pix\PixService;
 use Mg\Saurus\SaurusPdv;
@@ -20,7 +20,7 @@ use Ramsey\Uuid\Uuid;
  */
 class CobrancaService
 {
-    public static function pix(array $dados, ?Pdv $pdv)
+    public static function pix(array $dados, ?DispositivoPerfil $pdv)
     {
         $negocio = !empty($dados['codnegocio']) ? Negocio::findOrFail($dados['codnegocio']) : null;
         $pessoa = !empty($dados['codpessoa']) ? Pessoa::findOrFail($dados['codpessoa']) : null;
@@ -33,14 +33,14 @@ class CobrancaService
         );
     }
 
-    public static function pagarMe(array $dados, ?Pdv $pdv)
+    public static function pagarMe(array $dados, ?DispositivoPerfil $pdv)
     {
         $pos = PagarMePos::findOrFail($dados['codpagarmepos']);
         PagarMeService::consultarPedidosAbertosPos($pos->codpagarmepos);
         PagarMeService::cancelarPedidosAbertosPos($pos->codpagarmepos);
         $juros = (float) ($dados['valorjuros'] ?? 0);
         return PagarMeService::criarPedido(
-            $pdv->EstoqueLocal->codfilial ?? $pos->Maquineta->codfilial,
+            $pdv->Dispositivo->EstoqueLocal->codfilial ?? $pos->Maquineta->codfilial,
             $pos->codpagarmepos,
             $dados['tipo'],
             $dados['valor'],
@@ -51,7 +51,7 @@ class CobrancaService
             $dados['jurosloja'] ?? true,
             $dados['descricao'] ?? null,
             $dados['codnegocio'] ?? null,
-            $pdv->codpdv ?? null,
+            $pdv->coddispositivoperfil ?? null,
             $dados['codpessoa'] ?? null
         );
     }

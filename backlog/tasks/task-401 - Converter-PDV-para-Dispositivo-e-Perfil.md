@@ -1,10 +1,11 @@
 ---
 id: TASK-401
 title: Converter PDV para Dispositivo e Perfil
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@fabio'
 created_date: '2026-12-31 14:50'
-updated_date: '2026-12-31 14:50'
+updated_date: '2027-01-01 01:49'
 labels:
   - negocios
 dependencies:
@@ -32,13 +33,15 @@ Começar depois da TASK-400, que mexe nos mesmos arquivos; as funções que ela 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Perfil novo nasce inativo e sem dispositivo; o Administrador escolhe um dispositivo que já existe, e a configuração já vem pronta, ou cria um novo
-- [ ] #2 Só entra com o perfil e o dispositivo ativos: inativar o perfil corta só ele, inativar o dispositivo corta todos, e reativar o dispositivo não reativa o perfil que estava inativo
-- [ ] #3 A página do dispositivo mostra a configuração e a lista de perfis, com ativar, inativar, editar o apelido e mover para outro dispositivo
-- [ ] #4 O apelido do perfil, quando existe, aparece junto do nome do dispositivo (Centro Caixa 06 · E)
-- [ ] #5 Os cadastros antigos foram juntados por nome, sem perder o vínculo dos negócios com o perfil de origem
-- [ ] #6 A venda gravada no navegador antes da virada é convertida na primeira abertura e sincroniza
-- [ ] #7 O MGpos cadastra e tira senha no Gertec sem atualizar o aplicativo
-- [ ] #8 MGsis e MGLara não citam mais codpdv nem tblpdv
-- [ ] #9 Existe a tbldispositivo com a configuração, e o tblpdv virou tbldispositivoperfil, com coddispositivoperfil no lugar do codpdv em todas as tabelas, funções, api e telas
+- [x] #1 Perfil novo nasce inativo e sem dispositivo; o Administrador escolhe um dispositivo que já existe, e a configuração já vem pronta, ou cria um novo
+- [x] #2 Só entra com o perfil e o dispositivo ativos: inativar o perfil corta só ele, inativar o dispositivo corta todos, e reativar o dispositivo não reativa o perfil que estava inativo
+- [x] #3 A página do dispositivo mostra a configuração e a lista de perfis, com ativar, inativar, editar o apelido e mover para outro dispositivo
+- [x] #4 O apelido do perfil, quando existe, aparece junto do nome do dispositivo (Centro Caixa 06 · E)
+- [x] #5 Os cadastros antigos foram juntados por nome, sem perder o vínculo dos negócios com o perfil de origem
+- [x] #6 A venda gravada no navegador antes da virada é convertida na primeira abertura e sincroniza
+- [x] #7 O MGpos cadastra e tira senha no Gertec sem atualizar o aplicativo
+- [x] #8 MGsis e MGLara não citam mais codpdv nem tblpdv
+- [x] #9 Existe a tbldispositivo com a configuração, e o tblpdv virou tbldispositivoperfil, com coddispositivoperfil no lugar do codpdv em todas as tabelas, funções, api e telas
+- [x] #10 O filtro de PDV tem dois selects: o dispositivo e o perfil dele; perfil em branco traz os registros de todos os perfis do dispositivo
+- [x] #11 Nas telas e mensagens só existem dois nomes: dispositivo (o computador) e perfil (o Chrome dele); nunca navegador nem PDV para dizer um dos dois
 <!-- AC:END -->

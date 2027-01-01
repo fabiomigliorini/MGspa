@@ -9,7 +9,8 @@ import { notifySuccess, notifyError } from '@components/notify'
 
 const defaultFilters = () => ({
   codfilial: null,
-  codpdv: null,
+  coddispositivo: null,
+  coddispositivoperfil: null,
   tipo: null,
   codusuario: null,
   data_de: null,
@@ -31,8 +32,9 @@ export const useOcorrenciaStore = defineStore(
     const activeFiltersCount = computed(() => {
       const f = filters.value
       const padrao = defaultFilters()
-      return Object.keys(padrao).filter((k) => f[k] !== null && f[k] !== '' && f[k] !== padrao[k])
-        .length
+      return Object.keys(padrao).filter(
+        (k) => (f[k] ?? null) !== null && f[k] !== '' && f[k] !== padrao[k],
+      ).length
     })
 
     // a busca em andamento: a rolagem espera por ela em vez de pedir junto

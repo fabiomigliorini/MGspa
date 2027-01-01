@@ -23,7 +23,7 @@ class ImprimirRequisicaoJob implements ShouldQueue
 
     public function handle(): void
     {
-        $req = Requisicao::with(['Pdv.Impressora', 'EstoqueLocalRequisitada.Impressora'])->find($this->codrequisicao);
+        $req = Requisicao::with(['DispositivoPerfil.Dispositivo.Impressora', 'EstoqueLocalRequisitada.Impressora'])->find($this->codrequisicao);
         if ($req) {
             RequisicaoImpressaoService::imprimirAutomatico($req);
         }

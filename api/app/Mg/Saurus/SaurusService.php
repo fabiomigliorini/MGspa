@@ -405,7 +405,7 @@ class SaurusService
         PagamentoService::preencher($pag, array_merge($cartao, [
             'codnegocio' => $ped->codnegocio,
             'codfilial' => $ped->Negocio->codfilial ?? $ped->SaurusPdv->Maquineta->codfilial ?? null,
-            'codpdv' => $ped->Negocio->codpdv ?? null,
+            'coddispositivoperfil' => $ped->Negocio->coddispositivoperfil ?? null,
             'codpessoa' => $ped->Negocio->codpessoa,
         ]));
         $pag->save();
@@ -419,7 +419,7 @@ class SaurusService
 
     // Cartao cobrado na baixa de titulos ou no adiantamento: o pagamento
     // nasce quando a tela grava, um por pedido (TASK-220). $campos: codpessoa,
-    // observacoes, referente, codpdv, codfilial.
+    // observacoes, referente, coddispositivoperfil, codfilial.
     public static function pagar(int $codsauruspedido, float $valor, array $campos): Pagamento
     {
         $ped = SaurusPedido::lockForUpdate()->findOrFail($codsauruspedido);
@@ -445,7 +445,7 @@ class SaurusService
         $pag = PagamentoService::criar(array_merge($cartao, [
             'codnegocio' => null,
             'codfilial' => $campos['codfilial'] ?? $ped->SaurusPdv->Maquineta->codfilial ?? null,
-            'codpdv' => $campos['codpdv'] ?? null,
+            'coddispositivoperfil' => $campos['coddispositivoperfil'] ?? null,
             'estado' => PagamentoService::ESTADO_PENDENTE,
             'transacao' => $passou ? Carbon::parse($passou) : Carbon::now(),
             'codpessoa' => $campos['codpessoa'] ?? null,

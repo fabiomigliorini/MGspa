@@ -99,15 +99,17 @@ export const listagemStore = defineStore('listagem', {
         codpessoa: null,
         codpessoavendedor: null,
         codpessoatransportador: null,
-        codpdv: null,
+        coddispositivo: null,
+        coddispositivoperfil: null,
         codmaquineta: null,
         integracao: [],
         forma: [],
         valor_de: null,
         valor_ate: null,
       }
-      if (sSinc.pdv.codpdv) {
-        filtro.codpdv = sSinc.pdv.codpdv
+      // os negócios deste dispositivo, de todos os perfis dele
+      if (sSinc.pdv.coddispositivo) {
+        filtro.coddispositivo = sSinc.pdv.coddispositivo
       }
       // a ListagemPage observa o filtro e busca; buscar aqui também pedia 2 vezes
       this.filtro = filtro

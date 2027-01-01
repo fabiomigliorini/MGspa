@@ -142,3 +142,22 @@ db.version(11).stores({ impressora: null })
 
 // v12: setores (TASK-292), para o select de setor do negocio funcionar offline como o de local
 db.version(12).stores({ setor: 'codsetor, setor, inativo, sincronizado' })
+
+// v13 (TASK-401): o codpdv virou coddispositivoperfil, com o mesmo numero. As vendas guardadas no
+// aparelho sao convertidas na 1a abertura: sem isso a aberta sumiria da lista (que busca pelo
+// indice) e a que falta sincronizar nao subiria
+db.version(13)
+  .stores({
+    negocio:
+      'uuid, codnegocio, sincronizado, codnegociostatus, codestoquelocal, valortotal, [codnegociostatus+coddispositivoperfil]',
+  })
+  .upgrade((tx) =>
+    tx
+      .table('negocio')
+      .toCollection()
+      .modify((neg) => {
+        if (neg.codpdv === undefined) return
+        neg.coddispositivoperfil = neg.coddispositivoperfil ?? neg.codpdv
+        delete neg.codpdv
+      }),
+  )

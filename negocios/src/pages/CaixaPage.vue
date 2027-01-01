@@ -32,7 +32,7 @@ async function carregar() {
   await sCaixa.status()
   if (!sCaixa.gaveta) return
   await store.carregar(sCaixa.gaveta.codportador, null, {
-    codpdv: sSinc.pdv.codpdv,
+    coddispositivoperfil: sSinc.pdv.coddispositivoperfil,
     impressora: sNegocio.padrao.codimpressora,
   })
 }
@@ -57,8 +57,8 @@ onMounted(carregar)
   <q-page>
     <div class="q-pa-md" style="max-width: 1086px; margin: auto">
       <MgEmptyState v-if="!sCaixa.carregando && !sCaixa.gaveta" icon="point_of_sale">
-        Este PDV não tem gaveta. Peça ao administrador para vincular a gaveta em Configurações →
-        PDV.
+        Este dispositivo não tem gaveta. Peça ao administrador para vincular a gaveta em
+        Dispositivos.
       </MgEmptyState>
 
       <template v-else-if="sCaixa.gaveta">

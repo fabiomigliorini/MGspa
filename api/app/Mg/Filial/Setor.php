@@ -8,7 +8,7 @@ namespace Mg\Filial;
 
 use Mg\MgModel;
 use Mg\Rh\Indicador;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\Dispositivo;
 use Mg\Rh\PeriodoColaborador;
 use Mg\Filial\TipoSetor;
 use Mg\Filial\UnidadeNegocio;
@@ -67,9 +67,9 @@ class Setor extends MgModel
         return $this->hasMany(Indicador::class, 'codsetor', 'codsetor');
     }
 
-    public function PdvS()
+    public function DispositivoS()
     {
-        return $this->hasMany(Pdv::class, 'codsetor', 'codsetor');
+        return $this->hasMany(Dispositivo::class, 'codsetor', 'codsetor');
     }
 
     public function PeriodoColaboradorS()

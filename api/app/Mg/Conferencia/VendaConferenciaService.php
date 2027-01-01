@@ -99,14 +99,14 @@ class VendaConferenciaService
 
     public static function detalhe(Negocio $negocio): array
     {
-        $negocio->load(['Pessoa', 'Pdv', 'Filial', 'NegocioParcelaS.Titulo']);
+        $negocio->load(['Pessoa', 'DispositivoPerfil.Dispositivo', 'Filial', 'NegocioParcelaS.Titulo']);
         return [
             'codnegocio' => $negocio->codnegocio,
             'codfilial' => $negocio->codfilial,
             'filial' => optional($negocio->Filial)->filial,
             'codpessoa' => $negocio->codpessoa,
             'fantasia' => optional($negocio->Pessoa)->fantasia,
-            'pdv' => optional($negocio->Pdv)->apelido,
+            'pdv' => $negocio->DispositivoPerfil?->nome(),
             'lancamento' => $negocio->lancamento,
             'valortotal' => (float) $negocio->valortotal,
             'diferenca' => static::diferenca($negocio),

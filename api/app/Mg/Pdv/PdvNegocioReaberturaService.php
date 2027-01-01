@@ -23,7 +23,7 @@ use Mg\Titulo\TituloService;
 /**
  * Venda fechada (ou cancelada) reaberta pelo gerente (TASK-30). Sem status novo: a reaberta
  * e' a venda aberta com `reabertura` preenchida, e o F3 mantem lancamento,
- * codusuario e codpdv.
+ * codusuario e coddispositivoperfil.
  *
  * O estado e' a verdade e o fechar reconcilia: a sincronizacao do PDV so'
  * troca o estado do pagamento (E/P -> C, C -> P) e da parcela (inativo); o
@@ -177,7 +177,7 @@ class PdvNegocioReaberturaService
         if ($cod) {
             return (int) $cod;
         }
-        $gaveta = optional($negocio->Pdv)->Portador;
+        $gaveta = $negocio->DispositivoPerfil?->Dispositivo?->Portador;
         if (!$gaveta || $gaveta->tipo !== Portador::TIPO_ESPECIE) {
             return null;
         }

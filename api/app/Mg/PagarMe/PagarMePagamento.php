@@ -12,7 +12,7 @@ use Mg\PagarMe\PagarMeBandeira;
 use Mg\PagarMe\PagarMePedido;
 use Mg\PagarMe\PagarMePos;
 use Mg\Usuario\Usuario;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 class PagarMePagamento extends MgModel
 {
@@ -26,7 +26,7 @@ class PagarMePagamento extends MgModel
         'codpagarmebandeira',
         'codpagarmepedido',
         'codpagarmepos',
-        'codpdv',
+        'coddispositivoperfil',
         'identificador',
         'idtransacao',
         'jurosloja',
@@ -46,7 +46,7 @@ class PagarMePagamento extends MgModel
         'codpagarmepagamento' => 'integer',
         'codpagarmepedido' => 'integer',
         'codpagarmepos' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuariocriacao' => 'integer',
         'criacao' => 'datetime',
@@ -80,9 +80,9 @@ class PagarMePagamento extends MgModel
         return $this->belongsTo(PagarMePos::class, 'codpagarmepos', 'codpagarmepos');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function UsuarioAlteracao()

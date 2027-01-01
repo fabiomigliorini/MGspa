@@ -3,11 +3,14 @@ import { ref, computed } from 'vue'
 import { api } from 'src/services/api'
 import { Notify } from 'quasar'
 import { sincronizacaoStore } from 'stores/sincronizacao'
+import { useSelectCacheStore } from '@components/stores/selectCacheStore'
+import { useAuthStore } from '@components/auth/authStore'
 import { FUNCOES } from 'src/utils/dispositivo'
 
-// Store do dominio "dispositivo" (PDV, tblpdv — TASK-46). Serve a lista com filtro na
-// drawer e a pagina de cada dispositivo: dados, configuracao, cadastro e ultimos registros.
-// Toda chamada leva o uuid deste navegador no cabecalho X-Pdv (boot/axios): o backend reconhece o
+// Store do dominio "dispositivo" (TASK-46 e TASK-401): o computador (tbldispositivo), com as funcoes
+// e a configuracao, e os perfis do Chrome dele (tbldispositivoperfil). Serve a lista com filtro na
+// drawer, os perfis que aguardam a liberacao e a pagina de cada dispositivo.
+// Toda chamada leva o uuid deste perfil no cabecalho X-Pdv (boot/axios): o backend reconhece o
 // proprio dispositivo.
 
 const notificar = (type, message) =>
@@ -31,10 +34,10 @@ const filtrosVazios = () => ({
   codsetor: null,
   status: '',
   ip: null,
-  codpdv: null,
+  coddispositivoperfil: null,
 })
 
-// os mesmos grupos do PdvService: o cadastro so' Administrador/Gerente altera. A filial nao vai:
+// os mesmos grupos do DispositivoService: o cadastro so' Administrador/Gerente altera. A filial nao vai:
 // o backend usa a do local de estoque
 const CAMPOS_CADASTRO = [
   'apelido',
@@ -66,6 +69,8 @@ export const dispositivoStore = defineStore(
     const dispositivos = ref([])
     const carregando = ref(false)
     const erroLista = ref(null)
+    // perfis sem dispositivo: aguardando a liberacao, ou dispensados no filtro Inativos
+    const perfis = ref([])
 
     const dispositivo = ref(null)
     const pode = ref({})
@@ -77,9 +82,18 @@ export const dispositivoStore = defineStore(
       () => Object.values(filtros.value).filter((v) => v !== null && v !== '').length,
     )
 
-    const proprio = computed(
-      () => !!dispositivo.value && dispositivo.value.codpdv === sSinc.pdv.codpdv,
-    )
+    // deste perfil, ainda que ele tenha sido movido e o guardado esteja para tras
+    const ehProprio = (d) =>
+      !!d?.perfis?.some((p) => p.coddispositivoperfil === sSinc.pdv.coddispositivoperfil)
+    const proprio = computed(() => ehProprio(dispositivo.value))
+
+    // os selects guardam a lista na memoria: o que mudou aqui tem que aparecer neles
+    function esquecerSelects() {
+      const cache = useSelectCacheStore()
+      Object.keys(cache.entities)
+        .filter((nome) => nome.startsWith('dispositivo'))
+        .forEach((nome) => delete cache.entities[nome])
+    }
 
     function limparFiltros() {
       filtros.value = filtrosVazios()
@@ -93,7 +107,10 @@ export const dispositivoStore = defineStore(
         const params = Object.fromEntries(
           Object.entries(filtros.value).filter(([, v]) => v !== null && v !== ''),
         )
-        const { data } = await api.get('/v1/pdv/dispositivo', { params })
+        const [{ data }] = await Promise.all([
+          api.get('/v1/pdv/dispositivo', { params }),
+          carregarPerfis(),
+        ])
         dispositivos.value = data.data
       } catch (error) {
         dispositivos.value = []
@@ -103,29 +120,46 @@ export const dispositivoStore = defineStore(
       }
     }
 
+    // so' o Administrador libera: para os outros a lista nem e' pedida
+    async function carregarPerfis() {
+      if (!useAuthStore().ehAdmin) {
+        perfis.value = []
+        return
+      }
+      const { data } = await api.get('/v1/pdv/perfil', {
+        params: { status: filtros.value.status || undefined },
+      })
+      perfis.value = data.data
+    }
+
     // ---- pagina do dispositivo ----
-    async function buscar(codpdv) {
+    async function buscar(coddispositivo) {
       dispositivo.value = null
       pode.value = {}
       erro.value = null
       try {
-        const { data } = await api.get(`/v1/pdv/dispositivo/${codpdv}`)
+        const { data } = await api.get(`/v1/pdv/dispositivo/${coddispositivo}`)
         dispositivo.value = data.data
         pode.value = data.pode
         // o proprio: status, cadastro e configuracao locais em dia (o redirecionamento da
         // abertura olha o status local)
-        if (data.data.codpdv === sSinc.pdv.codpdv) {
-          sSinc.aplicarDispositivo(data.data)
-        }
+        sSinc.aplicarDispositivoDaPagina(data.data)
       } catch (error) {
         erro.value = mensagemErro(error, 'Falha ao carregar o dispositivo')
       }
     }
 
-    async function carregarRegistros(codpdv) {
+    // o dispositivo escolhido na janela, para mostrar a configuracao e os perfis dele sem trocar a
+    // pagina aberta
+    async function consultar(coddispositivo) {
+      const { data } = await api.get(`/v1/pdv/dispositivo/${coddispositivo}`)
+      return data.data
+    }
+
+    async function carregarRegistros(coddispositivo) {
       registros.value = registrosVazios()
       try {
-        const { data } = await api.get(`/v1/pdv/dispositivo/${codpdv}/registros`)
+        const { data } = await api.get(`/v1/pdv/dispositivo/${coddispositivo}/registros`)
         registros.value = data
       } catch (error) {
         notificar('negative', mensagemErro(error, 'Falha ao carregar os registros'))
@@ -133,23 +167,22 @@ export const dispositivoStore = defineStore(
     }
 
     // a resposta das acoes e' o dispositivo; as permissoes da tela continuam as mesmas
-    function atualizar(pdv) {
-      dispositivo.value = pdv
-      const i = dispositivos.value.findIndex((d) => d.codpdv === pdv.codpdv)
+    function atualizar(d) {
+      dispositivo.value = d
+      const i = dispositivos.value.findIndex((x) => x.coddispositivo === d.coddispositivo)
       if (i >= 0) {
-        dispositivos.value[i] = pdv
+        dispositivos.value[i] = d
       }
-      // o proprio PDV passa a usar na hora o que mudou
-      if (pdv.codpdv === sSinc.pdv.codpdv) {
-        sSinc.aplicarDispositivo(pdv)
-      }
+      esquecerSelects()
+      // o proprio dispositivo passa a usar na hora o que mudou
+      sSinc.aplicarDispositivoDaPagina(d)
     }
 
-    async function acao(metodo, url, sucesso) {
+    async function acao(metodo, url, sucesso, dados) {
       if (salvando.value) return false
       salvando.value = true
       try {
-        const { data } = await api[metodo](url)
+        const { data } = await api[metodo](url, dados)
         atualizar(data.data)
         notificar('positive', sucesso)
         return true
@@ -163,13 +196,40 @@ export const dispositivoStore = defineStore(
 
     // ativar e' autorizar: o servidor exige uma função, apelido e setor; de quem faz
     // negócio (PDV e Consulta de Preços), também local de estoque e natureza
-    const ativar = (pdv) =>
-      acao('delete', `/v1/pdv/dispositivo/${pdv.codpdv}/inativo`, 'Dispositivo ativado!')
+    const ativar = (d) =>
+      acao('delete', `/v1/pdv/dispositivo/${d.coddispositivo}/inativo`, 'Dispositivo ativado!')
 
-    const inativar = (pdv) =>
-      acao('post', `/v1/pdv/dispositivo/${pdv.codpdv}/inativo`, 'Dispositivo inativado!')
+    const inativar = (d) =>
+      acao('post', `/v1/pdv/dispositivo/${d.coddispositivo}/inativo`, 'Dispositivo inativado!')
 
-    // o proprio PDV so' manda a configuracao: o servidor recusa o cadastro de quem nao pode
+    // ---- os perfis: a resposta e' o dispositivo com os perfis em dia ----
+    const ativarPerfil = (p) =>
+      acao('delete', `/v1/pdv/perfil/${p.coddispositivoperfil}/inativo`, 'Perfil ativado!')
+
+    const inativarPerfil = (p) =>
+      acao('post', `/v1/pdv/perfil/${p.coddispositivoperfil}/inativo`, 'Perfil inativado!')
+
+    const alterarPerfil = (p, apelido) =>
+      acao('put', `/v1/pdv/perfil/${p.coddispositivoperfil}`, 'Perfil salvo!', { apelido })
+
+    // a resposta e' o dispositivo de onde ele saiu, que e' a pagina aberta
+    const moverPerfil = (p, coddispositivo) =>
+      acao('put', `/v1/pdv/perfil/${p.coddispositivoperfil}/dispositivo`, 'Perfil movido!', {
+        coddispositivo,
+      })
+
+    // devolve o codigo do dispositivo, para abrir a pagina dele
+    async function liberarPerfil(p, dados) {
+      const ok = await acao(
+        'post',
+        `/v1/pdv/perfil/${p.coddispositivoperfil}/liberar`,
+        'Perfil liberado!',
+        dados,
+      )
+      return ok ? dispositivo.value.coddispositivo : null
+    }
+
+    // o proprio dispositivo so' manda a configuracao: o servidor recusa o cadastro de quem nao pode
     async function salvar(model) {
       if (salvando.value) return false
       salvando.value = true
@@ -179,14 +239,9 @@ export const dispositivoStore = defineStore(
         ...(pode.value.ativar ? CAMPOS_ADMINISTRADOR : []),
       ]
       try {
-        const { data } = await api.put(`/v1/pdv/dispositivo/${model.codpdv}`, {
+        const { data } = await api.put(`/v1/pdv/dispositivo/${model.coddispositivo}`, {
           ...Object.fromEntries(campos.map((c) => [c, model[c] ?? null])),
         })
-        // salvo pela tela, a configuracao do servidor vale: a 1a sincronizacao nao manda mais o
-        // legado do navegador (que preencheria o que o usuario deixou vazio de proposito)
-        if (data.data.codpdv === sSinc.pdv.codpdv) {
-          sSinc.configuracaoMigrada = true
-        }
         atualizar(data.data)
         notificar('positive', 'Dispositivo salvo!')
         return true
@@ -203,6 +258,7 @@ export const dispositivoStore = defineStore(
       dispositivos,
       carregando,
       erroLista,
+      perfis,
       dispositivo,
       pode,
       erro,
@@ -217,6 +273,12 @@ export const dispositivoStore = defineStore(
       ativar,
       inativar,
       salvar,
+      ativarPerfil,
+      inativarPerfil,
+      alterarPerfil,
+      moverPerfil,
+      liberarPerfil,
+      consultar,
     }
   },
   {

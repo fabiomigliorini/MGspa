@@ -13,7 +13,7 @@ use Mg\Negocio\Negocio;
 use Mg\Pix\PixCobStatus;
 use Mg\Portador\Portador;
 use Mg\Usuario\Usuario;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 class PixCob extends MgModel
 {
@@ -24,7 +24,7 @@ class PixCob extends MgModel
     protected $fillable = [
         'cnpj',
         'codnegocio',
-        'codpdv',
+        'coddispositivoperfil',
         'codpixcobstatus',
         'codportador',
         'cpf',
@@ -41,7 +41,7 @@ class PixCob extends MgModel
     protected $casts = [
         'alteracao' => 'datetime',
         'codnegocio' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpixcob' => 'integer',
         'codpixcobstatus' => 'integer',
         'codportador' => 'integer',
@@ -61,9 +61,9 @@ class PixCob extends MgModel
         return $this->belongsTo(Negocio::class, 'codnegocio', 'codnegocio');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function PixCobStatus()

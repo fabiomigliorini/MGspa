@@ -6,6 +6,9 @@
 import { defineStore } from 'pinia'
 import { api } from 'src/services/api'
 
+// o que o PDV não escolhe: é sempre ele mesmo
+const FILTROS_DO_LUGAR = ['codfilial', 'coddispositivo', 'coddispositivoperfil']
+
 // sem período por padrão: as datas só filtram quando a pessoa preenche
 const filtrosVazios = () => {
   return {
@@ -15,7 +18,8 @@ const filtrosVazios = () => {
     valor_de: null,
     valor_ate: null,
     codfilial: null,
-    codpdv: null,
+    coddispositivo: null,
+    coddispositivoperfil: null,
     codportador: null,
     meio: [],
     estado: [],
@@ -84,7 +88,7 @@ export const pagamentoListaStore = defineStore('pagamentoLista', {
       for (const [k, v] of Object.entries(this.filtros)) {
         if (v === null || v === undefined || v === '') continue
         if (Array.isArray(v) && !v.length) continue
-        if (this.travadoPdv && (k === 'codfilial' || k === 'codpdv')) continue
+        if (this.travadoPdv && FILTROS_DO_LUGAR.includes(k)) continue
         params[k] = v
       }
       return params

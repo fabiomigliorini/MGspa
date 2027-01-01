@@ -440,13 +440,13 @@ onMounted(carregar)
             <!-- DISPOSITIVOS: o ponto batido no Negócios (REP-P, TASK-313) -->
             <q-card
               v-for="a in dados.aparelhos"
-              :key="`pdv${a.codpdv}`"
+              :key="`dispositivo${a.coddispositivoperfil}`"
               bordered
               flat
               class="q-mb-md"
             >
               <q-item-label header>
-                <div class="ellipsis">{{ a.apelido || formataCodigo(a.codpdv) }}</div>
+                <div class="ellipsis">{{ a.apelido || formataCodigo(a.coddispositivoperfil) }}</div>
                 <div class="text-caption text-grey-7 ellipsis">Dispositivo · {{ a.filial }}</div>
               </q-item-label>
 

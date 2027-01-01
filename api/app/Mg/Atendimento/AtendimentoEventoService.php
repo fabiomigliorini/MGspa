@@ -4,6 +4,7 @@ namespace Mg\Atendimento;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Negocio\Negocio;
 use Mg\Negocio\NegocioStatus;
 
@@ -79,7 +80,7 @@ class AtendimentoEventoService
     public static function pdvDaRequisicao(): ?int
     {
         $pdv = request()->attributes->get('pdv');
-        return $pdv?->codpdv;
+        return $pdv?->coddispositivoperfil;
     }
 
     /**
@@ -90,13 +91,13 @@ class AtendimentoEventoService
         string $evento,
         Atendimento $atendimento,
         ?int $codnegocio = null,
-        ?int $codpdv = null
+        ?int $coddispositivoperfil = null
     ): AtendimentoEvento {
         return AtendimentoEvento::create([
             'codatendimento' => $atendimento->codatendimento,
             'evento' => $evento,
             'codnegocio' => $codnegocio,
-            'codpdv' => $codpdv ?? static::pdvDaRequisicao(),
+            'coddispositivoperfil' => $coddispositivoperfil ?? static::pdvDaRequisicao(),
         ]);
     }
 
@@ -124,7 +125,7 @@ class AtendimentoEventoService
             AtendimentoNegocio::where('codnegocio', $negocio->codnegocio)->select('codatendimento')
         )->get();
         foreach ($atendimentos as $atendimento) {
-            static::registrar($evento, $atendimento, $negocio->codnegocio, static::pdvDaRequisicao() ?? $negocio->codpdv);
+            static::registrar($evento, $atendimento, $negocio->codnegocio, static::pdvDaRequisicao() ?? $negocio->coddispositivoperfil);
         }
     }
 
@@ -141,13 +142,13 @@ class AtendimentoEventoService
         return DB::select('
             select
                 e.codatendimentoevento, e.codatendimento, e.evento, e.codnegocio, e.criacao,
-                e.codusuariocriacao, u.usuario, pdv.apelido as pdv,
+                e.codusuariocriacao, u.usuario, ' . DispositivoPerfil::SQL_NOME . ' as pdv,
                 a.filanumero, a.numero, o.filanumero as origemfilanumero, o.numero as origemnumero
             from tblatendimentoevento e
             inner join tblatendimento a on a.codatendimento = e.codatendimento
             left join tblatendimento o on o.codatendimento = a.codatendimentoorigem
             left join tblusuario u on u.codusuario = e.codusuariocriacao
-            left join tblpdv pdv on pdv.codpdv = e.codpdv
+            ' . DispositivoPerfil::sqlJoin('e.coddispositivoperfil') . '
             where e.codatendimento = :codatendimento
             -- o cliente que pegou a senha de retirada para buscar este serviço
             or (a.codatendimentoorigem = :origem and e.evento = :retirada)

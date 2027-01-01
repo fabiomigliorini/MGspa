@@ -11,7 +11,7 @@ use Mg\Pix\PixDevolucao;
 use Mg\Pix\PixCob;
 use Mg\Portador\Portador;
 use Mg\Usuario\Usuario;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 
 class Pix extends MgModel
 {
@@ -21,7 +21,7 @@ class Pix extends MgModel
 
     protected $fillable = [
         'cnpj',
-        'codpdv',
+        'coddispositivoperfil',
         'codpixcob',
         'codportador',
         'cpf',
@@ -37,7 +37,7 @@ class Pix extends MgModel
 
     protected $casts = [
         'alteracao' => 'datetime',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codpix' => 'integer',
         'codpixcob' => 'integer',
         'codportador' => 'integer',
@@ -53,9 +53,9 @@ class Pix extends MgModel
 
 
     // Chaves Estrangeiras
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function PixCob()

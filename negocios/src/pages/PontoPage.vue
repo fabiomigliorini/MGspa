@@ -39,8 +39,8 @@ const TEMPO_CONFIRMAR = 15000
 const TEMPO_FEITO = 3000
 const TEMPO_LOCALIZACAO = 5 * 60 * 1000
 
-const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
-// só bate o dispositivo que o Administrador habilitou (tblpdv.ponto); sem resposta do servidor,
+const ativo = computed(() => !!sSinc.pdv.coddispositivoperfil && !sSinc.pdv.inativo)
+// só bate o dispositivo que o Administrador habilitou (tbldispositivo.ponto); sem resposta do servidor,
 // segue, e a API recusa a batida se não estiver habilitado
 const habilitado = computed(() => sPonto.aparelho?.ponto !== false)
 
@@ -472,7 +472,7 @@ onUnmounted(() => {
       <div class="row items-center q-px-lg q-pt-md">
         <div class="col">
           <div class="text-subtitle1 text-grey-8">
-            {{ sPonto.aparelho?.apelido || formataCodigo(sSinc.pdv.codpdv) }}
+            {{ sPonto.aparelho?.apelido || formataCodigo(sSinc.pdv.coddispositivoperfil) }}
           </div>
           <div class="text-caption text-grey-6">{{ sPonto.aparelho?.filial }}</div>
         </div>

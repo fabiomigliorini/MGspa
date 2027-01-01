@@ -2,6 +2,7 @@
 
 namespace Mg\Pdv;
 
+use Mg\Dispositivo\DispositivoService;
 use Mg\Negocio\NegocioService;
 use Mg\Pagamento\PagamentoService;
 
@@ -56,8 +57,12 @@ class PdvNegocioListagemService
                 case 'codpessoatransportador':
                     $qry->where('codpessoatransportador', $valor);
                     break;
-                case 'codpdv':
-                    $qry->where('codpdv', $valor);
+                case 'coddispositivo':
+                    // todos os perfis do dispositivo (TASK-401)
+                    $qry->whereIn('coddispositivoperfil', DispositivoService::codperfis((int) $valor));
+                    break;
+                case 'coddispositivoperfil':
+                    $qry->where('coddispositivoperfil', $valor);
                     break;
                 case 'codusuario':
                     $qry->where('codusuario', $valor);

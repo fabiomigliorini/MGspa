@@ -9,7 +9,7 @@ use Mg\Portador\PortadorPeriodo;
 /**
  * Caixa do PDV: a gaveta do dispositivo e se esta' aberta (o wizard bloqueia o
  * Dinheiro) e o PDF do bordero para a impressora. A tela do caixa do PDV e' a
- * do periodo do portador (v1/portador/{cod}/periodo com o codpdv).
+ * do periodo do portador (v1/portador/{cod}/periodo com o coddispositivoperfil).
  */
 class CaixaController extends Controller
 {
@@ -18,7 +18,7 @@ class CaixaController extends Controller
     public function status(Request $request)
     {
         $pdv = $request->attributes->get('pdv');
-        $gaveta = $pdv->Portador;
+        $gaveta = $pdv->Dispositivo->Portador;
         if (!$gaveta) {
             return ['data' => ['gaveta' => null, 'sessao' => null]];
         }

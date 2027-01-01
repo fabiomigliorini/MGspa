@@ -84,7 +84,7 @@ export const mercosStore = defineStore('mercos', {
         item = {
           codnegocio: neg.codnegocio,
           uuid: neg.uuid,
-          codpdv: neg.codpdv,
+          coddispositivoperfil: neg.coddispositivoperfil,
         }
         this.pedidos.unshift(item)
       }

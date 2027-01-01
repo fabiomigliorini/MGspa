@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Mg\Filial\SetorService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Usuario;
 use Smalot\PdfParser\Config as PdfConfig;
 use Smalot\PdfParser\Parser as PdfParser;
@@ -1349,18 +1349,18 @@ class AtendimentoPedidoService
      * O "Atender sem senha": o cliente chegou ao balcão sem papel. Nasce a senha normal já em
      * atendimento com quem tocou, sem imprimir, com o nome e o celular que o atendente digitou.
      */
-    public static function semSenha(Pdv $pdv, ?Usuario $usuario, array $dados): Atendimento
+    public static function semSenha(DispositivoPerfil $pdv, ?Usuario $usuario, array $dados): Atendimento
     {
-        abort_unless($pdv->codsetor, 422, 'Este PDV não atende fila de setor.');
-        static::exigirSetor($pdv->codsetor);
-        AtendimentoSenhaService::travar($pdv->codsetor);
-        $atendimento = AtendimentoSenhaService::criar($pdv->codsetor, Atendimento::FILA_NORMAL, null);
+        abort_unless($pdv->Dispositivo->codsetor, 422, 'Este dispositivo não atende fila de setor.');
+        static::exigirSetor($pdv->Dispositivo->codsetor);
+        AtendimentoSenhaService::travar($pdv->Dispositivo->codsetor);
+        $atendimento = AtendimentoSenhaService::criar($pdv->Dispositivo->codsetor, Atendimento::FILA_NORMAL, null);
         $atendimento->update([
             'chamada' => Carbon::now(),
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::CHAMADA, $atendimento, null, $pdv->coddispositivoperfil);
         static::alterarCliente($atendimento, $dados);
         return $atendimento->refresh();
     }
@@ -1369,11 +1369,11 @@ class AtendimentoPedidoService
      * Adiantar: o atendente pega o pedido de quem ainda não chegou. O atendimento ganha o número
      * (na fila gravada no envio) já chamado por quem tocou; a chegada fica para o cliente.
      */
-    public static function adiantar(Atendimento $atendimento, Pdv $pdv, ?Usuario $usuario): Atendimento
+    public static function adiantar(Atendimento $atendimento, DispositivoPerfil $pdv, ?Usuario $usuario): Atendimento
     {
         AtendimentoSenhaService::travar($atendimento->codsetor);
         $atendimento->refresh();
-        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este pedido é de outro setor.');
+        abort_unless($atendimento->codsetor == $pdv->Dispositivo->codsetor, 403, 'Este pedido é de outro setor.');
         abort_if($atendimento->cancelada, 422, 'Este pedido foi cancelado.');
         abort_unless($atendimento->numero === null, 422, 'Este pedido já está na fila.');
         $agora = Carbon::now();
@@ -1381,9 +1381,9 @@ class AtendimentoPedidoService
         $atendimento->update([
             'chamada' => $agora,
             'codusuariochamada' => $usuario?->codusuario,
-            'codpdvchamada' => $pdv->codpdv,
+            'coddispositivoperfilchamada' => $pdv->coddispositivoperfil,
         ]);
-        AtendimentoEventoService::registrar(AtendimentoEvento::ADIANTADO, $atendimento, null, $pdv->codpdv);
+        AtendimentoEventoService::registrar(AtendimentoEvento::ADIANTADO, $atendimento, null, $pdv->coddispositivoperfil);
         return $atendimento->refresh();
     }
 

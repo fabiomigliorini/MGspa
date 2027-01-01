@@ -268,7 +268,7 @@ class NotaFiscalNegocioService
                 // se quantidade nao for igual do negocio traz valores rateados
                 if ($item->quantidade != $quantidade) {
                     $perc = ($quantidade / $item->quantidade);
-                    if (!empty($item->Negocio->codpdv)) {
+                    if (!empty($item->Negocio->coddispositivoperfil)) {
                         $notaItem->valortotal = round($item->valorprodutos * $perc, 2);
                     } else {
                         $notaItem->valortotal = round($item->valortotal * $perc, 2);
@@ -278,7 +278,7 @@ class NotaFiscalNegocioService
                     $notaItem->valorseguro = round($item->valorseguro * $perc, 2);
                     $notaItem->valoroutras = round($item->valoroutras * $perc, 2);
                 } else {
-                    if (!empty($item->Negocio->codpdv)) {
+                    if (!empty($item->Negocio->coddispositivoperfil)) {
                         $notaItem->valortotal = $item->valorprodutos;
                     } else {
                         $notaItem->valortotal = $item->valortotal;

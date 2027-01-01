@@ -194,7 +194,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('select/moeda', [\Mg\Select\SelectMoedaController::class, 'index']);
     Route::get('select/vale-modelo', [\Mg\Select\SelectValeModeloController::class, 'index']);
     Route::get('select/maquineta', [\Mg\Select\SelectMaquinetaController::class, 'index']);
-    Route::get('select/pdv', [\Mg\Select\SelectPdvController::class, 'index']);
+    Route::get('select/dispositivo', [\Mg\Select\SelectDispositivoController::class, 'index']);
+    Route::get('select/dispositivo-perfil', [\Mg\Select\SelectDispositivoPerfilController::class, 'index']);
     Route::get('select/tributacao-nacional', [\Mg\Select\SelectTributacaoNacionalController::class, 'index']);
     Route::get('select/nbs', [\Mg\Select\SelectNbsController::class, 'index']);
 
@@ -222,7 +223,8 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
     Route::get('select/tributacao/{id}', [\Mg\Select\SelectTributacaoController::class, 'show'])->whereNumber('id');
     Route::get('select/moeda/{id}', [\Mg\Select\SelectMoedaController::class, 'show']);
     Route::get('select/maquineta/{id}', [\Mg\Select\SelectMaquinetaController::class, 'show'])->whereNumber('id');
-    Route::get('select/pdv/{id}', [\Mg\Select\SelectPdvController::class, 'show'])->whereNumber('id');
+    Route::get('select/dispositivo/{id}', [\Mg\Select\SelectDispositivoController::class, 'show'])->whereNumber('id');
+    Route::get('select/dispositivo-perfil/{id}', [\Mg\Select\SelectDispositivoPerfilController::class, 'show'])->whereNumber('id');
     Route::get('select/tributacao-nacional/{id}', [\Mg\Select\SelectTributacaoNacionalController::class, 'show'])->whereNumber('id');
     Route::get('select/nbs/{id}', [\Mg\Select\SelectNbsController::class, 'show'])->whereNumber('id');
 
@@ -737,11 +739,11 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
 
     // PDV (público)
     Route::group(['prefix' => 'pdv'], function () {
-        // cadastrar o dispositivo nao exige usuario logado (TASK-332): o MGpos, app do Gertec, nao
-        // tem login. Ele nasce inativo e so' o Administrador ativa; o limite segura quem tentar
-        // encher a tabela. O que roda sem usuario (sincronizacao, quiosque) fica no bloco PDV
+        // cadastrar o perfil nao exige usuario logado (TASK-332): o MGpos, app do Gertec, nao
+        // tem login. Ele nasce sem acesso e so' o Administrador libera (TASK-401); o limite segura
+        // quem tentar encher a tabela. O que roda sem usuario (sincronizacao, quiosque) fica no bloco PDV
         // mais abaixo
-        Route::post('dispositivo', '\Mg\Pdv\PdvController@postDispositivo')
+        Route::post('dispositivo', '\Mg\Dispositivo\DispositivoController@cadastrar')
             ->withoutMiddleware('auth:api')
             ->middleware('throttle:10,1,pdv-cadastro');
         Route::get('negocio/{codnegocio}/romaneio', '\Mg\Pdv\PdvController@romaneio')
@@ -988,15 +990,16 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
                 // catalogo de modelos de vale compras para o cache offline do PDV
                 Route::get('vale-modelo', '\Mg\Pdv\PdvController@valeModelo');
                 Route::get('prancheta', '\Mg\Pdv\PdvController@getPrancheta');
-                Route::put('dispositivo/sincronizacao-completa', '\Mg\Pdv\PdvController@putSincronizacaoCompleta');
+                Route::put('dispositivo/sincronizacao-completa', '\Mg\Dispositivo\DispositivoController@sincronizacaoCompleta');
             });
-            // fora do middleware: a sincronizacao atualiza o que o navegador sabe de si mesmo
-            // inativo (para ele saber que esta' inativo); a pagina do dispositivo, o proprio ve
+            // fora do middleware: a sincronizacao atualiza o que o Chrome sabe de si mesmo sem
+            // acesso (para ele saber que esta' sem); a pagina do dispositivo, o proprio ve
             // mesmo inativo e os outros, so' Administrador ou Gerente
-            Route::put('dispositivo', '\Mg\Pdv\PdvController@putDispositivo');
-            Route::get('dispositivo/{codpdv}', '\Mg\Pdv\PdvController@showDispositivo')->whereNumber('codpdv');
-            Route::get('dispositivo/{codpdv}/registros', '\Mg\Pdv\PdvController@registrosDispositivo')
-                ->whereNumber('codpdv');
+            Route::put('dispositivo', '\Mg\Dispositivo\DispositivoController@sincronizar');
+            Route::get('dispositivo/{coddispositivo}', '\Mg\Dispositivo\DispositivoController@show')
+                ->whereNumber('coddispositivo');
+            Route::get('dispositivo/{coddispositivo}/registros', '\Mg\Dispositivo\DispositivoController@registros')
+                ->whereNumber('coddispositivo');
         });
         // Com usuario logado, PDV ou quiosque: o cliente e o negocio em aberto. No quiosque o
         // putNegocio recusa pagamento e negocio que nao esteja aberto, e o deleteNegocio so' cancela o
@@ -1052,10 +1055,22 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::patch('pagar-me/pedido/pendentes', '\Mg\Pdv\PdvController@importarPagarMePedidosPendentes');
         Route::get('pagar-me/pedido/pendentes', '\Mg\Pdv\PdvController@pagarMePedidosPendentes');
         Route::delete('pagar-me/pedido/{codpagarmepedido}', '\Mg\Pdv\PdvController@cancelarPagarMePedido');
-        Route::get('dispositivo', '\Mg\Pdv\PdvController@getDispositivo');
-        Route::post('dispositivo/{codpdv}/inativo', '\Mg\Pdv\PdvController@inativar');
-        Route::delete('dispositivo/{codpdv}/inativo', '\Mg\Pdv\PdvController@ativar');
-        Route::put('dispositivo/{codpdv}', '\Mg\Pdv\PdvController@update')->whereNumber('codpdv');
+        Route::get('dispositivo', '\Mg\Dispositivo\DispositivoController@index');
+        Route::post('dispositivo/{coddispositivo}/inativo', '\Mg\Dispositivo\DispositivoController@inativar')->whereNumber('coddispositivo');
+        Route::delete('dispositivo/{coddispositivo}/inativo', '\Mg\Dispositivo\DispositivoController@ativar')->whereNumber('coddispositivo');
+        Route::put('dispositivo/{coddispositivo}', '\Mg\Dispositivo\DispositivoController@update')->whereNumber('coddispositivo');
+        // os perfis do Chrome dos dispositivos (TASK-401)
+        Route::get('perfil', '\Mg\Dispositivo\DispositivoController@perfis');
+        Route::post('perfil/{coddispositivoperfil}/liberar', '\Mg\Dispositivo\DispositivoController@liberarPerfil')
+            ->whereNumber('coddispositivoperfil');
+        Route::put('perfil/{coddispositivoperfil}', '\Mg\Dispositivo\DispositivoController@updatePerfil')
+            ->whereNumber('coddispositivoperfil');
+        Route::put('perfil/{coddispositivoperfil}/dispositivo', '\Mg\Dispositivo\DispositivoController@moverPerfil')
+            ->whereNumber('coddispositivoperfil');
+        Route::post('perfil/{coddispositivoperfil}/inativo', '\Mg\Dispositivo\DispositivoController@inativarPerfil')
+            ->whereNumber('coddispositivoperfil');
+        Route::delete('perfil/{coddispositivoperfil}/inativo', '\Mg\Dispositivo\DispositivoController@ativarPerfil')
+            ->whereNumber('coddispositivoperfil');
         Route::get('vale/{codtitulo}', '\Mg\Pdv\PdvController@buscarVale');
         Route::post('titulo/{codtitulo}/vale/{impressora}', '\Mg\Pdv\PdvController@imprimirValeTitulo')->where('codtitulo', '[0-9]+');
         // Saurus

@@ -67,7 +67,7 @@ onUnmounted(() => {
               color="orange"
               text-color="white"
               rounded
-              v-if="n.codpdv != sSinc.pdv.codpdv"
+              v-if="n.coddispositivoperfil != sSinc.pdv.coddispositivoperfil"
             />
           </q-item-label>
         </q-item-section>

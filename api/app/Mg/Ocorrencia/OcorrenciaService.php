@@ -14,13 +14,14 @@ use Mg\Negocio\NegocioParcelaService;
 use Mg\Negocio\NegocioService;
 use Mg\Pagamento\Pagamento;
 use Mg\Pagamento\PagamentoService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
+use Mg\Dispositivo\DispositivoService;
 use Mg\Portador\PortadorMovimento;
 
 /**
  * Livro de ocorrencias (TASK-205): o que o gerente confere no fim do dia.
  *
- * Tudo nasce no servidor e so' para PDV monitorado (tblpdv.monitoramento),
+ * Tudo nasce no servidor e so' para PDV monitorado (tbldispositivo.monitoramento),
  * registro criado a partir da data. O fato (o que mudou, antes/depois,
  * justificativa) vai para a auditoria; a ocorrencia amarra as auditorias
  * (N:N) e guarda descricao, valor e a conferencia. Uma ocorrencia por
@@ -96,21 +97,21 @@ class OcorrenciaService
     }
 
     // PDV monitorado e registro criado a partir da data
-    public static function monitorado(?Pdv $pdv, $criacao = null): bool
+    public static function monitorado(?DispositivoPerfil $pdv, $criacao = null): bool
     {
-        if (empty($pdv) || empty($pdv->monitoramento)) {
+        if (empty($pdv?->Dispositivo?->monitoramento)) {
             return false;
         }
         $criacao = $criacao ? Carbon::parse($criacao) : Carbon::now();
-        return $criacao->gte($pdv->monitoramento->copy()->startOfDay());
+        return $criacao->gte($pdv->Dispositivo->monitoramento->copy()->startOfDay());
     }
 
     // A ocorrencia e' da loja do PDV (quem confere e' o gerente de la'),
     // mesmo quando o estoque do negocio e' de outra filial. A loja do PDV e' a
     // do local de estoque dele (TASK-257); do aparelho que nao faz negocio, a do setor (TASK-400)
-    public static function filial(?Pdv $pdv, $codfilial): ?int
+    public static function filial(?DispositivoPerfil $pdv, $codfilial): ?int
     {
-        return $pdv?->filialDispositivo()?->codfilial ?? $codfilial;
+        return $pdv?->Dispositivo?->filialDispositivo()?->codfilial ?? $codfilial;
     }
 
     // Uma vez so' por registro e tipo; com auditorias, amarra
@@ -149,8 +150,8 @@ class OcorrenciaService
         ]);
         $oc->fill([
             'codnegocio' => $negocio->codnegocio,
-            'codpdv' => $negocio->codpdv,
-            'codfilial' => static::filial($negocio->Pdv, $negocio->codfilial),
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
+            'codfilial' => static::filial($negocio->DispositivoPerfil, $negocio->codfilial),
             'codusuario' => $codusuario,
         ]);
         $oc->descricao = $oc->descricao ?? static::TIPOS[$tipo];
@@ -310,7 +311,7 @@ class OcorrenciaService
 
     public static function negocioCancelado(Negocio $negocio, array $foto, string $justificativa): ?Ocorrencia
     {
-        if (!static::monitorado($negocio->Pdv, $negocio->criacao)) {
+        if (!static::monitorado($negocio->DispositivoPerfil, $negocio->criacao)) {
             return null;
         }
         if ($foto['valortotal'] <= 0 && empty($foto['pagamentos'])) {
@@ -338,8 +339,8 @@ class OcorrenciaService
             'tabela' => 'tblnegocio',
             'codigo' => $negocio->codnegocio,
             'codnegocio' => $negocio->codnegocio,
-            'codpdv' => $negocio->codpdv,
-            'codfilial' => static::filial($negocio->Pdv, $negocio->codfilial),
+            'coddispositivoperfil' => $negocio->coddispositivoperfil,
+            'codfilial' => static::filial($negocio->DispositivoPerfil, $negocio->codfilial),
             'codusuario' => Auth::user()->codusuario ?? null,
             'descricao' => mb_substr($descricao, 0, 300),
             'valor' => $foto['valortotal'],
@@ -350,7 +351,7 @@ class OcorrenciaService
     // pagamento de venda e' cancelado pelo negocio e nao passa por aqui.
     public static function pagamentoEstornado(Pagamento $pag, bool $vale, string $justificativa): ?Ocorrencia
     {
-        if (!static::monitorado($pag->Pdv, $pag->criacao)) {
+        if (!static::monitorado($pag->DispositivoPerfil, $pag->criacao)) {
             return null;
         }
         $aud = AuditoriaService::registrar(
@@ -373,8 +374,8 @@ class OcorrenciaService
             'tabela' => 'tblpagamento',
             'codigo' => $pag->codpagamento,
             'codnegocio' => $pag->codnegocio,
-            'codpdv' => $pag->codpdv,
-            'codfilial' => static::filial($pag->Pdv, $pag->codfilial),
+            'coddispositivoperfil' => $pag->coddispositivoperfil,
+            'codfilial' => static::filial($pag->DispositivoPerfil, $pag->codfilial),
             'codusuario' => Auth::user()->codusuario ?? null,
             'descricao' => mb_substr($descricao, 0, 300),
             'valor' => abs((float) $pag->total),
@@ -409,7 +410,7 @@ class OcorrenciaService
             'tabela' => 'tblauditoria',
             'codigo' => $aud->codauditoria,
             'codnegocio' => $ehPagamento ? $registro->codnegocio : null,
-            'codpdv' => $pdv->codpdv,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil,
             'codfilial' => static::filial($pdv, $registro->codfilial ?? null),
             'codusuario' => Auth::user()->codusuario ?? null,
             'descricao' => mb_strimwidth(static::descreverCorrecao($aud, $registro, $valor), 0, 300, '…'),
@@ -423,14 +424,24 @@ class OcorrenciaService
     {
         if ($aud->tabela == 'tblpagamento') {
             $pag = Pagamento::find($aud->codigo);
-            return [$pag?->Pdv, $pag];
+            return [$pag?->DispositivoPerfil, $pag];
         }
         if ($aud->tabela == 'tblportadormovimento') {
             $mov = PortadorMovimento::find($aud->codigo);
-            $pdv = $mov ? Pdv::where('codportador', $mov->codportador)->whereNotNull('monitoramento')->first() : null;
+            $pdv = $mov ? static::perfilDaGaveta($mov->codportador) : null;
             return [$pdv, $mov];
         }
         return [null, null];
+    }
+
+    // o dispositivo monitorado da gaveta, pelo perfil dele ativo e usado por ultimo
+    private static function perfilDaGaveta(int $codportador): ?DispositivoPerfil
+    {
+        return DispositivoPerfil::whereHas('Dispositivo', fn ($q) => $q
+                ->where('codportador', $codportador)
+                ->whereNotNull('monitoramento'))
+            ->orderByRaw('(inativo is null) desc, sincronizacaocompleta desc nulls last, coddispositivoperfil desc')
+            ->first();
     }
 
     private static function descreverCorrecao(Auditoria $aud, $registro, float $valor): string
@@ -500,13 +511,13 @@ class OcorrenciaService
     public static function esquecidos(?int $codportador = null): int
     {
         $sql = '
-            select n.codnegocio, n.codpdv, el.codfilial, n.codusuario, n.valortotal, n.alteracao
+            select n.codnegocio, n.coddispositivoperfil, el.codfilial, n.codusuario, n.valortotal, n.alteracao
             from tblnegocio n
-            inner join tblpdv p on (p.codpdv = n.codpdv)
-            left join tblestoquelocal el on (el.codestoquelocal = p.codestoquelocal)
+            ' . DispositivoPerfil::sqlJoin('n.coddispositivoperfil', 'inner') . '
+            left join tblestoquelocal el on (el.codestoquelocal = disp.codestoquelocal)
             where n.codnegociostatus = :aberto
-            and p.monitoramento is not null
-            and n.criacao >= p.monitoramento
+            and disp.monitoramento is not null
+            and n.criacao >= disp.monitoramento
             and exists (
                 select 1 from tblnegocioprodutobarra i
                 where i.codnegocio = n.codnegocio and i.inativo is null
@@ -521,10 +532,10 @@ class OcorrenciaService
             'tipo' => static::TIPO_NEGOCIO_ESQUECIDO,
         ];
         if ($codportador) {
-            $sql .= ' and p.codportador = :codportador';
+            $sql .= ' and disp.codportador = :codportador';
             $params['codportador'] = $codportador;
         } else {
-            $sql .= ' and n.alteracao < now() - make_interval(mins => p.minutosesquecido)';
+            $sql .= ' and n.alteracao < now() - make_interval(mins => disp.minutosesquecido)';
         }
 
         $regs = DB::select($sql, $params);
@@ -539,7 +550,7 @@ class OcorrenciaService
                 'tabela' => 'tblnegocio',
                 'codigo' => $reg->codnegocio,
                 'codnegocio' => $reg->codnegocio,
-                'codpdv' => $reg->codpdv,
+                'coddispositivoperfil' => $reg->coddispositivoperfil,
                 'codfilial' => $reg->codfilial,
                 'codusuario' => $reg->codusuario,
                 'descricao' => $descricao,
@@ -568,11 +579,16 @@ class OcorrenciaService
             }
             $where[] = 'o.codfilial in (' . implode(',', array_map('intval', $filiais)) . ')';
         }
-        foreach (['codfilial', 'codpdv', 'tipo', 'codusuario', 'codnegocio'] as $campo) {
+        foreach (['codfilial', 'coddispositivoperfil', 'tipo', 'codusuario', 'codnegocio'] as $campo) {
             if (!empty($filtros[$campo])) {
                 $where[] = "o.{$campo} = :{$campo}";
                 $params[$campo] = (int) $filtros[$campo];
             }
+        }
+        // todos os perfis do dispositivo (TASK-401)
+        if (!empty($filtros['coddispositivo'])) {
+            $perfis = DispositivoService::codperfis((int) $filtros['coddispositivo']);
+            $where[] = 'o.coddispositivoperfil in (' . implode(',', $perfis ?: [0]) . ')';
         }
         if (!empty($filtros['data_de'])) {
             $where[] = 'o.criacao >= :data_de';
@@ -688,13 +704,13 @@ class OcorrenciaService
     private static function sqlLinha(): string
     {
         return '
-            select o.codocorrencia, o.tipo, o.tabela, o.codigo, o.codnegocio, o.codpdv, o.codfilial,
+            select o.codocorrencia, o.tipo, o.tabela, o.codigo, o.codnegocio, o.coddispositivoperfil, o.codfilial,
                 o.codusuario, o.descricao, o.valor,
                 o.conferencia, o.codusuarioconferencia, o.observacao, o.criacao,
-                f.filial, p.apelido as pdv, u.usuario, uc.usuario as usuarioconferencia
+                f.filial, ' . DispositivoPerfil::SQL_NOME . ' as pdv, u.usuario, uc.usuario as usuarioconferencia
             from tblocorrencia o
             inner join tblfilial f on (f.codfilial = o.codfilial)
-            left join tblpdv p on (p.codpdv = o.codpdv)
+            ' . DispositivoPerfil::sqlJoin('o.coddispositivoperfil') . '
             left join tblusuario u on (u.codusuario = o.codusuario)
             left join tblusuario uc on (uc.codusuario = o.codusuarioconferencia)
         ';
@@ -763,7 +779,7 @@ class OcorrenciaService
             'tabela' => $r->tabela,
             'codigo' => $r->codigo ? (int) $r->codigo : null,
             'codnegocio' => $r->codnegocio ? (int) $r->codnegocio : null,
-            'codpdv' => $r->codpdv ? (int) $r->codpdv : null,
+            'coddispositivoperfil' => $r->coddispositivoperfil ? (int) $r->coddispositivoperfil : null,
             'pdv' => $r->pdv,
             'codfilial' => (int) $r->codfilial,
             'filial' => $r->filial,

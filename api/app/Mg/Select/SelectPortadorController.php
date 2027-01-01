@@ -21,7 +21,7 @@ class SelectPortadorController extends Controller
                 p.agencia, p.agenciadigito,
                 p.conta, p.contadigito,
                 p.pixdict, p.inativo,
-                exists (select 1 from tblpdv d where d.codportador = p.codportador) as gaveta,
+                exists (select 1 from tbldispositivo d where d.codportador = p.codportador) as gaveta,
                 (select pu.papel from tblportadorusuario pu
                  where pu.codportador = p.codportador and pu.codusuario = ' . (int) (Auth::user()->codusuario ?? 0) . ') as papel,
                 p.codportador as value, p.portador as label
@@ -81,7 +81,7 @@ class SelectPortadorController extends Controller
                 p.agencia, p.agenciadigito,
                 p.conta, p.contadigito,
                 p.pixdict, p.inativo,
-                exists (select 1 from tblpdv d where d.codportador = p.codportador) as gaveta,
+                exists (select 1 from tbldispositivo d where d.codportador = p.codportador) as gaveta,
                 p.codportador as value, p.portador as label
             from tblportador p
             left join tblfilial f on (f.codfilial = p.codfilial)

@@ -49,12 +49,12 @@ const statusOptions = [
       </MgInput>
     </MgFilterGroup>
 
-    <MgFilterGroup title="Código">
+    <MgFilterGroup title="Perfil">
       <MgInput
-        v-model="sDispositivo.filtros.codpdv"
+        v-model="sDispositivo.filtros.coddispositivoperfil"
         clearable
         :bottom-slots="false"
-        label="Código"
+        label="Código do perfil"
         type="number"
       />
     </MgFilterGroup>

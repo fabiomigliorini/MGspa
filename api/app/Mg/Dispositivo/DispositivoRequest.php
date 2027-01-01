@@ -1,14 +1,14 @@
 <?php
 
-namespace Mg\Pdv;
+namespace Mg\Dispositivo;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 // Editar o dispositivo (TASK-46): cadastro (so' Administrador/Gerente manda) e configuracao.
 // A filial nao vem: e' a do local de estoque.
-// O proprio dispositivo (cabecalho X-Pdv) altera a configuracao dele.
-class PdvUpdateRequest extends FormRequest
+// O proprio dispositivo (o perfil do cabecalho X-Pdv) altera a configuracao dele.
+class DispositivoRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -18,8 +18,8 @@ class PdvUpdateRequest extends FormRequest
     // a funcao que veio ou, de quem nao a altera, a que o dispositivo tem
     private function fazNegocio(): bool
     {
-        $pdv = Pdv::find($this->route('codpdv'));
-        $tem = fn ($funcao) => $this->has($funcao) ? $this->boolean($funcao) : (bool) $pdv?->$funcao;
+        $dispositivo = Dispositivo::find($this->route('coddispositivo'));
+        $tem = fn ($funcao) => $this->has($funcao) ? $this->boolean($funcao) : (bool) $dispositivo?->$funcao;
         return $tem('pdv') || $tem('quiosque');
     }
 
@@ -29,7 +29,7 @@ class PdvUpdateRequest extends FormRequest
         $obrigatorioNoNegocio = Rule::requiredIf(fn () => $this->fazNegocio());
         return [
             // cadastro
-            'apelido' => 'nullable|string|max:100',
+            'apelido' => 'sometimes|required|string|max:100',
             'codsetor' => 'sometimes|required|integer|exists:tblsetor,codsetor',
             'codportador' => 'nullable|integer|exists:tblportador,codportador',
             'monitoramento' => 'nullable|date',
@@ -56,6 +56,7 @@ class PdvUpdateRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'apelido.required' => 'Informe o apelido.',
             'codestoquelocal.required' => 'Informe o local de estoque.',
             'codnaturezaoperacao.required' => 'Informe a natureza de operação.',
             'codsetor.required' => 'Informe o setor.',
@@ -65,7 +66,7 @@ class PdvUpdateRequest extends FormRequest
             'quiosque.boolean' => 'Informe se o dispositivo consulta preços.',
             'patio.boolean' => 'Informe se o dispositivo é do pátio do Agro.',
             'ponto.boolean' => 'Informe se o dispositivo está habilitado para o ponto.',
-            'totem.boolean' => 'Informe se o dispositivo tira as senhas da fila pelo navegador.',
+            'totem.boolean' => 'Informe se o dispositivo tira as senhas da fila pelo Chrome.',
             'totempos.boolean' => 'Informe se o dispositivo tira as senhas da fila pelo POS.',
         ];
     }

@@ -319,7 +319,9 @@ async function abrirImpressora() {
   impressoras.value = [...itens.filter(doPdv), ...itens.filter((i) => !doPdv(i))].map((i) => ({
     valor: i.value,
     label: i.label,
-    caption: [TIPOS_IMPRESSORA[i.tipo], doPdv(i) && 'Deste PDV'].filter(Boolean).join(' - '),
+    caption: [TIPOS_IMPRESSORA[i.tipo], doPdv(i) && 'Deste dispositivo']
+      .filter(Boolean)
+      .join(' - '),
     icone: 'print',
     cor: 'blue-grey-5',
   }))
@@ -428,7 +430,9 @@ watch(
               icon="shopping_cart"
               @click="separar"
             >
-              <q-tooltip>Separar (abre um negócio no PDV ligado a esta requisição)</q-tooltip>
+              <q-tooltip
+                >Separar (abre um negócio no dispositivo ligado a esta requisição)</q-tooltip
+              >
             </q-btn>
             <q-btn
               v-if="r.poderetirar"

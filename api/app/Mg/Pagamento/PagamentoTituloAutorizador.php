@@ -101,7 +101,7 @@ class PagamentoTituloAutorizador
     // operador; encontro de contas e compensacao = operador no Encontro de
     // Contas; pagamento que ja' existe = pelo sentido dele. Com data de antes
     // do go-live, fora da conferencia: so' o gestor (Fabio, 15/10/2026)
-    public static function motivoBloqueioForma(int $codusuario, array $forma, bool $entrada, ?\Mg\Pdv\Pdv $pdv = null, bool $antesDoRazao = false): ?string
+    public static function motivoBloqueioForma(int $codusuario, array $forma, bool $entrada, ?\Mg\Dispositivo\DispositivoPerfil $pdv = null, bool $antesDoRazao = false): ?string
     {
         if (!$antesDoRazao && static::dinheiroConfirmado($forma)) {
             return null;
@@ -120,7 +120,7 @@ class PagamentoTituloAutorizador
 
     // Baixa de titulos (contas e PDV): pela forma; titulos que se anulam =
     // encontro de contas
-    public static function motivoBloqueioBaixa(int $codusuario, array $dados, ?\Mg\Pdv\Pdv $pdv = null): ?string
+    public static function motivoBloqueioBaixa(int $codusuario, array $dados, ?\Mg\Dispositivo\DispositivoPerfil $pdv = null): ?string
     {
         $liquido = PagamentoTituloService::liquido($dados['titulos'] ?? []);
         $formas = array_values($dados['pagamentos'] ?? []);
@@ -144,7 +144,7 @@ class PagamentoTituloAutorizador
     }
 
     // Vale/adiantamento (contas e PDV): pela forma, no sentido do tipo
-    public static function motivoBloqueioAdiantamento(int $codusuario, array $dados, ?\Mg\Pdv\Pdv $pdv = null): ?string
+    public static function motivoBloqueioAdiantamento(int $codusuario, array $dados, ?\Mg\Dispositivo\DispositivoPerfil $pdv = null): ?string
     {
         $tipo = \Mg\Titulo\TipoTitulo::find((int) ($dados['codtipotitulo'] ?? 0));
         $entrada = $tipo ? !$tipo->ehReceber() : true;

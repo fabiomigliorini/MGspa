@@ -23,7 +23,7 @@ use Mg\Titulo\TituloBoleto;
 class PixUsoService
 {
     // Pagamento PIX com o PIX inteiro, na data e na conta dele, e o PIX
-    // marcado como usado por ele. $campos: codpessoa, observacoes, codpdv,
+    // marcado como usado por ele. $campos: codpessoa, observacoes, coddispositivoperfil,
     // codfilial.
     public static function pagar(int $codpix, float $valor, array $campos): Pagamento
     {
@@ -47,7 +47,7 @@ class PixUsoService
             'codusuarioefetivacao' => auth()->user()->codusuario ?? null,
             'codportador' => $pix->codportador,
             'codfilial' => $campos['codfilial'] ?? $pix->Portador->codfilial ?? null,
-            'codpdv' => $campos['codpdv'] ?? null,
+            'coddispositivoperfil' => $campos['coddispositivoperfil'] ?? null,
             'codpix' => $pix->codpix,
             'autorizacao' => $pix->e2eid,
             'codpessoa' => $campos['codpessoa'] ?? PixService::pessoaDoPagador($pix->cpf, $pix->cnpj),

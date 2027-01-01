@@ -87,7 +87,7 @@ class AtendimentoController extends Controller
         $pdv = $request->attributes->get('pdv');
         $usuario = static::usuario();
         $atendimento = Atendimento::findOrFail($codatendimento);
-        abort_unless($atendimento->codsetor == $pdv->codsetor, 403, 'Este atendimento é de outro setor.');
+        abort_unless($atendimento->codsetor == $pdv->Dispositivo->codsetor, 403, 'Este atendimento é de outro setor.');
         DB::transaction(fn() => $fazer($atendimento, $pdv, $usuario));
         return ['data' => AtendimentoSenhaService::fila($pdv, $usuario)];
     }
@@ -133,7 +133,7 @@ class AtendimentoController extends Controller
 
     public function cancelar(Request $request, $codatendimento)
     {
-        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::cancelar($a, $u, $p->codpdv));
+        return static::acao($request, $codatendimento, fn($a, $p, $u) => AtendimentoSenhaService::cancelar($a, $u, $p->coddispositivoperfil));
     }
 
     /**

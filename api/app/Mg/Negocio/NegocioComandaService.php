@@ -9,7 +9,7 @@ use JasperPHP\core\Instructions;
 use JasperPHP\elements\Report;
 use JasperPHP\processors\PdfProcessor;
 use Mg\Filial\SetorService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Pessoa\Pessoa;
 
 class NegocioComandaService
@@ -38,7 +38,7 @@ class NegocioComandaService
         ImpressoraService::publicar(ImpressoraService::resolver($impressora), $url, ['fit-to-page'], 1);
     }
 
-    public static function unificar(Negocio $negocio, Negocio $negocioComanda, Pdv $pdv = null, array $escolhas = [])
+    public static function unificar(Negocio $negocio, Negocio $negocioComanda, DispositivoPerfil $pdv = null, array $escolhas = [])
     {
         // verifica se nao está tentando unificar a comanda nela mesma
         if ($negocioComanda->codnegocio == $negocio->codnegocio) {
@@ -65,7 +65,7 @@ class NegocioComandaService
         }
 
         // novo PDV ao qual o negocio sera associado
-        $codpdv = $pdv->codpdv ?? null;
+        $coddispositivoperfil = $pdv->coddispositivoperfil ?? null;
 
         // resolve cliente, vendedor e observacoes divergentes entre os dois
         $merge = static::resolverMerge($negocio, $negocioComanda, $escolhas);
@@ -77,7 +77,7 @@ class NegocioComandaService
             // dinheiro, na maquineta e no PIX dele. O setor fica o da comanda
             $negocioComanda->update(array_merge($merge, [
                 'codusuario' => $negocio->codusuario,
-                'codpdv' => $codpdv,
+                'coddispositivoperfil' => $coddispositivoperfil,
                 'codestoquelocal' => $negocio->codestoquelocal,
                 'codfilial' => $negocio->codfilial,
             ]));
@@ -86,8 +86,8 @@ class NegocioComandaService
 
         // o vale vira titulo de credito no fechamento: so' em natureza com financeiro, e so' o PDV
         // soma o vale no total (TASK-400)
-        if ($vales->isNotEmpty() && ($codpdv == null || !$negocio->NaturezaOperacao->financeiro)) {
-            throw new \Exception($codpdv == null
+        if ($vales->isNotEmpty() && ($coddispositivoperfil == null || !$negocio->NaturezaOperacao->financeiro)) {
+            throw new \Exception($coddispositivoperfil == null
                 ? "Comanda com vale compras só pode ser lida no PDV!"
                 : "A comanda tem vale compras e a natureza deste negócio não gera financeiro!", 1);
         }
@@ -104,7 +104,7 @@ class NegocioComandaService
             $pb->codnegocio = $negocio->codnegocio;
             $pb->uuid = Str::uuid();
             $pb->save();
-            if ($codpdv != null) {
+            if ($coddispositivoperfil != null) {
                 $negocio->valorprodutos += $pbComanda->valorprodutos;
                 $negocio->valordesconto += $pbComanda->valordesconto;
                 $negocio->valorfrete += $pbComanda->valorfrete;
@@ -129,7 +129,7 @@ class NegocioComandaService
             $negocio->valordesconto += $valeComanda->valordesconto;
         }
         $negocio->save();
-        if ($codpdv != null) {
+        if ($coddispositivoperfil != null) {
             NegocioService::recalcularTotal($negocio);
         }
 
@@ -150,7 +150,7 @@ class NegocioComandaService
         // Codigo Legado da Versao antiga Yii
         // pode deixar de fazer depois que for desativado
         // na versao nova desconto e frete já estão nos itens
-        if ($codpdv == null) {
+        if ($coddispositivoperfil == null) {
             // junta desconto
             if (!empty($negocioComanda->valordesconto)) {
                 $negocio->update([

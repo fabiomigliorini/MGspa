@@ -86,7 +86,7 @@ const encerrado = computed(() => ['atendido', 'cancelado'].includes(detalhe.valu
 // a fila do PDV é de um setor: o atendimento de outro só se vê. O que ainda está aberto e não
 // aparece na fila (a fila ainda não voltou do servidor) espera a próxima atualização.
 const outroSetor = computed(() => {
-  if (!sAtendimento.fila) return 'Sem a fila deste PDV'
+  if (!sAtendimento.fila) return 'Sem a fila deste dispositivo'
   if (detalhe.value && detalhe.value.codsetor !== sAtendimento.fila.codsetor) {
     return 'Atendimento de outro setor'
   }
@@ -534,7 +534,7 @@ const preencherNegocio = async (dados, uuid) => {
     await sNegocio.sincronizar(uuid)
   }
   if (faltando.length) {
-    acoes.avisarErro(null, 'Não achei no PDV: ' + faltando.join(', ') + '. Lance à mão.')
+    acoes.avisarErro(null, 'Não achei no dispositivo: ' + faltando.join(', ') + '. Lance à mão.')
   }
   if (dados.codpessoa && (await db.pessoa.get(dados.codpessoa))) {
     await sNegocio.informarPessoa(dados.codpessoa, null)
@@ -543,7 +543,7 @@ const preencherNegocio = async (dados, uuid) => {
       color: 'orange-8',
       message:
         `${dados.nome || 'O cliente'} pediu nota com o ${formataCnpjCpf(dados.cnpj, dados.fisica)}, ` +
-        'que não está no cadastro do PDV: informe o cliente no negócio.',
+        'que não está no cadastro do dispositivo: informe o cliente no negócio.',
       timeout: 0,
       actions: [{ icon: 'close', color: 'white' }],
     })

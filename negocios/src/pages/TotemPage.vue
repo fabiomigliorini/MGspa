@@ -28,8 +28,8 @@ const sSinc = sincronizacaoStore()
 const TEMPO_SENHA = 5000 // quanto tempo a senha fica na tela
 const INTERVALO_QR = 30000 // o código do QR troca a cada minuto; o servidor aceita o anterior
 
-const ativo = computed(() => !!sSinc.pdv.codpdv && !sSinc.pdv.inativo)
-// só emite o dispositivo com a função Senhas da Fila (PWA) no cadastro (tblpdv.totem); sem
+const ativo = computed(() => !!sSinc.pdv.coddispositivoperfil && !sSinc.pdv.inativo)
+// só emite o dispositivo com a função Senhas da Fila (PWA) no cadastro (tbldispositivo.totem); sem
 // resposta do servidor, segue, e a API recusa a senha se não estiver habilitado
 const habilitado = computed(() => sAtendimento.totem?.pwa !== false)
 // a fila é do setor do dispositivo: setor sem fila (tblsetor.indicadorfila) não abre o totem
@@ -270,7 +270,7 @@ onUnmounted(() => {
       <!-- cabeçalho: o setor numa linha só, como no Gertec -->
       <div class="relative-position q-px-xl q-pt-sm text-center">
         <div class="text-subtitle1 text-grey-7">
-          {{ sAtendimento.totem?.setor || formataCodigo(sSinc.pdv.codpdv) }}
+          {{ sAtendimento.totem?.setor || formataCodigo(sSinc.pdv.coddispositivoperfil) }}
         </div>
         <div class="absolute-top-right q-pa-xs">
           <q-btn

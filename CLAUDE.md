@@ -308,26 +308,35 @@ miolo dele e as telas nem percebem. O moment saiu do Negócios e do Pessoas na *
 foram para o `datas.js`: `moment`, `date` do Quasar ou `toISOString().slice(0, 10)` que aparecer
 num diff é regressão.
 
-## PDV — o uuid é a senha do dispositivo e vai só no cabeçalho `X-Pdv`
+## Dispositivo e perfil — o uuid é a senha do perfil e vai só no cabeçalho `X-Pdv`
 
-**O dispositivo se identifica pelo uuid no cabeçalho `X-Pdv`, nunca no endereço nem no corpo.**
+**Dispositivo é o computador (`tbldispositivo`), com as funções e a configuração; perfil é o Chrome
+dele (`tbldispositivoperfil`, o antigo `tblpdv`), com o uuid.** Um dispositivo tem vários perfis, e
+negócio, pagamento, ocorrência e ponto guardam o `coddispositivoperfil`. Só entra o perfil ativo de um
+dispositivo ativo. Nas telas e mensagens só existem esses dois nomes: "navegador" ou "PDV" para dizer
+um deles é regressão ("PDV" é só o nome da função). Em SQL, o nome sai do
+`DispositivoPerfil::sqlJoin` com o `SQL_NOME`. O filtro das listas são dois selects,
+`MgSelectDispositivo` e `MgSelectDispositivoPerfil`. É assim desde a **TASK-401** (31/12/2026):
+`codpdv` ou `tblpdv` que aparecer num diff é regressão.
+
+**O perfil se identifica pelo uuid no cabeçalho `X-Pdv`, nunca no endereço nem no corpo.**
 O interceptor do `negocios/src/boot/axios.js` põe o cabeçalho em toda chamada; o que sai fora do
 axios (o `fetch` do catálogo) põe à mão. No backend, a rota que exige o dispositivo leva o
-middleware `pdv`, que exige o dispositivo ativo e entrega o `Pdv` em
+middleware `pdv`, que exige o perfil e o dispositivo ativos e entrega o `DispositivoPerfil` em
 `$request->attributes->get('pdv')`. Quem autoriza ora pelo dispositivo, ora pelo usuário (anexos
 do negócio, página do dispositivo) usa `PdvService::uuid($request)` e `PdvService::autoriza($request)`.
 
-**O uuid não aparece em lugar nenhum:** tela, lista, resposta da API (o model `Pdv` esconde em
+**O uuid não aparece em lugar nenhum:** tela, lista, resposta da API (o model `DispositivoPerfil` esconde em
 `$hidden`), mensagem da cobrança PIX, nem copiado para dentro de outro registro. Para mostrar o
-dispositivo a uma pessoa, use o código (`formataCodigo(codpdv)`) e o apelido. É assim desde a
+perfil a uma pessoa, use o apelido (`nome()`) e o código (`formataCodigo(coddispositivoperfil)`). É assim desde a
 **TASK-197** (19/10/2026): `pdv: sSinc.pdv.uuid` em parâmetro ou corpo, ou o uuid do PDV num
 template, que aparecer num diff é regressão.
 
-**A loja do PDV é a do local de estoque.** O dispositivo não tem filial própria: o
-`tblpdv.codfilial` saiu na **TASK-257** (24/10/2026). Quem precisa da filial do PDV usa
-`$pdv->EstoqueLocal->codfilial` (em SQL, o `join tblestoquelocal` pelo `codestoquelocal`); o
-`PdvResource` e o `select/pdv` continuam devolvendo `codfilial`/`filial`, calculados do local.
-`$pdv->codfilial`, `Pdv->Filial` ou filial lida do `tblpdv` que aparecer num diff é regressão.
+**A filial do dispositivo é a do local de estoque.** Ele não tem filial própria: a coluna saiu na
+**TASK-257** (24/10/2026). Quem precisa dela usa `$pdv->Dispositivo->EstoqueLocal->codfilial` (em SQL,
+o `join tblestoquelocal` pelo `codestoquelocal`); o `DispositivoResource` e o `select/dispositivo`
+devolvem `codfilial`/`filial` calculados (`Dispositivo::filialDispositivo`). Filial gravada no
+dispositivo ou no perfil que aparecer num diff é regressão.
 
 ## `.env` — backup sempre como `.env.backup.<algo>`
 

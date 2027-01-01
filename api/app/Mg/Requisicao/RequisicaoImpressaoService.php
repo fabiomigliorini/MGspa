@@ -125,7 +125,7 @@ class RequisicaoImpressaoService
     public static function impressoraPadrao(Requisicao $req, string $via): ?Impressora
     {
         if ($via === static::VIA_REQUISITANTE) {
-            $impressora = $req->Pdv?->Impressora;
+            $impressora = $req->DispositivoPerfil?->Dispositivo?->Impressora;
         } else {
             $impressora = $req->EstoqueLocalRequisitada?->Impressora;
         }

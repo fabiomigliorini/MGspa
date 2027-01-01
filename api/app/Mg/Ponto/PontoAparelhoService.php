@@ -15,7 +15,7 @@ use Mg\Midia\MidiaService;
 use Mg\Midia\MidiaTamanho;
 use Mg\Midia\MidiaTipo;
 use Mg\Ocorrencia\OcorrenciaService;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Documento\DocumentoIntegracaoService;
 use Mg\Ponto\Mail\ComprovantePontoMail;
 use Mg\Rosto\InsightFaceService;
@@ -64,14 +64,14 @@ class PontoAparelhoService
     const MENSAGEM_ATUALIZAR = 'Atualize o aplicativo: recarregue a página do ponto.';
 
     /** O que a tela do aparelho mostra: o nome dele, a loja e a hora do servidor. */
-    public static function aparelho(Pdv $pdv): array
+    public static function aparelho(DispositivoPerfil $pdv): array
     {
         return [
-            'codpdv' => $pdv->codpdv,
-            'apelido' => $pdv->apelido,
-            'filial' => $pdv->filialDispositivo()?->filial,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil,
+            'apelido' => $pdv->nome(),
+            'filial' => $pdv->Dispositivo->filialDispositivo()?->filial,
             // desligado, a tela avisa e nao liga a camera
-            'ponto' => (bool) $pdv->ponto,
+            'ponto' => (bool) $pdv->Dispositivo->ponto,
             // a tela mostra o relógio com os segundos pela hora do servidor (Anexo IX, item 3)
             'agora' => (int) round(microtime(true) * 1000),
         ];
@@ -86,9 +86,9 @@ class PontoAparelhoService
      * segundo colocado, ou 404. Reconhecido, sorteia o gesto e devolve o desafio, que vale
      * SEGUNDOS_DESAFIO neste aparelho. A tentativa fica registrada, reconhecida ou não.
      */
-    public static function reconhecer(Pdv $pdv, UploadedFile $foto): array
+    public static function reconhecer(DispositivoPerfil $pdv, UploadedFile $foto): array
     {
-        $tentativa = ['codpdv' => $pdv->codpdv, 'modelorosto' => InsightFaceService::MODELO];
+        $tentativa = ['coddispositivoperfil' => $pdv->coddispositivoperfil, 'modelorosto' => InsightFaceService::MODELO];
         $rosto = static::lerVivo($foto, function (string $motivo, ?float $vivo) use ($tentativa) {
             static::tentativa($tentativa + ['resultado' => $motivo, 'vivo' => $vivo]);
         });
@@ -115,14 +115,14 @@ class PontoAparelhoService
         // o gesto da tentativa anterior neste aparelho não sai de novo: nunca repete seguido
         $anterior = DB::selectOne('
             SELECT gesto FROM tblbatidatentativa
-            WHERE codpdv = :pdv AND gesto IS NOT NULL
+            WHERE coddispositivoperfil = :pdv AND gesto IS NOT NULL
             ORDER BY codbatidatentativa DESC LIMIT 1
-        ', ['pdv' => $pdv->codpdv]);
+        ', ['pdv' => $pdv->coddispositivoperfil]);
         [$gesto] = RostoGestoService::sortear(1, $anterior ? [$anterior->gesto] : []);
         $codbatidatentativa = static::tentativa($tentativa + ['gesto' => $gesto]);
         $desafio = Str::random(40);
         Cache::put(static::chaveDesafio($desafio), [
-            'codpdv' => $pdv->codpdv,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil,
             'codcolaborador' => (int) $melhor->codcolaborador,
             'codpessoa' => (int) $melhor->codpessoa,
             'semelhanca' => round($semelhanca, 4),
@@ -154,11 +154,11 @@ class PontoAparelhoService
      * o desafio fica valendo para bater. Gesto ainda pequeno: 422 com o que falta, e a tela
      * manda outra foto.
      */
-    public static function gesto(Pdv $pdv, string $desafio, UploadedFile $foto): array
+    public static function gesto(DispositivoPerfil $pdv, string $desafio, UploadedFile $foto): array
     {
         $chave = static::chaveDesafio($desafio);
         $d = Cache::get($chave);
-        abort_unless($d && (int) $d['codpdv'] === (int) $pdv->codpdv, 410,
+        abort_unless($d && (int) $d['coddispositivoperfil'] === (int) $pdv->coddispositivoperfil, 410,
             'O tempo para o gesto acabou. Toque na tela para bater o ponto de novo.');
         if ($d['conferido']) {
             return ['conferido' => true];
@@ -197,10 +197,10 @@ class PontoAparelhoService
     }
 
     /** Bate pelo rosto: só com o desafio do gesto conferido, neste aparelho, uma vez só. */
-    public static function bater(Pdv $pdv, string $desafio, array $local): array
+    public static function bater(DispositivoPerfil $pdv, string $desafio, array $local): array
     {
         $d = Cache::pull(static::chaveDesafio($desafio));
-        abort_unless($d && (int) $d['codpdv'] === (int) $pdv->codpdv && $d['conferido'], 422,
+        abort_unless($d && (int) $d['coddispositivoperfil'] === (int) $pdv->coddispositivoperfil && $d['conferido'], 422,
             'O gesto não foi conferido. Toque na tela para bater o ponto de novo.');
         $col = static::colaborador('c.codcolaborador = :cod', ['cod' => $d['codcolaborador']]);
         abort_unless($col, 422, 'Colaborador não encontrado ou sem contrato hoje.');
@@ -294,7 +294,7 @@ class PontoAparelhoService
      * foto fica na batida e o RH confere a ocorrência. Sem câmera, bate sem a foto: a
      * batida nunca é recusada por falta dela.
      */
-    public static function baterComSenha(Pdv $pdv, string $usuario, string $senha, ?UploadedFile $foto, array $local): array
+    public static function baterComSenha(DispositivoPerfil $pdv, string $usuario, string $senha, ?UploadedFile $foto, array $local): array
     {
         $u = Usuario::where('usuario', $usuario)->whereNull('inativo')->first();
         abort_unless($u && Hash::check($senha, (string) $u->senha), 422, 'Usuário ou senha incorretos.');
@@ -309,7 +309,7 @@ class PontoAparelhoService
                 'tipo' => OcorrenciaService::TIPO_BATIDA_SENHA,
                 'tabela' => 'tblbatida',
                 'codigo' => $ret['codbatida'],
-                'codpdv' => $pdv->codpdv,
+                'coddispositivoperfil' => $pdv->coddispositivoperfil,
                 'codfilial' => OcorrenciaService::filial($pdv, $col->codfilial),
                 'codusuario' => $u->codusuario,
                 'descricao' => mb_substr("{$ret['nome']} bateu o ponto às {$ret['hora']} com usuário e senha: "
@@ -343,17 +343,17 @@ class PontoAparelhoService
      * Grava a batida P: o registro do REP-P (NSR e hash) e a linha da tblbatida. Pelo rosto,
      * com a semelhança e o modelo que a mediu.
      */
-    private static function registrar(Pdv $pdv, object $col, ?float $semelhanca, ?int $codmidia, array $local, ?string $modelo = null): array
+    private static function registrar(DispositivoPerfil $pdv, object $col, ?float $semelhanca, ?int $codmidia, array $local, ?string $modelo = null): array
     {
         $nome = $col->fantasia ?: $col->pessoa;
         $repetida = DB::selectOne('
             SELECT b.codbatida, b.batida, b.nsr
             FROM tblbatida b
             JOIN tblpontodia d ON d.codpontodia = b.codpontodia
-            WHERE b.origem = \'P\' AND d.codcolaborador = :col AND b.codpdv = :pdv
+            WHERE b.origem = \'P\' AND d.codcolaborador = :col AND b.coddispositivoperfil = :pdv
               AND b.batida >= now() - make_interval(secs => :seg)
             ORDER BY b.codbatida DESC LIMIT 1
-        ', ['col' => $col->codcolaborador, 'pdv' => $pdv->codpdv, 'seg' => static::SEGUNDOS_REPETIDA]);
+        ', ['col' => $col->codcolaborador, 'pdv' => $pdv->coddispositivoperfil, 'seg' => static::SEGUNDOS_REPETIDA]);
         if ($repetida) {
             return static::resposta($repetida, $nome, true);
         }
@@ -377,7 +377,7 @@ class PontoAparelhoService
             'pis' => $col->pispasep ?: null,
             'origem' => 'P',
             'codpontodia' => $codpontodia,
-            'codpdv' => $pdv->codpdv,
+            'coddispositivoperfil' => $pdv->coddispositivoperfil,
             'codfilial' => $col->codfilial,
             'nsr' => $nsr,
             'codmidia' => $codmidia,

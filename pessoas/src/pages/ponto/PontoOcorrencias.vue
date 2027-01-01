@@ -235,7 +235,8 @@ onMounted(() => {
                       </q-item-section>
                       <q-item-section>
                         <q-item-label>
-                          {{ oc.aparelho || formataCodigo(oc.codpdv) }} · {{ oc.filial }}
+                          {{ oc.aparelho || formataCodigo(oc.coddispositivoperfil) }} ·
+                          {{ oc.filial }}
                         </q-item-label>
                         <q-item-label caption>Dispositivo · NSR {{ oc.nsr }}</q-item-label>
                       </q-item-section>

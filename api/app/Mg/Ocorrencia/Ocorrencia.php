@@ -6,7 +6,7 @@ use Mg\Auditoria\Auditoria;
 use Mg\Filial\Filial;
 use Mg\MgModel;
 use Mg\Negocio\Negocio;
-use Mg\Pdv\Pdv;
+use Mg\Dispositivo\DispositivoPerfil;
 use Mg\Usuario\Usuario;
 
 /**
@@ -24,7 +24,7 @@ class Ocorrencia extends MgModel
         'codfilial',
         'codigo',
         'codnegocio',
-        'codpdv',
+        'coddispositivoperfil',
         'codusuario',
         'codusuarioconferencia',
         'conferencia',
@@ -42,7 +42,7 @@ class Ocorrencia extends MgModel
         'codigo' => 'integer',
         'codnegocio' => 'integer',
         'codocorrencia' => 'integer',
-        'codpdv' => 'integer',
+        'coddispositivoperfil' => 'integer',
         'codusuario' => 'integer',
         'codusuarioalteracao' => 'integer',
         'codusuarioconferencia' => 'integer',
@@ -65,9 +65,9 @@ class Ocorrencia extends MgModel
         return $this->belongsTo(Negocio::class, 'codnegocio', 'codnegocio');
     }
 
-    public function Pdv()
+    public function DispositivoPerfil()
     {
-        return $this->belongsTo(Pdv::class, 'codpdv', 'codpdv');
+        return $this->belongsTo(DispositivoPerfil::class, 'coddispositivoperfil', 'coddispositivoperfil');
     }
 
     public function Filial()
